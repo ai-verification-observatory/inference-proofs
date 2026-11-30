@@ -1,5 +1,6 @@
 /* The card: the component, its world, and the pure reading of the record every view shares (js/card.js, window.Card). */
 export { Card, type CardHandle, type CardProps, CardWorld, useCardWorld } from './Card';
+export { deal, type FlightOptions, flight, reorder } from './flight';
 export {
   ASKS,
   ask,
