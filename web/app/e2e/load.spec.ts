@@ -1,0 +1,73 @@
+/* Every address loads, typed, at 390 by 844: no console error, no page error, no missing file; the stage holds something;
+   the page is no wider than the window; no "undefined", "NaN" or "[object Object]" in the text; the document title is
+   the one recorded from the current app. Every address the app writes another way is rewritten as listed. */
+import { ADDRESSES, type Address, REWRITES } from './addresses';
+import { at, expect, serve, test, visit } from './site';
+
+const CHUNK = 12;
+const chunks = <T>(list: T[], n: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+  return out;
+};
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+test.describe('every address loads', () => {
+  for (const [n, group] of chunks<Address>(ADDRESSES, CHUNK).entries()) {
+    const first = group[0],
+      last = group[group.length - 1];
+    test(`addresses ${n * CHUNK + 1} to ${n * CHUNK + group.length} (${first?.address} .. ${last?.address})`, async ({
+      page,
+      errors,
+    }) => {
+      for (const a of group) {
+        const before = errors.length;
+        await page.goto('about:blank');
+        await visit(page, a.address, 400);
+        const seen = await page.evaluate(() => {
+          const stage = document.getElementById('stage');
+          // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees, not the text the markup holds
+          const text = document.body.innerText;
+          return {
+            // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees
+            stage: (stage?.innerText ?? '').trim().length,
+            wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            bad: text.match(/[^\n]*(\bundefined\b|\bNaN\b|\[object Object\])[^\n]*/g) ?? [],
+            title: document.title,
+          };
+        });
+        expect.soft(at(page), `${a.address}: the address shown`).toBe(a.address);
+        expect.soft(errors.slice(before), `${a.address}: errors`).toEqual([]);
+        expect.soft(seen.stage, `${a.address}: the stage holds text`).toBeGreaterThan(0);
+        expect.soft(seen.wide, `${a.address}: wider than the window by`).toBeLessThanOrEqual(0);
+        expect.soft(seen.bad, `${a.address}: broken text`).toEqual([]);
+        expect.soft(a.title, `${a.address}: a title is recorded`).not.toBe('');
+        expect.soft(seen.title, `${a.address}: the document title`).toBe(a.title);
+      }
+    });
+  }
+});
+
+test.describe('an address written another way is rewritten', () => {
+  for (const [n, group] of chunks(REWRITES, CHUNK).entries()) {
+    test(`rewrites ${n * CHUNK + 1} to ${n * CHUNK + group.length}`, async ({ context }) => {
+      /* the length of the history of a tab that opened one canonical address: what each rewrite leaves too */
+      const fresh = await context.newPage();
+      await serve(fresh);
+      await visit(fresh, '/', 50);
+      const one = await fresh.evaluate(() => history.length);
+      await fresh.close();
+      for (const r of group) {
+        /* a tab of its own: the rewritten address is the one entry of its history (Back does not show it as typed) */
+        const page = await context.newPage();
+        const errors = await serve(page);
+        await visit(page, r.from, 150);
+        expect.soft(at(page), `${r.why}: ${r.from}`).toBe(r.to);
+        expect.soft(errors, `${r.from}: errors`).toEqual([]);
+        expect.soft(await page.evaluate(() => history.length), `${r.from}: the history`).toBe(one);
+        await page.close();
+      }
+    });
+  }
+});
