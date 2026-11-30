@@ -31,7 +31,7 @@ from .ladder import (
     whole_note,
 )
 from .pages import STATEMENT_HEAD, gpus_words, statement_given
-from .words import CHECK_NAME, FIGURE_HEAD, SEP, e, release_tail
+from .words import CHECK_NAME, FIGURE_HEAD, SEP, e, release_tail, safe_href
 
 FIGURES: dict = {}
 EXPLORERS: dict = {}
@@ -532,11 +532,15 @@ def measured_supplies():
         if rid == "verifier":
             at = f" at <code>{e(row['commit'][:7])}</code>" if row["commit"] else ""
             pin = S.V["systems"][row["system"]].get("pin")
-            pr = f', <a href="{e(pin["url"])}">pull request #{pin["pull"]:,}</a>' if pin else ""
+            pr = (
+                f', <a href="{e(safe_href(pin["url"]))}">pull request #{pin["pull"]:,}</a>'
+                if pin
+                else ""
+            )
             return f"<code>{e(st['program'])}</code>{at}{pr}"
         r = next(x for x in st["rows"] if x["id"] == rid)
         said = ('<span class="na">not stated</span>' if r["said"] is None else
-                "".join(f'<p class="stc">{e(q["text"])} <a href="{e(q["url"])}">source</a></p>'
+                "".join(f'<p class="stc">{e(q["text"])} <a href="{e(safe_href(q["url"]))}">source</a></p>'
                         for q in r["said"]))  # fmt: skip
         given = statement_given(row, st, rid)
         return (f"<p>{given}</p>" if given else "") + said

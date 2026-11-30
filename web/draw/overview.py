@@ -312,7 +312,7 @@ def mark_html(row, rung, places, dims, css):
     pills = "".join(pill_html(row, rung, d) for d in places)
     arms = glyph_svg(ROW_GLYPH, states(row), names=[PETAL_NAME[p["id"]] for p in row["glyph"]])
     return (
-        f'<div class="obx {state} {missing}" id="{bid}" data-s="{e(page_id)}">'
+        f'<div class="obx {state} {missing}" id="{e(bid)}" data-s="{e(page_id)}">'
         '<i class="gx"></i><i class="gy"></i>'
         f'<span class="opv opvx" aria-hidden="true">{pills}</span>'
         f'<span class="opv opvy" aria-hidden="true">{pills}</span>'
