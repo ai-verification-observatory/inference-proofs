@@ -10,6 +10,9 @@ it, and:
   `commitment/`, `controls-io/`, `logprobs-io/`, `.archive/`), as the earlier imports did;
 - writes the new id wherever the old one appears in the copied text files (run.json,
   manifest.json, verify-trace/, verifier/, logs/), so the records name the directory they are in;
+- then rewrites the digests the controls and reverify records hold of the files that changed
+  (`run_manifest_digest` of manifest.json, `seed_record_digest` of controls-seed.json), so a
+  record made against the job's manifest names the imported one;
 - moves run.json's metric and adapter-phase citations (`source.ref`, `source.inputs`) from the
   job's results root (`/tmp/iproofs/out/dev-results/`) to `results/`. Values are unchanged; gate
   G4 recomputes each derived one from them. Command lines and verify traces keep the job's paths.
@@ -92,6 +95,47 @@ def relocate(doc: dict[str, object]) -> int:
     return moved
 
 
+def rewrite_id(paths: list[Path], old: str, new: str) -> None:
+    """Write `new` for the run id `old` in every text file of `paths`, as bytes, so a log that
+    is not UTF-8 is rewritten without loss."""
+    same = re.compile(re.escape(old.encode()) + rb"(?!\d)")
+    for path in paths:
+        if path.is_file() and path.suffix in TEXT and old.encode() in (data := path.read_bytes()):
+            path.write_bytes(same.sub(new.encode(), data))
+
+
+SEED_RECORD = "controls-seed.json"
+DIGESTS = (("run_manifest_digest", "manifest.json"), ("seed_record_digest", SEED_RECORD))
+
+
+def resync_digests(source: Path, target: Path, paths: list[Path]) -> None:
+    """In the JSON records of `paths`, a digest of the source's manifest.json or
+    controls-seed.json becomes the digest of the target's file, which the id rewrite changed.
+    The manifest goes first: the seed record holds its digest. A digest that did not match
+    the source's file is left as it was."""
+    from iproofs.provenance import file_digest  # noqa: PLC0415
+    from iproofs.serialize import write_json  # noqa: PLC0415
+
+    for key, name in DIGESTS:
+        old, new = source / name, target / name
+        if not (old.is_file() and new.is_file()):
+            continue
+        swap = {file_digest(old): file_digest(new)}
+        for path in paths:
+            if not (path.is_file() and path.suffix == ".json" and path != new):
+                continue
+            data = path.read_bytes()
+            if key.encode() not in data:
+                continue
+            try:
+                doc = json.loads(data)
+            except ValueError:
+                continue
+            if isinstance(doc, dict) and doc.get(key) in swap:
+                doc[key] = swap[doc[key]]
+                write_json(path, doc)
+
+
 def import_run(source: Path, results: Path, release: str) -> Path:
     """Copy `source` into results/<release>/<system>/ under the next free id; returns it."""
     run = json.loads((source / "run.json").read_text())
@@ -101,11 +145,9 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     target = parent / new
     shutil.copytree(source, target, ignore=lambda d, names: [n for n in names if
                     Path(d) == source and n in LEFT_OUT])  # fmt: skip
-    same = re.compile(re.escape(old) + r"(?!\d)")
-    for path in sorted(p for p in target.rglob("*") if p.is_file() and p.suffix in TEXT):
-        text = path.read_text()
-        if old in text:
-            path.write_text(same.sub(new, text))
+    files = sorted(p for p in target.rglob("*") if p.is_file())
+    rewrite_id(files, old, new)
+    resync_digests(source, target, files)
     from iproofs.serialize import write_json  # noqa: PLC0415
 
     run_path = target / "run.json"
@@ -124,7 +166,6 @@ def add_records(source: Path, target: Path) -> list[Path]:
     the imported id as `import_run` does. Refused when the target already has one of them."""
     old = str(json.loads((source / "run.json").read_text())["run_id"])
     new = str(json.loads((target / "run.json").read_text())["run_id"])
-    same = re.compile(re.escape(old) + r"(?!\d)")
     added: list[Path] = []
     for name in ADDED_LATER:
         src = source / name
@@ -138,9 +179,9 @@ def add_records(source: Path, target: Path) -> list[Path]:
         else:
             shutil.copyfile(src, dst)
         added.append(dst)
-        for path in [dst] if dst.is_file() else sorted(dst.rglob("*")):
-            if path.is_file() and path.suffix in TEXT and old in (text := path.read_text()):
-                path.write_text(same.sub(new, text))
+    files = [p for dst in added for p in ([dst] if dst.is_file() else sorted(dst.rglob("*")))]
+    rewrite_id(files, old, new)
+    resync_digests(source, target, files)
     return added
 
 

@@ -202,7 +202,18 @@ def hub_sources(wl: Workload) -> Callable[[ModelFile], gguf.ByteSource]:
 
 
 def local_sources(directory: Path) -> Callable[[ModelFile], gguf.ByteSource]:
-    return lambda f: gguf.file_source(directory / f.path)
+    return lambda f: gguf.file_source(inside(directory, f.path))
+
+
+def inside(base: Path, rel: str) -> Path:
+    """`base / rel` for a path a record lists. A path written to leave `base` (absolute or
+    with `..`) is a `config` error; one that leaves it through a link on disk is `integrity`."""
+    path = base / rel
+    if Path(rel).is_absolute() or ".." in Path(rel).parts:
+        raise IProofsError(ErrorKind.CONFIG, f"{rel!r} is not a path inside {base}")
+    if not path.resolve().is_relative_to(base.resolve()):
+        raise IProofsError(ErrorKind.INTEGRITY, f"{path} leads out of {base}")
+    return path
 
 
 def asserted_inputs(wl: Workload) -> dict[str, QuantityTree]:
@@ -382,7 +393,7 @@ def model_dir(root: Path, wl: Workload) -> Path:
             ErrorKind.CONFIG,
             f"{wl.id}: weights not fetched; run `iproofs fetch-model {wl.id}` (issue #132)",
         )
-    path = root / wl.model.source.path
+    path = inside(root, wl.model.source.path)
     if model_digest(path) != wl.model.digest:
         raise IProofsError(
             ErrorKind.INTEGRITY, f"{wl.id}: model digest of {path.name} does not match the workload"
@@ -531,10 +542,16 @@ def ensure_model(
         retry(lambda: fetch(wl.model.source.repo, wl.model.revision, files, tmp, token))
         shutil.rmtree(tmp / ".cache", ignore_errors=True)  # the hub client's bookkeeping
         _check_files(wl, tmp)
+        try:
+            tmp.rename(target)
+        except OSError:
+            if not target.is_dir():
+                raise
+            shutil.rmtree(tmp, ignore_errors=True)  # another process put it in place first
+            return ensure_model(wl, cache, download=download, retry=retry, token=token)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    tmp.rename(target)
     for p in [*target.rglob("*"), target]:
         p.chmod(p.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
     _recheck_bits(wl, target)
@@ -660,22 +677,24 @@ def tokenizer_file(
         listed: ModelFile | None = source.file
         repo, revision = source.repo, source.revision
     elif wl.model.source.hub == "repository":
-        return model_dir(root, wl) / name
+        return inside(model_dir(root, wl), name)
     else:
-        model = cache / "models" / wl.model.digest.removeprefix("sha256:") / name
-        if model.is_file():
-            return model
         listed = next((f for f in wl.model.files if f.path == name), None)
+        model = inside(cache / "models" / wl.model.digest.removeprefix("sha256:"), name)
+        if listed is not None and (model.is_file() or model.is_symlink()):
+            if model.is_symlink() or not _matches(model, listed):  # hashed before use
+                raise IProofsError(ErrorKind.INTEGRITY, f"{wl.id}: cached {name} changed")
+            return model
     if listed is None:
         raise IProofsError(ErrorKind.CONFIG, f"{wl.id}: {name} is not in model.files")
-    path = cache / "tokenizers" / listed.sha256.removeprefix("sha256:") / name
-    if not path.is_file():
+    path = inside(cache / "tokenizers" / listed.sha256.removeprefix("sha256:"), name)
+    if not path.is_file() and not path.is_symlink():
         tmp = path.parent.with_name(f".tmp-{path.parent.name}-{os.getpid()}")
         tmp.mkdir(parents=True, exist_ok=True)
         try:
             (download or hub_download)(repo, revision, [name], tmp, None)
-            got = tmp / name
-            if file_digest(got).removeprefix("sha256:") != listed.sha256.removeprefix("sha256:"):
+            got = inside(tmp, name)
+            if not _matches(got, listed):
                 raise IProofsError(
                     ErrorKind.INTEGRITY, f"{wl.id}: {name} does not match its sha256"
                 )
@@ -683,9 +702,13 @@ def tokenizer_file(
             got.rename(path)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-    elif file_digest(path).removeprefix("sha256:") != listed.sha256.removeprefix("sha256:"):
+    elif path.is_symlink() or not _matches(path, listed):
         raise IProofsError(ErrorKind.INTEGRITY, f"{wl.id}: cached {name} changed")
     return path
+
+
+def _matches(path: Path, listed: ModelFile) -> bool:
+    return file_digest(path).removeprefix("sha256:") == listed.sha256.removeprefix("sha256:")
 
 
 def tokenizers_version() -> str | None:

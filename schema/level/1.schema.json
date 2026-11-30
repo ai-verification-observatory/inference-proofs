@@ -368,7 +368,7 @@
           "type": "integer"
         },
         "warmup_batches": {
-          "minimum": 0,
+          "minimum": 1,
           "type": "integer"
         }
       },

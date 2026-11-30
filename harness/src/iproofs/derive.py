@@ -859,6 +859,7 @@ def _nulled(out: QuantityTree, reason: NullReason) -> QuantityTree:
 TOO_FEW_GROUPS = "too few groups"
 UNEVEN_GROUPS = "uneven groups"
 MISSING_MARK = "missing generation mark"
+MARKS_OUT_OF_ORDER = "generation marks out of order"
 
 
 @dataclass(frozen=True, slots=True)
@@ -907,14 +908,16 @@ def later_group_seconds(groups: Sequence[Group]) -> list[float]:
 def generation_seconds(marks: object) -> tuple[float | None, str | None]:
     """CO-3, AD-4: (seconds between the `generation.start` and `generation.end` marks, None);
     (None, None) when the run has neither mark (no phase of its own); (None, MISSING_MARK)
-    when it has only one."""
+    when it has only one; (None, MARKS_OUT_OF_ORDER) when the end comes before the start."""
     found = {str(m.get("name")): m.get("mono_ns") for m in marks if isinstance(m, Mapping)} \
         if isinstance(marks, list) else {}  # fmt: skip
     start, end = found.get("generation.start"), found.get("generation.end")
     if start is None and end is None:
         return None, None
-    if not isinstance(start, int) or not isinstance(end, int):
+    if not isinstance(start, int) or not isinstance(end, int) or bool in (type(start), type(end)):
         return None, MISSING_MARK
+    if end < start:
+        return None, MARKS_OUT_OF_ORDER
     return (end - start) / 1e9, None
 
 
@@ -1197,7 +1200,7 @@ def provider_spread(
 ) -> QuantityTree:
     """D-PROVIDER-SPREAD (RFC-0006 R4): the largest provider's mean `rate_<S>` over the
     smallest, inputs grouped by provider in name order; `not_applicable` under two providers."""
-    names = sorted(by_provider)
+    names = sorted(p for p, inputs in by_provider.items() if inputs)  # those with an input
     sizes = [len(by_provider[p]) for p in names]
 
     def spread(x: list[float]) -> float:

@@ -89,7 +89,7 @@ def test_prover_side_p1_and_c3_reject_perturbed_weights(tmp_path: Path, cache: P
     assert record["perturbation"]["tensor"] == "w"
     assert record["model_digest"] != record["source_model_digest"]
     assert (
-        model_digest(cache / "perturbed" / record["source_model_digest"][7:])
+        model_digest(cache / "perturbed" / "fake" / record["source_model_digest"][7:])
         == (record["model_digest"])
     )
     with pytest.raises(IProofsError, match="already holds"):

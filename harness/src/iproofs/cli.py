@@ -92,7 +92,8 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument("--system", required=True)
     p.add_argument("--workload", required=True)
     p.add_argument("--profile", required=True)
-    p.add_argument("--repetitions", type=int, default=None, help="default 3; none with --level")
+    p.add_argument("--repetitions", type=at_least_one, default=None,
+                   help="default 3; none with --level")  # fmt: skip
     p.add_argument("--results", type=Path, default=Path("results"))
     p.add_argument("--control-suite", action="store_true")
     p.add_argument(
@@ -417,9 +418,9 @@ def validate(args: argparse.Namespace) -> int:
                 [
                     {
                         "gate": f.gate,
-                        "path": f.path,
+                        "path": f.path_and_line()[0],
                         "pointer": f.pointer or None,
-                        "line": None,
+                        "line": f.path_and_line()[1],
                         "rule": f.rule,
                         "message": f.message,
                         "hint": f.hint or None,
@@ -523,7 +524,9 @@ def run(args: argparse.Namespace) -> int:
         env=_environment(
             args.gpu,
             args.hosted,
-            _prover_cpus(root, args.profile, registry) if args.gpu is not None or args.gpus else 24,
+            _prover_cpus(root, args.profile, registry, _release(root, args.level))
+            if args.gpu is not None or args.gpus
+            else 24,
             _verifier_cpus(root, _release(root, args.level), registry),
             args.gpus,
         ),
@@ -547,7 +550,7 @@ def run(args: argparse.Namespace) -> int:
     )
     for recovered in runner.recover(Path(args.results)):
         print(f"recovered as failed: {recovered}", file=sys.stderr)
-    repetitions = 1 if level is not None else args.repetitions or 3
+    repetitions = 1 if level is not None else 3 if args.repetitions is None else args.repetitions
     dirs = runner.run_many(spec, repetitions)
     for d in dirs:
         print(d)
@@ -612,7 +615,9 @@ def _make_setup(root: Path, args: argparse.Namespace) -> int:
         env=_environment(
             args.gpu,
             args.hosted,
-            _prover_cpus(root, args.profile, registry) if args.gpu is not None or args.gpus else 24,
+            _prover_cpus(root, args.profile, registry, _release(root, args.level))
+            if args.gpu is not None or args.gpus
+            else 24,
             _verifier_cpus(root, _release(root, args.level), registry),
             args.gpus,
         ),
@@ -678,6 +683,17 @@ def _verifier_cpus(root: Path, release: str, registry: "SchemaRegistry") -> int:
     return profile.cpu.logical_cpus if isinstance(profile, VerifierProfile) else 8
 
 
+def at_least_one(text: str) -> int:
+    """`--repetitions N`: a whole number of 1 or more."""
+    try:
+        n = int(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from e
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"{text!r}: at least 1")
+    return n
+
+
 def gpu_list(text: str) -> list[int]:
     """`--gpus 0,1,2,3`: distinct NVML indices."""
     try:
@@ -713,15 +729,17 @@ def _prompt_digest(run_dir: Path) -> str | None:
     return str(digest) if digest else None
 
 
-def _prover_cpus(root: Path, profile: str, registry: "SchemaRegistry") -> int:
+def _prover_cpus(
+    root: Path, profile: str, registry: "SchemaRegistry", release: str | None = None
+) -> int:
     """The prover CPUs a job on `profile` binds: its `cpu.logical_cpus_on_gpu_numa_node`
-    (RFC-0006 §CPU and memory selection), from the release's reference file or the CI one; 24,
+    (RFC-0006 §CPU and memory selection), from `release`'s reference file or the CI one; 24,
     the default, for a profile in neither (the runner refuses it with `config`)."""
     from iproofs.model import ProverProfile, load_reference  # noqa: PLC0415
 
-    for release in (_release(root), "ci"):
-        if (root / "reference" / f"{release}.yaml").is_file():
-            found = load_reference(release, root, registry).profiles.get(profile)
+    for name in (release or _release(root), "ci"):
+        if (root / "reference" / f"{name}.yaml").is_file():
+            found = load_reference(name, root, registry).profiles.get(profile)
             if isinstance(found, ProverProfile):
                 return found.cpu.logical_cpus_on_gpu_numa_node
     return 24
@@ -831,7 +849,7 @@ def controls(args: argparse.Namespace) -> int:
         _check_hosted_image(system_file, registry, image_ref)
     env: Environment | None = None  # without --gpu or --hosted: the CPU-only host
     if args.gpu is not None:
-        n_prover = _prover_cpus(root, run["profile"], registry)
+        n_prover = _prover_cpus(root, run["profile"], registry, run["release"])
         n_verifier = _verifier_cpus(root, run["release"], registry)
         env = _environment(args.gpu, args.hosted, n_prover, n_verifier)
     elif args.hosted:
@@ -937,7 +955,8 @@ def _prepare_perturbed(args: argparse.Namespace) -> int:
     release = _release(root, args.level)
     env = None
     if args.gpu is not None:
-        env = _environment(args.gpu, args.hosted, _prover_cpus(root, args.profile, registry),
+        env = _environment(args.gpu, args.hosted,
+                           _prover_cpus(root, args.profile, registry, release),
                            _verifier_cpus(root, release, registry), None)  # fmt: skip
     runner = Runner(containers, root=root, registry=registry, image=image, hosted=args.hosted,
                     progress=None if args.quiet else sys.stderr, env=env)  # fmt: skip
