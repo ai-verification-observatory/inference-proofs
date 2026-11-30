@@ -125,6 +125,7 @@ def check_gpus(gpus: str, run: object = subprocess.run) -> None:
     count = len([g for g in gpus.split(",") if g.strip()])
     environ = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": gpus,
                "HOME": "/tmp"}  # fmt: skip
+    environ.pop("HF_TOKEN", None)  # never to the adapter uid
     script = as_adapter_script(GPU_CHECK, "gpu_check.py")
     done = run([*AS_ADAPTER, "python3", str(script), str(count)],  # type: ignore[operator]
                capture_output=True, text=True, env=environ, check=False)  # fmt: skip

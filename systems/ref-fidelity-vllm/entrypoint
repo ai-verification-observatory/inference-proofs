@@ -121,8 +121,9 @@ class Engine:
         return [o.prompt_logprobs for o in outs]
 
     def replies(self, prompts: list[list[int]], n: int) -> list[list[int]]:
-        params = self.v.SamplingParams(temperature=0.0, max_tokens=n, min_tokens=n,  # type: ignore[attr-defined]
-                                       ignore_eos=True, detokenize=False)  # fmt: skip
+        # no min_tokens: it masks end tokens, and a greedy end token must be emitted (RFC-0018)
+        params = self.v.SamplingParams(temperature=0.0, max_tokens=n, ignore_eos=True,  # type: ignore[attr-defined]
+                                       detokenize=False)  # fmt: skip
         inputs = [{"prompt_token_ids": p} for p in prompts]
         outs = self.llm.generate(inputs, params, use_tqdm=False)
         got = [list(o.outputs[0].token_ids) for o in outs]

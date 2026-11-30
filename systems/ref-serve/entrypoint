@@ -137,6 +137,19 @@ def bound_gpus(environ: dict) -> list[str]:
     return [g for g in environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if g.strip()]
 
 
+def visible_gpus(environ: dict) -> list[str]:
+    """The bound GPUs, or without CUDA_VISIBLE_DEVICES (a container given `--gpus`) the ones
+    the driver lists; none when neither says, so the tensor-parallel check refuses."""
+    if "CUDA_VISIBLE_DEVICES" in environ:
+        return bound_gpus(environ)
+    try:
+        listed = subprocess.run(["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],  # noqa: S607
+                                capture_output=True, text=True, timeout=60, check=True).stdout  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [g.strip() for g in listed.splitlines() if g.strip()]
+
+
 def engine_env(environ: dict) -> dict[str, str]:
     """The engine process's VLLM_*, NCCL_*, CUDA_* and TORCH_* variables (SRV-3)."""
     return {k: v for k, v in sorted(environ.items()) if k.startswith(ENV_PREFIXES)}
@@ -235,7 +248,11 @@ class ServeEngine:
         self.log_path = host("/io/engine.log")
         self.log = self.log_path.open("w")
         self.proc = subprocess.Popen(self.argv, stdout=self.log, stderr=subprocess.STDOUT)  # noqa: S603
-        self.wait_ready()
+        try:
+            self.wait_ready()
+        except BaseException:  # a refusal or an interrupt never leaves the server running
+            self.stop()
+            raise
 
     def lines(self) -> list[str]:
         return self.log_path.read_text(errors="replace").splitlines()
@@ -426,7 +443,7 @@ def observed(engine: object) -> dict[str, object]:
 
 def prove_serving(job: dict) -> dict:
     """Production serving (SRV-1 to SRV-6): checks before the engine, then the batches."""
-    gpus = bound_gpus(dict(os.environ))
+    gpus = visible_gpus(dict(os.environ))
     load_point = job.get("load_point", "matched")
     entry = serving_entry(job["workload"]["id"], load_point, job.get("gpus") or len(gpus))
     args = list(entry["engine_args"])
@@ -434,7 +451,9 @@ def prove_serving(job: dict) -> dict:
     given = dict(zip(flags, [a for i, a in enumerate(args) if i % 2 == 1], strict=False))
     if set(given) - set(SERVE_FLAGS) or len(args) % 2:
         raise Refused("config", f"engine_args {args} outside the SRV-3 allowlist {SERVE_FLAGS}")
-    if gpus and given.get("--tensor-parallel-size") != str(len(gpus)):
+    if len(given) != len(flags):  # a repeated option: the engine would take the last one
+        raise Refused("config", f"engine_args {args} repeat an option (RFC-0015 SRV-3)")
+    if given.get("--tensor-parallel-size") != str(len(gpus)):
         raise Refused("config", f"{len(gpus)} visible GPU(s) {gpus}, --tensor-parallel-size "
                       f"{given.get('--tensor-parallel-size')} (RFC-0015 SRV-6)")  # fmt: skip
     environ = engine_env(dict(os.environ))
