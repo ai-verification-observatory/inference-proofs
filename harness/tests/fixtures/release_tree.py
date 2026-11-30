@@ -48,7 +48,8 @@ def build(
     adapter = commit(root, "adapter", *pinned)  # a root commit of these files only: stable
     card = root / "systems/fake/claims/default.yaml"
     card.parent.mkdir(parents=True)
-    card.write_text(card_text or "# fixture claim card, read only for its digest\n")
+    minimal = ROOT / "schema/claim/examples/valid/minimal-all-not-stated.yaml"
+    card.write_text(card_text or minimal.read_text())  # a claim/1 card of fake/default
     dirs = generate(root, runs)
     for i, d in enumerate(dirs):
         m = json.loads((d / "manifest.json").read_text())

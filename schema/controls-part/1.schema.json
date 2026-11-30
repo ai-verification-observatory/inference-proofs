@@ -15,8 +15,7 @@
       "type": "array"
     },
     "harness_commit": {
-      "minLength": 1,
-      "type": "string"
+      "$ref": "../quantity/1.schema.json#/$defs/commit"
     },
     "harness_dirty": {
       "type": "boolean"
@@ -49,7 +48,7 @@
       "type": "object"
     },
     "image": {
-      "minLength": 1,
+      "pattern": "^[^@\\s]+@sha256:[0-9a-f]{64}$",
       "type": "string"
     },
     "only": {

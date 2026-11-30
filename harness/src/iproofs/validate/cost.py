@@ -34,8 +34,10 @@ def bases(doc: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
 def _problem(cost: dict[str, Any]) -> str | None:
     value = (cost.get("price_per_gpu_hour_usd") or {}).get("value")
     readings = cost.get("readings") or []
-    if not value:
-        return None  # unpriced: release freeze refuses it (C6)
+    if value is None or value == 0:
+        return None  # unpriced, 0 being RFC-0006's placeholder: release freeze refuses it (C6)
+    if not isinstance(value, int | float) or value < 0:
+        return f"price {value!r} is not a USD per GPU-hour at or above zero"
     providers = [r["provider"] for r in readings]
     if len(set(providers)) < MIN_PROVIDERS:
         return f"{len(set(providers))} providers read; C3 needs at least {MIN_PROVIDERS}"

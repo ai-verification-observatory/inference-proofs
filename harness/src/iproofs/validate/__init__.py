@@ -10,7 +10,6 @@ from iproofs.model import Binding, ClaimCard, ClaimRef, System, card_path, load
 from iproofs.schema import SchemaRegistry, parse_tree
 
 NOT_STATED = "not stated"
-_COMMIT_IN_PATH = re.compile(r"@[0-9a-f]{40}$")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -25,6 +24,11 @@ class Finding:
     pointer: str = ""
     hint: str = ""
     warning: bool = False  # printed, but does not fail the gate
+
+    def path_and_line(self) -> tuple[str, int | None]:
+        """The file and, for a gate that names a line of it (`file:12`), that line number."""
+        m = re.fullmatch(r"(.+):(\d+)", self.path)
+        return (m.group(1), int(m.group(2))) if m else (self.path, None)
 
     def line(self) -> str:
         where = f"{self.path}#{self.pointer}" if self.pointer else self.path
@@ -106,7 +110,7 @@ def check_claim(path: Path, root: Path, registry: SchemaRegistry) -> list[Findin
     if card.relation_formal and card.relation_formal != NOT_STATED:
         refs.append(("/relation_formal", card.relation_formal))
     for pointer, ref in refs:
-        if commit not in ref and not _COMMIT_IN_PATH.search(ref):
+        if commit not in ref:  # the card's own pin, never any other 40-hex path
             found.append(
                 Finding(
                     "G2",
@@ -175,8 +179,13 @@ def check_run_claim(
                 "/claim",
             )
         ]
-    card = load(path, registry)
-    assert isinstance(card, ClaimCard)
+    try:  # a card that does not load is a finding, not a crash
+        card: object = load(path, registry)
+    except IProofsError:
+        card = None
+    if not isinstance(card, ClaimCard):
+        message = f"the card for {claim.system}/{claim.configuration} is no valid claim card"
+        return [Finding("G2", where, "CLAIM-REF", message, ErrorKind.CONFIG, "/claim")]
     problems = []
     if card.configuration != claim.configuration:
         problems.append(f"card configuration is {card.configuration!r}")
@@ -198,12 +207,15 @@ def repo_root(start: Path) -> Path:
     raise IProofsError(ErrorKind.CONFIG, f"{start} is not inside the repository")
 
 
-def resolve(root: Path, pointer: str) -> object:
-    """Value at `<repo-relative file>#<json pointer>`, or None when it does not exist."""
+def resolve(root: Path, pointer: str, run_dir: Path | None = None) -> object:
+    """Value at `<repo-relative file>#<json pointer>`, or None when it does not exist. A
+    pointer resolves only inside the repository or, given one, the checked run's directory
+    (a run written outside the repository points into itself by absolute path)."""
     file, _, frag = pointer.partition("#")
-    path = root / file
-    if not path.is_file():
-        return None
+    path = (root / file).resolve()
+    inside = [root.resolve(), *([run_dir.resolve()] if run_dir else [])]
+    if not any(path.is_relative_to(d) for d in inside) or not path.is_file():
+        return None  # a pointer outside the repository resolves to nothing
     node: object = parse_tree(path) if path.suffix in {".json", ".yaml", ".yml"} else None
     for part in [p for p in frag.split("/") if p]:
         key = part.replace("~1", "/").replace("~0", "~")
@@ -268,11 +280,18 @@ def check_derived(path: Path, root: Path) -> list[Finding]:
     for name, q in sorted(metrics.items()) if isinstance(metrics, Mapping) else []:
         if not isinstance(q, Mapping) or q.get("grade") != "derived":
             continue
-        source = q["source"]
-        assert isinstance(source, Mapping)
-        pointers = [str(p) for p in source.get("inputs", [])]
         where = f"/metrics/{name}"
-        inputs = [(p, _as_input(resolve(root, p))) for p in pointers]
+        source = q.get("source")
+        raw = source.get("inputs", []) if isinstance(source, Mapping) else None
+        if not isinstance(raw, list):
+            found.append(
+                Finding(
+                    "G4", rel, "DER-3", "source.inputs is not a list", ErrorKind.INTEGRITY, where
+                )
+            )
+            continue
+        pointers = [str(p) for p in raw]
+        inputs = [(p, _as_input(resolve(root, p, full.parent))) for p in pointers]
         missing = [p for p, v in inputs if v is None]
         # A value derived from inputs that no longer resolve cannot be checked (DER-3). A null
         # stored with missing_input, or an all-failed statistic, is recomputed as it is.
@@ -290,10 +309,22 @@ def check_derived(path: Path, root: Path) -> list[Finding]:
                 Finding("G4", rel, "DER-2", f"unknown formula {e}", ErrorKind.INTEGRITY, where)
             )
             continue
+        except (IProofsError, LookupError, TypeError, ValueError, ZeroDivisionError) as e:
+            found.append(  # inputs of the wrong number or shape: no value to compare (DER-3)
+                Finding(
+                    "G4",
+                    rel,
+                    "DER-3",
+                    f"inputs {pointers} do not recompute: {e}",
+                    ErrorKind.INTEGRITY,
+                    where,
+                )
+            )
+            continue
         if row_flag:  # RFC-0015 PM-2 flags every quantity of the row, inputs or not
             fresh["quality"] = {**(fresh.get("quality") or {}), "precision_substituted": True}  # type: ignore[dict-item]
         if fresh != q:
-            formula = str(source["ref"])
+            formula = str(source.get("ref")) if isinstance(source, Mapping) else ""
             found.append(
                 Finding(
                     "G4",
@@ -341,4 +372,83 @@ def check_controls_summary(path: Path, root: Path) -> list[Finding]:
                 "/disclosure_pending",
             )
         )
+    return found
+
+
+def _index_statistics(doc: Mapping[str, object]) -> list[tuple[str, Mapping[str, object]]]:
+    """(pointer, quantity) of every aggregate statistic across repetitions (D-STAT) a release
+    index stores, the figures RFC-0013 §G4 recomputes there. Other formulas in an index
+    (overheads, provider spread, freeze-time values) are computed by the freeze from files that
+    may since have changed, so only a new freeze recomputes them."""
+    out: list[tuple[str, Mapping[str, object]]] = []
+    configurations = doc.get("configurations")
+    for i, c in enumerate(configurations if isinstance(configurations, list) else []):
+        stats = c.get("statistics") if isinstance(c, Mapping) else None
+        for name, q in sorted(stats.items()) if isinstance(stats, Mapping) else []:
+            source = q.get("source") if isinstance(q, Mapping) else None
+            ref = source.get("ref") if isinstance(source, Mapping) else None
+            if q.get("grade") == "derived" and str(ref).startswith("derive:D-STAT@"):
+                out.append((f"/configurations/{i}/statistics/{name}", q))
+    return out
+
+
+def check_index_derived(path: Path, root: Path) -> list[Finding]:
+    """G4 on releases/*/index.json: every aggregate statistic across repetitions recomputes bit
+    for bit from the run values it points at (RFC-0013 §G4)."""
+    from iproofs.derive import UnknownFormula, recompute  # noqa: PLC0415 (layer 3)
+
+    full = path.resolve()
+    rel = full.relative_to(root).as_posix() if full.is_relative_to(root) else str(path)
+    found: list[Finding] = []
+    for where, q in _index_statistics(parse_tree(path)):
+        source = q.get("source")
+        raw = source.get("inputs", []) if isinstance(source, Mapping) else None
+        if not isinstance(raw, list):
+            found.append(
+                Finding(
+                    "G4", rel, "DER-3", "source.inputs is not a list", ErrorKind.INTEGRITY, where
+                )
+            )
+            continue
+        pointers = [str(p) for p in raw]
+        inputs = [(p, _as_input(resolve(root, p))) for p in pointers]
+        missing = [p for p, v in inputs if v is None]
+        if missing and q.get("value") is not None:
+            found.append(
+                Finding(
+                    "G4", rel, "DER-3", f"inputs missing: {missing}", ErrorKind.INTEGRITY, where
+                )
+            )
+            continue
+        try:
+            fresh = recompute(q, inputs, 0)  # D-STAT reads no GPU count
+        except UnknownFormula as e:
+            found.append(
+                Finding("G4", rel, "DER-2", f"unknown formula {e}", ErrorKind.INTEGRITY, where)
+            )
+            continue
+        except (IProofsError, LookupError, TypeError, ValueError, ZeroDivisionError) as e:
+            found.append(
+                Finding(
+                    "G4",
+                    rel,
+                    "DER-3",
+                    f"inputs {pointers} do not recompute: {e}",
+                    ErrorKind.INTEGRITY,
+                    where,
+                )
+            )
+            continue
+        if fresh != q:
+            found.append(
+                Finding(
+                    "G4",
+                    rel,
+                    "DER-1",
+                    f"{source['ref'] if isinstance(source, Mapping) else ''} inputs {pointers}: "
+                    f"stored {q.get('value')!r} != recomputed {fresh.get('value')!r}",
+                    ErrorKind.INTEGRITY,
+                    where,
+                )
+            )
     return found

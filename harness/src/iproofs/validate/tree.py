@@ -2,15 +2,18 @@
 
 import fnmatch
 import json
+import os
 import re
+import shlex
 import subprocess
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.glyph import PROPERTIES_SCHEMA, not_read_rows, properties_problems
 from iproofs.log.patterns import IPV4_ALLOWED, PATTERNS, is_ipv6
+from iproofs.model import ClaimRef
 from iproofs.schema import SchemaRegistry, check_examples, load_document, parse_tree
 from iproofs.serialize import check_format
 from iproofs.trials import TRIAL_GLOB
@@ -20,6 +23,8 @@ from iproofs.validate import (
     check_claim,
     check_controls_summary,
     check_derived,
+    check_index_derived,
+    check_run_claim,
     cost,
     precision,
 )
@@ -40,6 +45,10 @@ G2_GLOBS = (
     "releases/*/board.json",
     "results/**/fidelity.json",
     "results/**/fidelity/*/fidelity-run.json",
+    "results/**/fidelity/*/fidelity-run-*.json",
+    "results/**/reverify/reverify.json",
+    "results/**/controls-seed.json",
+    "results/**/controls-parts/**/*.json",
     "results/**/teacher-forced/*/teacher-forced.json",
     "results/**/teacher-forced/*/teacher-forced-*.json",
     "results/**/teacher-forced/*/run-*.json",
@@ -64,18 +73,22 @@ MAX_RUN_BYTES = 10 * 1024 * 1024
 
 
 def _git(root: Path, *args: str) -> list[str]:
+    """The NUL-separated records of a git command run with `-z`: paths come back as their
+    bytes, never C-quoted, so a name with a non-ASCII byte, a tab or a quote is still found."""
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+            ["git", "-c", "core.quotePath=false", "-C", str(root), *args],
+            capture_output=True,
+            check=True,
         ).stdout
     except (OSError, subprocess.CalledProcessError) as e:
         raise IProofsError(ErrorKind.ENVIRONMENT, f"git {' '.join(args)} failed in {root}") from e
-    return [line for line in out.splitlines() if line]
+    return [os.fsdecode(record) for record in out.split(b"\0") if record]
 
 
 def tracked_files(root: Path, *, fixtures: bool = False) -> list[str]:
     """Committed and staged files, excluding the known-bad gate fixtures unless asked."""
-    files = _git(root, "ls-files", "--cached", "--others", "--exclude-standard")
+    files = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     return sorted(
         f for f in files if (fixtures or not f.startswith(EXCLUDED)) and (root / f).is_file()
     )
@@ -123,13 +136,16 @@ def g2_schema(
     return found
 
 
-def g2_xref(root: Path, files: list[str]) -> list[Finding]:
-    """XREF-1 and XREF-4: runs name known workloads, systems and profiles; releases name
+def g2_xref(root: Path, files: list[str], registry: SchemaRegistry | None = None) -> list[Finding]:
+    """XREF-1, XREF-2 and XREF-4: runs name known workloads, systems and profiles, and agree
+    with their manifests; manifests name an existing claim card (CLAIM-REF); releases name
     existing runs and reference files."""
     found = []
     for rel in documents(root, files):
         doc = parse_tree(root / rel)
         schema = doc.get("schema")
+        if schema == "manifest/1":
+            found += _manifest_xref(root, rel, doc, registry)
         if schema == "run/1":
             wl = doc["workload"]
             assert isinstance(wl, Mapping)
@@ -171,6 +187,65 @@ def g2_xref(root: Path, files: list[str]) -> list[Finding]:
     return found
 
 
+# XREF-2: what a run.json and its sibling manifest.json both record, and must record alike:
+# (run.json pointer, manifest.json pointer)
+_RUN_MANIFEST = (
+    ("/run_id", "/run_id"),
+    ("/control", "/control"),
+    ("/release", "/release"),
+    ("/system", "/system/name"),
+    ("/workload/id", "/workload/id"),
+    ("/workload/version", "/workload/version"),
+    ("/profile", "/profile/prover"),
+)
+
+
+def _at_pointer(doc: object, pointer: str) -> object:
+    for key in pointer.strip("/").split("/"):
+        doc = doc.get(key) if isinstance(doc, Mapping) else None
+    return doc
+
+
+def _manifest_xref(
+    root: Path, rel: str, manifest: Mapping[str, object], registry: SchemaRegistry | None
+) -> list[Finding]:
+    """XREF-2 (RFC-0013): a manifest and the run.json beside it describe the same run, so the
+    policy gate (G6) and a release read one control flag, one system and one image; run.json
+    records no image digest of its own, so the image is the manifest's alone. CLAIM-REF: the
+    claim card the manifest names exists at that or a later version."""
+    found: list[Finding] = []
+    run_file = root / rel.rsplit("/", 1)[0] / "run.json"
+    try:
+        run = parse_tree(run_file) if run_file.is_file() else None
+    except IProofsError:
+        return found  # G2 SCHEMA reports a run.json that does not parse
+    if run is not None:
+        for in_run, in_manifest in _RUN_MANIFEST:
+            a, b = _at_pointer(run, in_run), _at_pointer(manifest, in_manifest)
+            if a != b:
+                found.append(
+                    Finding(
+                        "G2",
+                        rel,
+                        "XREF-2",
+                        f"{in_manifest} is {b!r}, run.json {in_run} is {a!r}",
+                        ErrorKind.INTEGRITY,
+                        in_manifest,
+                    )
+                )
+    else:
+        found.append(Finding("G2", rel, "XREF-2", "no run.json beside it", ErrorKind.INTEGRITY))
+    claim = manifest.get("claim")
+    if registry is not None and isinstance(claim, Mapping):
+        ref = ClaimRef(
+            system=str(claim.get("system")),
+            configuration=str(claim.get("configuration")),
+            card_version=int(str(claim.get("card_version"))),
+        )
+        found += check_run_claim(ref, root, registry, rel)
+    return found
+
+
 def _profile_known(root: Path, release: str, profile: str) -> bool:
     for name in (release, "ci"):
         path = root / "reference" / f"{name}.yaml"
@@ -179,6 +254,26 @@ def _profile_known(root: Path, release: str, profile: str) -> bool:
             if isinstance(profiles, Mapping) and profile in profiles:
                 return True
     return False
+
+
+def g2_beacon(root: Path, files: list[str]) -> list[Finding]:
+    """PR-2 (RFC-0018): a level's stored beacon record checks against the level (its chain,
+    its round, randomness = sha256(signature)), as `iproofs level check` does."""
+    from iproofs.level import beacon_file, load_beacon, load_level  # noqa: PLC0415
+
+    found = []
+    for rel in files:
+        m = re.fullmatch(r"levels/([^/]+)-beacon\.json", rel)
+        if m is None or not (root / "levels" / f"{m.group(1)}.yaml").is_file():
+            continue
+        try:
+            level = load_level(root, m.group(1))
+            if beacon_file(root, level.id).is_file():
+                load_beacon(root, level)
+        except IProofsError as e:
+            found += [Finding("G2", rel, "BEACON", line.removeprefix(f"{root / rel}: "), e.kind)
+                      for line in e.message.splitlines()]  # fmt: skip
+    return found
 
 
 def g2_glyph(root: Path, files: list[str]) -> list[Finding]:
@@ -227,23 +322,25 @@ def _controls_added(root: Path, base_ref: str, run_dir: str, path: str) -> bool:
     inside = path[len(run_dir) + 1 :]
     if inside.startswith(REVERIFY_ADDED):
         reverify = f"{run_dir}/{REVERIFY_ADDED}reverify.json"
-        return not _git(root, "ls-tree", "--name-only", base_ref, reverify)
+        return not _git(root, "ls-tree", "-z", "--name-only", base_ref, "--", reverify)
     if not any(inside == n or (n.endswith("/") and inside.startswith(n)) for n in CONTROLS_ADDED):
         return False
-    return not _git(root, "ls-tree", "--name-only", base_ref, f"{run_dir}/controls.json")
+    return not _git(
+        root, "ls-tree", "-z", "--name-only", base_ref, "--", f"{run_dir}/controls.json"
+    )
 
 
 def g2_append_only(root: Path, base_ref: str) -> list[Finding]:
     """APP-1 (RFC-0009): no file of a merged run changes or is removed, and none is added but
     the run's controls records, once (RFC-0008 `iproofs controls RUN_DIR`)."""
     found = []
-    for line in _git(root, "diff", "--name-status", f"{base_ref}...HEAD", "--", "results/"):
-        status, *paths = line.split("\t")
-        path = paths[-1]
+    for status, path in _name_status(
+        _git(root, "diff", "-z", "--name-status", f"{base_ref}...HEAD", "--", "results/")
+    ):
         if status == "A":
             run_dir = "/".join(path.split("/")[:4])
             if _git(
-                root, "ls-tree", "--name-only", base_ref, f"{run_dir}/run.json"
+                root, "ls-tree", "-z", "--name-only", base_ref, "--", f"{run_dir}/run.json"
             ) and not _controls_added(root, base_ref, run_dir, path):
                 found.append(
                     Finding("G2", path, "APP-1", "adds a file to an existing run", ErrorKind.POLICY)
@@ -260,6 +357,21 @@ def g2_append_only(root: Path, base_ref: str) -> list[Finding]:
                 )
             )
     return found
+
+
+def _name_status(records: list[str]) -> list[tuple[str, str]]:
+    """(status, path) from `git diff -z --name-status`: a status record, then one path, or two
+    (source, then destination) for a rename or copy; the destination is the path reported."""
+    out = []
+    i = 0
+    while i < len(records):
+        status = records[i]
+        n = 2 if status[:1] in {"R", "C"} else 1
+        paths = records[i + 1 : i + 1 + n]
+        i += 1 + n
+        if paths:
+            out.append((status[:1], paths[-1]))
+    return out
 
 
 def _release_xref(root: Path, rel: str, doc: Mapping[str, object]) -> list[Finding]:
@@ -358,6 +470,8 @@ def g4_derived(root: Path, files: list[str]) -> list[Finding]:
             found += check_derived(root / rel, root)
         elif rel.startswith("results/") and rel.endswith("/controls.json"):
             found += check_controls_summary(root / rel, root)
+        elif re.fullmatch(r"releases/[^/]+/index\.json", rel):
+            found += check_index_derived(root / rel, root)
         elif fnmatch.fnmatch(rel, TRIAL_GLOB):
             found += [
                 Finding("G4", rel, "TRIAL-1", message, ErrorKind.INTEGRITY, where)
@@ -422,6 +536,26 @@ def _ratio_scope(root: Path, rel: str, key: str, q: Mapping[str, object]) -> lis
 
 # ---------------------------------------------------------------- driver
 
+# what a gate raises when it reads a document whose shape its schema does not allow
+_SHAPE_ERRORS = (IProofsError, LookupError, TypeError, ValueError, AttributeError, AssertionError)
+
+
+def _guarded(
+    check: Callable[[Path, list[str]], list[Finding]],
+    root: Path,
+    files: list[str],
+    malformed: set[str],
+) -> list[Finding]:
+    """A gate after G2 over `files`: one that G2 already reports as malformed is checked on
+    its own, and a gate that cannot read it leaves it to that finding instead of crashing."""
+    found = check(root, [f for f in files if f not in malformed])
+    for rel in sorted(malformed & set(files)):
+        try:
+            found += check(root, [rel])
+        except _SHAPE_ERRORS:
+            continue  # G2 SCHEMA reports this file
+    return list(dict.fromkeys(found))  # a whole-tree check run twice reports once
+
 
 def validate_tree(
     root: Path,
@@ -441,13 +575,19 @@ def validate_tree(
     files = tracked_files(root, fixtures=bool(fixtures))
     if only is not None:
         files = [f for f in files if any(f == w or f.startswith(w + "/") for w in wanted)]
-    found = g2_schema(root, files, registry, memo) + g2_xref(root, files) + g2_size(root, files)
+    found = g2_schema(root, files, registry, memo)
+    malformed = {f.path for f in found if f.rule == "SCHEMA"}
+
+    def gate(check: Callable[[Path, list[str]], list[Finding]]) -> list[Finding]:
+        return _guarded(check, root, files, malformed)
+
+    found += gate(partial(g2_xref, registry=registry)) + g2_size(root, files) + gate(g2_beacon)
     if base_ref:
         found += g2_append_only(root, base_ref)
-    found += g3_format(root, files, memo) + g4_derived(root, files) + g5_labels(root, files)
-    found += g2_glyph(root, files) + g6_policy(root, files) + g7_pins(root, files)
+    found += g3_format(root, files, memo) + gate(g4_derived) + gate(g5_labels)
+    found += gate(g2_glyph) + gate(g6_policy) + gate(g7_pins)
     found += g9_secrets(root, files, only or (), memo)
-    found += precision.check(root, files, registry) + cost.check(root, files)
+    found += gate(partial(precision.check, registry=registry)) + gate(cost.check)
     if memo is not None:
         memo.save(whole=only is None)
     return sorted(found, key=lambda f: (f.gate, f.path.encode(), f.pointer))
@@ -462,6 +602,26 @@ def forbidden_match(token: str, pattern: str) -> bool:
     return fnmatch.fnmatchcase(token, glob)
 
 
+SHELLS = {"sh", "bash", "dash", "zsh", "ksh"}
+
+
+def argv_tokens(argv: Iterable[object]) -> list[str]:
+    """Every token of a command line, with the script a shell runs (`sh -c "..."`) split into
+    its own tokens, so a flag inside the string is a token too."""
+    tokens = [str(a) for a in argv]
+    out = list(tokens)
+    if tokens and tokens[0].rsplit("/", 1)[-1] in SHELLS:
+        for i, t in enumerate(tokens[1:-1], start=1):
+            if re.fullmatch(r"-[a-z]*c[a-z]*", t):  # -c, -lc, -ec
+                try:
+                    script = shlex.split(tokens[i + 1])
+                except ValueError:
+                    script = tokens[i + 1].split()
+                out += argv_tokens(script) if script else []
+                break
+    return out
+
+
 def _forbidden(root: Path, system: str) -> list[str]:
     path = root / "systems" / system / "system.yaml"
     flags = parse_tree(path).get("forbidden_flags") if path.is_file() else None
@@ -474,6 +634,10 @@ def g6_policy(root: Path, files: list[str]) -> list[Finding]:
     for rel in files:
         if rel.startswith("results/") and rel.endswith("/manifest.json"):
             found += _manifest_policy(root, rel)
+        elif re.fullmatch(r"results/[^/]+/[^/]+/[^/]+/logs/commands\.jsonl", rel):
+            found += _command_log_policy(root, rel)
+        elif re.fullmatch(r"releases/[^/]+/index\.json", rel):
+            found += _release_controls(root, rel)
         elif rel.startswith("results/") and rel.endswith("/run.json"):
             doc = json.loads((root / rel).read_text())
             extra = sorted(set(doc.get("metrics", {})) - {"verdicts_accept_count"})
@@ -500,8 +664,8 @@ def _manifest_policy(root: Path, rel: str) -> list[Finding]:
         system = str(doc.get("system", {}).get("name", ""))
         patterns = _forbidden(root, system)
         for i, command in enumerate(doc.get("commands", [])):
-            for token in command.get("argv", []):
-                if any(forbidden_match(str(token), p) for p in patterns):
+            for token in argv_tokens(command.get("argv", [])):
+                if any(forbidden_match(token, p) for p in patterns):
                     found.append(
                         Finding(
                             "G6",
@@ -515,10 +679,90 @@ def _manifest_policy(root: Path, rel: str) -> list[Finding]:
     return found
 
 
+def _command_log_policy(root: Path, rel: str) -> list[Finding]:
+    """POL-1 on the adapter's command log (RFC-0005 §Command log): every upstream command a
+    measured run's adapter started, one JSON line each, is held to the same forbidden flags."""
+    run_dir = rel.rsplit("/", 2)[0]
+    manifest = root / run_dir / "manifest.json"
+    try:
+        doc = parse_tree(manifest) if manifest.is_file() else {}
+    except IProofsError:
+        return []  # G2 SCHEMA reports a manifest that does not parse
+    if doc.get("control") is not False:
+        return []
+    system = doc.get("system")
+    patterns = _forbidden(root, str(system.get("name", "")) if isinstance(system, Mapping) else "")
+    found: list[Finding] = []
+    for n, line in enumerate((root / rel).read_text(errors="replace").splitlines(), start=1):
+        try:
+            entry = json.loads(line) if line.strip() else {}
+        except json.JSONDecodeError:
+            found.append(Finding("G6", f"{rel}:{n}", "POL-1", "not a JSON line", ErrorKind.POLICY))
+            continue
+        argv = entry.get("argv") if isinstance(entry, dict) else None
+        for token in argv_tokens(argv if isinstance(argv, list) else []):
+            if any(forbidden_match(token, p) for p in patterns):
+                found.append(
+                    Finding(
+                        "G6",
+                        f"{rel}:{n}",
+                        "POL-1",
+                        f"measured run used forbidden flag {token!r}",
+                        ErrorKind.POLICY,
+                        "/argv",
+                    )
+                )
+    return found
+
+
+def _release_controls(root: Path, rel: str) -> list[Finding]:
+    """POL-2: a control run stays out of a release's tables other than the controls table:
+    no configuration of its index lists one (checked against the runs release.yaml names)."""
+    release = root / rel.rsplit("/", 1)[0] / "release.yaml"
+    try:
+        listed = parse_tree(release).get("runs") if release.is_file() else None
+        index = parse_tree(root / rel)
+    except IProofsError:
+        return []
+    control_runs = set()
+    for run_dir in listed if isinstance(listed, list) else []:
+        run_file = root / str(run_dir) / "run.json"
+        try:
+            if run_file.is_file() and parse_tree(run_file).get("control") is True:
+                control_runs.add(str(run_dir).rstrip("/").rsplit("/", 1)[-1])
+        except IProofsError:
+            continue
+    found: list[Finding] = []
+    configurations = index.get("configurations")
+    for i, c in enumerate(configurations if isinstance(configurations, list) else []):
+        runs = c.get("runs") if isinstance(c, Mapping) else None
+        for j, run_id in enumerate(runs if isinstance(runs, list) else []):
+            if str(run_id) in control_runs:
+                found.append(
+                    Finding(
+                        "G6",
+                        rel,
+                        "POL-2",
+                        f"control run {run_id} is in a configuration table",
+                        ErrorKind.POLICY,
+                        f"/configurations/{i}/runs/{j}",
+                    )
+                )
+    return found
+
+
+def _literal(pattern: str) -> "re.Pattern[str]":
+    """A forbidden glob as text to find inside a source line: `*` and `?` stand for flag
+    characters wherever they sit, and a trailing `*` adds nothing to a search for the start."""
+    parts = re.split(r"([*?])", pattern.rstrip("*"))
+    wild = {"*": r"[^\s'\"]*", "?": r"[^\s'\"]"}
+    return re.compile("".join(wild.get(x, re.escape(x)) for x in parts))
+
+
 def _entrypoint_policy(root: Path, rel: str) -> list[Finding]:
     """POL-3: a forbidden flag literal in adapter source must be listed with its guard."""
     system = rel.split("/")[1]
-    literals = [p.rstrip("*") for p in _forbidden(root, system)]
+    literals = [_literal(p) for p in _forbidden(root, system) if p.rstrip("*")]
     allow_file = root / "systems" / system / "policy-allow.txt"
     allowed = set()
     if allow_file.is_file():
@@ -529,7 +773,7 @@ def _entrypoint_policy(root: Path, rel: str) -> list[Finding]:
     found = []
     name = rel.rsplit("/", 1)[-1]
     for n, line in enumerate((root / rel).read_text(errors="replace").splitlines(), start=1):
-        if any(lit and lit in line for lit in literals) and (name, line.strip()) not in allowed:
+        if any(lit.search(line) for lit in literals) and (name, line.strip()) not in allowed:
             found.append(
                 Finding(
                     "G6",
@@ -562,13 +806,34 @@ def g7_pins(root: Path, files: list[str]) -> list[Finding]:
     return found
 
 
+def _instructions(text: str) -> list[tuple[int, str]]:
+    """(first line number, instruction) with backslash-continued lines joined, so a package on
+    a continuation line is read with its install command; comment lines are dropped."""
+    out: list[tuple[int, str]] = []
+    start, parts = 0, list[str]()
+    for n, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if line.startswith("#"):
+            continue
+        if not parts:
+            start = n
+        if line.endswith("\\"):
+            parts.append(line[:-1].strip())
+            continue
+        parts.append(line)
+        out.append((start, " ".join(p for p in parts if p)))
+        parts = []
+    if parts:
+        out.append((start, " ".join(p for p in parts if p)))
+    return out
+
+
 def _dockerfile_pins(root: Path, rel: str) -> list[Finding]:
     found = []
     stages: set[str] = set()
-    for n, raw in enumerate((root / rel).read_text().splitlines(), start=1):
-        line = raw.strip()
+    for n, line in _instructions((root / rel).read_text()):
         where = f"{rel}:{n}"
-        if m := re.match(r"(?i)^FROM\s+(\S+)(?:\s+AS\s+(\S+))?", line):
+        if m := re.match(r"(?i)^FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", line):
             image, stage = m.group(1), m.group(2)
             if image != "scratch" and image not in stages and not _DIGEST_REF.match(image):
                 found.append(
@@ -610,37 +875,57 @@ def _dockerfile_pins(root: Path, rel: str) -> list[Finding]:
     return found
 
 
+# install options whose value is the next word, not a package
+_VALUE_OPTIONS = {
+    "-r", "--requirement", "-c", "--constraint", "-t", "--target", "--python", "-p", "-i",
+    "--index-url", "--extra-index-url", "-f", "--find-links", "--prefix", "--root", "-o",
+}  # fmt: skip
+_VCS_PIN = re.compile(r"@[0-9a-f]{40}(?:#\S*)?$")
+
+
+def _install_words(line: str, command: str) -> list[str]:
+    """The package words of each `command` in one instruction: up to the next shell
+    separator, without options, their values and local paths."""
+    words: list[str] = []
+    for m in re.finditer(command, line):
+        rest = re.split(r"&&|\|\||;|\|", line[m.end() :], maxsplit=1)[0].split()
+        skip = False
+        for word in rest:
+            if skip:
+                skip = False
+            elif word.startswith("-"):
+                skip = word in _VALUE_OPTIONS
+            elif not word.startswith(("/", "./", "../")):
+                words.append(word)
+    return words
+
+
 def _toolchain_pins(line: str, where: str) -> list[Finding]:
-    """PIN-5: exact toolchain versions in pip and apt installs, never `latest`."""
+    """PIN-5: exact toolchain versions in pip and apt installs, never `latest`; a package
+    from a version-control URL names a full 40-hex commit."""
     found = []
     if ":latest" in line:
         found.append(
             Finding("G7", where, "PIN-5", "`latest` is not a version", ErrorKind.INTEGRITY)
         )
-    if m := re.search(r"pip3?\s+install\s+(.*)", line):
-        for pkg in m.group(1).split():
-            if not pkg.startswith("-") and "==" not in pkg and "@" not in pkg and pkg != "\\":
-                found.append(
-                    Finding(
-                        "G7",
-                        where,
-                        "PIN-5",
-                        f"pip package {pkg} has no ==version",
-                        ErrorKind.INTEGRITY,
-                    )
+    for pkg in _install_words(line, r"\b(?:pip3?|uv\s+pip)\s+install\b"):
+        vcs = "+" in pkg.split("://", 1)[0] and "://" in pkg  # git+https://...
+        if (vcs and not _VCS_PIN.search(pkg)) or (not vcs and "==" not in pkg):
+            what = "is not at a full 40-hex commit" if vcs else "has no ==version"
+            found.append(
+                Finding("G7", where, "PIN-5", f"pip package {pkg} {what}", ErrorKind.INTEGRITY)
+            )
+    for pkg in _install_words(line, r"\bapt(?:-get)?\s+install\b"):
+        if "=" not in pkg:
+            found.append(
+                Finding(
+                    "G7",
+                    where,
+                    "PIN-5",
+                    f"apt package {pkg} has no =version",
+                    ErrorKind.INTEGRITY,
                 )
-    if m := re.search(r"apt-get\s+install\s+(.*)", line):
-        for pkg in m.group(1).split():
-            if not pkg.startswith("-") and "=" not in pkg and pkg not in {"&&", "\\"}:
-                found.append(
-                    Finding(
-                        "G7",
-                        where,
-                        "PIN-5",
-                        f"apt package {pkg} has no =version",
-                        ErrorKind.INTEGRITY,
-                    )
-                )
+            )
     return found
 
 
@@ -649,7 +934,7 @@ def _reference_pins(root: Path, rel: str) -> list[Finding]:
     found = []
     profiles = parse_tree(root / rel).get("profiles")
     for pid, profile in profiles.items() if isinstance(profiles, Mapping) else []:
-        if not isinstance(profile, Mapping) or profile.get("kind") != "prover":
+        if not isinstance(profile, Mapping) or profile.get("kind") not in {"prover", "serving"}:
             continue
         runtime = profile.get("container_runtime", {})
         values = {
@@ -674,7 +959,8 @@ def _reference_pins(root: Path, rel: str) -> list[Finding]:
 # ---------------------------------------------------------------- G9
 
 SECRET_ALLOWLIST = ("harness/tests/fixtures/secrets/",)  # RFC-0013 §G9, plus invalid examples
-_VERSION_FIELD = re.compile(r"""(?i)["']?\w*version\w*["']?\s*[:=]""")
+# a `version` field whose value is the address-like string: `"driver_version": "570.124.06"`
+_VERSION_FIELD = re.compile(r"""(?i)["']?\w*version\w*["']?\s*[:=]\s*["']?[\w.-]*$""")
 
 
 def scan_text(text: str, rel: str) -> list[Finding]:
@@ -705,7 +991,7 @@ def _scan(text: str) -> list[tuple[int, str, str]]:
                     continue  # inside an earlier hit: a MAC address is not also an IPv6 one
                 if p.rule == "SEC-5" and (
                     hit in IPV4_ALLOWED
-                    or _VERSION_FIELD.search(line)
+                    or _VERSION_FIELD.search(line[: m.start()])
                     or line[: m.start()].endswith("==")  # a requirement pin, pkg==13.4.1.3
                 ):
                     continue
@@ -742,10 +1028,10 @@ def g9_secrets(
         if _allowlisted(rel) and not (rel.startswith(named) or rel + "/" in named):
             continue
         data = (root / rel).read_bytes()
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
-            continue  # binary files hold no text secrets this gate can see
+        if b"\0" in data[:8000]:
+            continue  # a binary file (git's own test): it holds no text secrets this gate sees
+        # one byte that is not UTF-8 does not hide the rest of a text file: it reads as U+FFFD
+        text = data.decode("utf-8", errors="replace")
         hits = _scan(text) if memo is None else memo.check("G9", data, partial(_scan, text))
         found += [_secret(rel, n, rule, kind) for n, rule, kind in hits]
     return found

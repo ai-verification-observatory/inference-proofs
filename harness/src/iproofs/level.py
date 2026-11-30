@@ -571,7 +571,7 @@ def check_level(
             load_beacon(root, level, registry=reg)
         except IProofsError as e:
             problems.append(e.message)
-    elif frozen and level.prompts.beacon.round is not None:
+    elif frozen:  # a frozen level draws its prompts from a stored round (PR-2, round or not)
         problems.append(f"no {path.name}: fetch the round with `iproofs level beacon`")
     return problems
 
