@@ -13,9 +13,13 @@ For a further-reply board `write` puts into `<out>/app/`:
 - data/ip.js (`window.IP`): that view reduced to what a card prints (`summary`). Every figure is a
   value the board stores, copied with its unit, n and range, or null with its reason;
 - data/prover.js, data/learn.js, data/rules.js: the site's own sentences, read from the pages just
-  built (app_prover, `learn_words`, app_rules), so no sentence is written twice.
+  built (app_prover, `learn_words`, app_rules), so no sentence is written twice;
+- data/note.js (`window.NOTE`): what the build says about its own data, null here. A build on
+  records that are not a release's (preview/build.py) writes its note there, and the cards print it.
 
-The cards are not linked from any page and vercel.json does not deploy them.
+No page links to the cards. The committed `web/app/data/` is preview/build.py's, on the development
+sessions of the release after v1.0: a preview deployment serves the cards from it (assets.mjs),
+production never does.
 """
 
 import html
@@ -243,6 +247,7 @@ def write(pages):
                                             for page, system in provers.items()}),
         "learn.js": script("LearnData", learn_words(built["checks"])),
         "rules.js": script("RULES", app_rules.words(built, provers)),
+        "note.js": script("NOTE", None),
     }  # fmt: skip
     for name, text in files.items():
         S.WRITE_TEXT(data / name, text)
