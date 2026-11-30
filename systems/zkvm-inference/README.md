@@ -15,10 +15,10 @@ reviewer of this project has checked them yet.
 | Part | State |
 |---|---|
 | CPU tests (`tests/`) | pass. Every upstream process is a stub, and `tests/fixtures/verifier` holds the real verifier's own output |
-| `iproofs level check` | passes |
+| `iproofs level check` | passes, also with `--frozen` |
 | Image | **not built**. No x86-64 Docker host was used, and the `images` workflow lists no `zkvm-inference` |
 | A session on a GPU | not run through this adapter. Upstream's own record of one request on one NVIDIA L40S is linked under [Machine](#machine) |
-| Level 1 | adds the system to the frozen `levels/L1.yaml`, which changes its digest. That is for the maintainers to decide (`systems/README.md` §1a) |
+| Level 1 | not in this change. The entry in `levels/L1.yaml` (the GPT-2 rung's `workloads` and a `systems` block) and in the workload's `systems` list is a separate commit. Level 1 is frozen, and that edit changes the level file's digest: then `iproofs level check --frozen`, two tests of `harness/tests/unit/test_level.py` and `iproofs release board v1.0 --check` fail. Whether a system can join is for the maintainers to decide (`systems/README.md` §1a) |
 
 ## Subcommands
 
