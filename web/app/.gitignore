@@ -3,3 +3,4 @@ dist/
 e2e/.out/
 e2e/.refs/
 e2e/.report/
+e2e/.lab/

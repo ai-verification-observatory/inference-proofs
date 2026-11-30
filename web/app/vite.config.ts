@@ -22,8 +22,10 @@ export default defineConfig({
   root: path.join(here, 'src'),
   base,
   publicDir: false,
-  plugins: [react(), tailwindcss(), cards({ data, out, base })],
-  build: { outDir: out, emptyOutDir: false, assetsDir: 'assets', sourcemap: false, target: 'es2022' },
+  plugins: [react(), tailwindcss({ optimize: false }), cards({ data, out, base })],
+  /* no CSS minifier: lightningcss and esbuild both write rgba(255,255,255,.75) as #ffffffbf, an alpha of 191/255, which
+     Firefox draws a level apart from .75 (src/card: the card's comparison with the hand-written one) */
+  build: { outDir: out, emptyOutDir: false, assetsDir: 'assets', sourcemap: false, target: 'es2022', cssMinify: false },
   server: { host: '127.0.0.1', port: 4440, strictPort: true },
   test: { root: here, include: ['src/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'], environment: 'node' },
 });

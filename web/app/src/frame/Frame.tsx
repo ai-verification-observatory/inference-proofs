@@ -3,15 +3,17 @@
    app, the first focus on a new screen, the scroll position put back on Back, Forward and a reload, and the second
    click of a double click dropped when the first one has just changed the screen. */
 import { getRouteApi, useRouter } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { key as keyOf } from '../app/addr';
 import { keyFn } from '../app/keys';
 import { startLayout } from '../app/layout';
 import { act, addressOf, attach, back, closeFinder, go, openFinder, sinceMove, up } from '../app/nav';
 import { frame, useFrame } from '../app/store';
+import { words } from '../app/words';
+import { Card, CardWorld, world } from '../card';
 import { VIEWS } from '../views/registry';
 import { Bar, Finder } from './Bar';
-import { setFinderClose } from './Finder';
+import { setFinderCard, setFinderClose } from './Finder';
 import { Foot, NoteLine } from './Foot';
 import { ownEntries } from './index';
 import { type Leaf, useLeaf } from './meta';
@@ -24,6 +26,20 @@ export function Frame() {
   const leaf = useLeaf();
   const View = VIEWS[leaf.view];
   const stage = useRef<HTMLElement>(null);
+  /* the world every card is printed in: the board, the view, the note, the site's words */
+  const cards = useMemo(() => world({ ip: board.ip, view, note, words }), [board, view, note]);
+  /* a row of cards in the finder: the mini card, which the finder's option holds */
+  setFinderCard((e) => {
+    if (e.card?.kind === 'prover') {
+      const s = board.system(e.card.id);
+      return s ? <Card kind="prover" data={s} size="mini" live={false} tabIndex={-1} /> : null;
+    }
+    if (e.card?.kind === 'model') {
+      const r = board.rung(e.card.id);
+      return r ? <Card kind="model" data={r} size="mini" live={false} tabIndex={-1} /> : null;
+    }
+    return null;
+  });
 
   /* the frame's listeners, once */
   useEffect(() => {
@@ -144,7 +160,7 @@ export function Frame() {
   }, [leaf]);
 
   return (
-    <>
+    <CardWorld value={cards}>
       <a
         className="skip"
         href="#stage"
@@ -162,6 +178,6 @@ export function Frame() {
       </main>
       <Foot ip={board.ip} view={view} note={note} />
       <Finder own={ownEntries(board)} />
-    </>
+    </CardWorld>
   );
 }
