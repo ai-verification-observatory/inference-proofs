@@ -14,30 +14,40 @@
   --w:var(--card-w,280px); --u:calc(var(--w)/100);
   --stock:#f7f5ee; --side:#d6d2c5; --side2:#8d897c; --ink:#0a0b0f; --m:#9a7bff;
   --green:#6ffeb7; --amber:#ffb020; --red:#e03c44; --cobalt:#5b7bff;
-  --disp:"Big Shoulders Display",sans-serif; --mono:"Martian Mono",ui-monospace,monospace;
+  --disp:"Big Shoulders Display","IP display fallback","IP display fallback 2",sans-serif; --mono:"Martian Mono","IP mono fallback","IP mono fallback 2",ui-monospace,monospace;   /* the stand-ins are in base.css */
   --px:calc(var(--u)*5.6);                               /* side margin of the print */
   --r:calc(var(--u)*4.4);                                /* corner */
   --t:calc(var(--u)*.42);                                /* half the thickness of the stock */
-  --hair:max(1px,calc(var(--u)*.24)); --bar:max(1.5px,calc(var(--u)*.52));   /* the two rules */
+  --hair:max(1px,calc(var(--u)*.24)); --bar:max(2px,calc(var(--u)*.52));     /* the two rules: whole pixels where the engine can round (below) */
   --fm:max(12px,calc(var(--u)*2.6));                     /* the imprint, in the mono */
   --fd:max(14.5px,calc(var(--u)*4.1));                   /* the small size */
   --fq:max(14px,calc(var(--u)*3.3));                     /* a sentence, on a card in hand */
   position:relative; display:block; flex:none; width:var(--w); aspect-ratio:50/76;
   margin:0; padding:0; border:0; background:none; color:var(--ink); font:inherit; text-align:left;
-  cursor:pointer; perspective:calc(var(--w)*4.2); -webkit-tap-highlight-color:transparent;
+  cursor:pointer; perspective:none; -webkit-tap-highlight-color:transparent;
   outline:0; border-radius:var(--r); user-select:none; -webkit-user-select:none;
 }
 .ipc[data-size=hand]{--w:var(--card-w,460px)}
+/* a card is seen in perspective only while it is off the table (answering the pointer, lifted, turning, in flight). At
+   rest it lies flat on the page: its rules and its type fall on whole pixels (js/card.js sets the classes). */
+.ipc.is-lit,.ipc.is-raised,.ipc.is-turning,.ipc.is-flying{perspective:calc(var(--w)*4.2)}
+@supports (width:round(1.5px,1px)){
+  .ipc{--hair:max(1px,round(calc(var(--u)*.24),1px)); --bar:max(2px,round(calc(var(--u)*.52),1px))}
+  .ipc-key{--kt:max(2px,round(calc(var(--u)*.42),1px))}
+}
 .ipc *,.ipc *:before,.ipc *:after{box-sizing:border-box}
 :where(.ipc) :where(span,b,i,small){display:block;font-style:normal;font-weight:inherit}
 
-/* ---- the object: contact shadow, tilt, heave, turn, a slab of stock between two faces ---- */
-.ipc-sh{position:absolute;inset:0;border-radius:var(--r);background:#000;opacity:.6;pointer-events:none;
-  filter:blur(calc(var(--u)*1.1));transform:translate(0,calc(var(--u)*1.2)) scale(.986)}
+/* ---- the object: tilt, heave, turn, a slab of stock between two faces. No shadow under it: the hard cut edge of the
+   stock grounds the card. ---- */
 .ipc-tilt,.ipc-heave,.ipc-turn{position:absolute;inset:0;transform-style:preserve-3d}
 .ipc.is-lit .ipc-tilt{will-change:transform}
 .ipc-turn{transition:transform .42s cubic-bezier(.42,.02,.18,1.16)}
 .ipc[data-side=back] .ipc-turn{transform:rotateY(-180deg)}
+/* where a number can be registered (js/card.js sets .ipc-turns on the root), the turn is one number, --turn, from 0 (the
+   front) to 1 (the back): the card turns by it and each face dims by it, so a turn sent back half way dims as far as it went */
+.ipc-turns .ipc[data-side=back]{--turn:1}
+.ipc-turns .ipc .ipc-turn{transform:rotateY(calc(var(--turn,0)*-180deg));transition:--turn .42s cubic-bezier(.42,.02,.18,1.16)}
 .ipc-slab{position:absolute;inset:0;border-radius:var(--r);background:var(--side);transform:translateZ(calc(var(--t)*var(--z,0)))}
 .ipc-face{position:absolute;inset:0;border-radius:var(--r);background:var(--stock);overflow:hidden;isolation:isolate;container-type:size;
   backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(var(--t));
@@ -60,6 +70,12 @@
 .ipc-glint{display:none;left:-150%;top:-25%;width:400%;height:150%;z-index:2;opacity:0;
   background:linear-gradient(104deg,rgba(255,255,255,0) 41%,rgba(255,255,255,.05) 45%,rgba(255,255,255,.16) 48.6%,rgba(255,255,255,.5) 49.5%,rgba(255,255,255,.9) 49.75%,rgba(255,255,255,.9) 50.05%,rgba(255,255,255,.5) 50.3%,rgba(255,255,255,.16) 51%,rgba(255,255,255,.05) 53.6%,rgba(255,255,255,0) 55.6%,rgba(255,255,255,0) 57.3%,rgba(255,255,255,.3) 57.6%,rgba(255,255,255,.3) 57.85%,rgba(255,255,255,0) 58.2%)}
 .ipc-dim{inset:0;z-index:4;background:#05060a;opacity:0}
+/* a face is as bright as it faces the lamp: no dim at rest, the most when the card is edge on (the clamp keeps the
+   overshoot of the turn's curve from showing) */
+.ipc-turns .ipc-dim{opacity:clamp(0,calc(.64*(1 - max(1 - 2*var(--turn,0),2*var(--turn,0) - 1))),.64)}
+@supports (opacity:calc(cos(0deg))){
+  .ipc-turns .ipc-dim{opacity:clamp(0,calc(.64*(1 - max(cos(var(--turn,0)*180deg),-1*cos(var(--turn,0)*180deg)))),.64)}
+}
 .ipc-field{isolation:isolate}
 .ipc-field:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:var(--gl,0);
   background:radial-gradient(circle at calc(50% + var(--gx,0)*46%) calc(50% + var(--gy,0)*60%),rgba(255,255,255,.5),rgba(255,255,255,.16) 34%,rgba(255,255,255,0) 68%)}
@@ -80,9 +96,10 @@
 .ipc-cell.is-lower{background:linear-gradient(0deg,var(--c) 50%,transparent 50%);box-shadow:inset 0 0 0 var(--bar) var(--c)}
 .ipc-cell.is-open{background:none;box-shadow:inset 0 0 0 var(--bar) var(--c)}
 .ipc-cell.is-hollow{box-shadow:inset 0 0 0 var(--bar) var(--ink)}
-/* two wordings of one line: the full one on a card in hand, the brief one on the table */
-.ipc-det.is-short,.ipc-brief{display:none}
-@container (max-width:399.9px){.ipc-det.is-long,.ipc-full{display:none}.ipc-det.is-short{display:flex}.ipc-brief{display:block}}
+/* the wordings of one line: the full one on a card in hand, a brief one on the table, the briefest on the narrowest card */
+.ipc-det.is-short,.ipc-det.is-mid,.ipc-brief{display:none}
+@container (max-width:399.9px){.ipc-det.is-long,.ipc-full{display:none}.ipc-det.is-mid{display:flex}.ipc-brief{display:block}}
+@container (max-width:279.9px){.ipc-det.is-mid{display:none}.ipc-det.is-short{display:flex}}
 
 /* ---- head ---- */
 .ipc-id{position:relative;padding:calc(var(--u)*4.7) var(--px) calc(var(--u)*2.3)}
@@ -114,7 +131,8 @@
 .ipc-roll{display:block;height:.8em;line-height:.8;white-space:nowrap}
 .ipc-roll.is-rolling{display:flex}
 .ipc-c{position:relative;height:.8em;line-height:.8}
-.ipc-c.is-roll{clip-path:inset(-.02em -1em -.03em -1em)}
+/* the clip reaches under the line, where the tail of a comma hangs (a step of the strip is 1em, the line .8em) */
+.ipc-c.is-roll{clip-path:inset(-.02em -1em -.19em -1em)}
 .ipc-c.is-roll .ipc-cz{visibility:hidden}
 .ipc-cs{position:absolute;left:0;top:0;will-change:transform}
 .ipc-cs i{height:1em;line-height:.8}
@@ -131,6 +149,12 @@
 .ipc-v small{font:700 var(--fd)/.8 var(--disp);margin-left:.24em;letter-spacing:.02em}
 .ipc-v.is-nil{font:700 var(--fd)/.8 var(--disp);letter-spacing:.035em;text-transform:uppercase}
 .ipc-fl{font:700 var(--fd)/.8 var(--disp);letter-spacing:.035em;text-transform:uppercase;white-space:nowrap;margin-top:calc(var(--u)*1.9)}
+/* the narrowest card on the table: a column is as wide as its words need, so a label never ends on the next rule */
+@container (max-width:279.9px){
+  .ipc-figs:not(.is-2){grid-template-columns:auto auto 1fr}
+  .ipc-figs:not(.is-2) .ipc-fig{padding-inline:calc(var(--u)*2.6)}
+  .ipc-figs:not(.is-2) .ipc-fig:first-child{padding-left:0}
+}
 
 /* ---- the list: five criteria on the face, six checks on the back, under a head that says whose they are,
    each row ending in a cell of the colour bar ---- */
@@ -142,7 +166,7 @@
 .ipc-gr{display:flex;align-items:baseline;gap:.5em}
 .ipc-cr .ipc-cell{position:absolute;right:0;top:max(1px,calc(var(--u)*.34));bottom:max(1px,calc(var(--u)*.34));width:max(8px,calc(var(--u)*2.7))}
 /* a card in hand prints each criterion's question, and says when the grade rests on our reading */
-.ipc-ask{display:none;grid-column:1/span 2;font:600 max(14px,calc(var(--u)*var(--as,3.3)))/.9 var(--disp);letter-spacing:.02em;margin-top:max(2px,calc(var(--u)*.5));white-space:nowrap}
+.ipc-ask{display:none;grid-column:1/span 2;font:600 max(14px,calc(var(--u)*var(--as,3.3)))/.9 var(--disp);letter-spacing:.02em;margin-top:max(4px,calc(var(--u)*1.1));white-space:nowrap}
 .ipc-rd{display:none;font:600 var(--fq)/.8 var(--disp);letter-spacing:.02em;text-transform:none;padding-right:.5em;border-right:var(--hair) solid var(--ink)}
 @container (min-width:400px){
   .ipc-ask,.ipc-rd{display:block}
@@ -151,13 +175,17 @@
 
 /* ---- imprint: the one line in the mono ---- */
 .ipc-foot{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*2);margin:0 var(--px);
-  border-top:var(--hair) solid var(--ink);padding:calc(var(--u)*2.2) 0 calc(var(--u)*3.5)}
+  border-top:var(--hair) solid var(--ink);padding:calc(var(--u)*2.2) 0 calc(var(--u)*4.7)}     /* the imprint is as far from the bottom edge as the name is from the top */
 .ipc-foot .ipc-lab{display:flex;align-items:center;gap:.7em;font:500 semi-condensed var(--fm)/.8 var(--mono);letter-spacing:.05em}
+/* the left half gives way to the right one: the day is printed when the line has room for it (it wraps out of the line's
+   box, whatever the build's tag and the card's width), so the hash is never cut */
+.ipc-foot .ipc-lab:first-child{flex:1 1 0;min-width:0;flex-wrap:wrap;align-content:flex-start;row-gap:1em;height:1.2em;overflow:hidden;overflow:clip;padding:.2em 0;margin:-.2em 0}
 .ipc-ts{width:1.74em;height:1.16em;flex:none;margin:-.2em 0}
 .ipc-repo,.ipc-cw{display:inline}
-@container (max-width:399.9px){.ipc-date,.ipc-cw{display:none}}
+@container (max-width:399.9px){.ipc-date{display:none}}
+@container (max-width:279.9px){.ipc-cw{display:none}}                 /* the narrowest card keeps the hash whole */
 @container (max-width:439.9px){.ipc-repo{display:none}}
-.ipc-foot .ipc-lab:last-child{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:.2em 0;margin:-.2em 0}
+.ipc-foot .ipc-lab:last-child{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:.2em 0;margin:-.2em 0}
 
 /* ---- prover, back: the same sheet, the other figure ---- */
 .ipc-bh{padding:calc(var(--u)*5.2) var(--px) calc(var(--u)*2.9)}
@@ -174,6 +202,9 @@
 .ipc-kind{padding:calc(var(--u)*5.2) var(--px) 0}
 .ipc-model .ipc-kind+.ipc-id{padding-top:calc(var(--u)*3.2)}
 .ipc-model .ipc-rank b{color:var(--m)}
+/* the rows of a model's card stand on the imprint; the bare ink is above them */
+.ipc-model .ipc-rows,.ipc-model .ipc-list{justify-content:flex-end}
+.ipc-model .ipc-field+.ipc-list,.ipc-model .ipc-field+.ipc-rows{border-top:0}      /* no rule under the band: the band's own edge is the line */
 /* rows: a name (800) and its value (700), at the small size */
 .ipc-list{flex:1;min-height:0;margin:0 var(--px);border-top:var(--bar) solid var(--ink);padding:calc(var(--u)*.4) 0 calc(var(--u)*1.6);display:flex;flex-direction:column;overflow:hidden}
 .ipc-lh{flex:none;margin:calc(var(--u)*2.6) 0 calc(var(--u)*1.5)}
@@ -193,8 +224,7 @@
   background:#191b24;color:#fff;--ink:#fff;--side:#3b3f52;box-shadow:0 2px 0 0 var(--side)}
 .ipc-notrun .ipc-front:after,.ipc-pile .ipc-front:after,.ipc-under:after,.ipc-notrun[data-size=mini] .ipc-face:after,.ipc-notrun[data-size=plate] .ipc-face:after,.ipc-pile[data-size=mini] .ipc-face:after,.ipc-pile[data-size=plate] .ipc-face:after{
   box-shadow:inset 0 0 0 1px #2e3140}
-.ipc-notrun .ipc-front .ipc-shade,.ipc-pile .ipc-shade,.ipc-notrun[data-size=mini] .ipc-shade,.ipc-notrun[data-size=plate] .ipc-shade,.ipc-pile[data-size=mini] .ipc-shade{display:none}
-.ipc-notrun[data-side=front] .ipc-sh,.ipc-pile .ipc-sh{visibility:hidden}
+.ipc-notrun .ipc-front .ipc-shade,.ipc-pile .ipc-shade{display:none}
 /* the word (NOT RUN), repeated edge to edge, one step lighter than the stock (white at 7 % on it, as a flat ink);
    the rows are in data-t, so they are no text for a reader of the page or a count of its words */
 .ipc-tex{position:absolute;left:0;top:0;width:max-content;height:100%;z-index:0;pointer-events:none;color:#292b34;font:900 calc(var(--u)*10)/.9 var(--disp);letter-spacing:.01em;white-space:pre;padding-top:calc(var(--u)*1.1)}
@@ -225,25 +255,23 @@
 .ipc[data-size=mini] .ipc-face,.ipc[data-size=plate] .ipc-face{container-type:normal}
 .ipc-prover[data-size=mini] .ipc-face,.ipc-prover[data-size=plate] .ipc-face,.ipc-model[data-size=mini] .ipc-face,.ipc-model[data-size=plate] .ipc-face{box-shadow:0 2px 0 0 var(--side),0 3px 0 0 var(--side2)}
 .ipc[data-size=mini] .ipc-print{flex-direction:row;align-items:stretch}
-.ipc[data-size=mini] .ipc-sh,.ipc[data-size=plate] .ipc-sh{filter:blur(2px);transform:translate(0,3px)}
-.ipc-notrun[data-size=mini] .ipc-sh,.ipc-notrun[data-size=plate] .ipc-sh,.ipc-pile[data-size=mini] .ipc-sh,.ipc-pile[data-size=plate] .ipc-sh{visibility:hidden}
-.ipc[data-size=mini] .ipc-shade,.ipc[data-size=plate] .ipc-shade{opacity:.2}
 .ipc[data-size=mini] .ipc-name,.ipc[data-size=plate] .ipc-name{white-space:nowrap;line-height:.8;height:auto}
-.ipc-mf{flex:none;width:58px;padding:0 6px 0 9px;background:var(--m);display:flex;flex-direction:column;justify-content:center;gap:6px}
+.ipc-mf{flex:none;width:62px;padding:0 6px;background:var(--m);display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:6px}
 .ipc-mf.is-open{background:none;box-shadow:inset 0 4px 0 var(--m),inset 0 -4px 0 var(--m)}
 .ipc-mf.is-dark{background:none;width:auto;padding:0 2px 0 11px}
-.ipc-mf.is-model{width:10px;padding:0}
+.ipc-mf.is-model{width:10px;padding:0;background:none}       /* a model's small card is its ink all over: no strip, no seam */
 .ipc-mn{font:900 15.5px/.8 var(--disp);white-space:nowrap;display:flex;align-items:baseline}
 .ipc-mn small{font-size:12px;margin-left:1px}
-.ipc-mn.is-nil{font:800 12px/.9 var(--disp);letter-spacing:0;text-transform:uppercase;white-space:normal;display:block;margin-right:-4px}
-.ipc-mb{flex:1;min-width:0;padding:0 8px 0 8px;display:flex;flex-direction:column;justify-content:center;gap:7px;align-items:flex-start}
+.ipc-mn.is-nil{font:800 12px/1 var(--disp);letter-spacing:0;text-transform:uppercase;white-space:normal;display:block;align-self:stretch;margin-right:0;overflow:hidden}
+.ipc-mb{flex:1;min-width:0;padding:0 6px 0 8px;display:flex;flex-direction:column;justify-content:center;gap:7px;align-items:flex-start}
 .ipc-mb .ipc-name,.ipc-pb .ipc-name{font:900 19px/.8 var(--disp);height:auto;margin:0;display:block;letter-spacing:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:.2em 0;margin:-.2em 0}
+.ipc[data-size] .ipc-mb .ipc-name.is-two,.ipc[data-size] .ipc-pb .ipc-name.is-two{white-space:normal;line-height:.94;text-overflow:clip}
 .ipc-mb .ipc-chip,.ipc-pb .ipc-chip{font-size:13px;letter-spacing:.06em;padding:.22em .42em .16em}
-.ipc-mb .ipc-chip.is-hollow,.ipc-pb .ipc-chip.is-hollow{box-shadow:inset 0 0 0 1.5px currentColor}
+.ipc-mb .ipc-chip.is-hollow,.ipc-pb .ipc-chip.is-hollow{box-shadow:inset 0 0 0 var(--stroke,2px) currentColor}
 .ipc-mb .ipc-d,.ipc-pb .ipc-d{font-size:13px}
 .ipc-mmark{width:21px;height:14px}
 /* a mini with little room (two side by side on a phone) keeps its name and standing; its figure gives way to an edge of the ink */
-@container (max-width:163px){.ipc-mf{width:9px!important;padding:0}.ipc-mf>*{display:none}.ipc-mf.is-open{box-shadow:inset 0 0 0 2.5px var(--m)}.ipc-mf.is-dark{display:none}}
+@container (max-width:171.9px){.ipc-mf{width:9px!important;padding:0}.ipc-mf>*,.ipc-mf>.ipc-mn.is-nil{display:none}.ipc-mf.is-open{box-shadow:inset 0 0 0 var(--stroke,2px) var(--m)}.ipc-mf.is-dark{display:none}}
 
 /* ---- plate: a mark on a chart ---- */
 .ipc[data-size=plate]{--w:var(--card-w,124px);--r:5px;--t:1px;aspect-ratio:auto;height:auto;min-height:48px;perspective:none}
@@ -260,7 +288,7 @@
 .ipc[data-side=front]:not(.is-turning) .ipc-back,.ipc[data-side=back]:not(.is-turning) .ipc-front{visibility:hidden}
 /* pointing at a part (Card.mark): four corner brackets around it and a rule in the model's ink at its left. The print
    around it keeps its full black. The brackets slide to the next part (transform only). */
-.ipc-key{position:absolute;left:0;top:0;z-index:2;pointer-events:none;--kc:var(--ink);--kl:max(7px,calc(var(--u)*2.4));--kt:max(1.5px,calc(var(--u)*.42));
+.ipc-key{position:absolute;left:0;top:0;z-index:2;pointer-events:none;--kc:var(--ink);--kl:max(7px,calc(var(--u)*2.4));--kt:max(2px,calc(var(--u)*.42));
   transition:transform .16s cubic-bezier(.22,.82,.24,1);
   background:
     linear-gradient(var(--kc),var(--kc)) 100% 0/var(--kl) var(--kt) no-repeat,linear-gradient(var(--kc),var(--kc)) 100% 0/var(--kt) var(--kl) no-repeat,
@@ -274,5 +302,5 @@
 .ipc-field.is-unprinted{opacity:1;visibility:visible;background:none;box-shadow:none}.ipc-field.is-unprinted>*{opacity:0;visibility:hidden}
 
 @media (prefers-reduced-motion:reduce){
-  .ipc-turn,.ipc-key,.ipc [data-part]{transition:none}
+  .ipc-turn,.ipc-turns .ipc .ipc-turn,.ipc-key,.ipc [data-part]{transition:none}
 }

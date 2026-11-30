@@ -1,7 +1,7 @@
 /* rules.js: Rules, Who runs it, the glossary, Autoresearch.
    Routes   #/rules                      the contents of the reference
             #/rules/<section>[/<item>]   checks, figures, order, criteria, not-run, compare; an item is one rule, opened
-            #/about[/<part>]             who runs it (also #/rules/about)
+            #/about[/<part>]             who runs it, a place of its own: no row of chapters (#/rules/about is rewritten to it)
             #/glossary[/<term>]          the glossary (also #/rules/glossary); ?at=<letter> goes to a letter
             #/autoresearch               Autoresearch
             ?term=<id> on any of them    a term opened in place, under the paragraph that names it
@@ -13,7 +13,9 @@
    is read from the board (App.board, IP, VIEW).
    One grid for the whole place: names, text at a measure, a margin. In a section of rules the margin says how the provers
    on the board stand on each rule: a column a prover while the board holds two at most, and an opened rule lists every
-   prover, by model. */
+   prover, by model.
+   History: a move to another chapter is one step; a move inside a chapter (a rule opened or closed, a part, a letter, a
+   term) replaces the address. An address is written one way (canon). */
 (function () {
   'use strict';
   const { esc, el, slug } = App;
@@ -24,8 +26,11 @@
   const plain = h => String(h || '').replace(/<[^>]+>/g, '');
   const first = t => { const m = /^([\s\S]*?[.?!])(?=\s|$)/.exec(t); return m ? m[1] : t; };
   const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+  /* "a formula in letters the next rows define: what it means" says, closed, what it means; the opened rule prints the sentence whole */
+  const plainHalf = t => { const m = /^[^:]*\b[bcm]\b[^:]*: (.+)$/.exec(t); return m ? cap(m[1]) : t; };
   const shortModel = m => String(m).split(' ').slice(0, 3).join(' ');
   const num = v => IP.sig(v);
+  const xSVG = App.icon.close;                                  /* the cross that closes a term opened in place */
 
   /* ================= the words: retired ones are changed when drawn, the stored text is the site's ================= */
   /* the list is the frame's (App.words in core.js): Learn, a prover's page and the systems not run change the same words */
@@ -46,7 +51,7 @@
   const CHECK = { held: ['Passed', 'is-green'], failed: ['Failed', 'is-red'], undecided: ['Not decided', 'is-hollow'] };
   const causeWords = c => c.cause === 'not run' ? 'not run yet' : c.cause || '';
 
-  /* ================= the reference: eight sections, each a list of items ================= */
+  /* ================= the reference: the chapters, who runs it and the glossary, each a list of items ================= */
   const CK = Object.fromEntries(R.checks.sections.map(s => [s.id, s]));
   const TERM = Object.fromEntries(R.glossary.terms.map(t => [t.id, t]));
   R.glossary.terms.forEach(t => { t.dn = shown(t.name); t.key = t.dn.replace(/^The /, ''); });
@@ -59,44 +64,57 @@
   /* a figure's row says which sentence of the card it rules */
   const FIG_MORE = {
     proving: { card: ON_CARD.proving, gloss: 'proving-vs-serving' },
-    multiple: { name: 'Writing, then proving, vs serving', sub: TERM['cost-vs-serving'].name, card: ON_CARD.multiple, gloss: 'cost-vs-serving' },
+    multiple: { card: ON_CARD.multiple, gloss: 'cost-vs-serving' },
     'one-time': { gloss: 'one-time-work' },
   };
-  const figEntry = e => entry(e, Object.assign({ also: FIG_ALSO[e.id] || [] }, FIG_MORE[e.id] && TERM[FIG_MORE[e.id].gloss] ? FIG_MORE[e.id] : null));
+  /* other names a rule is looked for by: never printed, the finder reads them */
+  const FIG_FIND = { multiple: 'multiple writing then proving total', 'check-time': 'verify time time to check', 'fidelity-figure': 'same tokens', proving: 'proving cost proving multiple' };
+  const figEntry = e => entry(e, Object.assign({ also: FIG_ALSO[e.id] || [], find: FIG_FIND[e.id] || '' }, FIG_MORE[e.id] && TERM[FIG_MORE[e.id].gloss] ? FIG_MORE[e.id] : null));
   /* the Checks page's figures by id, the two multiples and the one-time work first; one of the three that the page does
      not define is given by its glossary entry */
   const figItems = () => {
     const by = Object.fromEntries(CK.figures.entries.map(e => [e.id, e])), lead = ['proving', 'multiple', 'one-time'], gl = { proving: 'proving-vs-serving', 'one-time': 'one-time-work' };
-    return [...lead.map(id => by[id] ? figEntry(by[id]) : gl[id] && TERM[gl[id]] ? fromTerm(id, gl[id], id === 'proving' ? { card: ON_CARD.proving } : null) : null).filter(Boolean),
+    return [...lead.map(id => by[id] ? figEntry(by[id]) : gl[id] && TERM[gl[id]] ? fromTerm(id, gl[id], Object.assign({ find: FIG_FIND[id] || '' }, id === 'proving' ? { card: ON_CARD.proving } : null)) : null).filter(Boolean),
       ...CK.figures.entries.filter(e => !lead.includes(e.id)).map(figEntry)];
   };
   const aboutRow = (sec, k) => { const s = R.mandate.sections.find(s => s.id === sec), r = s && s.rows.find(r => r.k === k); return r ? [r.h] : []; };
   const FIG_ALSO = { proving: ['proving-vs-serving'], 'one-time': ['once', 'one-time-work'], multiple: ['cost-vs-serving', 'total', 'writing-then-proving'], rate: ['tokens-per-second'], cost: ['cost-per-reply', 'usd'], 'check-time': ['verify-time', 'verify'], 'proof-size': ['proof'], 'fidelity-figure': ['fidelity'], kl: ['kl-divergence'] };
 
   const noGlyph = id => String(id).replace(/glyph/g, 'criteria');        /* an address holds no retired word */
+  /* names this file gives to what the site's page heads with one word: the anchors stay the site's */
+  const ORDER_NAME = { above: 'Ranks ahead when', below: 'After the ranked', criteria: 'Criteria do not count', models: 'Never across models' };
+  const PART_NAME = { ties: 'Our ties to the systems' };
+  const KEY_NAME = { further: 'one more proved reply' };                  /* a row's key, as D2 names that scope */
+  const orderId = r => noGlyph(r.id || slug(r.k));
   const SECS = [
     { id: 'checks', title: 'Checks', stand: true, lead: CK.checks.lead.filter(l => l.id === 'passed').map(l => l.h), side: CK.checks.lead.filter(l => !l.id).map(l => l.h),
       items: [
         ...CK.checks.entries.map(e => entry(e, IP.check_names[e.id] ? { check: e.id, also: [slug(IP.check_names[e.id])] } : { also: ['not-decided'] })),
         ...CK.checks.lead.filter(l => l.id && l.id !== 'passed').map(l => ({ id: l.id, name: cap(l.id.replace(/-/g, ' ')), lead: null, rows: [{ k: '', h: l.h }] })),
-        { id: CK.checks.table.id, name: CK.checks.table.title, lead: null, rows: [], table: CK.checks.table, say: CK.checks.table.head.join(', ') },
+        { id: CK.checks.table.id, name: CK.checks.table.title, lead: null, rows: [], table: CK.checks.table },
       ] },
     { id: 'figures', title: 'Figures', stand: true, lead: aboutRow('how-to-check-us', 'Labels'),
       items: figItems() },
     { id: 'order', title: 'Order of the cards', stand: true, flat: true, lead: String(R.method.summary).split(/(?<=\.)\s+/).slice(1, 2).map(esc),
-      items: CK.order.rows.map(r => ({ id: noGlyph(r.id || slug(r.k)), name: cap(r.k), lead: null, rows: [{ k: '', h: r.h }], also: [slug(r.k), r.id || ''] })) },
+      items: CK.order.rows.map(r => ({ id: orderId(r), name: ORDER_NAME[orderId(r)] || cap(r.k), lead: null, rows: [{ k: '', h: r.h }], also: [slug(r.k), r.id || ''] })) },
     { id: 'criteria', title: 'Criteria and grades', stand: true, lead: CK.glyph.lead.map(l => l.h), scale: CK.glyph.scale,
-      items: CK.glyph.entries.map(e => entry(e, IP.criteria_names[e.id] ? { criterion: e.id, also: [slug(IP.criteria_names[e.id])] } : { id: e.id || 'why-low' })) },
-    { id: 'not-run', title: 'Systems not run', lead: CK['not-run'].lead.map(l => l.h),
+      /* a criterion's closed row asks the card's question (Met is its yes); the site's longer question is in the opened rule */
+      items: CK.glyph.entries.map(e => entry(e, IP.criteria_names[e.id] ? { criterion: e.id, say: (IP.criteria_asks || {})[e.id] || null, also: [slug(IP.criteria_names[e.id])] } : { id: e.id || 'why-low' })) },
+    { id: 'not-run', title: 'Why a system is not run', lead: CK['not-run'].lead.map(l => l.h),
       items: CK['not-run'].entries.map(e => entry(e, { reason: e.name.toLowerCase(), id: e.id.replace(/^nr-/, ''), also: [e.id] })) },
     { id: 'compare', title: R.method.title, flat: true, lead: [esc(R.method.summary), ...R.method.intro.map(b => b.h)],
       items: R.method.parts.map(p => ({ id: noGlyph(p.id), name: p.name, blocks: p.blocks, also: [p.id] })) },
-    { id: 'about', title: 'Who runs it', flat: true, lead: [esc(R.mandate.belief)],
-      items: R.mandate.sections.map(s => ({ id: s.id, name: s.title, rows: s.rows, quiet: s.id === 'who-runs-it' })) },
+    /* who runs it is a place of its own (apart): not a chapter of the row, not in the contents. Its first part is headed by the page's h1 (bare) */
+    { id: 'about', title: 'Who runs it', flat: true, apart: true, lead: [esc(R.mandate.belief)],
+      items: R.mandate.sections.map(s => ({ id: s.id, name: PART_NAME[s.id] || s.title, rows: s.rows, quiet: s.id === 'who-runs-it', bare: s.id === 'who-runs-it' })) },
     { id: 'glossary', title: R.glossary.title, flat: true, lead: [esc(R.glossary.summary)], items: [] },
   ];
   const SEC = Object.fromEntries(SECS.map(s => [s.id, s]));
-  SECS.forEach(s => s.items.forEach(i => { i.sec = s; i.name = shown(i.name); }));
+  const ROW = SECS.filter(s => !s.apart);                                 /* the chapters: the row under the bar, the contents */
+  /* a rule whose body is a list or a table says, closed, how long it is: its names show when it opens */
+  SECS.forEach(s => s.items.forEach(i => { i.sec = s; i.name = shown(i.name);
+    if (i.table) i.count = [i.table.rows.length, 'lines'];
+    else if (!i.lead && !i.say && (i.rows || []).length > 1 && i.rows.every(r => /^<span data-grade=/.test(r.h || ''))) i.count = [i.rows.length, 'reasons']; }));
   const secHref = s => s.id === 'about' ? H('about') : s.id === 'glossary' ? H('glossary') : H('rules', s.id);
   const itemHref = i => i.sec.id === 'about' ? H('about', i.id) : H('rules', i.sec.id, i.id);
   const SEC_ALIAS = { 'who-runs-it': 'about', mandate: 'about', glyph: 'criteria', 'criteria-and-grades': 'criteria', notrun: 'not-run', 'systems-not-run': 'not-run', method: 'compare', 'how-we-compare': 'compare', 'order-of-the-cards': 'order' };
@@ -110,6 +128,13 @@
   const ANCH = {};
   SECS.forEach(s => { ANCH[s.id] = secHref(s); s.items.forEach(i => { ANCH[i.id] = itemHref(i); (i.rows || []).forEach(r => { if (r.id) ANCH[r.id] = itemHref(i); }); (i.also || []).forEach(a => { if (!ANCH[a]) ANCH[a] = itemHref(i); }); }); });
   ANCH.glyph = secHref(SEC.criteria); ANCH.passed = secHref(SEC.checks); ANCH.checks = secHref(SEC.checks);
+  const NAME_AT = {};
+  SECS.forEach(s => { s.items.forEach(i => { (i.also || []).forEach(a => { if (a) NAME_AT[a] = i.name; }); }); });
+  SECS.forEach(s => { s.items.forEach(i => { NAME_AT[i.id] = i.name; }); });
+  SECS.forEach(s => { NAME_AT[s.id] = s.title; }); NAME_AT.glyph = SEC.criteria.title; NAME_AT.passed = SEC.checks.title;
+  /* the site's text, before it is read: a link it calls "the checks page" is named after the rule or the chapter it opens */
+  const named = h => String(h || '').replace(/Each petal(?:'|&#x27;)s exact criteria live on the (?=<a data-t="rule")/g, "Each criterion's exact rules are under ")
+    .replace(/(<a data-t="rule" data-to="([^"]*)">)(?:the )?checks page(?=<\/a>)/g, (m, a, to) => NAME_AT[to] ? a + esc(NAME_AT[to]) : m);
   const ABOUT = {}; SEC.about.items.forEach(i => { ABOUT[i.id] = itemHref(i); i.rows.forEach(r => { if (r.id) ABOUT[r.id] = itemHref(i); }); });
 
   /* ================= text, drawn: retired words, links that lead somewhere here, names that become links ================= */
@@ -146,7 +171,7 @@
     ctx = ctx || {}; const seen = ctx.seen || new Set(), local = new Set(), keep = [];
     const hold = html => { keep.push(html); return '\u0001' + (keep.length - 1) + '\u0002'; };
     let inA = 0;
-    const out = String(h || '').replace(/&#x27;/g, "'").split(/(<[^>]+>)/).map(part => {
+    const out = named(h).replace(/&#x27;/g, "'").split(/(<[^>]+>)/).map(part => {
       if (part[0] === '<') {
         if (/^<a\b/.test(part)) { inA++; return linkTag(part); }
         if (part === '</a>') { inA = Math.max(0, inA - 1); return part; }
@@ -193,7 +218,7 @@
   const range = (o, f) => !o || !o.n ? [] : [(o.min != null && o.max != null && o.min !== o.max ? `${bareNum(f(o.min))} to ${f(o.max)}, ` : '') + `n = ${o.n}`];
   /* what a figure covers, in the record's own word. A card's two multiples, its rate and its cost are further-reply figures
      (VIEW further_reply_*, scope prove.session); the site's rule also defines a steady and a whole-session one. */
-  const SCOPE = { 'prove.session': 'further reply', 'prove.steady': 'steady', whole_wall: 'whole sessions' };
+  const SCOPE = { 'prove.session': 'one more proved reply', 'prove.steady': 'steady', whole_wall: 'whole sessions' };
   const record = (s, key) => { const row = viewRow(s); return (row && row.figures && row.figures[key]) || null; };
   const scopeOf = (s, key) => { const f = record(s, key); return (f && SCOPE[f.scope]) || SCOPE['prove.session']; };
   /* a figure the rule defines beside the one the card prints: its scope, and its value or the record's reason for none */
@@ -223,7 +248,7 @@
     if (item.check) {
       const c = s.checks.find(c => c.id === item.check); if (!c) return null;
       const [w, ink] = CHECK[c.state] || CHECK.undecided;
-      return { html: `<span class="mark">${cell(ink)}<b>${w}</b></span>${causeWords(c) ? `<small>${esc(causeWords(c))}</small>` : ''}`, more: [c.note].filter(Boolean), href: H('p', s.id, 'checks') };
+      return { html: `<span class="mark">${cell(ink)}<b>${w}</b></span>${causeWords(c) ? `<small>${esc(causeWords(c))}</small>` : ''}`, group: w, more: [c.note].filter(Boolean), href: H('p', s.id, 'checks') };
     }
     if (sec === 'checks' && item.id === 'undecided') {
       const und = s.checks.filter(c => c.state === 'undecided');
@@ -233,7 +258,7 @@
     if (item.criterion) {
       const c = s.criteria.find(c => c.id === item.criterion); if (!c) return null;
       const row = viewRow(s), g = row && (row.glyph || []).find(g => g.id === c.id);
-      return { html: `<span class="mark">${cell(critInk(c))}<b>${esc(c.grade)}</b></span>${g && g.reading ? '<small>our reading</small>' : ''}`, grade: c.grade, reason: c.reason, href: H('p', s.id, 'criteria') };
+      return { html: `<span class="mark">${cell(critInk(c))}<b>${esc(c.grade)}</b></span>${g && g.reading ? '<small>our reading</small>' : ''}`, grade: c.grade, group: c.grade, reason: c.reason, href: H('p', s.id, 'criteria') };
     }
     if (sec === 'order' && item.id === 'position') {
       const passed = s.rungRef.systems.filter(x => x.passed).length;
@@ -248,14 +273,17 @@
   /* the rows of an item: [{h: a row of text, on: [{h, span}] what stands beside it in the margin}] */
   function rowsOf(item, ctx) {
     const out = [], sec = item.sec.id;
-    (item.rows || []).forEach(r => {
+    const own = [item.id, ...(item.also || [])];
+    (item.rows || []).forEach((r, n) => {
       const sys = item.reason != null && r.k ? IP.not_run.find(x => x.name === r.k) : null;
-      const label = r.grade ? grade(r.grade) : r.k ? `<span class="rules-k label">${r.klink ? linkTag(`data-t="${r.klink.t}" data-to="${r.klink.to || ''}"`) + esc(shown(r.k)) + '</a>' : esc(shown(r.k))}</span>` : '';
+      const k = KEY_NAME[r.k] || r.k;
+      const label = r.grade ? grade(r.grade) : r.k && !(n === 0 && own.includes(slug(r.k))) ? `<span class="rules-k label">${r.klink ? linkTag(`data-t="${r.klink.t}" data-to="${r.klink.to || ''}"`) + esc(shown(k)) + '</a>' : esc(shown(k))}</span>` : '';
       const src = (r.src || []).map(x => `<a class="rules-src" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer">${esc(x.label)}</a>`).join('');
       const names = r.id === 'partners';
       const c2 = sys || names ? Object.assign({}, ctx, { auto: false }) : ctx;
       const body = (r.h ? `<p>${rich(r.h, c2)}</p>` : '') + (r.list ? `<ul class="rules-ul${names ? ' is-names' : ''}">${r.list.map(li => `<li>${rich(li, c2)}</li>`).join('')}</ul>` : '');
-      const at = r.grade && item.criterion ? systems().filter(s => { const st = stands(item, s); return st && st.grade === r.grade; }) : [];
+      /* a tick a prover at the grade it stands at, while the board holds no more provers than the margin has columns */
+      const at = r.grade && item.criterion && cols().length ? systems().filter(s => { const st = stands(item, s); return st && st.grade === r.grade; }) : [];
       const ticks = at.length ? `<span class="rules-ticks" aria-hidden="true">${at.map(s => `<i style="--m:${App.ink(s)}"></i>`).join('')}</span>` : '';
       const row = { h: `<div class="rules-r${r.grade ? ' is-grade' : ''}${at.length ? ' is-at-grade' : ''}${sys ? ' is-sys' : ''}"${r.id ? ` data-a="${esc(r.id)}"` : ''}>${ticks}${sys ? `<span class="rules-sys d">${esc(r.k)}</span>` : label || src ? `<span class="rules-kl">${label}${src}</span>` : ''}<div class="rules-v">${body}</div></div>`, on: [] };
       /* beside a row of a text: the small cards of what it names */
@@ -296,14 +324,22 @@
   }
   /* an opened rule starts with how every prover on the board stands on it, by model: a band in the text column, one row a
      prover, its name on its model's ink, the state, grade or figure, then the reason at a measure a sentence can be read at */
+  const GROUPS = { check: ['Passed', 'Not decided', 'Failed'], grade: ['Met', 'Mostly met', 'Partly met', 'Not met', 'Not stated', 'Failed', 'Not decided'] };
   function bandHTML(item) {
     if (!item.sec.stand || item.sec.flat) return '';
     const list = systems().map(s => ({ s, st: stands(item, s) })).filter(x => x.st);
     if (!list.length) return '';
-    return `<div class="rules-hb" style="grid-row:2">${list.map(({ s, st }) => {
+    const to = (s, st) => (st.href ? `<a class="lnk rules-to" href="${st.href}">${esc(s.name)}, ${esc(st.href.split('/').pop())}</a>` : '');
+    const how = st => `${st.html}${(st.rest || []).map(m => `<small>${esc(m)}</small>`).join('')}`;
+    if (cols().length) return `<div class="rules-hb" style="grid-row:2">${list.map(({ s, st }) => {
       const lines = [st.reason, ...(st.more || [])].filter(Boolean), pairs = st.pairs || [];
-      return `<div class="rules-hr" style="--m:${App.ink(s)}"><div class="rules-hw">${inked(s, esc(s.name))}${st.html}${(st.rest || []).map(m => `<small>${esc(m)}</small>`).join('')}</div><div class="rules-ht">${lines.map(l => `<p>${esc(words(l))}</p>`).join('')}${pairs.length ? `<dl class="rules-hp">${pairs.map(p => `<div><dt>${esc(p.k)}</dt><dd>${esc(p.v)}</dd></div>`).join('')}</dl>` : ''}${st.href ? `<a class="lnk rules-to" href="${st.href}">${esc(s.name)}, ${esc(st.href.split('/').pop())}</a>` : ''}</div></div>`;
+      return `<div class="rules-hr" style="--m:${App.ink(s)}"><div class="rules-hw">${inked(s, esc(s.name))}${how(st)}</div><div class="rules-ht">${lines.map(l => `<p>${esc(words(l))}</p>`).join('')}${pairs.length ? `<dl class="rules-hp">${pairs.map(p => `<div><dt>${esc(p.k)}</dt><dd>${esc(p.v)}</dd></div>`).join('')}</dl>` : ''}${to(s, st)}</div></div>`;
     }).join('')}</div>`;
+    /* more provers than the margin has columns for: a grid of them, each a name, how it stands and the way to its page; over
+       six, by state or by grade, in the one order of the grades */
+    const order = GROUPS[item.check ? 'check' : 'grade'], by = list.length > 6 && list.every(x => x.st.group);
+    const groups = by ? order.map(g => [g, list.filter(x => x.st.group === g)]).filter(g => g[1].length) : [[null, list]];
+    return `<div class="rules-hb is-many" style="grid-row:2">${groups.map(([g, l]) => `${g ? `<p class="label">${esc(g)}</p>` : ''}<div class="rules-hg">${l.map(({ s, st }) => `<div class="rules-hc" style="--m:${App.ink(s)}">${inked(s, esc(s.name))}${how(st)}${to(s, st)}</div>`).join('')}</div>`).join('')}</div>`;
   }
   function itemHTML(item, open) {
     const sec = item.sec, flat = !!sec.flat, ctx = { self: item.check || item.criterion || item.term || item.id, seen: new Set(), cards: new Set() };
@@ -311,16 +347,20 @@
     const to = open ? secHref(sec) : itemHref(item);
     const toggle = `<a class="rules-pmb" href="${to}" tabindex="-1" aria-hidden="true"><i class="rules-pm"></i></a>`;
     const rows = open || flat ? rowsOf(item, ctx) : [], band = open ? bandHTML(item) : '', b = band ? 1 : 0;
-    /* at rest: the rule in one sentence. A rule with no sentence of its own shows the first of its text, and the open rule gives that text whole in its place. */
+    /* at rest: the rule in one sentence (a count, for a rule that is a list or a table). It stays when the rule opens. A rule
+       with no sentence of its own shows the first of its text, and the open rule gives that text whole in its place. */
     const r0 = (item.rows || [])[0];
-    const say = item.say ? esc(item.say) : item.lead ? null : r0 && /data-grade=/.test(r0.h || '') ? cap(item.rows.map(r => shown(r.k)).join(', ')) + '.' : first(bare(r0 ? r0.h : ''));
+    const count = item.count ? `<span class="rules-count"><b>${item.count[0]}</b> ${esc(item.count[1])}</span>` : '';
+    const say = count || `<p>${item.say ? esc(item.say) : item.lead ? (open ? rich(item.lead, ctx) : bare(item.lead)) : plainHalf(first(bare(r0 ? r0.h : '')))}</p>`;
+    /* many provers: the rule's own text first, the provers after it */
+    const after = band && !cols().length, top = after ? '' : band, end = after ? band.replace('grid-row:2', `grid-row:${rows.length + 3}`) : '', bt = after ? 0 : b;
     let rest;
     if (flat) rest = lay(rows.slice(0, 1), 1) + cellsHTML(item, true, rows.length) + lay(rows.slice(1), 2);
-    else if (!open) rest = `<div class="rules-say"><p>${item.lead ? bare(item.lead) : say}</p></div>${cellsHTML(item, false, 0)}${toggle}`;
-    else if (item.lead || (item.say && !item.table)) rest = `<div class="rules-say"><p>${item.say ? esc(item.say) : rich(item.lead, ctx)}</p></div>${cellsHTML(item, true, rows.length + 1 + b)}${toggle}${band}${lay(rows, 2 + b)}`;
-    else rest = lay(rows.slice(0, 1), 1) + cellsHTML(item, true, rows.length + b) + toggle + band + lay(rows.slice(1), 2 + b);
-    const name = `<h2 class="h3">${flat ? `<a href="${itemHref(item)}">${esc(item.name)}</a>` : `<a class="rules-tg" href="${to}" aria-expanded="${open}">${esc(item.name)}</a>`}</h2>`;
-    return `<section class="rules-item${flat ? ' is-flat' : ' is-fold'}${open ? ' is-open' : ''}" data-item="${esc(item.id)}"><div class="rules-nm">${name}${item.sub ? `<p class="label">${esc(item.sub)}</p>` : ''}${item.card ? `<p class="rules-oncard">On a card: ${esc(item.card)}</p>` : ''}${open ? onwardHTML(item) : ''}</div><div class="rules-rest">${rest}</div></section>`;
+    else if (!open) rest = `<div class="rules-say">${say}</div>${cellsHTML(item, false, 0)}${toggle}`;
+    else if (item.lead || item.say || count) rest = `<div class="rules-say">${say}</div>${cellsHTML(item, true, rows.length + 1 + b)}${toggle}${top}${lay(rows, 2 + bt)}${end}`;
+    else rest = lay(rows.slice(0, 1), 1) + cellsHTML(item, true, rows.length + b) + toggle + top + lay(rows.slice(1), 2 + bt) + end;
+    const name = item.bare ? '' : `<h2 class="h3">${flat ? `<a href="${itemHref(item)}">${esc(item.name)}</a>` : `<a class="rules-tg" href="${to}" aria-expanded="${open}">${esc(item.name)}</a>`}</h2>`;
+    return `<section class="rules-item${flat ? ' is-flat' : ' is-fold'}${open ? ' is-open' : ''}${item.bare ? ' is-bare' : ''}" data-item="${esc(item.id)}"${item.bare ? ` aria-label="${esc(item.name)}"` : ''}><div class="rules-nm">${name}${item.sub ? `<p class="label">${esc(item.sub)}</p>` : ''}${item.card ? `<p class="rules-oncard">On a card: ${esc(item.card)}</p>` : ''}${open ? onwardHTML(item) : ''}</div><div class="rules-rest">${rest}</div></section>`;
   }
   function onwardHTML(item) {
     const out = [];
@@ -329,10 +369,15 @@
     if (g) out.push(`<a class="lnk" href="${H('glossary', g)}">Glossary: ${esc(TERM[g].dn.toLowerCase())}</a>`);
     return out.length ? `<p class="rules-onward">${out.map(a => `<span>${a}</span>`).join('')}</p>` : '';
   }
-  const TERM_AKA = { 'cost-vs-serving': FIG_MORE.multiple.name };
+  const TERM_FIND = { 'cost-vs-serving': FIG_FIND.multiple, 'proving-vs-serving': FIG_FIND.proving };
+  /* the grades in one order on every screen: the scale, then the three that are off it */
+  const ON_SCALE = ['Met', 'Mostly met', 'Partly met', 'Not met'], OFF_SCALE = ['Not stated', 'Failed', 'Not decided'];
+  const scaleHTML = list => { const part = names => names.filter(g => list.includes(g)).map(g => grade(g)).join(''), rest = list.filter(g => !ON_SCALE.includes(g) && !OFF_SCALE.includes(g)).map(g => grade(g)).join('');
+    return `<p class="rules-scale"><span>${part(ON_SCALE)}</span><span>${part(OFF_SCALE)}${rest}</span></p>`; };
+  const GRADES_TERM = 'met-mostly-met-partly-met';
   function termHTML(t) {
     const ctx = { self: t.id, seen: new Set(), cards: new Set() };
-    return `<section class="rules-item is-flat is-term" data-item="${esc(t.id)}" id="rules-t-${esc(t.id)}"><div class="rules-nm"><h2 class="h3"><a href="${H('glossary', t.id)}">${esc(t.dn)}</a></h2>${TERM_AKA[t.id] ? `<p class="label">${esc(TERM_AKA[t.id])}</p>` : ''}</div><div class="rules-rest">${lay([{ h: `<div class="rules-r"><div class="rules-v"><p>${rich(t.h, ctx)}</p></div></div>`, on: cardsOn(namedIn(t.h), ctx) }], 1)}</div></section>`;
+    return `<section class="rules-item is-flat is-term" data-item="${esc(t.id)}" id="rules-t-${esc(t.id)}"><div class="rules-nm"><h2 class="h3"><a href="${H('glossary', t.id)}">${esc(t.dn)}</a></h2></div><div class="rules-rest">${lay([{ h: `<div class="rules-r"><div class="rules-v">${t.id === GRADES_TERM && CK.glyph.scale ? scaleHTML(CK.glyph.scale) : ''}<p>${rich(t.h, ctx)}</p></div></div>`, on: cardsOn(namedIn(t.h), ctx) }], 1)}</div></section>`;
   }
   /* a section of the reference, drawn into `main` */
   function drawSection(main, sec, st) {
@@ -341,7 +386,7 @@
     let h = `<header class="rules-head"><h1 class="h1" data-autofocus tabindex="-1">${esc(sec.title)}</h1>
       ${side ? `<p class="rules-headside">${side}</p>` : ''}
       <div class="rules-lead">${sec.lead.map(l => `<p class="prose">${rich(l, { seen })}</p>`).join('')}
-      ${sec.scale ? `<p class="rules-scale">${sec.scale.map(g => grade(g)).join('')}</p>` : ''}
+      ${sec.scale ? scaleHTML(sec.scale) : ''}
       ${sec.id === 'glossary' ? `<nav class="rules-letters" aria-label="Letters">${letters().map(L => `<a class="d" href="${H('glossary')}?at=${L}">${L}</a>`).join('')}</nav>` : ''}</div>
       ${margin ? '<div class="rules-headcols" aria-hidden="true"></div>' : ''}<p class="rules-across label" hidden></p></header>`;
     h += `<div class="rules-list${margin ? ' has-cols' : ''}">`;
@@ -373,7 +418,7 @@
     });
   }
 
-  /* ================= the band: the eight sections, and the provers as the heads of the margin's columns ================= */
+  /* ================= the band: the chapters, and the provers as the heads of the margin's columns ================= */
   function drawHeads(band, sec) {
     const box = $('.rules-heads', band), list = sec && sec.stand ? cols() : [];
     box.hidden = !list.length; band.classList.toggle('has-cols', !!list.length);
@@ -394,113 +439,157 @@
     const body = t.short ? esc(words(t.short)) : first(bare(t.h)), ri = t.rule && findItem(SEC[t.rule[0]], t.rule[1]);
     return `<aside class="rules-def" data-def="${esc(t.id)}"><span class="d${t.rule ? ' is-letter' : ''}">${esc(t.dn)}</span><p>${body}</p>${ri ? `<a class="lnk" href="${itemHref(ri)}">Rules: ${esc(ri.name.toLowerCase())}</a>` : `<a class="lnk" href="${H('glossary', t.id)}">Glossary: ${esc(t.dn.toLowerCase())}</a>`}<button class="rules-defx" type="button" aria-label="Close ${esc(t.dn)}">${xSVG}</button></aside>`;
   }
+  /* a definition arrives once, in 140 ms; it leaves at once */
+  const defIn = d => { if (!App.reduced && !App.still) d.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'cubic-bezier(.22,.82,.24,1)' }); };
   const defHome = a => a.closest('.rules-v, .rules-say, .rules-lead, .rules-note, td') || a.parentNode;
+  /* under the paragraph or the list that names the term, not at the foot of the whole text */
+  const defPut = (a, d) => { const home = defHome(a); let b = a; while (b.parentNode && b.parentNode !== home) b = b.parentNode; if (b !== a && b.parentNode === home && /^(P|UL|OL|DIV)$/.test(b.tagName)) b.after(d); else home.append(d); };
 
   /* ================= the contents ================= */
   function drawIndex(main) {
     const row = s => `<section class="rules-item is-flat is-ix" data-s="${s.id}"><div class="rules-nm"><h2 class="h2"><a href="${secHref(s)}">${esc(s.title)}</a></h2></div><div class="rules-rest">
       ${s.id === 'glossary' ? `<p class="rules-ixl">${letters().map(L => `<a href="${H('glossary')}?at=${L}">${L}</a>`).join('')}</p>` : `<ul class="rules-ixu">${s.items.map(i => `<li><a href="${itemHref(i)}">${esc(i.name)}</a></li>`).join('')}</ul>`}
       <p class="rules-ixn label">${s.id === 'glossary' ? TERMS.length + ' terms' : ''}</p></div></section>`;
-    main.innerHTML = `<header class="rules-head is-index"><h1 class="h1" data-autofocus tabindex="-1">Rules</h1><div class="rules-lead"><p class="prose">${rich(esc(R.method.summary), { auto: false })}</p></div></header><div class="rules-list">${SECS.map(row).join('')}</div>`;
+    main.innerHTML = `<header class="rules-head is-index"><h1 class="h1" data-autofocus tabindex="-1">Rules</h1><div class="rules-lead"><p class="prose">${rich(esc(R.method.summary), { auto: false })}</p></div></header><div class="rules-list">${ROW.map(row).join('')}</div>`;
   }
+
+  /* an address of this place, read: #/rules, #/rules/<chapter>[/<rule>], #/about[/<part>], #/glossary[/<term>] */
+  function read(route) {
+    const [a, b, c] = route.path, term = route.q.get('term'), at = route.q.get('at');
+    if (a === 'rules' && !b) return { sec: null, item: null, term };
+    if (a === 'rules') { const s = findSec(b); if (!s) return null; return { sec: s.id, item: c || null, term, at }; }
+    if (a === 'about') return { sec: 'about', item: b || null, term };
+    if (a === 'glossary') return { sec: 'glossary', item: b || null, term, at };
+    return null;
+  }
+  const routeOf = href => { const h = String(href || '').replace(/^#\/?/, ''), i = h.indexOf('?'); return { path: (i < 0 ? h : h.slice(0, i)).split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } }), q: new URLSearchParams(i < 0 ? '' : h.slice(i + 1)) }; };
+  const letterOf = at => { const L = String(at || '').toUpperCase(); return letters().includes(L) ? L : null; };
 
   /* ================= the view ================= */
   App.view('rules', {
-    place: 'rules',
-    match(route) {
-      const [a, b, c] = route.path, term = route.q.get('term'), at = route.q.get('at');
-      if (a === 'rules' && !b) return { sec: null, item: null, term };
-      if (a === 'rules') { const s = findSec(b); if (!s) return null; return { sec: s.id, item: c || null, term, at }; }
-      if (a === 'about') return { sec: 'about', item: b || null, term };
-      if (a === 'glossary') return { sec: 'glossary', item: b || null, term, at };
-      return null;
+    place: p => (p.sec === 'about' ? 'about' : 'rules'),
+    match: read,
+    /* the address, written one way: an item, a term, a part or a letter this place does not have is dropped (the chapter
+       stays), a rule answers to its own id, who runs it is #/about */
+    canon(p) {
+      const s = SEC[p.sec], q = {};
+      if (p.term && (LET[p.term] || findTerm(p.term))) q.term = (LET[p.term] || findTerm(p.term)).id;
+      if (!s) return App.href(['rules'], q);
+      if (s.id === 'glossary') { const t = findTerm(p.item); if (!t && letterOf(p.at)) q.at = letterOf(p.at); return App.href(['glossary', t && t.id], q); }
+      const i = findItem(s, p.item);
+      return App.href(s.id === 'about' ? ['about', i && i.id] : ['rules', s.id, i && i.id], q);
     },
-    title(p) { const s = SEC[p.sec]; if (!s) return 'Rules'; if (s.id === 'glossary') { const t = findTerm(p.item); return t ? t.dn + ', Glossary' : s.title; } const i = findItem(s, p.item); return i ? i.name + ', ' + s.title : s.title; },
-    up(p) { const s = SEC[p.sec]; if (!s) return '#/'; return p.item && (s.id === 'glossary' ? findTerm(p.item) : findItem(s, p.item)) ? secHref(s) : H('rules'); },
+    title(p) { const s = SEC[p.sec]; if (!s) return 'Rules'; if (s.id === 'glossary') { const t = findTerm(p.item); return t ? t.dn + ', Glossary' : s.title; } const i = findItem(s, p.item); return i && !i.bare ? i.name + ', ' + s.title : s.title; },
+    up(p) { const s = SEC[p.sec]; if (!s || s.apart) return '#/'; return p.item && (s.id === 'glossary' ? findTerm(p.item) : findItem(s, p.item)) ? secHref(s) : H('rules'); },
+    /* a row's tag says only what its group's head does not: a rule's chapter; nothing on a check, a criterion, a term */
     finder() {
       const out = [];
       SECS.forEach(s => {
-        if (!['about', 'glossary'].includes(s.id)) out.push({ label: s.title, kind: 'rule', href: secHref(s), sub: 'Rules' });
-        s.items.forEach(i => out.push({ label: i.name, kind: i.check ? 'check' : i.criterion ? 'criterion' : 'rule', href: itemHref(i), sub: 'Rules, ' + s.title.toLowerCase(),
-          keys: [i.sub || '', i.card || '', (i.also || []).join(' '), i.criterion ? IP.criteria_asks[i.criterion] : '', plain(i.lead || ''), (i.rows || []).map(r => r.k).join(' ')].join(' ') }));
+        if (!s.apart && s.id !== 'glossary') out.push({ label: s.title, kind: 'rule', href: secHref(s), keys: s.id === 'not-run' ? 'systems not run reasons' : '' });
+        s.items.forEach(i => { if (i.bare) return; out.push({ label: i.name, kind: i.check ? 'check' : i.criterion ? 'criterion' : 'rule', href: itemHref(i), sub: i.check || i.criterion ? '' : s.title,
+          keys: [i.sub || '', i.card || '', i.find || '', (i.also || []).join(' '), i.criterion ? IP.criteria_asks[i.criterion] : '', plain(i.lead || ''), (i.rows || []).map(r => r.k).join(' ')].join(' ') }); });
       });
-      TERMS.forEach(t => out.push({ label: t.dn, kind: 'term', href: H('glossary', t.id), sub: 'Glossary', keys: t.name + ' ' + (TERM_AKA[t.id] || '') }));
+      TERMS.forEach(t => out.push({ label: t.dn, kind: 'term', href: H('glossary', t.id), keys: t.name + ' ' + (TERM_FIND[t.id] || '') }));
       return out;
     },
-    mount(stage, p) {
-      const root = el(`<div class="page rules"><div class="rules-band"><nav class="rules-secs" aria-label="Sections of the rules">${SECS.map(s => `<a class="d" data-s="${s.id}" href="${secHref(s)}">${esc(s.title)}</a>`).join('')}<i class="rules-secs-on" aria-hidden="true"></i></nav><div class="rules-heads" role="group" aria-label="Provers" hidden></div></div><div class="rules-main"></div></div>`);
+    mount(stage, p, from, how) {
+      how = how || {};
+      const root = el(`<div class="page rules"><div class="rules-band"><div class="rules-row"><a class="crumb" href="${H('rules')}">Rules</a><nav class="rules-secs" aria-label="Chapters of the rules">${ROW.map(s => `<a class="d" data-s="${s.id}" href="${secHref(s)}">${esc(s.title)}</a>`).join('')}<i class="rules-secs-on" aria-hidden="true"></i></nav></div><div class="rules-heads" role="group" aria-label="Provers" hidden></div></div><div class="rules-main"></div></div>`);
       stage.append(root);
-      const band = $('.rules-band', root), main = $('.rules-main', root), st = { sec: undefined, item: null, term: null, termAt: null };
+      const band = $('.rules-band', root), row = $('.rules-row', band), nav = $('.rules-secs', band), main = $('.rules-main', root), st = { sec: undefined, item: null, term: null, termAt: null };
       let acted = null, actedAt = 0;
       root.addEventListener('pointerdown', e => { acted = e.target; actedAt = Date.now(); }, true);
       root.addEventListener('click', e => { acted = e.target; actedAt = Date.now(); }, true);
       root.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { acted = e.target; actedAt = Date.now(); } }, true);
       const recent = () => acted && Date.now() - actedAt < 900 && acted.isConnected ? acted : null;
+      /* the rule an address named on arrival is put under the band again when the faces land, unless the reader has moved */
+      let arrived = null, touched = false;
+      const touch = () => { touched = true; }, TOUCH = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+      TOUCH.forEach(t => addEventListener(t, touch, { capture: true, passive: true }));
 
       function mark(sec) {
-        const on = $('.rules-secs-on', band), nav = $('.rules-secs', band);
+        const on = $('.rules-secs-on', band);
         $$('a', nav).forEach(a => { if (sec && a.dataset.s === sec.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
         const a = $('a[aria-current]', nav);
         if (!a) { on.style.opacity = 0; return; }
-        if (on.style.opacity !== '1') { on.style.transition = 'none'; requestAnimationFrame(() => { on.style.transition = ''; }); }
+        if (on.style.opacity !== '1' || App.still) { on.style.transition = 'none'; requestAnimationFrame(() => { on.style.transition = ''; }); }
         on.style.opacity = 1; on.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`;
-        if (nav.scrollWidth > nav.clientWidth + 2) nav.scrollTo({ left: Math.max(0, a.offsetLeft - 16), behavior: App.reduced ? 'auto' : 'smooth' });
+        if (nav.scrollWidth > nav.clientWidth + 2) nav.scrollTo({ left: Math.max(0, a.offsetLeft - 16), behavior: App.reduced || App.still ? 'auto' : 'smooth' });
       }
-      const topOf = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) + (getComputedStyle(band).display === 'contents' ? $('.rules-secs', band).offsetHeight : band.offsetHeight) + 12;
-      function show(node, smooth) { if (!node) return; const r = node.getBoundingClientRect(), top = topOf(); if (r.top < top - 2 || r.top > innerHeight * .62) App.scrollTo(Math.max(0, scrollY + r.top - top), smooth); }
+      /* the y a part of the page is brought to: under the sticky line (--stick) and the row of chapters */
+      const topOf = () => {
+        const stick = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stick')), d = getComputedStyle(band).display;
+        return (isNaN(stick) ? 0 : stick) + (d === 'none' ? 0 : d === 'contents' ? row.offsetHeight : band.offsetHeight) + 12;
+      };
+      /* always: one screen for one address. Otherwise only when the part is out of sight or low in the window */
+      function show(node, smooth, always) { if (!node) return; const r = node.getBoundingClientRect(), top = topOf(); if (always || r.top < top - 2 || r.top > innerHeight * .62) App.scrollTo(Math.max(0, scrollY + r.top - top), smooth); }
 
-      function setSection(q, firstTime) {
-        const sec = SEC[q.sec] || null;
+      /* how: the frame's {pop, first, same, y}. A screen put back (Back, Forward, a reload) is not scrolled here: the frame
+         puts the reader where they were */
+      function setSection(q, firstTime, how) {
+        const sec = SEC[q.sec] || null, kept = !!(how.pop || (how.first && how.y != null));
+        settle();
         st.sec = sec; st.item = sec && sec.id !== 'glossary' ? findItem(sec, q.item) : null; st.termAt = sec && sec.id === 'glossary' ? findTerm(q.item) : null; st.term = null;
-        root.dataset.sec = sec ? sec.id : 'index';
-        const draw = () => { if (sec) drawSection(main, sec, st); else drawIndex(main); drawHeads(band, sec); across(root, sec); if (!firstTime) window.scrollTo(0, 0); };
+        /* the chapter's name on the page, its content and the top of the page change together: no frame shows the old content
+           under the new chapter's layout */
+        const draw = () => { root.dataset.sec = sec ? sec.id : 'index'; if (sec) drawSection(main, sec, st); else drawIndex(main); drawHeads(band, sec); across(root, sec); if (!firstTime && !kept) window.scrollTo(0, 0); };
         if (firstTime) draw(); else App.move(null, draw);
         mark(sec);
-        if (!firstTime) { App.reveal($$('.rules-head > *, .rules-item, .rules-letter', main).slice(0, 14), { stagger: 16, y: 8 }); }
-        if (firstTime) requestAnimationFrame(() => place(q, false)); else place(q, false);
+        /* what arrives: the head, the plates where they stand in the page (not in the band), the rules */
+        if (!firstTime) { const heads = $('.rules-heads', band); App.reveal([...$$('.rules-head > *', main), ...(getComputedStyle(band).display === 'contents' && !heads.hidden ? [heads] : []), ...$$('.rules-item, .rules-letter', main)].slice(0, 14), { stagger: 16, y: 8 }); }
+        arrived = kept ? null : q; touched = false;
+        if (kept) { place(q, false, true); if (!firstTime && how.y == null) window.scrollTo(0, 0); }
+        else if (firstTime) requestAnimationFrame(() => { place(q, false); seeDef(); });       /* after the frame has put the page at its top */
+        else place(q, false);
       }
-      /* the part of a section the address names: scrolled to, and marked */
-      function place(q, smooth) {
+      /* the part of a section the address names: scrolled to (unless `only`), and marked */
+      function place(q, smooth, only) {
         $$('.rules-item.is-at', main).forEach(n => n.classList.remove('is-at'));
         if (!st.sec) return;
         let node = null;
         if (st.termAt) node = $('#rules-t-' + CSS.escape(st.termAt.id), main);
         else if (st.item) node = $(`.rules-item[data-item="${CSS.escape(st.item.id)}"]`, main);
-        else if (q.item) { const a = $(`[data-a="${CSS.escape(q.item)}"]`, main); node = a && a.closest('.rules-item'); }
-        if (node && st.sec.flat) node.classList.add('is-at');
-        if (!node && q.at && st.sec.id === 'glossary') {
-          node = $('#rules-l-' + CSS.escape(String(q.at).toUpperCase()), main);
-          if (node) { App.scrollTo(Math.max(0, scrollY + node.getBoundingClientRect().top - topOf() + 4), smooth); const f = recent() && node.nextElementSibling && $('a', node.nextElementSibling); if (f) f.focus({ preventScroll: true }); }
+        if (node && st.sec.flat && !(st.item && st.item.bare)) node.classList.add('is-at');
+        if (!node && letterOf(q.at) && st.sec.id === 'glossary') {
+          node = $('#rules-l-' + CSS.escape(letterOf(q.at)), main);
+          if (node && !only) { App.scrollTo(Math.max(0, scrollY + node.getBoundingClientRect().top - topOf() + 4), smooth); const f = recent() && node.nextElementSibling && $('a', node.nextElementSibling); if (f) f.focus({ preventScroll: true }); }
           return;
         }
-        if (node) { show(node, smooth);
+        if (node) { if (!only) show(node, smooth, true);
           /* the keys start from the rule the address names, not from a title that is out of sight */
           const f = document.activeElement; if (f && (f.id === 'stage' || (f.tagName === 'H1' && main.contains(f)))) { const t = $('.rules-tg', node) || $('a[href], button', node); if (t) t.focus({ preventScroll: true }); } }
       }
       /* a rule opens or closes in place, and the one that was open closes with it. The row acted on stays where it is: the page
          scrolls by what changed above it, in the same frame. Every other row travels from where it was. The body that opens is
-         unclipped as the rows under it make room; the body that closes stays as a ghost, clipped away as the rows come up.
-         One clock and one easing for all of it, 220 to 300 ms, transform, opacity and clip only; a second gesture takes over. */
+         unclipped as the rows under it make room; the body that closes is gone at once (two layouts of one row are never shown
+         together), and the rows under it come up. One clock and one easing, 200 to 300 ms, transform, opacity and clip only; a
+         second gesture takes over. A screen put back (how.pop) is drawn as it rests. */
       let moving = [];
-      const settle = () => { const m = moving; moving = []; m.forEach(a => { try { a.cancel(); } catch (e) { /* done */ } }); $$('.rules-ghost', main).forEach(g => g.remove()); };
+      const settle = () => { const m = moving; moving = []; m.forEach(a => { try { a.cancel(); } catch (e) { /* done */ } }); };
       const nodeOf = it => it ? $(`.rules-item[data-item="${CSS.escape(it.id)}"]`, main) : null;
-      function setItem(q) {
-        const sec = st.sec, next = findItem(sec, q.item), was = st.item;
-        if (sec.flat || sec.id === 'glossary') { st.item = sec.id === 'glossary' ? null : next; st.termAt = sec.id === 'glossary' ? findTerm(q.item) : null; place(q, true); return; }
-        if (next === was) return;
+      const shownEl = n => !!n && getComputedStyle(n).display !== 'none';
+      function setItem(q, how) {
+        const sec = st.sec, next = findItem(sec, q.item), was = st.item, kept = !!how.pop;
+        if (sec.flat || sec.id === 'glossary') {
+          st.item = sec.id === 'glossary' ? null : next; st.termAt = sec.id === 'glossary' ? findTerm(q.item) : null; place(q, true, kept);
+          if (kept && how.y == null && !st.item && !st.termAt && !letterOf(q.at)) window.scrollTo(0, 0);      /* Back took the part or the letter away, and the entry kept no position */
+          return;
+        }
+        if (next === was) { if (how.same && next) show(nodeOf(next), true, true); return; }
         const r = recent(), af = document.activeElement, focused = af && af.closest && main.contains(af) ? af.closest('.rules-item') : null;
-        const acting = r ? r.closest('.rules-item:not(.rules-ghost)') : null, anchor = acting || focused || nodeOf(was), key = anchor && anchor.dataset.item;
-        const movers = () => [$('.rules-head', main), ...$$('.rules-item:not(.rules-ghost)', main)].filter(Boolean), idOf = n => n.dataset.item || ' head';
+        const acting = r ? r.closest('.rules-item') : null, anchor = acting || focused || nodeOf(was), key = anchor && anchor.dataset.item;
+        const movers = () => [$('.rules-head', main), ...$$('.rules-item', main)].filter(Boolean), idOf = n => n.dataset.item || ' head';
         /* where everything is, as the eye has it (a move under way counts) */
         const first = new Map(movers().map(n => [idOf(n), n.getBoundingClientRect()]));
         settle();
+        const wN = nodeOf(was), hadCells = !!wN && shownEl($('.rules-cells', wN));
         const old = {};
         for (const it of [was, next]) { const o = nodeOf(it); if (!o) continue; const n = el(itemHTML(it, it === next)); o.replaceWith(n); fill(n); old[it.id] = o; }
         st.item = next; st.term = null;
         const a2 = key && $(`.rules-item[data-item="${CSS.escape(key)}"]`, main);
-        if (a2 && first.get(key)) window.scrollBy(0, a2.getBoundingClientRect().top - first.get(key).top);
+        if (a2 && first.get(key) && !kept) window.scrollBy(0, a2.getBoundingClientRect().top - first.get(key).top);
         const nN = nodeOf(next), nW = nodeOf(was);
-        if (!App.reduced) {
+        if (!App.reduced && !App.still) {
           const last = new Map(movers().map(n => [idOf(n), n.getBoundingClientRect()]));
           let far = 0; last.forEach((b, id) => { const a = first.get(id); if (a) far = Math.max(far, Math.abs(a.top - b.top), Math.abs(a.height - b.height)); });
           const T = { duration: Math.round(Math.min(300, 200 + far * .1)), easing: 'cubic-bezier(.3,.72,.2,1)' }, run = (n, kf, o) => { const a = n.animate(kf, Object.assign({}, T, o)); moving.push(a); return a; };
@@ -508,24 +597,20 @@
           if (nN && old[next.id]) {
             const h0 = first.get(next.id).height, h1 = last.get(next.id).height;
             if (h1 > h0 + 1) run(nN, [{ clipPath: `inset(-2px -14px ${h1 - h0}px -14px)` }, { clipPath: 'inset(-2px -14px -2px -14px)' }]);
-            $$('.rules-r, .rules-hb, .rules-onward', nN).forEach(n => run(n, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease-out' }));
+            /* where the list of provers stands in for the closed row's two states (the narrow layouts), it is there at once */
+            const swap = !shownEl($('.rules-cells', nN));
+            $$('.rules-r, .rules-hb, .rules-onward', nN).forEach(n => { if (!(swap && n.classList.contains('rules-hb'))) run(n, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease-out' }); });
           }
-          if (nW && old[was.id]) {
-            const h0 = first.get(was.id).height, h1 = last.get(was.id).height, g = old[was.id];
-            if (h0 > h1 + 1) {
-              g.classList.add('rules-ghost'); g.removeAttribute('data-item'); g.inert = true; g.setAttribute('aria-hidden', 'true');
-              $$('.rules-def', g).forEach(d => d.remove()); $$('.rules-tg', g).forEach(a => a.classList.remove('rules-tg'));
-              g.style.height = h0 + 'px'; nW.append(g);
-              const a = run(g, [{ clipPath: 'inset(0 -14px 0 -14px)', opacity: 1 }, { opacity: 1, offset: .35 }, { clipPath: `inset(0 -14px ${h0 - h1}px -14px)`, opacity: 0 }]);
-              a.onfinish = a.oncancel = () => g.remove();
-            }
-          }
+          /* the closed row: what it adds to the opened one (its states, where the opened rule had put them away) arrives in 120 ms */
+          if (nW && old[was.id] && !hadCells) { const c = $('.rules-cells', nW); if (c) run(c, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); }
         }
-        if (nN && !acting) show(nN, true);
+        if (nN && !acting && !kept) show(nN, true, true);
         if (acting && a2) { const tg = $('.rules-tg', a2); if (tg) { tg.focus({ preventScroll: true }); acted = tg; } }
       }
       function closeDef() { const d = $('.rules-def', main); if (!d) return null; const from = d._from; d.remove(); if (from && from.isConnected) from.setAttribute('aria-expanded', 'false'); return from; }
-      function setTerm(id, from) {
+      /* a definition that fails never leaves the view half drawn */
+      const setTerm = (id, from) => { try { openTerm(id, from); } catch (e) { console.error(e); } };
+      function openTerm(id, from) {
         const t = id ? (LET[id] || findTerm(id)) : null, open = $('.rules-def', main);
         if (open && t && open.dataset.def === t.id && (!from || open._from === from)) { st.term = t.id; return; }
         closeDef(); st.term = t ? t.id : null;
@@ -533,71 +618,90 @@
         const sel = `.term[data-term="${CSS.escape(t.id)}"]`, a = from || $('.rules-item.is-open ' + sel, main) || $(sel, main);
         if (!a) return;
         const d = el(defHTML(t)); d._from = a; a.setAttribute('aria-expanded', 'true');
-        defHome(a).append(d);
+        defPut(a, d);
         $('.rules-defx', d).addEventListener('click', () => { App.go(addr(), { replace: true }); if (a.isConnected) a.focus({ preventScroll: true }); });
-        App.reveal(d, { y: 4 });
-        const b = d.getBoundingClientRect(); if (b.bottom > innerHeight - 16) window.scrollBy({ top: b.bottom - innerHeight + 24, behavior: App.reduced ? 'auto' : 'smooth' });
+        if (!cold) defIn(d);                                           /* a screen drawn for the first time rests: nothing arrives */
+        if (!App.still) App.scrollTo(d, !cold, { block: 'nearest' });
       }
+      /* a term the address opened is in sight once the page is placed */
+      const seeDef = () => { const d = $('.rules-def', main); if (d && !touched) App.scrollTo(d, false, { block: 'nearest' }); };
       const addr = term => { const sec = st.sec, base = !sec ? H('rules') : sec.id === 'glossary' ? H('glossary', st.termAt && st.termAt.id) : st.item ? itemHref(st.item) : secHref(sec); return base + (term ? '?term=' + encodeURIComponent(term) : ''); };
 
-      /* a term opens here, under its paragraph, in place of a move to the glossary */
       let fromTerm = null;
       root.addEventListener('click', e => {
         if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        const t = e.target.closest('a.term[data-term]'); if (!t || !main.contains(t)) return;
-        e.preventDefault(); e.stopPropagation();
-        const open = $('.rules-def', main), same = open && open._from === t;
-        fromTerm = same ? null : t;
-        if (!same && st.term === t.dataset.term) { setTerm(t.dataset.term, t); fromTerm = null; return; }      /* the same term, named elsewhere: the address does not change */
-        App.go(addr(same ? null : t.dataset.term), { replace: true });
+        /* a term opens here, under its paragraph, in place of a move to the glossary */
+        const t = e.target.closest('a.term[data-term]');
+        if (t && main.contains(t)) {
+          e.preventDefault(); e.stopPropagation();
+          const open = $('.rules-def', main), same = open && open._from === t;
+          fromTerm = same ? null : t;
+          if (!same && st.term === t.dataset.term) { setTerm(t.dataset.term, t); fromTerm = null; return; }      /* the same term, named elsewhere: the address does not change */
+          App.go(addr(same ? null : t.dataset.term), { replace: true });
+          return;
+        }
+        /* a move inside this chapter (a rule opened or closed, a part, a letter, a term of the glossary) is not a step of the
+           history: the address is replaced. The address already shown, asked again, is told to the view as it is (how.same). */
+        const a = e.target.closest('a[href^="#/"]'); if (!a || a.target === '_blank' || a.classList.contains('crumb')) return;
+        const href = a.getAttribute('href'), q = read(routeOf(href));
+        if (!q || (q.sec || null) !== (st.sec ? st.sec.id : null)) return;
+        e.preventDefault();
+        App.go(href, App.href(href) === (location.hash || '#/') ? { from: a } : { replace: true, from: a });
       });
       /* arrows walk the rules of a list */
       root.addEventListener('keydown', e => {
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
         const tg = e.target.closest && e.target.closest('.rules-nm a'); if (!tg) return;
-        const all = $$('.rules-nm h2 a', main).filter(a => !a.closest('.rules-ghost')), n = all[all.indexOf(tg) + (e.key === 'ArrowDown' ? 1 : -1)];
+        const all = $$('.rules-nm h2 a', main), n = all[all.indexOf(tg) + (e.key === 'ArrowDown' ? 1 : -1)];
         if (n) { e.preventDefault(); n.focus(); }
       });
       App.keys({ Escape: () => { if (st.term) { const from = $('.rules-def', main) && $('.rules-def', main)._from; App.go(addr(), { replace: true }); if (from && from.isConnected) from.focus({ preventScroll: true }); return; } App.back(); } });
 
-      const onResize = () => mark(st.sec);
-      addEventListener('resize', onResize);
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mark(st.sec));
+      /* the window changed size, or the faces landed: the line under the chapter, and on a cold arrival the rule the address names */
+      App.onLayout(why => { mark(st.sec); if (why === 'fonts' && arrived && !touched) { place(arrived, false); seeDef(); } });
 
-      setSection(p, true);
+      let cold = !!how.first;
+      setSection(p, true, how);
       if (p.term) setTerm(p.term);
-      App.reveal($$('.rules-secs a', band), { stagger: 14, y: 4 });
+      cold = false;
+      if (!how.first) App.reveal($$('.rules-row > .crumb, .rules-secs a', band), { stagger: 14, y: 4 });
       return {
-        update(q) {
+        update(q, route, how) {
+          how = how || {};
           const sec = SEC[q.sec] || null;
-          if (sec !== st.sec) { setSection(q, false); if (q.term) setTerm(q.term); const h1 = $('h1', main); if (h1) h1.focus({ preventScroll: true }); return; }
-          if (sec) setItem(q);
+          if (sec !== st.sec) { setSection(q, false, how); if (q.term) setTerm(q.term); const h1 = $('h1', main); if (h1) h1.focus({ preventScroll: true }); return; }
+          if (sec) setItem(q, how);
+          if (how.same && !q.item && !letterOf(q.at)) App.scrollTo(0, true);       /* the chapter shown, asked again: its top */
           const from = fromTerm && fromTerm.isConnected ? fromTerm : null; fromTerm = null;
           if ((q.term || null) !== st.term || (q.term && !$('.rules-def', main)) || from) setTerm(q.term, from);
         },
-        unmount() { settle(); removeEventListener('resize', onResize); },
+        unmount() { settle(); TOUCH.forEach(t => removeEventListener(t, touch, true)); },
       };
     },
   });
 
   /* ================= Autoresearch: a page beside the board, not a rule ================= */
   App.view('autoresearch', {
-    place: 'provers',
+    place: null,                                                  /* reached from the foot: no place of the bar is lit */
     match(route) { return route.path[0] === 'autoresearch' ? {} : null; },
+    canon() { return H('autoresearch'); },
     title() { return R.autoresearch.title; },
     up() { return '#/'; },
-    mount(stage) {
+    mount(stage, p, from, how) {
+      how = how || {};
       const A = R.autoresearch, M = A.mock, ctx = () => ({ seen: new Set(), cards: new Set() });
       const CELL = { ca: 'is-yes', cr: 'is-no', ck: 'is-kept', crun: 'is-run' };
+      /* the last squares of the strip are the rows of the table: square i is try i + 1 */
+      const nOf = i => { const r = M.rows.find(r => +r.n === i + 1); return r ? r.n : ''; };
       const mock = `<figure class="rules-mock sheet" role="group" aria-label="${esc(M.label)}">
         <p class="rules-mock-bar"><span class="d">${esc(M.app)}</span><span class="label">${M.path}</span><span class="tag">${esc(M.note)}</span></p>
         <div class="rules-mock-in"><div class="rules-mock-task"><p class="label">${esc(M.heads[0])}</p><p class="rules-mock-st">${M.statement}</p><p class="label">${esc(M.heads[1])}</p><pre class="rules-code scroll">${esc(M.code)}</pre>
           <dl class="ledger">${M.facts.map(f => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join('')}</dl></div>
-        <div class="rules-mock-loop"><p class="label">${esc(M.heads[2])}</p><p class="rules-mock-cells" aria-hidden="true">${M.cells.map(c => `<i class="${CELL[c] || ''}"></i>`).join('')}</p>
+        <div class="rules-mock-loop"><p class="label">${esc(M.heads[2])}</p><p class="rules-mock-cells" aria-hidden="true">${M.cells.map((c, i) => `<span><i class="${CELL[c] || ''}"></i>${nOf(i) ? `<b>${esc(nOf(i))}</b>` : ''}</span>`).join('')}</p>
           <div class="rules-mock-tw scroll"><table class="ledger rules-mock-t"><thead><tr>${M.head.map((x, i) => `<th>${i === 0 || i === M.head.length - 1 ? `<span class="sr">${esc(x)}</span>` : esc(x)}</th>`).join('')}</tr></thead>
           <tbody>${M.rows.map(r => `<tr class="is-${esc(r.state)}"><td class="n">${esc(r.n)}</td><td>${esc(r.variant)}</td><td><span class="rules-verdict">${esc(r.verdict)}</span></td>${r.nil.map(x => `<td>${x ? `<span class="rules-nil">${esc(r.nil_words)}</span>` : ''}</td>`).join('')}<td>${r.kept ? `<span class="tag">${esc(r.kept)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div></div></figure>`;
       const items = A.parts.map(p => `<section class="rules-item is-flat" data-item="${esc(p.id)}"><div class="rules-nm"><h2 class="h3">${esc(p.name)}</h2></div><div class="rules-rest">${lay(rowsOf({ sec: { id: 'autoresearch' }, blocks: p.blocks }, ctx(), []), 1)}</div></section>`).join('');
-      const root = el(`<div class="page rules" data-sec="autoresearch"><div class="rules-main"><header class="rules-head is-auto"><a class="crumb" href="#/">Provers</a><h1 class="h1" data-autofocus tabindex="-1">${esc(A.title)}</h1><p class="rules-headside"><span class="tag">${esc(A.soon)}</span></p><div class="rules-lead"><p class="prose">${rich(esc(A.summary), ctx())}</p></div></header>${mock}<div class="rules-list">${items}</div></div></div>`);
+      const root = el(`<div class="page rules" data-sec="autoresearch"><div class="rules-main"><a class="crumb" href="#/">Provers</a><header class="rules-head is-auto"><h1 class="h1" data-autofocus tabindex="-1">${esc(A.title)}</h1><p class="rules-headside"><span class="tag">${esc(A.soon)}</span></p><div class="rules-lead"><p class="prose">${rich(esc(A.summary), ctx())}</p></div></header>${mock}<div class="rules-list">${items}</div></div></div>`);
       stage.append(root);
       const main = $('.rules-main', root);
       const close = () => { const d = $('.rules-def', main); if (!d) return null; const f = d._from; d.remove(); f.setAttribute('aria-expanded', 'false'); return f; };
@@ -606,12 +710,13 @@
         e.preventDefault(); e.stopPropagation();
         if (close() === t) return;
         const tm = findTerm(t.dataset.term); if (!tm) return;
-        const d = el(defHTML(tm)); d._from = t; t.setAttribute('aria-expanded', 'true'); defHome(t).append(d);
+        const d = el(defHTML(tm)); d._from = t; t.setAttribute('aria-expanded', 'true'); defPut(t, d);
         $('.rules-defx', d).addEventListener('click', () => { close(); t.focus({ preventScroll: true }); });
-        App.reveal(d, { y: 4 });
+        defIn(d);
+        App.scrollTo(d, true, { block: 'nearest' });
       });
       App.keys({ Escape: () => { const f = close(); if (f) { f.focus({ preventScroll: true }); return; } App.back(); } });
-      App.reveal($$('.rules-head > *, .rules-mock, .rules-item', main), { stagger: 24, y: 8 });
+      if (!how.first) App.reveal($$('.rules-main > .crumb, .rules-head > *, .rules-mock, .rules-item', main), { stagger: 24, y: 8 });
       return { unmount() {} };
     },
   });
