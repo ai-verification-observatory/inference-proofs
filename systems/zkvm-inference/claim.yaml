@@ -1,0 +1,85 @@
+# zkvm-inference claim card (RFC-0002), draft. Every value is copied from darshankabariya/zkvm-inference at
+# the pinned commit, or is "not stated" where that repository is silent (INV-CLAIM-2). Written by the
+# system's own maintainer (the adapter's author); not reviewed by this project, so reviewed_by is empty.
+# Upstream states no security level: "Research code: two models proved end to end; no security claim yet."
+# (README.md L8). It names SP1 as the proof system, unchanged; SP1's own statements are SP1's, at another
+# repository, and are not copied here (INV-CLAIM-3).
+schema: "claim/1"
+system: "zkvm-inference"
+configuration: "gpt2-greedy"
+card_version: 1
+upstream: {repo: "darshankabariya/zkvm-inference", commit: "8f224aaaf31c453bd5924032e22ca139906ddab9"}
+claim_class: "greedy-continuation/exact-match/committed-weights"
+relation: >
+  A verified proof says: the integer model whose weights file has this SHA-256, run on this prompt, gives
+  this reply under greedy decoding, each reply token being the top token of the logits before it.
+relation_formal: "not stated"
+security:
+  notion:
+    kind: "not_stated"
+    verifier: "intgpt2-verify, which accepts a compressed SP1 proof of the recorded program whose public values are the expected claim"
+  level: "not stated"
+  model: {assumption: "not stated", adversary: "not_stated"}
+  setup: "not_stated"
+zero_knowledge:
+  claimed: false
+  hidden: "nothing"
+  not_hidden: "anything hidden: there is no zero knowledge. The verifier never sees the weights, but the proof was not built to hide them"
+  status: "not_stated"
+assumptions:
+  - >-
+    The soundness of an accepted proof is bounded by the weakest of the zkVM's proof system at its stated
+    security level, the probabilistic check done inside the guest (SPEC-0002) including the hash used to
+    derive its challenge, and the binding of the model commitment.
+  - >-
+    In Freivalds' check the verifier picks the random numbers; here the program derives them from a hash of
+    all the hints, and whether that keeps the original guarantee is open.
+  - >-
+    The verifier compares the commitment with one that the caller passes and trusts; it is not taken from
+    the request file. A proof about another weights file verifies as a proof about another file.
+coverage:
+  phase: "both"
+  unit: "request"
+  tokens_covered: >-
+    the prompt and the reply, token by token: every prompt token is an input of the forward pass, and every
+    reply token is checked as the top token of the logits before it; an end-of-sequence token does not
+    shorten the statement
+  operations: >-
+    The whole integer forward pass of GPT-2 124M runs in the guest program: every matrix product is computed
+    by the host, handed in as a hint and checked in the guest by a random projection (twice, modulo
+    2^61 - 1); everything else (norms, softmax, activations, choosing the top token) is computed in the
+    guest; the guest also requires the weights file to hash to the commitment.
+  policy:
+    kind: "exact_match"
+    detail: "each reply token being the top token of the logits before it, under greedy decoding"
+binding:
+  statement: >-
+    VERIFIED means SP1's verifier accepts the proof for the recorded program, and its public values are the
+    claim: this model commitment, this prompt, this reply.
+residual:
+  - "which model the weights file is: a proof about another file verifies as a proof about another file"
+  - "that the float model served would give the same reply: what is proved is the integer model"
+  - "that the check inside the program is sound: its specification is a draft with a sketch of an argument"
+  - "the guest code is unaudited"
+availability: "research"
+sources:
+  relation: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L14-L15"
+  relation.statement: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L26-L28"
+  security.notion: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/crates/README.md#L404-L409"
+  security.level: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L8"
+  zero_knowledge: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L24"
+  assumptions: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L60-L70"
+  assumptions.0: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L60-L67"
+  assumptions.1: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L116-L119"
+  assumptions.2: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L152"
+  coverage: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L24-L35"
+  coverage.tokens_covered: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L34-L35"
+  coverage.operations: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L99-L114"
+  coverage.policy: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L14-L16"
+  binding: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L95-L96"
+  residual: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L18-L24"
+  residual.3: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L69-L70"
+  availability: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L8"
+  forbidden_flags: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/crates/README.md#L392-L394"
+reviewed_by: []
+forbidden_flags: ["--any-program", "--unchecked"]

@@ -1,0 +1,34 @@
+# zkvm-inference (RFC-0005). Values and their upstream sources: systems/zkvm-inference/README.md.
+# The pin is the head of upstream's pull request #38, which tracks the guest programs the build needs;
+# it is to move to that pull request's merge commit once merged (README.md §Status).
+schema: "system/1"
+name: "zkvm-inference"
+kind: "prover"
+contract: "adapter/1"
+upstream:
+  repo: "darshankabariya/zkvm-inference"
+  url: "https://github.com/darshankabariya/zkvm-inference"
+  commit: "8f224aaaf31c453bd5924032e22ca139906ddab9"
+# NOT BUILT: the digest below is a placeholder (all zeros) that no image has, as systems/deepprove's was
+# at a082b2c6, so the runner's integrity check refuses every job until the integrator builds the image
+# (RFC-0014 B7, the images workflow) and sets its digest here.
+image:
+  repository: "ghcr.io/ai-verification-observatory/zkvm-inference"
+  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+# l1-gpt2-p512-o512 (RFC-0018 Level 1): 512 + 512 on GPT-2 124M, five requests a session, one proof
+# per request. README.md §One proof per request has why, though upstream can prove a batch in one.
+workloads: ["l1-gpt2-p512-o512"]
+profile: "prover-h200-hosted"
+deterministic_proofs: false  # not stated upstream; README.md §Values for system.yaml
+# a job proves its requests one after another and releases each proof as its prove call ends
+incremental_proofs: true
+proofs:
+  granularity: "request"
+  tokens_covered: "prompt_plus_output"
+  steady_boundary: "first_proof"
+  steady_approximate: false
+  # the verifier reads the one part, reply.proof, whole
+  verify_reads: "all"
+# the two prove options that exist only for the tests of the verifier, which must refuse what they make
+# (crates/README.md L392-L394 at the pin); the adapter passes neither, and refuses every control flag
+forbidden_flags: ["--any-program", "--unchecked"]

@@ -1,0 +1,4 @@
+expected program: verifying key hash 0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82, guest file of 206464 bytes with sha256 7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 512 tokens reply 512 tokens
+proof file: 600000 bytes, sha256 66604927e56fb2566852d0eaa08c4f865e7a737b8d51a38292f794934ecbf9dd
+REFUSED file: not a proof file: io error: unexpected end of file
