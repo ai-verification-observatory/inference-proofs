@@ -1,0 +1,167 @@
+/* The frame (js/core.js): the bar, the note line, the stage, the foot and the finder, and what the frame does by itself
+   for every view: one thing of the bar lit, the document's title, the way back (the crumb, Esc), the keys of the whole
+   app, the first focus on a new screen, the scroll position put back on Back, Forward and a reload, and the second
+   click of a double click dropped when the first one has just changed the screen. */
+import { getRouteApi, useRouter } from '@tanstack/react-router';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { key as keyOf } from '../app/addr';
+import { keyFn } from '../app/keys';
+import { startLayout } from '../app/layout';
+import { act, addressOf, attach, back, closeFinder, go, openFinder, sinceMove, up } from '../app/nav';
+import { frame, useFrame } from '../app/store';
+import { VIEWS } from '../views/registry';
+import { Bar, Finder } from './Bar';
+import { setFinderClose } from './Finder';
+import { Foot, NoteLine } from './Foot';
+import { ownEntries } from './index';
+import { type Leaf, useLeaf } from './meta';
+
+const root = getRouteApi('__root__');
+
+export function Frame() {
+  const { board, view, note } = root.useLoaderData();
+  const router = useRouter();
+  const leaf = useLeaf();
+  const View = VIEWS[leaf.view];
+  const stage = useRef<HTMLElement>(null);
+
+  /* the frame's listeners, once */
+  useEffect(() => {
+    const detach = attach(router);
+    const stopLayout = startLayout();
+    setFinderClose(() => closeFinder());
+    /* a second click never lands elsewhere */
+    const dbl = (e: MouseEvent): void => {
+      if (e.detail >= 2 && sinceMove() < 250) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    /* a click on a link into the app is a move inside it; the crumb is the way back */
+    const click = (e: MouseEvent): void => {
+      const t = e.target instanceof Element ? e.target : null;
+      const k = t?.closest('[data-key]');
+      if (k) act(k);
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = t?.closest('a[href]');
+      if (!(a instanceof HTMLAnchorElement) || a.target === '_blank') return;
+      const address = addressOf(a.getAttribute('href'));
+      if (address == null) return;
+      e.preventDefault();
+      if (a.classList.contains('crumb')) up(address);
+      else go(address, { from: a });
+    };
+    const keys = (e: KeyboardEvent): void => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (e.key === 'Enter' || e.key === ' ') {
+        const k = t?.closest('[data-key]');
+        if (k) act(k);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openFinder();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const typing = !!t?.matches('input,textarea,select,[contenteditable="true"]');
+      const open = frame().finder.open;
+      if (e.key === 'Escape') {
+        if (open) {
+          closeFinder();
+          return;
+        }
+        if (typing) return;
+        const esc = keyFn('Escape');
+        if (esc) {
+          esc(e);
+          return;
+        }
+        back();
+        return;
+      }
+      if (typing || open) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        openFinder();
+        return;
+      }
+      const fn = keyFn(e.key);
+      if (fn) {
+        if (fn(e) !== false) e.preventDefault();
+        return;
+      }
+      if (e.key === '1' || e.key === '2' || e.key === '3') go(['/', '/learn', '/rules'][Number(e.key) - 1] ?? '/');
+    };
+    document.addEventListener('click', dbl, true);
+    document.addEventListener('click', click);
+    document.addEventListener('keydown', keys);
+    return () => {
+      detach();
+      stopLayout();
+      document.removeEventListener('click', dbl, true);
+      document.removeEventListener('click', click);
+      document.removeEventListener('keydown', keys);
+    };
+  }, [router]);
+
+  /* a new screen: the title, the way back, the scroll position, the first focus; then the screen is no longer still */
+  const was = useRef<Leaf | null>(null);
+  useLayoutEffect(() => {
+    const prev = was.current;
+    was.current = leaf;
+    useFrame.setState({ meta: leaf.meta });
+    document.title = `${leaf.meta.title ? `${leaf.meta.title}, ` : ''}Inference Proofs`;
+    const how = frame().how;
+    const mounted = !prev || prev.view !== leaf.view;
+    if (prev && prev.key === leaf.key) return;
+    if (!mounted) {
+      if (how.y != null) window.scrollTo(0, how.y);
+    } else {
+      window.scrollTo(0, how.y ?? 0);
+      if (prev && !how.first) {
+        const s = stage.current;
+        const seen = (n: Element | null): n is HTMLElement => {
+          if (!(n instanceof HTMLElement)) return false;
+          const r = n.getBoundingClientRect();
+          return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+        };
+        /* the keys start where the eye is: the card that has just flown home from its page; else the view's own choice
+           when it is in sight; else the stage */
+        const from = prev.view === 'prover' ? prev.key.split('/')[2] : undefined;
+        const home =
+          from && leaf.view !== 'prover'
+            ? ([...(s?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
+                (n) => n.dataset.key === keyOf('card', from) && n.tabIndex >= 0,
+              ) ?? null)
+            : null;
+        const auto = s?.querySelector('[data-autofocus]') ?? null;
+        const f = seen(home) ? home : seen(auto) ? auto : s;
+        f?.focus({ preventScroll: true });
+      }
+    }
+    const t = requestAnimationFrame(() => useFrame.setState({ still: false, how: { ...frame().how, first: false } }));
+    return () => cancelAnimationFrame(t);
+  }, [leaf]);
+
+  return (
+    <>
+      <a
+        className="skip"
+        href="#stage"
+        onClick={(e) => {
+          e.preventDefault();
+          stage.current?.focus();
+        }}
+      >
+        To the page
+      </a>
+      <Bar note={note} />
+      <NoteLine note={note} />
+      <main className={`stage view-${leaf.view}`} id="stage" tabIndex={-1} ref={stage}>
+        <View key={leaf.view} />
+      </main>
+      <Foot ip={board.ip} view={view} note={note} />
+      <Finder own={ownEntries(board)} />
+    </>
+  );
+}

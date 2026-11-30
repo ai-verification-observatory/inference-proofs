@@ -20,13 +20,11 @@ FIGURES = {"proving_x": "further_reply_proving_multiple", "total_x": "further_re
 ONCE = {"gpu_s": "one_time_gpu_seconds", "mark_replies": "one_time_mark_replies"}
 
 
-def script(path: Path, name: str) -> Any:
-    """The value a data file of the cards sets (`window.<name> = <json>;`)."""
+def load(path: Path) -> Any:
+    """The value a data file of the cards holds: one line of JSON."""
     text = path.read_text()
-    head = f"window.{name} = "
-    assert text.startswith(head), path.name
-    assert text.endswith(";\n"), path.name
-    return json.loads(text[len(head) : -2].replace("<\\/", "</"))
+    assert text.endswith("\n") and text.count("\n") == 1, path.name
+    return json.loads(text)
 
 
 def same(card: dict[str, Any], stored: dict[str, Any]) -> bool:
@@ -40,7 +38,7 @@ def test_a_card_holds_the_boards_figures(further_site: Any) -> None:
     board's stored value in its unit (or null with the board's reason), and the standing, the
     six check states and the five criteria steps are the row's."""
     data = further_site.out / "app" / "data"
-    cards = {s["id"]: s for model in script(data / "ip.js", "IP")["rungs"]
+    cards = {s["id"]: s for model in load(data / "ip.json")["rungs"]
              for s in model["systems"]}  # fmt: skip
     board = rows(further_site.board)
     assert set(cards) == {row["system"] for row in board}
@@ -62,7 +60,7 @@ def test_a_card_holds_the_boards_figures(further_site: Any) -> None:
 def test_a_criterions_words_are_for_the_boards_step(further_site: Any) -> None:
     """The sentences read from a prover's built page name the step they were built for: the
     board's, for every criterion of every row."""
-    words = script(further_site.out / "app" / "data" / "prover.js", "PROVER_DATA")
+    words = load(further_site.out / "app" / "data" / "prover.json")
     for row in rows(further_site.board):
         said = {r["id"]: r["for_step"] for r in words[row["system"]]["criteria"]["rows"]}
         assert said == {p["id"]: p["step"] for p in row["glyph"]}, row["system"]
@@ -88,4 +86,4 @@ def test_the_committed_cards_data_is_the_preview_builds(tmp_path: Path) -> None:
     assert sorted(built) == sorted(f.name for f in committed.iterdir())
     for name, content in built.items():
         assert (committed / name).read_bytes() == content, name
-    assert script(committed / "note.js", "NOTE")["text"].endswith("not results.")
+    assert load(committed / "note.json")["text"].endswith("not results.")

@@ -1,0 +1,5 @@
+# the built app (npm run cards:build) and what the browser tests leave
+dist/
+e2e/.out/
+e2e/.refs/
+e2e/.report/

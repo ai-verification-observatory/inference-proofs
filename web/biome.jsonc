@@ -1,0 +1,26 @@
+// The cards (app/): lint and format. The old hand-written app (app/js, app/css) and the data are not linted.
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["app/**", "!app/js", "!app/css", "!app/data", "!app/dist", "!app/e2e/.out", "!app/e2e/.refs", "!app/e2e/.report", "!app/e2e/.lab"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single", "trailingCommas": "all", "semicolons": "always" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "suspicious": { "noExplicitAny": "error" },
+      "style": { "noNonNullAssertion": "error" },
+      // the markup is the hand-written app's, the specification of this port: the browser suite judges it with axe
+      "a11y": {
+        "noStaticElementInteractions": "off",
+        "useKeyWithClickEvents": "off",
+        "useSemanticElements": "off",
+        "useFocusableInteractive": "off",
+        "noAriaHiddenOnFocusable": "off",
+        "useValidAnchor": "off"
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+/* The cards' styles. Tailwind's theme and utilities, without its preflight: base.css sets the page as the old app did.
+   The tokens are declared once, here, in @theme; at 760 px and under base.css gives the phone sizes. Layers, from
+   the lowest: theme, base (the frame's values), components (base.css, the card and each view, in the old app's order,
+   so they meet as they did unlayered), utilities. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./base.css" layer(components);
+@import "./card.css" layer(components);
+@import "./provers.css" layer(components);
+@import "./prover.css" layer(components);
+@import "./learn.css" layer(components);
+@import "./rules.css" layer(components);
+
+@theme static {
+  /* colour; a model's ink is --m, set where a model's part is drawn */
+  --color-night:#07080c; --color-lift:#111218; --color-lift2:#191b24; --color-white:#fff; --color-muted:#8a8d97;
+  --color-rule:#5c5f6b; --color-hair:#262833; --color-soft:#c9ccd6; --color-blue:#5b7bff; --color-green:#6ffeb7;
+  --color-amber:#ffb020; --color-red:#e03c44; --color-stock:#f7f5ee;
+  /* type: the display and the mono faces; every size in rem, so the reader's text size setting is followed */
+  --font-disp:"Big Shoulders Display","IP display fallback","IP display fallback 2","Arial Narrow",sans-serif;
+  --font-mono:"Martian Mono","IP mono fallback","IP mono fallback 2",ui-monospace,Menlo,monospace;
+  --text-d-xl:5.5rem; --text-d-l:3.5rem; --text-d-m:2rem; --text-d-s:1.375rem; --text-d-xs:1.0625rem; --text-d-nav:1.25rem;
+  --text-m-l:.9375rem; --text-m-m:.8125rem; --text-m-s:.75rem;
+  --leading-l:1.5rem; --leading-m:1.25rem; --leading-s:1rem;
+  /* space */
+  --spacing-s1:4px; --spacing-s2:8px; --spacing-s3:12px; --spacing-s4:16px; --spacing-s5:24px; --spacing-s6:32px;
+  --spacing-s7:48px; --spacing-s8:64px; --spacing-s9:96px;
+  /* motion: --duration-d4 is the turn alone; arrive, travel, leave */
+  --duration-d1:120ms; --duration-d2:220ms; --duration-d3:320ms; --duration-d4:420ms;
+  --ease-arrive:cubic-bezier(.22,.82,.24,1); --ease-travel:cubic-bezier(.6,0,.2,1); --ease-leave:cubic-bezier(.5,0,.8,.4);
+  /* layers: a page's sticky parts 6 to 30, a view's fixed foot row 40, a card in flight 40 to 50, a flying copy 55,
+     the finder 58, the bar 60, the skip link 90. Nothing a view draws goes over 55. */
+  --z-sticky:6; --z-foot:40; --z-flight:40; --z-copy:55; --z-finder:58; --z-bar:60; --z-skip:90;
+}
+
+@layer base {
+:root{
+  --m:#fff;
+  --gut:48px; --bar-h:56px; --page-max:1536px; --stick:var(--bar-h); --stroke:2px;
+  --edge:max(var(--gut),calc((100vw - var(--page-max))/2));      /* where the page column starts: the bar aligns on it */
+  /* a card held up fits under the bar on a 900 px window: the column caps it, the height never takes it under 256 px */
+  --card-hand:min(460px,calc(100vw - 2*var(--gut)),max(256px,calc((100vh - var(--bar-h) - 228px)/1.52))); --card-table:280px; --card-min:256px;
+  color-scheme:dark;
+}
+}
+
+
+/* the React root takes no box: the page's parts are the body's, as before */
+@layer base {
+  #root{display:contents}
+}

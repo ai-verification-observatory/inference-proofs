@@ -1,0 +1,43 @@
+/* The little state that is not in the address: what the frame is doing (a screen put back as it was, the finder),
+   and what a move is doing. One store, typed; read it with a selector: useFrame((s) => s.still). */
+import { create } from 'zustand';
+import type { Meta } from './views';
+
+export type How = {
+  /* Back or Forward */
+  pop: boolean;
+  /* the first drawing of the page: a typed address, a reload */
+  first: boolean;
+  /* the address asked for is the one already shown (a link to this very screen, clicked again) */
+  same: boolean;
+  /* the scroll position the frame puts back once the screen is drawn, or null */
+  y: number | null;
+};
+
+export type FrameState = {
+  /* true while a screen is put back as it was (Back, Forward, a reload, the window resized, the faces landed):
+     no entrance plays */
+  still: boolean;
+  /* how the screen shown was reached */
+  how: How;
+  /* the finder: open, what is typed, the option in hand */
+  finder: { open: boolean; text: string; active: number };
+  /* counts layout passes (a resize, the faces landing): a view that measures listens to it */
+  layout: { n: number; why: 'resize' | 'fonts' | null };
+  /* the leaf route's Meta: the place lit, the title, the way back */
+  meta: Meta;
+  /* counts the times a link asked for the address already shown (a view brings its item back in sight) */
+  same: number;
+};
+
+export const useFrame = create<FrameState>()(() => ({
+  still: false,
+  how: { pop: false, first: true, same: false, y: null },
+  finder: { open: false, text: '', active: -1 },
+  layout: { n: 0, why: null },
+  meta: { title: '', description: '', place: null, up: null },
+  same: 0,
+}));
+
+/* read outside React, at the moment it is needed (a handler, an effect) */
+export const frame = (): FrameState => useFrame.getState();

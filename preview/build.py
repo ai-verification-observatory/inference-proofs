@@ -42,7 +42,7 @@ FIGURES = ("further_reply_multiple", "further_reply_proving_multiple",
            "one_time_mark_replies")  # fmt: skip
 
 
-# what the cards print about this build's data (web/app/data/note.js)
+# what the cards print about this build's data (web/app/data/note.json)
 NOTE = {"tag": "Preview",
         "text": "Development sessions for the release after v1.0, not results."}  # fmt: skip
 
@@ -113,7 +113,7 @@ def main() -> None:
     summary(json.loads(board.read_text()))
     iproofs("site", "build", "--board", str(board), "--out", str(site))
     data = site / "app" / "data"
-    (data / "note.js").write_text(f"window.NOTE = {json.dumps(NOTE, separators=(',', ':'))};\n")
+    (data / "note.json").write_text(json.dumps(NOTE, ensure_ascii=False, separators=(",", ":")) + "\n")
     if a.cards:
         a.cards.mkdir(parents=True, exist_ok=True)
         for f in sorted(data.iterdir()):

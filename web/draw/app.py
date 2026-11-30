@@ -9,12 +9,12 @@ For a further-reply board `write` puts into `<out>/app/`:
 
 - index.html, css/ and js/, copied from `web/app/` when the site is written elsewhere;
 - data/fonts.css: the site's faces, from fonts/faces.json;
-- data/view.js (`window.VIEW`): the view the pages are drawn from, whole;
-- data/ip.js (`window.IP`): that view reduced to what a card prints (`summary`). Every figure is a
+- data/view.json: the view the pages are drawn from, whole;
+- data/ip.json: that view reduced to what a card prints (`summary`). Every figure is a
   value the board stores, copied with its unit, n and range, or null with its reason;
-- data/prover.js, data/learn.js, data/rules.js: the site's own sentences, read from the pages just
+- data/prover.json, data/learn.json, data/rules.json: the site's own sentences, read from the pages just
   built (app_prover, `learn_words`, app_rules), so no sentence is written twice;
-- data/note.js (`window.NOTE`): what the build says about its own data, null here. A build on
+- data/note.json: what the build says about its own data, null here. A build on
   records that are not a release's (preview/build.py) writes its note there, and the cards print it.
 
 No page links to the cards. The committed `web/app/data/` is preview/build.py's, on the development
@@ -151,7 +151,7 @@ def model(rung):
 
 
 def summary():
-    """`window.IP`: the view reduced to what the cards print."""
+    """data/ip.json: the view reduced to what the cards print."""
     V = S.V
     return {
         "release": V["release"], "request": V["request"], "level": V["level"]["name"],
@@ -206,10 +206,9 @@ def learn_words(checks_page):
     }  # fmt: skip
 
 
-def script(name, value):
-    """`window.<name> = <value>;` as one line of JSON a browser reads as a script."""
-    body = json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
-    return f"window.{name} = {body.replace('</', '<\\/')};\n"
+def as_json(value):
+    """One line of JSON: a data file the cards load (and check against its schema, app/src/data/)."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
 
 
 def copy_source(out):
@@ -241,13 +240,13 @@ def write(pages):
     data.mkdir(parents=True, exist_ok=True)
     files = {
         "fonts.css": font_faces("../../fonts/", site=True) + "\n",
-        "view.js": script("VIEW", S.V),
-        "ip.js": script("IP", summary()),
-        "prover.js": script("PROVER_DATA", {system: app_prover.words(built[page], S.PAGE[page])
-                                            for page, system in provers.items()}),
-        "learn.js": script("LearnData", learn_words(built["checks"])),
-        "rules.js": script("RULES", app_rules.words(built, provers)),
-        "note.js": script("NOTE", None),
+        "view.json": as_json(S.V),
+        "ip.json": as_json(summary()),
+        "prover.json": as_json({system: app_prover.words(built[page], S.PAGE[page])
+                             for page, system in provers.items()}),
+        "learn.json": as_json(learn_words(built["checks"])),
+        "rules.json": as_json(app_rules.words(built, provers)),
+        "note.json": as_json(None),
     }  # fmt: skip
     for name, text in files.items():
         S.WRITE_TEXT(data / name, text)
