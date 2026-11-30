@@ -164,6 +164,8 @@ table.ledger th:last-child,table.ledger td:last-child{padding-right:0}
 .bar{position:sticky;top:0;z-index:60;flex:none;height:var(--bar-h);display:flex;align-items:stretch;gap:var(--s6);padding:0 var(--edge);background:var(--night);border-bottom:1px solid var(--hair)}
 .lockup{display:flex;align-items:center;gap:9px;font:800 22px/1 var(--disp);font-stretch:100%;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;padding-top:1px}
 .lockup-ts{width:27px;height:18px;color:var(--blue);margin-top:-1px}
+.bar-note{align-self:center;margin-left:calc(-1*var(--s3,12px));font:500 12px/1 var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;padding:5px 7px 4px;border:1px solid var(--amber);color:var(--amber)}
+.foot-note{flex-basis:100%;color:var(--amber)}
 .places{position:relative;display:flex;align-items:stretch;gap:var(--s6);padding-left:var(--s6);margin-left:2px}
 .places:before{content:"";position:absolute;left:0;top:50%;height:18px;margin-top:-9px;border-left:1px solid var(--rule)}
 .places a{display:flex;align-items:center;font:700 20px/1 var(--disp);font-stretch:100%;letter-spacing:.045em;text-transform:uppercase;color:var(--muted);padding-top:1px;transition:color var(--d1)}
@@ -222,6 +224,7 @@ html.is-finding .find-x{display:flex}
 @media (max-width:760px){
   .bar{gap:0}
   .lockup span{display:none}
+  .bar-note{display:none}
   .lockup-ts{width:30px;height:20px}
   .places{gap:16px;padding-left:16px;margin-left:14px}
   .places a{font-size:19px}

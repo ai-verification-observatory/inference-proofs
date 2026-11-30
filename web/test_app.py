@@ -1,13 +1,15 @@
 """The cards (`web/app/`) against the board they are written from: a card holds the board's own
-figures, states and steps, and a board built by another rule gets no cards. Run from the
-repository root: uv run pytest web -q
+figures, states and steps, a board built by another rule gets no cards, and the committed data
+is the preview build's. Run from the repository root: uv run pytest web -q
 """
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-from test_site import rows
+from test_site import ROOT, rows
 
 # a card's figure -> the board figure it copies
 FIGURES = {"proving_x": "further_reply_proving_multiple", "total_x": "further_reply_multiple",
@@ -70,3 +72,20 @@ def test_no_cards_for_a_board_of_another_rule(board_site: Any) -> None:
     """The cards print further-reply figures only: a board built by another rule has none."""
     assert board_site.board.get("cost_rule") != "further-reply"
     assert not (board_site.out / "app").exists()
+
+
+def test_the_committed_cards_data_is_the_preview_builds(tmp_path: Path) -> None:
+    """`web/app/data/` is what a preview deployment serves. It is preview/build.py's output on
+    the development sessions, byte for byte, note included: no file of it is edited by hand or
+    left behind by a change to the records, the rule or the pages."""
+    committed = ROOT / "web" / "app" / "data"
+    subprocess.run(
+        [sys.executable, str(ROOT / "preview" / "build.py"), str(tmp_path / "out"),
+         "--cards", str(tmp_path / "cards")],
+        cwd=ROOT, check=True, capture_output=True,
+    )  # fmt: skip
+    built = {f.name: f.read_bytes() for f in sorted((tmp_path / "cards").iterdir())}
+    assert sorted(built) == sorted(f.name for f in committed.iterdir())
+    for name, content in built.items():
+        assert (committed / name).read_bytes() == content, name
+    assert script(committed / "note.js", "NOTE")["text"].endswith("not results.")

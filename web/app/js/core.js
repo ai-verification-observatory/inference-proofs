@@ -388,7 +388,9 @@
   const bar = {
     draw() {
       const b = $('#bar');
-      b.innerHTML = `<a class="lockup" href="#/" aria-label="Inference Proofs, the provers"><span>Inference</span>${TS('lockup-ts')}<span>Proofs</span></a>
+      /* what the build says about its own data (data/note.js): set for a preview on development sessions, null for a release */
+      const note = window.NOTE && window.NOTE.tag ? `<span class="bar-note" title="${esc(window.NOTE.text || '')}">${esc(window.NOTE.tag)}</span>` : '';
+      b.innerHTML = `<a class="lockup" href="#/" aria-label="Inference Proofs, the provers"><span>Inference</span>${TS('lockup-ts')}<span>Proofs</span></a>${note}
         <nav class="places" aria-label="Places"><a href="#/" data-place="provers">Provers</a><a href="#/learn" data-place="learn">Learn</a><a href="#/rules" data-place="rules">Rules</a><i class="places-on" aria-hidden="true"></i></nav>
         <a class="bar-who" href="#/about"><span>Who</span> <span>runs it</span></a>
         <div class="find"><svg class="find-i" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M10.6 10.6 15 15M6.8 12.1a5.3 5.3 0 1 0 0-10.6 5.3 5.3 0 0 0 0 10.6Z"/></svg>
@@ -510,7 +512,8 @@
   /* ================= the foot line ================= */
   function foot() {
     const f = $('#foot'), V = window.VIEW || {};
-    f.innerHTML = `<span>Release ${esc(IP.release.id)}, runs to ${esc(IP.release.date)}</span><span>${esc(V.licence || '')}</span><a class="lnk" href="#/about">Who runs it</a><a class="lnk" href="#/autoresearch">Autoresearch</a>`;
+    const note = window.NOTE && window.NOTE.text ? `<span class="foot-note">${esc(window.NOTE.text)}</span>` : '';
+    f.innerHTML = `${note}<span>Release ${esc(IP.release.id)}, runs to ${esc(IP.release.date)}</span><span>${esc(V.licence || '')}</span><a class="lnk" href="#/about">Who runs it</a><a class="lnk" href="#/autoresearch">Autoresearch</a>`;
   }
 
   /* ================= start ================= */

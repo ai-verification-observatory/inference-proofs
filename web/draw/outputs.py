@@ -226,6 +226,33 @@ def vercel_json(pages=()):
             "frame-ancestors 'none'",
         ]
     )
+    # the cards (app/, served on preview deployments only): scripts from their own files, styles
+    # also set on elements (their templates carry `style` attributes), drawings as data: images
+    cards_csp = "; ".join(
+        [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "frame-ancestors 'none'",
+        ]
+    )
+
+    def headers(policy, *more):
+        return [
+            {"key": "X-Content-Type-Options", "value": "nosniff"},
+            {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
+            {"key": "Content-Security-Policy", "value": policy},
+            {"key": "X-Frame-Options", "value": "DENY"},
+            {"key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()"},
+            *more,
+        ]
+
     forever = [{"key": "Cache-Control", "value": "public, max-age=31536000, immutable"}]
     first = href(S.ROWS[0]) if S.ROWS else "/"
     # the addresses gone (GONE), and the systems of the level with no page in this build
@@ -267,18 +294,11 @@ def vercel_json(pages=()):
             {"source": "/favicon.ico", "destination": "/og/icon-32.png", "permanent": False},
         ],
         "headers": [
+            # every address but the cards', which take their own policy below
+            {"source": "/((?!app/).*)", "headers": headers(csp)},
             {
-                "source": "/(.*)",
-                "headers": [
-                    {"key": "X-Content-Type-Options", "value": "nosniff"},
-                    {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
-                    {"key": "Content-Security-Policy", "value": csp},
-                    {"key": "X-Frame-Options", "value": "DENY"},
-                    {
-                        "key": "Permissions-Policy",
-                        "value": "camera=(), microphone=(), geolocation=()",
-                    },
-                ],
+                "source": "/app/(.*)",
+                "headers": headers(cards_csp, {"key": "X-Robots-Tag", "value": "noindex"}),
             },
             # versioned by ?v=<hash> (words.css, words.js, the pictures) or by the file name (fonts)
             {"source": "/(words\\.css|words\\.js|search\\.json)", "headers": forever},

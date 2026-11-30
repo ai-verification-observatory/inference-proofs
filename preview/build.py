@@ -1,6 +1,6 @@
 """The site of the release after v1.0, as a preview, built in a copy of the tree.
 
-  uv run python preview/build.py OUT [--tree PATH]
+  uv run python preview/build.py OUT [--tree PATH] [--cards web/app/data]
 
 `preview/sash/` holds three SASH development sessions that load one setup (slot-1 to slot-3, each
 a run directory as its job wrote it) and that setup's record. They are not results: no release
@@ -16,7 +16,9 @@ v1.0's slots are filled).
 3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
    --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json) and the site from it
    into OUT/site, and prints each row's CO-9 figures as the board stores them. A further-reply
-   board also gets the cards (`web/app/`, web/README.md), in OUT/site/app.
+   board also gets the cards (`web/app/`, web/README.md), in OUT/site/app, with a note that says
+   what their data is (NOTE). `--cards web/app/data` copies that data into the checkout: the
+   committed copy, which a preview deployment serves and web/test_app.py holds to this build.
 
 Nothing outside OUT changes. The copy is still labelled v1.0: this is a preview of a rule and of
 its figures, not a release. SASH reads "Not passed yet" in it, since these sessions ran no control.
@@ -38,6 +40,11 @@ FIGURES = ("further_reply_multiple", "further_reply_proving_multiple",
            "further_reply_gpu_seconds", "further_reply_generation_gpu_seconds",
            "further_reply_proving_gpu_seconds", "one_time_gpu_seconds",
            "one_time_mark_replies")  # fmt: skip
+
+
+# what the cards print about this build's data (web/app/data/note.js)
+NOTE = {"tag": "Preview",
+        "text": "Development sessions for the release after v1.0, not results."}  # fmt: skip
 
 
 def place_sessions(tree: Path) -> list[str]:
@@ -84,6 +91,9 @@ def main() -> None:
     ap.add_argument("out", type=Path, help="a directory this script may delete and rewrite")
     ap.add_argument("--tree", type=Path, default=HERE.parent,
                     help="the checkout to build from (default: this one)")  # fmt: skip
+    ap.add_argument("--cards", type=Path,
+                    help="also copy the cards' data (OUT/site/app/data) there: web/app/data, to "
+                    "refresh the committed copy a preview deployment serves")  # fmt: skip
     a = ap.parse_args()
     out, src = a.out.resolve(), a.tree.resolve()
     if out == src or src in out.parents or out in src.parents:
@@ -102,6 +112,13 @@ def main() -> None:
     board = tree / "releases" / "v1.0" / "board.json"
     summary(json.loads(board.read_text()))
     iproofs("site", "build", "--board", str(board), "--out", str(site))
+    data = site / "app" / "data"
+    (data / "note.js").write_text(f"window.NOTE = {json.dumps(NOTE, separators=(',', ':'))};\n")
+    if a.cards:
+        a.cards.mkdir(parents=True, exist_ok=True)
+        for f in sorted(data.iterdir()):
+            shutil.copyfile(f, a.cards / f.name)
+        print(f"cards data: {a.cards}")
     print(f"site: {site}")
 
 
