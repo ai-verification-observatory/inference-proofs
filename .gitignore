@@ -63,3 +63,7 @@ results/**/replies.jsonl
 # Site build dependencies and deployment output
 web/node_modules/
 web/public/
+
+# The cards (web/app/): their data is written by the site build for a board built by the
+# further-reply rule (web/draw/app.py); the committed site of v1.0 has none
+web/app/data/
