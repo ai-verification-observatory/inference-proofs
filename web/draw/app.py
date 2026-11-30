@@ -1,13 +1,15 @@
 """The cards (`web/app/`): a second front on the same view, written beside the pages.
 
-`web/app/` holds a one-page front (index.html, css/, js/) that shows each prover as a card: the
-provers by model, a prover's page at depth, Learn as one request followed step by step, and the
-rules. It prints the figures of a board built by the further-reply rule (RFC-0018 CO-9), so
-`write` does nothing for a board built by another rule, and the committed site of v1.0 has none.
+`web/app/` holds a one-page front (React and TypeScript, built with Vite: web/README.md) that
+shows each prover as a card: the provers by model, a prover's page at depth, Learn as one request
+followed step by step, and the rules. It prints the figures of a board built by the further-reply
+rule (RFC-0018 CO-9), so `write` does nothing for a board built by another rule, and the committed
+site of v1.0 has none.
 
-For a further-reply board `write` puts into `<out>/app/`:
+For a further-reply board `write` puts the data the app is drawn from into `<out>/app/data/`; the
+app itself is built by Node from that data (`npm run cards:build` with CARDS_DATA and CARDS_OUT,
+which preview/build.py runs), never by this build:
 
-- index.html, css/ and js/, copied from `web/app/` when the site is written elsewhere;
 - data/fonts.css: the site's faces, from fonts/faces.json;
 - data/view.json: the view the pages are drawn from, whole;
 - data/ip.json: that view reduced to what a card prints (`summary`). Every figure is a
@@ -24,9 +26,7 @@ production never does.
 
 import html
 import json
-import pathlib
 import re
-import shutil
 
 from . import app_prover, app_rules
 from . import state as S
@@ -34,8 +34,6 @@ from .chrome import font_faces
 from .words import CHECK_NAME, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
 
 RULE = "further-reply"
-SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app"
-STATIC = ("index.html", "css", "js")
 GRADES = ("Met", "Mostly met", "Partly met", "Not met", "Failed", "Not stated", "Not decided")
 CHECKS = ("run", "model", "prompt", "reply", "no_weight_file", "fidelity")
 CRITERIA = ("unforgeable", "weights_hidden", "faithful_model", "machine_checked",
@@ -211,20 +209,6 @@ def as_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
 
 
-def copy_source(out):
-    """The cards' own files (index.html, css/, js/), unless `out` is the folder they live in."""
-    if SOURCE.resolve() == out.resolve():
-        return
-    if not (SOURCE / "index.html").is_file():
-        raise RuntimeError(f"no cards at {SOURCE}")
-    out.mkdir(parents=True, exist_ok=True)
-    for name in STATIC:
-        if (SOURCE / name).is_dir():
-            shutil.copytree(SOURCE / name, out / name, dirs_exist_ok=True)
-        else:
-            shutil.copyfile(SOURCE / name, out / name)
-
-
 def write(pages):
     """Write the cards for the view into `<out>/app/` (module docstring); `pages` is what the
     build just drew, by file. Returns the files written, none for a board of another rule."""
@@ -234,9 +218,7 @@ def write(pages):
     provers = {page: row["system"] for page, row in S.PAGE.items()}
     if len(set(provers.values())) != len(provers):
         raise RuntimeError("the cards name a prover by its system: two rows share one")
-    out = S.HERE / "app"
-    copy_source(out)
-    data = out / "data"
+    data = S.HERE / "app" / "data"
     data.mkdir(parents=True, exist_ok=True)
     files = {
         "fonts.css": font_faces("../../fonts/", site=True) + "\n",

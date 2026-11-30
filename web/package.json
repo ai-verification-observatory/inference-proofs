@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "site": "rm -rf public && mkdir -p public/og public/fonts && cp *.html search.json robots.txt sitemap.xml llms.txt public/ && cp og/*.png og/*.svg public/og/ && cp fonts/*.woff2 public/fonts/ && node assets.mjs",
     "assets": "node assets.mjs",
     "styles": "node styles.mjs",
     "cards:dev": "vite --config app/vite.config.ts",

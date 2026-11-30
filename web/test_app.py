@@ -23,7 +23,8 @@ ONCE = {"gpu_s": "one_time_gpu_seconds", "mark_replies": "one_time_mark_replies"
 def load(path: Path) -> Any:
     """The value a data file of the cards holds: one line of JSON."""
     text = path.read_text()
-    assert text.endswith("\n") and text.count("\n") == 1, path.name
+    assert text.endswith("\n"), path.name
+    assert text.count("\n") == 1, path.name
     return json.loads(text)
 
 
@@ -79,7 +80,7 @@ def test_the_committed_cards_data_is_the_preview_builds(tmp_path: Path) -> None:
     committed = ROOT / "web" / "app" / "data"
     subprocess.run(
         [sys.executable, str(ROOT / "preview" / "build.py"), str(tmp_path / "out"),
-         "--cards", str(tmp_path / "cards")],
+         "--cards", str(tmp_path / "cards"), "--no-app"],
         cwd=ROOT, check=True, capture_output=True,
     )  # fmt: skip
     built = {f.name: f.read_bytes() for f in sorted((tmp_path / "cards").iterdir())}
