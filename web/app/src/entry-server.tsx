@@ -1,11 +1,16 @@
-/* The app on the server, for the prerender only (build/prerender.ts): the data read from the build's folder, every
+/* The app on the server, for the prerender only (vite/prerender.ts): the data read from the build's folder, every
    address listed, each drawn to a string. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { renderToString } from 'react-dom/server';
+import { board } from './app/board';
 import { createAppRouter } from './app/router';
 import { type DataName, held, parse, type Source } from './data/load';
+import * as learnDef from './views/learn/def';
+import * as proverDef from './views/prover/def';
+import * as proversDef from './views/provers/def';
+import * as rulesDef from './views/rules/def';
 
 export { varsCss } from './lib/vars';
 
@@ -28,17 +33,21 @@ function isSource(x: unknown): x is Source {
   return typeof x === 'object' && x !== null && 'get' in x;
 }
 
-export function addresses(_data: unknown): string[] {
+/* every address of the app, as the views write them; the prerender writes each as its own page */
+export async function addresses(data: unknown): Promise<string[]> {
+  if (!isSource(data)) throw new Error('addresses needs the data loadData read');
+  const [ip, view, note, rules] = await Promise.all([
+    data.get('ip'),
+    data.get('view'),
+    data.get('note'),
+    data.get('rules'),
+  ]);
+  const d = { board: board(ip), view, note };
   return [
-    '/',
-    '/axes/size/proving',
-    '/p/flashprove',
-    '/p/flashprove/cost',
-    '/learn',
-    '/rules',
-    '/about',
-    '/glossary',
-    '/autoresearch',
+    ...proversDef.addresses(d.board),
+    ...proverDef.addresses(d.board),
+    ...learnDef.addresses(d),
+    ...rulesDef.addresses(d, rules),
   ];
 }
 

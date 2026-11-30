@@ -27,3 +27,8 @@ export function canon(_d: Shared, _p: LearnParams, _q: LearnSearch): string | nu
 export function meta(_d: Shared, p: LearnParams, _q: LearnSearch): Meta {
   return { title: 'Learn', description: '', place: 'learn', up: p.at === 'hub' ? '/' : '/learn' };
 }
+
+/* every address of Learn, for the prerender: ported with the view */
+export function addresses(_d: Shared): string[] {
+  return ['/learn'];
+}

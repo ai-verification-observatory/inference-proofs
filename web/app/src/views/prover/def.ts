@@ -44,3 +44,9 @@ export function meta(b: Board, p: ProverParams): Meta {
     up: '/',
   };
 }
+
+/* every address of a prover's page, as it writes them, for the prerender: the page and each section (the items of a
+   section are added with the view) */
+export function addresses(b: Board): string[] {
+  return b.systems.flatMap((s) => [href(['p', s.id]), ...SECTIONS.map(([sec]) => href(['p', s.id, sec]))]);
+}

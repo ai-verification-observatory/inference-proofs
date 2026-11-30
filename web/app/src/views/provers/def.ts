@@ -110,3 +110,19 @@ export function modelMeta(b: Board, p: ModelParams): Meta {
   const r = b.rung(p.id);
   return { title: r ? r.model : 'No model at this address', description: '', place: 'provers', up: '/' };
 }
+
+/* ---------- every address of these views, as they write them, for the prerender ---------- */
+export function addresses(b: Board): string[] {
+  const out = ['/'];
+  for (const y of YS) for (const x of XS) if (x !== y) out.push(axesCanon({ x, y }));
+  const ids = b.systems.map((s) => s.id);
+  out.push(sideCanon({ a: null, b: null, back: false }));
+  for (const a of ids) {
+    out.push(sideCanon({ a, b: null, back: false }));
+    for (const c of ids) if (c !== a) out.push(sideCanon({ a, b: c, back: false }));
+  }
+  out.push('/not-run');
+  for (const r of new Set(b.notRun.map((n) => slug(n.reason)))) out.push(notRunCanon({ reason: r, s: null }));
+  for (const r of b.rungs) out.push(href(['m', r.id]));
+  return out;
+}

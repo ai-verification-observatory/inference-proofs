@@ -9,7 +9,7 @@ import path from 'node:path';
 export type Page = { html: string; title: string; description: string };
 export interface ServerEntry {
   loadData(dir: string): unknown;
-  addresses(data: unknown): string[];
+  addresses(data: unknown): Promise<string[]>;
   render(address: string, data: unknown): Promise<Page>;
   varsCss(): string;
   LOST: string;
@@ -39,7 +39,7 @@ export function fileOf(address: string): string {
 export async function prerender(entry: ServerEntry, o: { data: string; out: string; base: string }): Promise<number> {
   const template = readFileSync(path.join(o.out, 'index.html'), 'utf8');
   const data = entry.loadData(o.data);
-  const list = entry.addresses(data);
+  const list = await entry.addresses(data);
   if (new Set(list).size !== list.length) throw new Error('an address is listed twice');
   for (const address of list) {
     const p = await entry.render(address, data);

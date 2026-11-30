@@ -28,6 +28,8 @@ export type FrameState = {
   meta: Meta;
   /* counts the times a link asked for the address already shown (a view brings its item back in sight) */
   same: number;
+  /* the address left for the one shown (the old mount()'s `from`), or null on the first drawing */
+  from: string | null;
 };
 
 export const useFrame = create<FrameState>()(() => ({
@@ -37,6 +39,7 @@ export const useFrame = create<FrameState>()(() => ({
   layout: { n: 0, why: null },
   meta: { title: '', description: '', place: null, up: null },
   same: 0,
+  from: null,
 }));
 
 /* read outside React, at the moment it is needed (a handler, an effect) */

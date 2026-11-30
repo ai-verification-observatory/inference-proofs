@@ -99,11 +99,11 @@ export function go(address: string, o: GoOptions = {}): void {
   }
   const s = state();
   if (onFinder) {
-    useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false });
+    useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     moved();
     void router.navigate({ href: want, replace: true, state: { d: ++depth, prev: here() } });
   } else if (o.replace) {
-    useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false });
+    useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     void router.navigate({
       href: want,
       replace: true,
@@ -111,7 +111,7 @@ export function go(address: string, o: GoOptions = {}): void {
     });
   } else {
     saveScroll();
-    useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false });
+    useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     moved();
     void router.navigate({ href: want, state: { d: ++depth, prev: here() } });
   }
@@ -222,7 +222,7 @@ export function attach(r: AppRouter): () => void {
       queueMicrotask(() => go(u.href));
       return;
     }
-    useFrame.setState({ how: { pop: true, first: false, same: false, y: es?.y ?? null }, still: true });
+    useFrame.setState({ how: { pop: true, first: false, same: false, y: es?.y ?? null }, still: true, from: here() });
   };
   /* capture: before the router's own listener */
   addEventListener('popstate', pop, true);
