@@ -3,7 +3,10 @@
 Digest byte definitions are normative in RFC-0012 §Digests.
 """
 
+import contextlib
 import hashlib
+import itertools
+import json
 import os
 import re
 import shutil
@@ -83,6 +86,8 @@ def checked_tree_digest(root: Path, hexes: Mapping[str, str]) -> str:
 
 
 def _files(root: Path) -> dict[str, Path]:
+    if root.is_symlink():  # rglob would follow it to wherever it points
+        raise IProofsError(ErrorKind.INTEGRITY, f"{root}: a hashed tree is not a symlink")
     files: dict[str, Path] = {}
     for p in root.rglob("*"):
         if p.is_symlink():
@@ -115,19 +120,30 @@ def proof_digest(proof_dir: Path) -> str:
 
 
 def archive_proof(proof_dir: Path, out: Path) -> tuple[str, int]:
-    """RFC-0014 §Proof digests and archive: the proof directory as a POSIX ustar tar, entries
-    sorted by name, mtime 0, uid and gid 0, mode 0644, no compression, so the same parts give
-    the same bytes. Returns (sha256 digest, bytes) of the archive."""
+    """RFC-0014 §Proof digests and archive: the proof directory as a POSIX tar, entries sorted
+    by name, mtime 0, uid and gid 0, mode 0644, no compression, so the same parts give the same
+    bytes. The pax format writes a plain ustar header for a part under 8 GiB with a short name,
+    and an extended header only for a larger part or a longer name. It is written beside `out`
+    and renamed into place, so a failed archive leaves no partial tar. Returns (sha256 digest,
+    bytes) of the archive."""
     files = _files(proof_dir)
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(out, "w", format=tarfile.USTAR_FORMAT) as tar:
-        for name in sorted(files, key=lambda n: n.encode("utf-8")):
-            info = tarfile.TarInfo(name)
-            info.size, info.mtime, info.mode = files[name].stat().st_size, 0, 0o644
-            info.uid = info.gid = 0
-            info.uname = info.gname = ""
-            with files[name].open("rb") as f:
-                tar.addfile(info, f)
+    partial = out.with_name(f".{out.name}.partial")
+    try:
+        with tarfile.open(partial, "w", format=tarfile.PAX_FORMAT) as tar:
+            for name in sorted(files, key=lambda n: n.encode("utf-8")):
+                info = tarfile.TarInfo(name)
+                info.size, info.mtime, info.mode = files[name].stat().st_size, 0, 0o644
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                with files[name].open("rb") as f:
+                    tar.addfile(info, f)
+        with partial.open("rb") as f:
+            os.fsync(f.fileno())
+        os.replace(partial, out)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     return file_digest(out), out.stat().st_size
 
 
@@ -317,6 +333,9 @@ def _nvml_usage(index: int) -> dict[str, object] | None:
         import pynvml  # noqa: PLC0415 (optional extra, INV-ARCH-6)
 
         pynvml.nvmlInit()
+    except Exception:
+        return None
+    try:
         handle = pynvml.nvmlDeviceGetHandleByIndex(index)
         links = 0
         try:
@@ -335,6 +354,9 @@ def _nvml_usage(index: int) -> dict[str, object] | None:
         }
     except Exception:
         return None
+    finally:
+        with contextlib.suppress(Exception):  # every nvmlInit is matched by a shutdown
+            pynvml.nvmlShutdown()
 
 
 def sysfs_bus_id(bus: str) -> str:
@@ -471,6 +493,30 @@ def _nvml(index: int) -> dict[str, object] | None:
         }
     except Exception:
         return None
+
+
+def gpu_identifiers() -> list[str]:
+    """The serial and UUID of every visible GPU, for the redactor only (never recorded); none
+    without NVML."""
+    found: list[str] = []
+    try:
+        import pynvml  # noqa: PLC0415 (optional extra, INV-ARCH-6)
+
+        pynvml.nvmlInit()
+    except Exception:
+        return found
+    try:
+        for index in range(int(pynvml.nvmlDeviceGetCount())):
+            handle = pynvml.nvmlDeviceGetHandleByIndex(index)
+            for read in (pynvml.nvmlDeviceGetSerial, pynvml.nvmlDeviceGetUUID):
+                with contextlib.suppress(Exception):  # a serial is not every board's
+                    found.append(str(read(handle)))
+    except Exception:
+        pass
+    finally:
+        with contextlib.suppress(Exception):
+            pynvml.nvmlShutdown()
+    return [v for v in found if len(v) >= 8]  # a short one would rewrite common text
 
 
 # ---------------------------------------------------------------- CPU selection (RFC-0006)
@@ -772,8 +818,8 @@ def _instructions(text: str) -> list[tuple[int, str, str]]:
         if line.endswith("\\"):
             buf += line[:-1] + " "
             continue
-        word, _, rest = (buf + line).partition(" ")
-        out.append((start, word.upper(), rest.strip()))
+        word, *rest = (buf + line).split(None, 1)  # a tab separates as a space does
+        out.append((start, word.upper(), rest[0].strip() if rest else ""))
         buf, start = "", 0
     return out
 
@@ -789,29 +835,63 @@ def dockerfile_problems(dockerfile: str, inputs_lock: str = "") -> list[str]:
         for line in inputs_lock.splitlines()
         if line.strip() and not line.startswith("#") and len(parts := line.split("\t")) == 3
     }
-    problems, stages, stage = [], set(), ""
+    problems, stages, stage, fetches = [], set(), "", 0
     for n, word, args in _instructions(dockerfile):
         tokens = args.split()
+        flags = list(itertools.takewhile(lambda t: t.startswith("--"), tokens))
         if word == "FROM":
             image = next(t for t in tokens if not t.startswith("--"))
-            if "@sha256:" not in image and image not in stages:
+            if not _PINNED_IMAGE.search(image) and image not in stages:
                 problems.append(f"{n}: B1 FROM {image} has no digest")
             stage = tokens[-1] if len(tokens) >= 3 and tokens[-2].upper() == "AS" else ""
             stages.add(stage)
-        elif word == "RUN" and stage != "fetch" and "--network=none" not in tokens:
+            fetches += stage == "fetch"
+            if fetches == 2 and stage == "fetch":
+                problems.append(f"{n}: B2 a second fetch stage")
+        elif word == "RUN" and stage != "fetch" and "--network=none" not in flags:
             problems.append(f"{n}: B3 RUN outside the fetch stage without --network=none")
+        elif word == "COPY":
+            source = next((t.split("=", 1)[1] for t in flags if t.startswith("--from=")), None)
+            pinned = source is None or source in stages or source.isdigit()
+            if not pinned and not _PINNED_IMAGE.search(str(source)):
+                problems.append(f"{n}: B1 COPY --from={source} has no digest")
         elif word == "ADD":
-            sources = [t for t in tokens if not t.startswith("--")][:-1]
-            checksum = next(
-                (t.split("=", 1)[1] for t in tokens if t.startswith("--checksum=")), None
-            )
-            for src in sources:
-                if not src.startswith(("http://", "https://", "git@")):
-                    continue
-                if stage != "fetch":
-                    problems.append(f"{n}: B2 {src} downloaded outside the fetch stage")
-                elif locked.get(src) is None:
-                    problems.append(f"{n}: B2 {src} is not in inputs.lock")
-                elif checksum != locked[src] and "#" not in src:
-                    problems.append(f"{n}: B2 {src} checksum differs from inputs.lock")
+            problems += _add_problems(n, args, flags, stage, locked)
     return problems
+
+
+_PINNED_IMAGE = re.compile(r"@sha256:[0-9a-f]{64}$")
+_GIT_AT_COMMIT = re.compile(r"\.git#[0-9a-f]{40}$")  # a git source pinned by its commit (B2)
+
+
+def _add_problems(
+    n: int, args: str, flags: Sequence[str], stage: str, locked: Mapping[str, str]
+) -> list[str]:
+    """B2 for one ADD: a download sits in the fetch stage, is locked, and its checksum is the
+    lock's (a git source pinned by its commit carries none)."""
+    problems = []
+    checksum = next((t.split("=", 1)[1] for t in flags if t.startswith("--checksum=")), None)
+    for src in _add_sources(args, len(flags)):
+        if not src.startswith(("http://", "https://", "git@")):
+            continue
+        if stage != "fetch":
+            problems.append(f"{n}: B2 {src} downloaded outside the fetch stage")
+        elif locked.get(src) is None:
+            problems.append(f"{n}: B2 {src} is not in inputs.lock")
+        elif checksum != locked[src] and not _GIT_AT_COMMIT.search(src):
+            problems.append(f"{n}: B2 {src} checksum differs from inputs.lock")
+    return problems
+
+
+def _add_sources(args: str, flag_count: int) -> list[str]:
+    """The sources of an ADD: every argument after its flags but the last, in shell form or in
+    exec form (a JSON array)."""
+    rest = args.split(None, flag_count)[-1] if flag_count else args
+    if rest.lstrip().startswith("["):
+        try:
+            form = json.loads(rest)
+        except ValueError:
+            return rest.split()[:-1]
+        if isinstance(form, list):
+            return [str(a) for a in form[:-1]]
+    return rest.split()[:-1]

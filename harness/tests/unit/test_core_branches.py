@@ -74,7 +74,7 @@ def test_twin_error_and_prover_failure() -> None:
     assert "twin" in str(record["note"])
 
     def no_prover() -> tuple[list[VerifyCall], object]:
-        raise IProofsError(ErrorKind.ADAPTER, "prove exited 3")
+        raise IProofsError(ErrorKind.ADAPTER, "prove exited 3", exit_code=3)
 
     control = SystemControl(
         id="skip-x",

@@ -3,6 +3,7 @@
 INV-ARCH-4: durations are read here, from the monotonic clock only (C-1).
 """
 
+import contextlib
 import ctypes
 import ctypes.util
 import hashlib
@@ -10,8 +11,10 @@ import itertools
 import math
 import os
 import posixpath
+import queue
 import re
 import select
+import signal
 import stat
 import struct
 import subprocess
@@ -19,7 +22,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, Literal, Protocol
 
@@ -51,7 +54,10 @@ __all__ = [
     "cap_text",
     "check_gpu_free",
     "drain",
+    "gpu_backend",
     "job_hash",
+    "join_all",
+    "kill_group",
     "nvml_available",
     "parse_strace",
     "pin_harness_cpu",
@@ -123,6 +129,7 @@ class StepResources:
     host_memory_peak_kernel: int | None = None
     host_memory_peak_anon: int | None = None
     cpu_seconds: float | None = None
+    degraded: bool = False  # S-5: the GPU readings had gaps over 5 % of the call, or none
 
 
 def nvml_available() -> bool:
@@ -132,6 +139,8 @@ def nvml_available() -> bool:
         pynvml.nvmlInit()
     except Exception:
         return False
+    with contextlib.suppress(Exception):  # the init answered; a failed shutdown changes nothing
+        pynvml.nvmlShutdown()
     return True
 
 
@@ -225,6 +234,7 @@ class CgroupSlice:
         self.root = cgroup_root
         self.run = run or _systemctl
         self.popen = popen or (lambda argv: subprocess.Popen(argv, stdout=subprocess.DEVNULL))
+        self.hold: object = None  # the systemd-run process, reaped in finish
         self.reader: SliceCgroupReader | None = None
         self.baseline_bytes = 0
         self.cpu_baseline_usec = 0
@@ -233,15 +243,21 @@ class CgroupSlice:
     def start(self) -> SliceCgroupReader:
         """G-1 and G-3: create the slice, then read its baseline. G-7: no slice or no
         `memory.peak` is an environment failure, before any timed step."""
-        self.popen(["systemd-run", "--scope", f"--slice={self.name}", f"--unit={self.unit}",
-                    "sleep", "infinity"])  # fmt: skip
-        group = self.run(["systemctl", "show", "-p", "ControlGroup", "--value", self.name])
-        path = self.root / group.strip().lstrip("/")
-        if not group.strip() or not (path / "memory.peak").is_file():
-            raise IProofsError(
-                ErrorKind.ENVIRONMENT,
-                f"cgroup slice {self.name} or its memory.peak is missing (PC-CGROUP, G-7)",
-            )
+        self.hold = self.popen(["systemd-run", "--scope", f"--slice={self.name}",
+                                f"--unit={self.unit}", "sleep", "infinity"])  # fmt: skip
+        deadline = time.monotonic() + SLICE_WAIT_S
+        while True:  # systemd-run registers the scope after it was spawned
+            group = self.run(["systemctl", "show", "-p", "ControlGroup", "--value", self.name])
+            path = self.root / group.strip().lstrip("/")
+            if group.strip() and (path / "memory.peak").is_file():
+                break
+            if time.monotonic() >= deadline or _exited(self.hold):
+                self._release_hold()
+                raise IProofsError(
+                    ErrorKind.ENVIRONMENT,
+                    f"cgroup slice {self.name} or its memory.peak is missing (PC-CGROUP, G-7)",
+                )
+            time.sleep(0.05)
         self.reader = SliceCgroupReader(path)
         self.baseline_bytes = self.reader.memory_peak()
         self.cpu_baseline_usec = self.reader.cpu_usage_usec()
@@ -257,10 +273,27 @@ class CgroupSlice:
             cpu = (self.reader.cpu_usage_usec() - self.cpu_baseline_usec) / 1e6
             oom = self.reader.oom_kills() - self.oom_baseline
         finally:
-            self.run(["systemctl", "stop", f"{self.unit}.scope"])
+            self._release_hold()
         if oom > 0:
             raise IProofsError(ErrorKind.RESOURCE, f"{oom} OOM kill(s) in {self.name} (G-6)")
         return peak, cpu
+
+    def _release_hold(self) -> None:
+        """Stop the placeholder scope and reap its systemd-run process."""
+        self.run(["systemctl", "stop", f"{self.unit}.scope"])
+        if isinstance(self.hold, subprocess.Popen):
+            try:
+                self.hold.wait(timeout=SLICE_WAIT_S)
+            except subprocess.TimeoutExpired:
+                self.hold.kill()
+                self.hold.wait()
+
+
+SLICE_WAIT_S = 2.0  # how long a new slice may take to appear, and its hold to exit
+
+
+def _exited(hold: object) -> bool:
+    return isinstance(hold, subprocess.Popen) and hold.poll() is not None
 
 
 def stop_stale_holds(run: Callable[[list[str]], str] | None = None) -> list[str]:
@@ -281,6 +314,7 @@ def _systemctl(argv: list[str]) -> str:
 # ---------------------------------------------------------------- GPU sampler (RFC-0011)
 
 GAP_NS = 150_000_000  # S-5: a gap is an interval between samples above 150 ms
+MAX_SAMPLE_ERRORS = 10  # RFC-0011: failed reads in a row after which the sampler stops
 DEGRADED_FRACTION = 0.05  # S-5: degraded when gaps cover more than 5 % of the call
 
 
@@ -293,7 +327,7 @@ class GpuBackend(Protocol):
     def compute_processes(self) -> int: ...
 
 
-def _backend(gpu: int | Sequence[int]) -> GpuBackend:
+def gpu_backend(gpu: int | Sequence[int]) -> GpuBackend:
     """One GPU's NVML backend, or the bound GPUs of a serving job read as one (`ManyGpus`)."""
     if isinstance(gpu, int):
         return NvmlBackend(gpu)
@@ -319,7 +353,7 @@ class NvmlBackend:
     def energy_mj(self) -> int | None:
         try:
             return int(self.nvml.nvmlDeviceGetTotalEnergyConsumption(self.handle))
-        except self.nvml.NVMLError_NotSupported:
+        except self.nvml.NVMLError:  # not supported, or a failed read: no energy (S-6)
             return None
 
     def compute_processes(self) -> int:
@@ -398,7 +432,9 @@ def summarize(
     mean = p95 = None
     if inside:
         weights = [b - a for a, b in itertools.pairwise(stamps[1:])]  # each sample to the next
-        mean = sum(u * w for u, w in zip(utils, weights, strict=True)) / max(sum(weights), 1)
+        if not sum(weights):  # every sample at the call's end: no time to weight them by
+            weights = [1] * len(utils)
+        mean = sum(u * w for u, w in zip(utils, weights, strict=True)) / sum(weights)
         ranked = sorted(utils)
         p95 = float(ranked[math.ceil(0.95 * len(ranked)) - 1])
     e0, e1 = energy
@@ -433,7 +469,7 @@ class Sampler:
         backend: GpuBackend | None = None,
         clock: Callable[[], int] = time.monotonic_ns,
     ) -> None:
-        self.gpu = backend if backend is not None or gpu_index is None else _backend(gpu_index)
+        self.gpu = backend if backend is not None or gpu_index is None else gpu_backend(gpu_index)
         self.cgroup = cgroup
         self.target_hz = target_hz
         self.clock = clock
@@ -444,11 +480,16 @@ class Sampler:
         self._thread: threading.Thread | None = None
         self._baseline: float | None = None
         self._energy_start: int | None = None
+        self.errors = 0  # consecutive failed reads
+        self.failed = False  # stopped after MAX_SAMPLE_ERRORS failed reads in a row
 
     def start(self) -> None:
         if self.gpu is not None:
-            self._baseline = self.gpu.memory_used_mib()
-            self._energy_start = self.gpu.energy_mj()
+            try:  # a failed read leaves no baseline (and no energy), never fails the call
+                self._baseline = self.gpu.memory_used_mib()
+                self._energy_start = self.gpu.energy_mj()
+            except Exception:
+                self.errors += 1
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
@@ -463,21 +504,40 @@ class Sampler:
                 continue
             self.lateness_ns.append(now - deadline)
             i = (now - t0) // period + 1  # S-2: skip missed deadlines
-            if self.gpu is not None:
-                self.samples.append(GpuSample(now, self.gpu.memory_used_mib(), self.gpu.util_pct()))
-            if i % 2 == 0 and (anon := self.cgroup.memory_anon()) is not None:
-                self.anon.append(anon)
+            try:
+                self._read(now, i)
+            except Exception:  # RFC-0011: a failed read is skipped and shows as a gap
+                self.errors += 1
+                if self.errors >= MAX_SAMPLE_ERRORS:
+                    self.failed = True
+                    return
+            else:
+                self.errors = 0
+
+    def _read(self, now: int, i: int) -> None:
+        if self.gpu is not None:
+            self.samples.append(GpuSample(now, self.gpu.memory_used_mib(), self.gpu.util_pct()))
+        if i % 2 == 0 and (anon := self.cgroup.memory_anon()) is not None:
+            self.anon.append(anon)
 
     def stop(self, start_ns: int, end_ns: int) -> SamplerSummary:
-        """The summary over the call window [start_ns, end_ns] (S-1)."""
+        """The summary over the call window [start_ns, end_ns] (S-1). The sampler stopped by
+        failed reads marks the summary degraded."""
         self._stop.set()
         if self._thread is not None:
             self._thread.join()
         end_energy = self.gpu.energy_mj() if self.gpu is not None else None
-        return summarize(
+        summary = summarize(
             self.samples, start_ns, end_ns, target_hz=self.target_hz,
             baseline_mib=self._baseline, energy=(self._energy_start, end_energy), anon=self.anon,
         )  # fmt: skip
+        return replace(summary, degraded=True) if self.failed else summary
+
+    def halt(self) -> None:
+        """Stop after a failed call: nothing is summarised, and nothing read can raise."""
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join()
 
     def write_trace(self, path: Path) -> None:
         """1 Hz trace, the maximum per second, as CSV (RFC-0011)."""
@@ -717,6 +777,26 @@ def drain(
     return threads
 
 
+PIPE_JOIN_S = 30.0  # how long the pipe readers may take to finish once the call is over
+
+
+def join_all(threads: Sequence[threading.Thread], timeout_s: float = PIPE_JOIN_S) -> None:
+    """Join the pipe readers within one bound: a process the harness could not kill that still
+    holds a pipe open leaves its (daemon) reader behind rather than hang the run."""
+    deadline = time.monotonic() + timeout_s
+    for t in threads:
+        t.join(max(deadline - time.monotonic(), 0))
+
+
+def kill_group(proc: "subprocess.Popen[bytes]") -> None:
+    """SIGKILL the session a call was started in (`start_new_session`), so nothing it spawned
+    outlives it, as a container's removal does; then reap the call's own process."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):  # nothing left in it
+        os.killpg(proc.pid, signal.SIGKILL)
+    if proc.returncode is None:
+        proc.wait()
+
+
 def cap_text(data: bytes, head: int, tail: int) -> tuple[bytes, int]:
     """The first `head` and last `tail` bytes joined by the omitted marker, and the count."""
     elided = len(data) - head - tail
@@ -751,7 +831,7 @@ def timed_call(
     try:
         on_started(cid)  # samplers attach to the container's cgroup here (RFC-0011)
         proc.wait(timeout=timeout_s)
-    except subprocess.TimeoutExpired as e:
+    except BaseException as e:  # a timeout, an interrupt or a failed hook: the container goes
         subprocess.run(
             ["docker", "kill", "--signal", "KILL", cid], capture_output=True, check=False
         )
@@ -760,17 +840,17 @@ def timed_call(
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-        for t in threads:
-            t.join()
+        join_all(threads)
         _remove(cid)
+        if not isinstance(e, subprocess.TimeoutExpired):
+            raise
         raise IProofsError(
             ErrorKind.TIMEOUT,
             f"step exceeded {timeout_s} s",
             last_lines=tuple(err.text().splitlines()[-50:]),
         ) from e
     end = clock()
-    for t in threads:
-        t.join()
+    join_all(threads)
     stdout, stderr = out.text(), err.text()
     oom = proc.returncode != 0 and _oom_killed(cid)
     _remove(cid)
@@ -878,7 +958,12 @@ class ReleaseWatcher:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._releases: dict[str, tuple[int, int]] = {}  # proof id -> (mono_ns, batch)
-        self._sizes: dict[str, dict[str, int]] = {}
+        # W-3, RFC-0014 §Proof digests: each part's (bytes, sha256) as released, hashed on a
+        # worker thread so the watcher never stalls on a large proof
+        self.parts: dict[str, dict[str, tuple[int, str]]] = {}
+        self._hashes: queue.Queue[str | None] = queue.Queue()
+        self._hasher: threading.Thread | None = None
+        self._halted: list[Release] | None = None
         self.nonatomic: list[str] = []  # W-3: logged as release.nonatomic
 
     @property
@@ -893,6 +978,10 @@ class ReleaseWatcher:
 
     def start(self) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)
+        if self.names is None:
+            self._hasher = threading.Thread(target=self._hash_loop, name="release-hasher",
+                                            daemon=True)  # fmt: skip
+            self._hasher.start()
         fd = self._inotify() if self._libc is not None else None
         self._mechanism = "inotify" if fd is not None else "poll"
         target = self._run_inotify if fd is not None else self._run_poll
@@ -903,16 +992,31 @@ class ReleaseWatcher:
 
     def stop(self, call_end_ns: int | None = None) -> list[Release]:
         """Stop after the prove call; W-5: a release after `call_end_ns` is an adapter error."""
+        releases = self.halt()
+        self.check_late(releases, call_end_ns)
+        return releases
+
+    def halt(self) -> list[Release]:
+        """Stop watching and hashing, once (later calls return the same releases); never raises
+        W-5, so it can run in a `finally` without hiding the call's own failure."""
+        if self._halted is not None:
+            return self._halted
         self._stop.set()
         if self._thread is not None:
             self._thread.join()
         self._scan(batch=-1)  # anything the reader had not yet seen
-        releases = sorted(
+        if self._hasher is not None:
+            self._hashes.put(None)
+            self._hasher.join()
+        self._halted = sorted(
             (Release(pid, ns) for pid, (ns, _) in self._releases.items()),
             key=lambda r: (r.mono_ns, r.proof_id),
         )
-        # A release is observed up to one poll interval (or one inotify read) after it happens,
-        # so only observations clearly after the call ended count as W-5 violations.
+        return self._halted
+
+    def check_late(self, releases: Sequence[Release], call_end_ns: int | None) -> None:
+        """W-5. A release is observed up to one poll interval (or one inotify read) after it
+        happens, so only observations clearly after the call ended count."""
         lag_ns = int(max(2 * self.interval, 0.05) * 1e9)
         late = [
             r.proof_id
@@ -923,17 +1027,20 @@ class ReleaseWatcher:
             raise IProofsError(
                 ErrorKind.ADAPTER, f"W-5: proofs released after prove exited: {late}", step="prove"
             )
-        return releases
 
     def tmp_left(self) -> list[str]:
         """`.tmp-*` directories still present: logged as proof.tmp_left."""
         return sorted(p.name for p in self.dir.iterdir() if p.name.startswith(".tmp-"))
 
-    def check_unchanged(self) -> None:
-        """W-3: parts that change size after release fail the job with kind adapter."""
-        for pid, sizes in sorted(self._sizes.items()):
-            now = _part_sizes(self.dir / pid)
-            if now != sizes:
+    def check_unchanged(
+        self, now: Mapping[str, Mapping[str, tuple[int, str]]] | None = None
+    ) -> None:
+        """W-3: a proof whose parts differ in bytes or sha256 from those taken at its release
+        fails the job with kind adapter. `now` is each proof's parts as hashed after the call
+        (the runner's proof sizes); without it they are hashed here."""
+        for pid, released in sorted(self.parts.items()):
+            current = now.get(pid) if now is not None else _part_digests(self.dir / pid)
+            if current is None or dict(current) != released:
                 raise IProofsError(
                     ErrorKind.ADAPTER, f"W-3: proof {pid} changed after release", step="prove"
                 )
@@ -944,9 +1051,17 @@ class ReleaseWatcher:
         if self.names is not None and name not in self.names:
             return
         self._releases[name] = (self.clock(), batch)
-        self._sizes[name] = _part_sizes(self.dir / name)
+        if self.names is None:  # a proof directory; a mark is a file and is not hashed
+            if self._hasher is not None and self._hasher.is_alive():
+                self._hashes.put(name)
+            else:
+                self.parts[name] = _part_digests(self.dir / name)
         if not atomic:
             self.nonatomic.append(name)
+
+    def _hash_loop(self) -> None:
+        while (name := self._hashes.get()) is not None:
+            self.parts[name] = _part_digests(self.dir / name)
 
     def _scan(self, batch: int) -> None:
         with os.scandir(self.dir) as entries:
@@ -981,31 +1096,57 @@ class ReleaseWatcher:
         try:
             while not self._stop.is_set():
                 ready, _, _ = select.select([fd], [], [], self.interval)
-                if not ready:
-                    continue
-                data = os.read(fd, 1 << 16)
-                offset = 0
-                while offset < len(data):
-                    _, mask, _, length = _EVENT_HEADER.unpack_from(data, offset)
-                    name_bytes = data[
-                        offset + _EVENT_HEADER.size : offset + _EVENT_HEADER.size + length
-                    ]
-                    offset += _EVENT_HEADER.size + length
-                    name = name_bytes.rstrip(b"\0").decode(errors="replace")
-                    if mask & IN_MOVED_TO:
-                        self._release(name, batch, atomic=True)
-                    elif mask & IN_CREATE and (mask & IN_ISDIR or self.names is not None):
-                        self._release(name, batch, atomic=False)  # created without a .tmp- stage
+                if ready and self._read_events(fd, batch):
+                    batch += 1
+            while self._read_events(fd, batch):  # events queued before the stop (M-14)
                 batch += 1
         finally:
             os.close(fd)
 
+    def _read_events(self, fd: int, batch: int) -> bool:
+        """One read of the non-blocking inotify fd, each event a release; False when empty."""
+        try:
+            data = os.read(fd, 1 << 16)
+        except BlockingIOError:
+            return False
+        offset = 0
+        while offset < len(data):
+            _, mask, _, length = _EVENT_HEADER.unpack_from(data, offset)
+            name_bytes = data[offset + _EVENT_HEADER.size : offset + _EVENT_HEADER.size + length]
+            offset += _EVENT_HEADER.size + length
+            name = name_bytes.rstrip(b"\0").decode(errors="replace")
+            if mask & IN_MOVED_TO:
+                self._release(name, batch, atomic=True)
+            elif mask & IN_CREATE and (mask & IN_ISDIR or self.names is not None):
+                self._release(name, batch, atomic=False)  # created without a .tmp- stage
+        return bool(data)
 
-def _part_sizes(proof: Path) -> dict[str, int]:
+
+def _part_digests(proof: Path) -> dict[str, tuple[int, str]]:
+    """(bytes, sha256) of each regular file in a proof directory, read without following a
+    link; a part that cannot be read is left out, so a later comparison fails."""
+    parts: dict[str, tuple[int, str]] = {}
     try:
-        return {p.name: p.stat().st_size for p in proof.iterdir() if p.is_file()}
-    except (FileNotFoundError, NotADirectoryError):  # a mark is a file
-        return {}
+        entries = sorted(proof.iterdir())
+    except OSError:  # gone, a file, or unreadable: no parts, so a later comparison fails
+        return parts
+    for part in entries:
+        try:
+            fd = os.open(part, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except OSError:
+            continue
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                continue
+            h, size = hashlib.sha256(), 0
+            try:
+                while chunk := f.read(1 << 20):
+                    h.update(chunk)
+                    size += len(chunk)
+            except OSError:
+                continue
+        parts[part.name] = (size, "sha256:" + h.hexdigest())
+    return parts
 
 
 def _libc() -> ctypes.CDLL | None:
@@ -1080,15 +1221,23 @@ _STRACE_CALL = re.compile(r"^(open|openat|openat2)\((.*)$")
 _STRACE_RESUMED = re.compile(r"^<\.\.\. (open|openat|openat2) resumed>(.*)$")
 _STRACE_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 _STRACE_ESCAPES = {"n": 10, "t": 9, "r": 13, "v": 11, "f": 12, "a": 7, "b": 8, "\\": 92, '"': 34}
-_GPU_NODE = re.compile(r"^/dev/nvidia\d+$")
+# `strace -y` decorates a descriptor with its path: `AT_FDCWD</cwd>`, `3</models>`, `= 4</x>`.
+_STRACE_DIRFD = re.compile(r"^\s*(?:AT_FDCWD|-?\d+)(?:<((?:[^<>\\]|\\.)*)>)?\s*,")
+_STRACE_FD_PATH = re.compile(r"\) = \d+<((?:[^<>\\]|\\.)*)>\s*$")
+# every NVIDIA node (nvidia0, nvidiactl, nvidia-uvm, nvidia-caps/...) and DRM render nodes
+_GPU_NODE = re.compile(r"^/dev/(?:nvidia.*|dri/renderD\d+)$")
 
 
 @dataclass(frozen=True, slots=True)
 class TracedOpen:
-    """One open call of a trace: the path as the process gave it, and whether it succeeded."""
+    """One open call of a trace: the path as the process gave it (a relative one joined to the
+    directory `-y` names), whether it succeeded, the path of the descriptor it returned, and
+    whether it stayed relative because no directory was known."""
 
     path: str
     ok: bool
+    fd_path: str | None = None
+    relative: bool = False
 
 
 def _strace_unescape(text: str) -> str:
@@ -1115,7 +1264,9 @@ def _strace_unescape(text: str) -> str:
 
 
 def _strace_result_ok(tail: str) -> bool:
-    """`... ) = 3` succeeded; `= -1 ENOENT (...)` or `= ?` did not."""
+    """`... ) = 3` (or `= 3</path>`) succeeded; `= -1 ENOENT (...)` or `= ?` did not."""
+    if _STRACE_FD_PATH.search(tail):
+        return True
     at = tail.rfind(" = ")
     if at < 0:
         return False
@@ -1123,32 +1274,51 @@ def _strace_result_ok(tail: str) -> bool:
     return bool(value) and value[0].isdigit()
 
 
+def _traced_open(given: str, directory: str | None, tail: str) -> TracedOpen:
+    """One open from its path argument, the directory of its dirfd if strace named it, and the
+    rest of its line (its result)."""
+    returned = _STRACE_FD_PATH.search(tail)
+    fd_path = _strace_unescape(returned[1]) if returned else None
+    ok = _strace_result_ok(tail)
+    if posixpath.isabs(given):
+        return TracedOpen(given, ok, fd_path)
+    if directory is not None:
+        return TracedOpen(posixpath.join(directory, given), ok, fd_path)
+    if fd_path is not None:
+        return TracedOpen(fd_path, ok, fd_path)
+    return TracedOpen(given, ok, None, relative=True)
+
+
 def parse_strace(text: str) -> list[TracedOpen]:
     """Every open, openat and openat2 call of an `strace -f` output, in output order. A call
     another thread interrupted (`<unfinished ...>`) is completed by its `<... resumed>` line of
     the same pid; signals, exits and other lines are skipped."""
-    pending: dict[tuple[str, str], str] = {}
+    pending: dict[tuple[str, str], tuple[str, str | None]] = {}
     found = []
     for line in text.splitlines():
         head = _STRACE_PID.match(line)
         assert head is not None  # the pattern matches any line
         pid, rest = head[1] or head[2] or "", head[3]
         if resumed := _STRACE_RESUMED.match(rest):
-            path = pending.pop((pid, resumed[1]), None)
-            if path is not None:
-                found.append(TracedOpen(path, _strace_result_ok(resumed[2])))
+            started = pending.pop((pid, resumed[1]), None)
+            if started is not None:
+                found.append(_traced_open(*started, resumed[2]))
             continue
         call = _STRACE_CALL.match(rest)
         if call is None:
             continue
-        quoted = _STRACE_STRING.search(call[2])  # the path is the call's first string
+        args, directory = call[2], None
+        if call[1] != "open" and (dirfd := _STRACE_DIRFD.match(args)):
+            args = args[dirfd.end() :]  # the dirfd, and the directory -y names, come first
+            directory = _strace_unescape(dirfd[1]) if dirfd[1] is not None else None
+        quoted = _STRACE_STRING.search(args)  # the path is the call's first string
         if quoted is None:
             continue
-        path, tail = _strace_unescape(quoted[1]), call[2][quoted.end() :]
+        path, tail = _strace_unescape(quoted[1]), args[quoted.end() :]
         if tail.rstrip().endswith("<unfinished ...>"):
-            pending[(pid, call[1])] = path
+            pending[(pid, call[1])] = (path, directory)
         else:
-            found.append(TracedOpen(path, _strace_result_ok(tail)))
+            found.append(_traced_open(path, directory, tail))
     return found
 
 
@@ -1162,6 +1332,7 @@ class TraceReduction:
     failed: int
     model_files: tuple[TracedOpen, ...]
     gpu_devices: tuple[str, ...]
+    unresolved: tuple[str, ...] = ()  # relative paths no directory was known for
 
 
 def is_model_path(
@@ -1188,6 +1359,13 @@ def reduce_strace(
     calls = parse_strace(text)
     opened = list(dict.fromkeys(c.path for c in calls if c.ok))
     tried = {c.path for c in calls if not c.ok} - set(opened)
-    model = [c for c in calls if is_model_path(c.path, files, dirs, realpath)]
-    gpus = list(dict.fromkeys(p for p in opened if _GPU_NODE.match(posixpath.normpath(p))))
-    return TraceReduction(tuple(opened), len(tried), tuple(dict.fromkeys(model)), tuple(gpus))
+    model = [
+        c
+        for c in calls
+        if any(is_model_path(p, files, dirs, realpath) for p in (c.path, c.fd_path) if p)
+    ]
+    nodes = (posixpath.normpath(p) for c in calls if c.ok for p in (c.path, c.fd_path) if p)
+    gpus = list(dict.fromkeys(p for p in nodes if _GPU_NODE.match(p)))
+    unresolved = tuple(dict.fromkeys(c.path for c in calls if c.relative))
+    return TraceReduction(tuple(opened), len(tried), tuple(dict.fromkeys(model)), tuple(gpus),
+                          unresolved)  # fmt: skip

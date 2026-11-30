@@ -66,8 +66,7 @@ def test_every_line_passes_redactor() -> None:
     out = io.StringIO()
     logger = JsonlLogger(out, redactor=redactor)
     logger.log(Event.JOB_FAILED, kind="adapter", message="token SECRET leaked", exit_code=1)
-    assert len(seen) == 1
-    assert "SECRET" in seen[0]
+    assert "token SECRET leaked" in seen
     assert "SECRET" not in out.getvalue()
     assert "[redacted]" in out.getvalue()
 

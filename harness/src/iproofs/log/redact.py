@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from iproofs.errors import Failure
+from iproofs.log import redact_value
 from iproofs.log.patterns import IPV4_ALLOWED, PATTERNS, Pattern, is_ipv6
 
 SECRET_NAME = re.compile(r"(?i)(token|key|secret|password|credential)")
@@ -59,6 +60,10 @@ class Redactor:
         for p in self.patterns:
             text = p.regex.sub(functools.partial(self._replace, p), text)
         return text
+
+    def value(self, v: object) -> object:
+        """A JSON-like value with every string in it redacted, keys kept."""
+        return redact_value(self, v)
 
     @staticmethod
     def _replace(p: Pattern, m: re.Match[str]) -> str:

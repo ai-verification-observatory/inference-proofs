@@ -89,7 +89,7 @@ def test_trace_reduction_names_model_files_by_path_dir_and_realpath() -> None:
     assert [(c.path, c.ok) for c in reduced.model_files] == [("/models/weights.bin", False)]
     assert reduced.opened[:2] == ("/etc/ld.so.cache", "/io/proof/tag.bin")
     assert reduced.failed == 2
-    assert reduced.gpu_devices == ("/dev/nvidia0",)
+    assert reduced.gpu_devices == ("/dev/nvidia0", "/dev/nvidiactl")
     linked = '9  openat(AT_FDCWD, "/snap/w.bin", O_RDONLY) = 3\n'  # a symlink into the cache
     by_realpath = reduce_strace(linked, files, set(), lambda p: "/cache/blobs/abc")
     assert [c.path for c in by_realpath.model_files] == ["/snap/w.bin"]

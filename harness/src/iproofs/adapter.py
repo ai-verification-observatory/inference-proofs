@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.measure import Capture, drain, timed_call
+from iproofs.measure import Capture, drain, join_all, kill_group, timed_call
 from iproofs.model import AdapterOut, System, load
 from iproofs.schema import SchemaRegistry
 
@@ -57,6 +57,47 @@ class IoDirs:
         return host
 
 
+def real_dir(path: Path) -> bool:
+    """True when `path` is itself a directory: a symlink to one is not."""
+    try:
+        return stat.S_ISDIR(path.lstat().st_mode)
+    except FileNotFoundError:
+        return False
+
+
+def check_tree(root: Path, inside: Path, what: str, step: str) -> None:
+    """A directory an adapter wrote, before the harness moves, copies or mounts it: a real
+    directory under `inside`, holding only real directories and regular files (no symlink,
+    device or fifo), so nothing it names lies outside the io dir."""
+    if not real_dir(root) or not root.resolve().is_relative_to(inside.resolve()):
+        raise _adapter_error(f"{what} is not a directory inside /io", step)
+    for top, dirs, files in os.walk(root):  # never follows a link
+        for name in [*dirs, *files]:
+            mode = (Path(top) / name).lstat().st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                raise _adapter_error(f"{what} holds {name!r}, not a regular file", step)
+
+
+def read_untrusted(path: Path, inside: Path, what: str, step: str, cap: int) -> bytes:
+    """An adapter-written file, read once: a regular file itself (no symlink, fifo or device)
+    under `inside`, at most `cap` bytes. It is opened without following a link and without
+    blocking, then checked on the open descriptor, so a swap after a check is caught too."""
+    if not path.parent.resolve().is_relative_to(inside.resolve()):
+        raise _adapter_error(f"{what} resolves outside /io", step)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as e:
+        raise _adapter_error(f"{what} is missing or not a regular file", step) from e
+    with os.fdopen(fd, "rb") as f:
+        info = os.fstat(f.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise _adapter_error(f"{what} is not a regular file", step)
+        data = f.read(cap + 1)
+    if info.st_size > cap or len(data) > cap:
+        raise _adapter_error(f"{what} is larger than {cap} bytes", step)
+    return data
+
+
 def read_out(dirs: IoDirs, registry: SchemaRegistry, step: str) -> AdapterOut:
     """Read /io/out.json: size cap, stdlib parser, schema validation before any field is used."""
     path = dirs.io / "out.json"
@@ -87,6 +128,8 @@ def check_proofs(dirs: IoDirs, out: AdapterOut, system: System) -> list[str]:
     max_parts = system.max_proof_parts or DEFAULT_MAX_PROOF_PARTS
     max_bytes = system.max_proof_bytes or DEFAULT_MAX_PROOF_BYTES
     root = dirs.io / "proofs"
+    if root.is_symlink() or (root.exists() and not real_dir(root)):
+        raise _adapter_error("/io/proofs is not a directory", step)
     warnings: list[str] = []
     released: dict[str, Path] = {}
     for entry in sorted(root.iterdir()) if root.is_dir() else []:
@@ -99,6 +142,10 @@ def check_proofs(dirs: IoDirs, out: AdapterOut, system: System) -> list[str]:
             continue
         released[entry.name] = entry
     listed = {p.proof_id: p for p in out.proofs or ()}
+    if len(listed) != len(out.proofs or ()):
+        ids = [p.proof_id for p in out.proofs or ()]
+        twice = sorted({i for i in ids if ids.count(i) > 1})
+        raise _adapter_error(f"INV-ADAPTER-6: proof ids listed twice {twice}", step)
     if set(listed) != set(released):
         unlisted = sorted(set(released) - set(listed))
         unreleased = sorted(set(listed) - set(released))
@@ -131,12 +178,19 @@ def check_proofs(dirs: IoDirs, out: AdapterOut, system: System) -> list[str]:
     return warnings
 
 
-def check_requests(out: AdapterOut, output_tokens: int) -> None:
+def check_requests(out: AdapterOut, output_tokens: int, requests: int | None = None) -> None:
     """RFC-0017 INV-REQ-2: the proofs of one request claim exactly the workload's output
     tokens, so the request shape printed beside a per-request figure is what `verify` is given
-    (the harness passes each proof's `claimed_output` from its own record)."""
+    (the harness passes each proof's `claimed_output` from its own record). With `requests`,
+    every proof names one of the job's requests."""
     claimed: dict[int, int] = {}
     for proof in out.proofs or ():
+        if requests is not None and not 0 <= proof.request_index < requests:
+            raise _adapter_error(
+                f"proof {proof.proof_id} names request {proof.request_index}; the job has "
+                f"{requests}",
+                "prove",
+            )
         claimed[proof.request_index] = claimed.get(proof.request_index, 0) + len(
             proof.claimed_output
         )
@@ -162,7 +216,8 @@ STDERR_TAIL = 50
 OPTIONAL_SUBCOMMANDS = ("logprobs", "perturb", "mutate_reply", "score")
 # RFC-0018 CH-4: the trace around a level run's verify process, written to TRACE_FILE in the
 # call's trace directory (mounted at /trace in a container).
-STRACE_ARGS = ("-f", "--seccomp-bpf", "-e", "trace=open,openat,openat2", "-o")
+# -y prints the path behind each descriptor, so a relative open resolves (CH-4).
+STRACE_ARGS = ("-f", "-y", "--seccomp-bpf", "-e", "trace=open,openat,openat2", "-o")
 TRACE_FILE = "strace.txt"
 TRACE_MOUNT = "/trace"
 # Under docker the image's own shell runs strace when the image has it, else the entrypoint
@@ -202,6 +257,7 @@ class ContainerRunner(Protocol):
         ro_mounts: Sequence[tuple[Path, str]] = (),
         log_sinks: Sequence[Capture] = (),
         trace_dir: Path | None = None,
+        on_exit: Callable[[], None] | None = None,
     ) -> StepResult: ...
 
 
@@ -258,6 +314,8 @@ def docker_create_argv(  # noqa: PLR0913 (mirrors ContainerRunner.run)
     if cgroup_parent is not None:  # RFC-0011 G-2: counters outlive the container
         argv += ["--cgroup-parent", cgroup_parent]
     for host, target in ro_mounts:  # recorded commitment files over their /io paths (RFC-0014)
+        if ":" in f"{host.resolve()}{target}":  # `-v` splits on it: the mount would be another
+            raise _adapter_error(f"{target}: a commitment file path holds ':'", subcommand)
         argv += ["-v", f"{host.resolve()}:{target}:ro"]
     if subcommand == "verify":
         argv += ["--memory", VERIFY_MEMORY]  # never a GPU, never the weights
@@ -360,7 +418,9 @@ class DockerRunner:
         ro_mounts: Sequence[tuple[Path, str]] = (),
         log_sinks: Sequence[Capture] = (),
         trace_dir: Path | None = None,
+        on_exit: Callable[[], None] | None = None,
     ) -> StepResult:
+        """`on_exit` runs once the container is gone, before its out.json is read."""
         traced = trace_dir is not None and subcommand == "verify"
         if traced:
             assert trace_dir is not None
@@ -384,6 +444,8 @@ class DockerRunner:
         except IProofsError as e:
             e.step = subcommand
             raise
+        if on_exit is not None:
+            on_exit()
         out = read_out(IoDirs(io_dir), self.registry, subcommand) if call.exit_code == 0 else None
         return StepResult(
             subcommand,
@@ -427,10 +489,14 @@ class InProcessRunner:
         ro_mounts: Sequence[tuple[Path, str]] = (),
         log_sinks: Sequence[Capture] = (),
         trace_dir: Path | None = None,
+        on_exit: Callable[[], None] | None = None,
     ) -> StepResult:
-        """`ro_mounts` cannot be enforced without a container; the harness has already placed
-        the recorded copies at those paths. With `trace_dir` a verify runs under strace when
-        strace is on the call's PATH (the image's, hosted), writing `trace_dir`/strace.txt."""
+        """`ro_mounts` are neither placed nor enforced here (tests and CI): the adapter reads
+        what its own earlier calls left at those paths. `HostedRunner` places them. With
+        `trace_dir` a verify runs under strace when strace is on the call's PATH (the image's,
+        hosted), writing `trace_dir`/strace.txt. The call runs in its own session, and whatever
+        it leaves running is killed when it ends, as a container's removal would; `on_exit`
+        runs then, before its out.json is read."""
         argv, env = self._command(subcommand, io_dir, models_dir, gpu, cpuset, ro_mounts)
         recorded = self._recorded(argv)
         tool = shutil.which("strace", path=env.get("PATH")) if trace_dir is not None else None
@@ -440,20 +506,22 @@ class InProcessRunner:
             recorded = (recorded[0], "strace", *trace, *recorded[1:])
         err = Capture()
         start = self.clock()
-        proc = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True)  # fmt: skip
         threads = drain(proc, [Capture(), *log_sinks[:1]], [err, *log_sinks[1:2]])
         try:
             proc.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired as e:
-            proc.kill()
-            proc.wait()
             raise IProofsError(
                 ErrorKind.TIMEOUT, f"{subcommand} exceeded {timeout_s} s", step=subcommand
             ) from e
-        finally:
-            for t in threads:
-                t.join()
+        finally:  # on a timeout, an interrupt or a normal exit alike
+            kill_group(proc)
+            join_all(threads)
+            self._ended()
         end = self.clock()
+        if on_exit is not None:
+            on_exit()
         out = read_out(IoDirs(io_dir), self.registry, subcommand) if proc.returncode == 0 else None
         return StepResult(subcommand, start, end, proc.returncode, out, _tail(err.text()), recorded)
 
@@ -475,6 +543,9 @@ class InProcessRunner:
     def _recorded(self, argv: list[str]) -> tuple[str, ...]:
         return ("in-process", *argv[1:])
 
+    def _ended(self) -> None:
+        """After every call, once nothing of it runs."""
+
 
 # Names a provider adds to its container's environment (access keys, ports, addresses, job
 # identifiers); the adapter gets the image's own environment, never these (AGENTS.md rule 7).
@@ -482,13 +553,14 @@ class InProcessRunner:
 # jobs-configuration page, read 2026-11-08). The IPROOFS_* names are those the job command of
 # docs/runbooks/hf-jobs.md passes with `hf jobs run -e` (commit, upload target, label, budget,
 # GPU or GPUs, profile, and the engine image of a development install); they belong to the job
-# script, and the upload target names an account.
+# script, and the upload target names an account. A secret's name matches in any case.
 PROVIDER_ENV = re.compile(r"^(VAST_|CONTAINER_|PUBLIC_|SSH_|JUPYTER|OPEN_BUTTON|DIRECT_|PORTAL_"
                           r"|HF_NETWORK_GROUP_)"
                           r"|^(HOSTNAME|GPU_COUNT|NV_GPU|JOB_ID|ACCELERATOR|CPU_CORES|MEMORY)$"
                           r"|^IPROOFS_(COMMIT|UPLOAD|UPLOAD_DIR|LABEL|JOB_BUDGET_S|GPU|GPUS|PROFILE"
                           r"|DEV_IMAGE|IMAGE)$"
-                          r"|KEY|TOKEN|SECRET|PASSW")  # fmt: skip
+                          r"|(?i:KEY|TOKEN|SECRET|PASSW|CREDENTIAL|AUTH|COOKIE|BEARER)"
+                          )  # fmt: skip
 
 
 def image_environment(environ: str) -> dict[str, str]:
@@ -504,16 +576,48 @@ DROP_TO_ADAPTER = ("setpriv", f"--reuid={ADAPTER_UID}", f"--regid={ADAPTER_UID}"
                    "--inh-caps=-all", "--bounding-set=-all", "--no-new-privs")  # fmt: skip
 
 
+# Directories any process may write that outlive a hosted call: docker gives each call a new
+# /tmp, and a new /dev/shm and /var/tmp with each container.
+SCRATCH_DIRS = (Path("/tmp"), Path("/dev/shm"), Path("/var/tmp"))
+
+
 def fresh_tmp(tmp: Path) -> None:
     """Docker gives every call a new /tmp tmpfs (RFC-0005); here /tmp outlives the call, so what
     the adapter uid left there (engine and compile caches, for one) is removed before the next
-    call, and a later repetition does not start warm."""
+    call, and a later repetition does not start warm. The same holds for /dev/shm and /var/tmp."""
+    if not real_dir(tmp):
+        return
     for entry in tmp.iterdir():
         if entry.lstat().st_uid == int(ADAPTER_UID):
             if entry.is_dir() and not entry.is_symlink():
                 shutil.rmtree(entry)
             else:
                 entry.unlink()
+
+
+def place_read_only(io_dir: Path, ro_mounts: Sequence[tuple[Path, str]], step: str) -> list[Path]:
+    """Hosted execution has no bind mount: each recorded copy replaces what lies at its /io
+    target (RFC-0014 rule 3), so the call reads the harness's copy, never a file an earlier
+    call could have changed. Returns the targets placed; a target that is its own source (a
+    verify's /io/verifier) is returned as is."""
+    placed = []
+    for host, target in ro_mounts:
+        dst = IoDirs(io_dir).host(target, step)
+        if dst.resolve() == host.resolve():
+            placed.append(dst)
+            continue
+        if dst.is_symlink() or dst.is_file():
+            dst.unlink()
+        elif dst.exists():
+            dst.chmod(0o700)
+            shutil.rmtree(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if real_dir(host):
+            shutil.copytree(host, dst)
+        else:
+            shutil.copyfile(host, dst)
+        placed.append(dst)
+    return placed
 
 
 def _traversable(path: Path) -> None:
@@ -534,9 +638,10 @@ class HostedRunner(InProcessRunner):
     """RFC-0006 §Hosted execution: the provider has started the adapter image and the harness
     runs inside it, so each call runs the image's ENTRYPOINT as a process. CPU binding is the
     scheduler affinity (`taskset`); as root, the call drops to the adapter uid with no
-    capabilities and the recorded commitment copies become root-owned and read-only. Not
-    enforced here, and recorded as such: the network (`provider`), memory binding and limits,
-    and a read-only root filesystem."""
+    capabilities, and a fresh copy of each recorded commitment file is placed at its /io path
+    before every call, so no call starts from a file an earlier call changed. Not enforced
+    here, and recorded as such: the read-only state of those copies (see `_command`), the
+    network (`provider`), memory binding and limits, and a read-only root filesystem."""
 
     def __init__(
         self,
@@ -547,7 +652,8 @@ class HostedRunner(InProcessRunner):
     ) -> None:
         super().__init__(Path(entrypoint[-1]), registry, env=environ, clock=clock)
         self.argv = list(entrypoint)
-        self.tmp = Path("/tmp")
+        self.tmps: tuple[Path, ...] = SCRATCH_DIRS
+        self._placed: list[Path] = []  # read-only targets of the running call
 
     def _command(
         self,
@@ -558,18 +664,27 @@ class HostedRunner(InProcessRunner):
         cpuset: str,
         ro_mounts: Sequence[tuple[Path, str]],
     ) -> tuple[list[str], dict[str, str]]:
+        targets = place_read_only(io_dir, ro_mounts, subcommand)
+        self._placed = [t for t, (h, _) in zip(targets, ro_mounts, strict=True)
+                        if t.resolve() != h.resolve()]  # fmt: skip
         give_io_to_adapter(io_dir)
         if os.geteuid() == 0:
-            fresh_tmp(self.tmp)
+            for tmp in self.tmps:
+                fresh_tmp(tmp)
         for path in (io_dir, models_dir):  # docker mounts them; here their parents must open
             if path is not None:
                 _traversable(path)
         root = os.geteuid() == 0
-        for host, _ in ro_mounts:
-            for path in [host, *host.rglob("*")] if host.is_dir() else [host]:
+        # The placed /io copies stay the adapter's: SASH's prove rewrites a prover file in place
+        # (systems/sash/entrypoint, audit H-5), and its image is pinned. Making the targets
+        # read-only waits for an adapter that stages prover_files elsewhere; the byte metrics
+        # come from the commitment record either way.
+        for host in (h for h, _ in ro_mounts):
+            for path in [host, *host.rglob("*")] if real_dir(host) else [host]:
                 if root:
-                    os.chown(path, 0, 0)
-                path.chmod(0o555 if path.is_dir() else 0o444)
+                    os.chown(path, 0, 0, follow_symlinks=False)
+                if not path.is_symlink():
+                    path.chmod(0o555 if path.is_dir() else 0o444)
         env = {**self.env, "IPROOFS_IO": str(io_dir.resolve()), "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
                "CUDA_VISIBLE_DEVICES": "" if gpu is None or subcommand not in GPU_STEPS
                else str(gpu)}  # fmt: skip
@@ -586,3 +701,15 @@ class HostedRunner(InProcessRunner):
 
     def _recorded(self, argv: list[str]) -> tuple[str, ...]:
         return ("hosted", *argv)
+
+    def _ended(self) -> None:
+        """A docker read-only mount ends with its container: each placed copy goes back to the
+        adapter, writable, for a later call that copies this io (a control's state)."""
+        placed, self._placed = self._placed, []
+        for target in placed:
+            for path in [target, *target.rglob("*")] if real_dir(target) else [target]:
+                if path.is_symlink() or not path.exists():
+                    continue
+                if os.geteuid() == 0:
+                    os.chown(path, int(ADAPTER_UID), int(ADAPTER_UID))
+                path.chmod(0o755 if path.is_dir() else 0o644)
