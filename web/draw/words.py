@@ -687,6 +687,11 @@ FIGURE_ASK = {"multiple": "What does proving cost?", "proof-size": "How big is t
 # the same for a board built by the further-reply rule (RFC-0018 CO-9, Q55): the two multiples
 FIGURE_ASK_FURTHER = {"multiple": "What does a proved reply cost, writing it included?",
                       "proving": "What does the proof cost once the reply is written?"}  # fmt: skip
+# the ladder's heads over the two multiples of a further-reply board (owner, 2026-11-27): one word
+# each. "Serving" heads the column whose model row is serving with the original model and whose
+# system rows are serving with the system; the model row there prints no label of its own on a
+# wide screen. Their full names stay at their definitions (FIGURE_NAME)
+LADDER_HEAD_FURTHER = {"proving": "Proving", "multiple": "Serving"}
 # the ladder's columns before the figures, named for a screen reader only: the eye reads them from
 # the square, the glyph and the name (Q54)
 LADDER_COLS = ("Position", "Criteria", "System")
@@ -1290,6 +1295,32 @@ FURTHER_PARTS_HEAD = "Further reply, in two parts"
 ONE_TIME_MARK = "at most 5\u00a0% of the total from"
 ADAPTER_SPLIT = "generation as the adapter reports it, its phases within {tol} of the prove call"
 NO_SPLIT = "not split"
+# the Cost block's drawing of a further-reply board (CO-9): the one-time work and the replies after
+# it on one scale of GPU time, up to the one-time work's mark, then one reply in its parts with a
+# served reply's GPU time marked on it
+ONCE_SCALE = "GPU time, to scale"
+# CO-10 (proposed): the further reply's proving on the prompt side and on the reply side, drawn
+# under the Cost block's first figure; each side by its name, the engine's word for it after
+SIDE_NAME = {"prompt": "Prompt side", "reply": "Reply side"}
+SIDE_GLOSS = {"prompt": "prefill", "reply": "decode"}
+SIDES_HEAD = "by side"
+SIDES_WHOLE = "whole reply"
+SIDES_PROVED = "proving"
+# how the proving is divided between the two sides (the board's `proving_core` and `positions`)
+SIDES_BY_POSITION = "proving apportioned by position: {p:,} prompt, {r:,} reply"
+SIDES_CORE = ("proving of each side as the adapter reports it, the rest apportioned by position: "
+              "{p:,} prompt, {r:,} reply")  # fmt: skip
+SIDES_TABLE = "Prompt side and reply side"
+SIDES_COLS = ("Side", "Served", "Proving", "Proving vs serving", "Generation", "Further reply",
+              "Cost vs serving")  # fmt: skip
+ONCE_SERVED = "served"
+# a setup run the counted sessions load, among the one-time work (CO-9: `one_time_setups`)
+SETUP_ONE = "of which one setup run, loaded by every session"
+SETUP_MANY = "of which {n:,} setup runs, loaded by the sessions"
+SETUP_SESSIONS = "one setup run, loaded by each"
+ONCE_WORD = "once"  # the one-time work, on its block of the strip and on its USD line
+# a session's columns on a further-reply board (CO-9: `sessions[].one_time`, `.further_reply`)
+ONE_TIME_COL, FURTHER_COL = "One-time work", "Further reply"
 UTIL_HEAD = "Prove GPU utilisation"
 MEMORY_HEAD = "Prove peak GPU memory"
 STEADY_STATE = "steady state"  # under a steady multiple, before its sessions (CO-3)

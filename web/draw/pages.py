@@ -80,6 +80,9 @@ from .plots import (
     lin_x,
     log_extent,
     log_x,
+    once_strip,
+    pair_svg,
+    reply_bar,
 )
 from .words import (
     ADAPTER_SPLIT,
@@ -109,6 +112,7 @@ from .words import (
     FORMAT_WORD,
     FULL_LOAD_WORD,
     FURTHER,
+    FURTHER_COL,
     FURTHER_PARTS_HEAD,
     FURTHER_TERM,
     KEPT_CHANGE,
@@ -152,6 +156,10 @@ from .words import (
     NOTION_HEAD,
     NULL_WORD,
     OF_WHICH,
+    ONCE_SCALE,
+    ONCE_SERVED,
+    ONCE_WORD,
+    ONE_TIME_COL,
     ONE_TIME_MARK,
     ORDER_RULE,
     P_ABOVE,
@@ -197,6 +205,18 @@ from .words import (
     SE3B_NONE,
     SE3B_ROW,
     SEP,
+    SETUP_MANY,
+    SETUP_ONE,
+    SETUP_SESSIONS,
+    SIDE_GLOSS,
+    SIDE_NAME,
+    SIDES_BY_POSITION,
+    SIDES_COLS,
+    SIDES_CORE,
+    SIDES_HEAD,
+    SIDES_PROVED,
+    SIDES_TABLE,
+    SIDES_WHOLE,
     STATE_WORD,
     STATED_SECURITY,
     STATEMENT_WORD,
@@ -1097,7 +1117,27 @@ def setups_html(row):
     return f'<p class="rb"><span class="k">Setup</span> <span>{said}</span></p>'
 
 
-def cost_html(row):
+def setup_figs(row):
+    """CO-9: each setup run the counted sessions load, as its GPU time linked to its record (the
+    board's `one_time_setups`); empty where the sessions load none."""
+    rec = row["record"]
+    return [f'<a class="flk" href="{e(link(s["record"]))}">'
+            + plain(s["gpu_seconds"], "gpu_s", f"{rec}/one_time_setups/{k}/gpu_seconds",
+                    f"scope: {SCOPE_WORD['setup']}; setup: {s['setup_id']}") + "</a>"
+            for k, s in enumerate(row.get("one_time_setups") or [])]  # fmt: skip
+
+
+def setup_words(row):
+    """The setup runs among the one-time work, in a line under its figure: how many, that the
+    sessions load them, and each one's GPU time."""
+    figs = setup_figs(row)
+    if not figs:
+        return ""
+    said = SETUP_ONE if len(figs) == 1 else SETUP_MANY.format(n=len(figs))
+    return f'<span class="ots">{e(said)} {" ".join(figs)}</span>'
+
+
+def cost_html(row, setups=True):
     """The cost parts (CO-1 to CO-5), each figure as the board stores it (the figures block above
     prints the cost alone): how the model was served; once what the proving figures are over (the
     GPUs the counted sessions bound, SE-2, and the whole sessions, n), a figure that differs
@@ -1186,10 +1226,10 @@ def cost_html(row):
     evidence = (f'<p class="rb"><span class="k">Evidence</span> <span>{evidence_words(shown)}'
                 "</span></p>" if shown else "")  # fmt: skip
     missing.pop(NO_STEADY_WORD, None)  # the sessions table prints each session's none and why
-    return (f"{serving}{proving}{split_html(row)}{setups_html(row)}{generation_html(row)}"
+    return (f"{serving}{proving}{split_html(row)}{setups_html(row) if setups else ''}{generation_html(row)}"
             f"{verifying_html(row)}{size_html(row)}{reply_tokens_html(row)}{evidence}{ran_html(row)}"
             f"{cost_bars(row, drawn)}"
-            f'<dl class="parts">{cells}</dl>{missing_html(missing)}{ladder_html(rung)}')  # fmt: skip
+            f'<dl class="parts">{cells}</dl>{missing_html(missing)}{sides_html(row)}{ladder_html(rung)}')  # fmt: skip
 
 
 def p_html(p):
@@ -1532,18 +1572,21 @@ def tf_title(head, tf):
 
 
 def band_two(row):
-    """CO-9 (Q55): the band's two multiples side by side, each under its plain name: the total,
-    the proved rate under it (CO-8), and the proving part, the replies one proof covers under it
-    (or "not measured", its cause in its title); under both, once, what they counted and n."""
+    """CO-9 (Q55): the band's two multiples, each under its plain name. The proving part leads
+    (owner, 2026-11-27), at the band's size, the replies one proof covers under it (or "not measured", its cause in its title); the total stands
+    beside it, smaller, the proved rate under it (CO-8); under both, once, what they counted
+    and n."""
     _, f, _ = lead_figure(row)
     n = counted(row)
     count = (f or {}).get("n") or n
     total = fig_html(f, n, sub=BARE, how=how_computed(row)) + rate_html(row, f"#{RATE_ANCHOR}")
     line = sub_line(further_line(count)).replace(FURTHER, term(FURTHER, FURTHER_TERM), 1)
-    return (f'<span class="sbx"><span class="sbl">{defined(FIGURE_HEAD["multiple"], "multiple")}'
-            f"</span>{total}</span>"
-            f'<span class="sbx"><span class="sbl">{defined(FIGURE_HEAD["proving"], "proving")}'
-            f'</span>{proving_html(row, bare=True)}</span><span class="sub">{line}</span>')  # fmt: skip
+    return (f'<span class="sbx lead"><span class="sbl">'
+            f'{defined(FIGURE_HEAD["proving"], "proving")}</span>'
+            f"{proving_html(row, bare=True)}</span>"
+            f'<span class="sbx side"><span class="sbl">'
+            f'{defined(FIGURE_HEAD["multiple"], "multiple")}</span>{total}</span>'
+            f'<span class="sub">{line}</span>')  # fmt: skip
 
 
 def band_figure(row):
@@ -1878,14 +1921,145 @@ def one_time_tile(row):
     return out
 
 
-def further_cells(row):
+def once_then_reply(row):
+    """CO-9 (Q55) drawn, the Cost block's first figure on a further-reply board: the one-time
+    work and a further reply, each with its range (the one-time work's n too), over one strip of
+    GPU time to scale (`once_strip`: the one-time work, then reply after reply up to its mark,
+    which is printed where the strip ends); under it the first reply opened to the full width in
+    its two parts (`reply_bar`), a served reply's GPU time marked on it, and the three figures
+    under the bar, each after the mark that draws it. Where the board splits none the bar is one
+    outline and the row says why (DEPTH law 2); an adapter-reported split says so. None where a
+    figure the strip is drawn from is missing: the tiles then print what the row has."""
+    figs, n = row["figures"], counted(row)
+    once, mark = figs["one_time_gpu_seconds"], figs["one_time_mark_replies"]
+    total = figs["further_reply_gpu_seconds"]
+    if not all(has(f) for f in (once, mark, total)) or min(once["value"], total["value"]) <= 0:
+        return None
+    count = once["n"] if once["n"] is not None else n
+    sub = SEP.join(w for w in (f"n\u00a0=\u00a0{count}" if count else "", range_words(once)) if w)
+    heads = (
+        f'<div class="oth" id="one-time"><span class="otk">'
+        f"{defined(FIGURE_HEAD['one-time'], 'one-time')}</span>{fig_html(once, n, sub=sub)}{setup_words(row)}</div>"
+        f'<div class="oth" id="parts"><span class="otk">{term(FURTHER_TERM, FURTHER_TERM)}</span>'
+        f"{fig_html(total, n, sub=range_words(total) or BARE)}</div>"
+    )
+    caption = (f'<p class="otcap"><span>{e(ONCE_SCALE)}</span><span class="otmk">{e(ONE_TIME_MARK)} '
+               f"{fig_html(mark, sub=BARE)}</span></p>")  # fmt: skip
+    strip = once_strip(once["value"], total["value"], int(mark["value"]), e(ONCE_WORD))
+    parts = [(w, figs[k]) for w, k in (("proving", "further_reply_proving_gpu_seconds"),
+                                       ("generation", "further_reply_generation_gpu_seconds"))]  # fmt: skip
+    served = (rung_of(row)["baseline"] or {}).get("gpu_seconds_per_reply")
+    at = served["value"] if has(served) else None
+    split = row.get("further_split") or {}
+    keys = []
+    if has(served):
+        keys.append((f'<span class="ptk ptv">{e(ONCE_SERVED)}</span>',
+                     fig_html(served, sub=SCOPE_SHORT.get(served.get("scope")) or BARE)))  # fmt: skip
+    if all(has(f) and f["value"] >= 0 for _, f in parts):
+        segs = [(f["value"], c) for (_, f), c in zip(parts, ("bp", "bg"), strict=True)]
+        bar = reply_bar(segs, sum(v for v, _ in segs), at)
+        keys += [(f'<span class="ptk {c}">{part_term(w)}</span>',
+                  fig_html(f, n, sub=range_words(f) or BARE))
+                 for (w, f), c in zip(parts, ("pp", "pg"), strict=True)]  # fmt: skip
+        how = ""
+        if split.get("source") == "adapter_phases" and split.get("tolerance") is not None:
+            how = mean(ADAPTER_SPLIT.format(tol=f"{split['tolerance'] * 100:g}\u00a0%"))
+    else:
+        bar = reply_bar([(total["value"], "bc")], total["value"], at)
+        keys.append((f'<span class="ptk ptu">{e(NO_SPLIT)}</span>',
+                     f'<span class="na">{e(not_split(row))}</span>'))  # fmt: skip
+        how = ""
+    key = "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in keys)
+    return (f'<div class="otr"><div class="oths">{heads}</div>{caption}{strip}{bar}'
+            f'<dl class="otkey">{key}</dl>{how}</div>')  # fmt: skip
+
+
+def sides_of(row):
+    """CO-10 (proposed): a row's figures by side and its rung's serving by side; (None, None)
+    off a further-reply board or where the board stores either none."""
+    sides, base = row.get("sides"), (rung_of(row)["baseline"] or {}).get("sides")
+    return (sides, base) if further() and sides and base else (None, None)
+
+
+def by_side(row):
+    """CO-10 (proposed) drawn, under the Cost block's first figure: Proving vs serving on the
+    prompt side, on the reply side and, last, for the whole reply (the page's lead figure), one
+    row each: the side, its multiple with its range, the two GPU times the multiple divides, and
+    the two as marks on one decade axis (`pair_svg`), a served time outlined and a proving time
+    solid, so the line between a row's marks is its multiple. Under the rows, once, how the
+    proving is divided between the sides (the board's `proving_core`). "" where the board stores
+    no sides; the board's cause where a side has no figure (DEPTH law 2)."""
+    sides, base = sides_of(row)
+    if sides is None:
+        return ""
+    figs, n = sides["figures"], counted(row)
+    head = f"{defined(FIGURE_HEAD['proving'], 'proving')} {e(SIDES_HEAD)}"
+    lines = [(k, SIDE_NAME[k], SIDE_GLOSS[k], base[k], figs[f"{k}_proving_gpu_seconds"],
+              figs[f"{k}_proving_multiple"]) for k in ("prompt", "reply")]  # fmt: skip
+    if not all(has(f) and f["value"] > 0 for *_, v, pr, m in lines for f in (v, pr, m)):
+        why = sides.get("cause") or base.get("cause") or NO_SPLIT
+        return (f'<div class="sdr" id="sides"><p class="otcap"><span>{head}</span></p>'
+                f'<p class="na">{e(why)}</p></div>')  # fmt: skip
+    whole = ((rung_of(row)["baseline"] or {}).get("gpu_seconds_per_reply"),
+             row["figures"]["further_reply_proving_gpu_seconds"], proving_figure(row))  # fmt: skip
+    if all(has(f) and f["value"] > 0 for f in whole):
+        lines.append(("all", SIDES_WHOLE, "", *whole))
+    lo, hi = log_extent([f["value"] for *_, v, pr, _ in lines for f in (v, pr)])
+    grid = [log_x(10**k, lo, hi) for k in range(lo, hi + 1)]
+    ticks = [(g, decade_words(k)) for g, k in zip(grid, range(lo, hi + 1), strict=True)]
+    minor = [log_x(m * 10**k, lo, hi) for k in range(lo, hi) for m in (2, 5)]
+    unit = number(lines[0][3]["value"], lines[0][3]["unit"])[1]
+    out = [f'<div class="sdvh">{head}</div><div class="sdva"><span class="dpc">'
+           f"{e(f'{unit}, {SCALE_LOG}')}</span>{axis_svg(ticks, minor)}</div>"]  # fmt: skip
+    for k, name, gloss, v, pr, m in lines:
+        said = f'<span class="sdg">{e(gloss)}</span>' if gloss else ""
+        out.append(
+            f'<div class="sdvr {k}"><span class="sdvn">{e(name)}{said}</span>'
+            f'<span class="sdvm">{fig_html(m, n, sub=range_words(m) or BARE)}</span>'
+            f'<span class="sdvk"><span class="sdvw ref">{e(ONCE_SERVED)}</span>'
+            f'{fig_html(v, sub=BARE)}<span class="sdvw me">{e(SIDES_PROVED)}</span>'
+            f"{fig_html(pr, n, sub=BARE)}</span>"
+            f"{pair_svg(log_x(v['value'], lo, hi), log_x(pr['value'], lo, hi), grid)}</div>")  # fmt: skip
+    pos = sides.get("positions") or {}
+    how = ""
+    if pos.get("prompt") is not None and pos.get("reply") is not None:
+        words = SIDES_CORE if sides.get("proving_core") else SIDES_BY_POSITION
+        how = mean(words.format(p=pos["prompt"], r=pos["reply"]))
+    return f'<div class="sdr" id="sides"><div class="sdv">{"".join(out)}</div>{how}</div>'
+
+
+def sides_html(row):
+    """CO-10 (proposed), one click down: each side on a line, every figure the board stores for
+    it (served, proving, generation and their sum in GPU time, the two multiples), a figure the
+    board holds none for saying so, and the board's cause under the table."""
+    sides, base = sides_of(row)
+    if sides is None:
+        return ""
+    figs, n = sides["figures"], counted(row)
+    rows = [[e(SIDE_NAME[k]), fig_html(base[k], sub=BARE),
+             *(fig_html(figs[f"{k}_{f}"], n, sub=range_words(figs[f"{k}_{f}"] or {}) or BARE,
+                        why=NO_SPLIT)
+               for f in ("proving_gpu_seconds", "proving_multiple", "generation_gpu_seconds",
+                         "gpu_seconds", "multiple"))]
+            for k in ("prompt", "reply")]  # fmt: skip
+    why = (
+        f'<p class="rb"><span class="k">Split</span> <span>{e(sides["cause"])}</span></p>'
+        if sides.get("cause")
+        else ""
+    )
+    return f'<h3 class="sub-h">{e(SIDES_TABLE)}</h3>{stacked(list(SIDES_COLS), rows)}{why}'
+
+
+def further_cells(row, drawn=False):
     """CO-9's tiles of the Cost block: the further reply in two parts, the one-time work and its
     mark, then (as for every board) verify time and proof size, and the cost in USD, the one-time
     work's among it."""
     figs, n = row["figures"], counted(row)
     b = rung_of(row)["baseline"] or {}
-    cells = [(defined(FURTHER_PARTS_HEAD, "multiple"), further_parts_tile(row), "parts"),
-             (defined(FIGURE_HEAD["one-time"], "one-time"), one_time_tile(row), "one-time")]  # fmt: skip
+    # the two tiles the drawing replaces (`once_then_reply`), where it could not be drawn
+    cells = [] if drawn else [
+        (defined(FURTHER_PARTS_HEAD, "multiple"), further_parts_tile(row), "parts"),
+        (defined(FIGURE_HEAD["one-time"], "one-time"), one_time_tile(row), "one-time")]  # fmt: skip
     for k, f in (("check-time", figs["verify_seconds_per_reply"]),
                  ("proof-size", figs["proof_bytes_per_reply"])):  # fmt: skip
         sub = cost_sub(f, n, FIGURE_HEAD[k], own=True)
@@ -1896,7 +2070,7 @@ def further_cells(row):
         if has(b.get("usd_per_reply")):
             under.append(("served", fig_html(b["usd_per_reply"], sub=BARE)))
         if has(figs["one_time_usd"]):
-            under.append(("once", fig_html(figs["one_time_usd"], n, sub=BARE)))
+            under.append((e(ONCE_WORD), fig_html(figs["one_time_usd"], n, sub=BARE)))
         if price and has(price["usd_per_gpu_hour"]):
             basis = f"basis: {price['basis']}"
             under.append(("H200", fig_html(price["usd_per_gpu_hour"], sub=BARE, note=basis)))
@@ -1936,10 +2110,13 @@ def cost_block(row):
             ("one-time", figs["one_time_gpu_seconds"]),
             ("verify", figs["verify_seconds_per_reply"]),
             ("size", figs["proof_bytes_per_reply"])) if has(f)])  # fmt: skip
-        return (scope_html(scope, gpus, tier) + (plot or "")
-                + tiles([*cells, *further_cells(row)], "drawn" if plot else "")
-                + f'<p class="cmn">{e(ROUTES)}</p>'
-                + dig("GPU time, hardware and serving", cost_html(row)))  # fmt: skip
+        once = once_then_reply(row)
+        routes = f'<p class="cmn">{e(ROUTES)}</p>'
+        return (scope_html(scope, gpus, tier)
+                + (once + routes if once else "") + by_side(row) + (plot or "")
+                + tiles([*cells, *further_cells(row, bool(once))], "drawn" if plot else "")
+                + ("" if once else routes)
+                + dig("GPU time, hardware and serving", cost_html(row, setups=not once)))  # fmt: skip
     if split := parts_tile(row):
         cells.append((defined(PARTS_HEAD, "multiple"), split, "parts"))
     for k, f in (("check-time", figs["verify_seconds_per_reply"]),
@@ -2084,21 +2261,36 @@ def sessions_block(row):
     rec = row["record"]
     if not row["sessions"]:
         return '<p class="none">No counted session.</p>'
-    gen = any(s.get("generation_gpu_seconds_per_reply") is not None for s in row["sessions"])
     groups = {len(s["groups"]) for s in row["sessions"]}
     steady, whole = (f"scope: {SCOPE_WORD[k]}" for k in ("prove.steady", "whole_wall"))
+    # CO-9 (Q55): on a further-reply board each session's one-time work and its further reply
+    # stand first, as the Cost block's two figures do, the generation part the further reply's;
+    # the whole session after them, where a session has one (one that loads a setup has none)
+    two = further() and all("further_reply" in s and "one_time" in s for s in row["sessions"])
+    once_said, reply_said = (f"scope: {SCOPE_WORD[k]}" for k in ("commit", "prove.session"))
+    gen_key, gen_said = (("further_reply_generation", reply_said) if two
+                         else ("generation_gpu_seconds_per_reply", whole))  # fmt: skip
+    gen = any(s.get(gen_key) is not None for s in row["sessions"])
+    wholes = not two or any(s["session"] is not None for s in row["sessions"])
     heads = [("Slot", e("Slot")), ("Run", e("Run")),
-             ("Session", term("Session", "Whole session")),
-             *([("Generation", part_term("generation"))] if gen else []),
+             *([(ONE_TIME_COL, term(ONE_TIME_COL, "One-time work")),
+                (FURTHER_COL, term(FURTHER_COL, FURTHER_TERM))] if two else []),
+             *([("Generation", part_term("generation"))] if gen and two else []),
+             *([("Session", term("Session", "Whole session"))] if wholes else []),
+             *([("Generation", part_term("generation"))] if gen and not two else []),
              (M_COL, term(M_COL, "Steady state")),
              *([("Release groups", e("Release groups"))] if len(groups) > 1 else [])]  # fmt: skip
     trs = []
     for k, s in enumerate(row["sessions"]):
         at = f"{rec}/sessions/{k}"
-        g = s.get("generation_gpu_seconds_per_reply")
+        g = [plain(s.get(gen_key), GPU_S, f"{at}/{gen_key}", gen_said)] if gen else []
         cells = [str(s["slot"]), run_records(row, s["run_id"]),
-                 plain(s["session"], GPU_S, f"{at}/session", whole),
-                 *([plain(g, GPU_S, f"{at}/generation_gpu_seconds_per_reply", whole)] if gen else []),
+                 *([plain(s["one_time"], "gpu_s", f"{at}/one_time", once_said),
+                    plain(s["further_reply"], GPU_S, f"{at}/further_reply", reply_said)]
+                   if two else []),
+                 *(g if two else []),
+                 *([plain(s["session"], GPU_S, f"{at}/session", whole)] if wholes else []),
+                 *([] if two else g),
                  steady_cell(s, at, steady),
                  *([f"{len(s['groups']):,}"] if len(groups) > 1 else [])]  # fmt: skip
         trs.append("<tr>" + "".join(f'<td data-l="{e(h)}">{c}</td>'
@@ -2112,7 +2304,9 @@ def sessions_block(row):
                                                       ("replaced", "replaced"),
                                                       ("ineligible", "ineligible"))]  # fmt: skip
     kept_out = ", ".join(f"{k:,} {w}" for k, w in others if k)
-    scope = scope_html(e(f"{len(row['sessions']):,} counted"), e(once),
+    loaded = setup_figs(row) if two else []  # CO-9: the setup run the sessions load, once
+    setup = f"{e(SETUP_SESSIONS)} {loaded[0]}" if len(loaded) == 1 else ""
+    scope = scope_html(e(f"{len(row['sessions']):,} counted"), e(once), setup,
                        e(f"not counted: {kept_out}") if kept_out else "")  # fmt: skip
     rest = sessions_html(row, counted_table=False)
     return scope + table + (dig("Sessions not counted", rest) if rest else "")

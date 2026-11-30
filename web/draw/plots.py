@@ -44,6 +44,51 @@ def hbar(segs, top, h=12, cls="hb"):
     return svg(cls, h, "".join(out + nibs))
 
 
+# ------------------------------------------------------------------ once, then reply by reply
+STRIP_H, FAN_H = 40, 44  # the strip's height and the fan's under it, in px
+CELLS_MAX = 320  # past this many replies a cell is under a few px wide: they are drawn as one band
+
+
+def once_strip(once, reply, replies, word=""):
+    """RFC-0018 CO-9 drawn: GPU time from a cold start on one scale, the one-time work a solid
+    block, then one cell a further reply, as many as the one-time work's mark counts, so the
+    drawing ends where the block is at most 5 % of its length. Every length is a stored value
+    over their sum (`once` and `reply` in GPU-seconds, `replies` the mark); `word` names the
+    block, set on it where it is wide enough (words.css). Under it two lines
+    open the first reply's cell to the full width, where `reply_bar` draws that reply's parts.
+    SVG with no viewBox: every horizontal place is a percentage of its box."""
+    total = once + replies * reply
+    w0, w = 100 * once / total, 100 * reply / total
+    out = [f'<rect class="otb" x="0" y="0" width="{pc(w0)}" height="{STRIP_H}"/>']
+    if replies <= CELLS_MAX:
+        out += [f'<rect class="otc" x="{pc(w0 + k * w)}" y="0" width="{pc(w)}" '
+                f'height="{STRIP_H}"/>' for k in range(1, replies)]  # fmt: skip
+    else:
+        out.append(f'<rect class="otcs" x="{pc(w0 + w)}" y="0" width="{pc(100 - w0 - w)}" '
+                   f'height="{STRIP_H}"/>')  # fmt: skip
+    out.append(f'<rect class="otc ot1" x="{pc(w0)}" y="0" width="{pc(w)}" height="{STRIP_H}"/>')
+    if word:
+        out.append(f'<text class="otw" x="{pc(w0 / 2)}" y="{STRIP_H / 2:g}" text-anchor="middle" '
+                   f'dominant-baseline="central">{word}</text>')  # fmt: skip
+    low = STRIP_H + FAN_H
+    out += [f'<line class="fan" x1="{pc(a)}" y1="{STRIP_H}" x2="{pc(b)}" y2="{low}"/>'
+            for a, b in ((w0, 0), (w0 + w, 100))]  # fmt: skip
+    return (f'<svg class="otst" width="100%" height="{low}" aria-hidden="true" '
+            f'focusable="false">{"".join(out)}</svg>')  # fmt: skip
+
+
+def reply_bar(segs, top, served=None, h=28):
+    """One further reply from zero to its GPU time (`top`), its parts end to end (`hbar`), and a
+    served reply's GPU time on the same scale: a line where it ends, drawn past the bar's edges
+    so it shows on a part of its own ink (a position, never drawn longer than its value)."""
+    bar = hbar(segs, top, h=h, cls="hb rbar")
+    if served is None or not top:
+        return bar
+    x = VB * served / top
+    nib = f'<line class="srv" x1="{x:.2f}" x2="{x:.2f}" y1="-9" y2="{h + 9}"/>'
+    return bar.replace("</svg>", nib + "</svg>")
+
+
 def fid_svg(value, bar, top, kind, h=18):
     """A fidelity track from no matched token to the whole reply (`top`): the stretch up to the
     model's bar shaded, the bar a line, the replies' mean matched prefix a tick (kind: me,
@@ -176,6 +221,23 @@ def dot_svg(x, kind, grid, span=None):
         r = {"me": 8, "ref": 7}[kind]
         out.append(f'<svg class="mk {kind}" x="{pc(x)}" y="{mid:g}" overflow="visible">'
                    f'<rect x="{-r}" y="{-r}" width="{2 * r}" height="{2 * r}"/></svg>')  # fmt: skip
+    return (f'<svg class="dpl" width="100%" height="{ROW_H}" aria-hidden="true" '
+            f'focusable="false">{"".join(out)}</svg>')  # fmt: skip
+
+
+def pair_svg(a, b, grid):
+    """One row of a paired plot: two figures of one unit on the axis drawn over the rows, the one
+    a multiple is over at `a` (an outlined mark, as serving is everywhere) and the one it counts
+    at `b` (a solid mark), a line from the one to the other: on a decade axis its length is the
+    multiple. `grid`: the axis's lines (x)."""
+    mid = ROW_H / 2
+    lo, hi = sorted((a, b))
+    out = [f'<line class="gd" x1="{pc(g)}" x2="{pc(g)}" y1="0" y2="{ROW_H}"/>' for g in grid]
+    out.append(f'<line class="tk" x1="0%" x2="100%" y1="{mid:g}" y2="{mid:g}"/>')
+    out.append(f'<line class="pr" x1="{pc(lo)}" x2="{pc(hi)}" y1="{mid:g}" y2="{mid:g}"/>')
+    out += [f'<svg class="mk {kind}" x="{pc(x)}" y="{mid:g}" overflow="visible">'
+            f'<rect x="{-r}" y="{-r}" width="{2 * r}" height="{2 * r}"/></svg>'
+            for x, kind, r in ((a, "ref", 7), (b, "me", 8))]  # fmt: skip
     return (f'<svg class="dpl" width="100%" height="{ROW_H}" aria-hidden="true" '
             f'focusable="false">{"".join(out)}</svg>')  # fmt: skip
 
