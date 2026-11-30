@@ -18,6 +18,21 @@ The build writes all HTML pages, `404.html`, `search.json`, `vercel.json`, the O
 
 Run `python3 -I serve.py` to preview this directory locally at http://127.0.0.1:4440/ using the rules from `vercel.json`. To render Open Graph card sources into `og/*.png`, run `PLAYWRIGHT_MODULE=<path to playwright/index.mjs> node og.mjs` (set `OG_CHANNEL=chrome` to use a local Chrome install instead of Playwright's bundled browser), then rerun `iproofs site build` so the HTML pages reference the updated image hashes. Whenever the display font file changes, run `<python with fonttools and uharfbuzz> -I wordmark.py` to regenerate the wordmark outlines in `fonts/wordmark.json`; the build fails if those outlines point to a different font file.
 
+## The cards (`app/`)
+
+A second front on the same view, drafted for the release after v1.0. `app/index.html` is one page with hash addresses: the provers by model, each as a card (the multiple of serving, proof size, time to check, the five criteria, and on its back the six checks and the one-time work), a prover's page at depth, Learn as one request followed step by step, and the rules. It is plain HTML, CSS and JavaScript with no dependency and no build step of its own.
+
+The cards print the figures of the further-reply rule (RFC-0018 CO-9), so `iproofs site build` writes them only for a board built by that rule, into `<out>/app/`: the files of `app/` and `app/data/` (`draw/app.py`). `data/view.js` is the view the pages are drawn from, `data/ip.js` that view reduced to what a card prints (figures copied from the board, none computed), and `data/prover.js`, `data/learn.js` and `data/rules.js` hold the site's own sentences, read from the pages the same build just wrote (`draw/app_prover.py`, `draw/app_rules.py`), so no sentence exists twice. The committed site of v1.0 is built by the whole-session rule and has no cards; `app/data/` is not committed.
+
+To look at them on the development sessions of the next release:
+
+```
+uv run python preview/build.py OUT
+cd OUT/site && python3 -I -m http.server 4440 --bind 127.0.0.1      # then http://127.0.0.1:4440/app/
+```
+
+`serve.py` serves only what Vercel deploys, so it does not serve the cards. No page links to them, `vercel.json` does not deploy them, and their page carries `noindex`. Before they can replace the pages: RFC-0018 §Site and `DEPTH.md` describe the pages, not the cards; the Learn articles are listed by title and headings only; the cards set inline `style` attributes, which the site's Content-Security-Policy refuses; a prover is addressed by its system id, so a system on two models needs its row's page id instead; and they were checked in Chrome only.
+
 ## Deploy
 
 Vercel serves this directory (with Root Directory set to `web`) straight from git: `buildCommand` copies the HTML pages, `words.css`, `words.js`, `search.json`, images, and fonts into `public/`. The build generates `vercel.json` with redirects, cache rules, and a Content-Security-Policy that hashes the single inline script by its SHA-256 digest. On every change to a site input, `.github/workflows/site.yml` rebuilds the site and fails if any committed file under `web/` drifts from the generated output.

@@ -21,8 +21,10 @@ state (what `setup` reads), words (fixed words, numbers as shown), inks (contras
 (the glyph's geometry), mark (the turnstile, the lockup, the token cells), plots (a system
 page's bars and fidelity tracks), chrome (header, footer, page frame, fonts, share tags), ladder (the
 home), pages (system pages, checks, mandate, 404), overview (every system on one drawing), figures and learn (the Learn pages: what they draw,
-then their text) and outputs (search.json, vercel.json, og/ sources, the fonts block, the README
-table). Every name of those modules reads as `build.<name>` too.
+then their text), outputs (search.json, vercel.json, og/ sources, the fonts block, the README
+table) and app (the cards of `web/app/`, written into `out`/app for a board built by the
+further-reply rule: their data, and the site's sentences read from the pages just drawn by
+app_prover and app_rules). Every name of those modules reads as `build.<name>` too.
 """
 
 import importlib
@@ -34,7 +36,7 @@ import sys
 import types
 
 PARTS = ("state", "words", "inks", "hexagon", "mark", "plots", "chrome", "ladder", "pages",
-         "overview", "figures", "learn", "outputs")  # fmt: skip
+         "overview", "figures", "learn", "outputs", "app")  # fmt: skip
 
 
 def _load_draw():
@@ -158,6 +160,7 @@ def render(view, out, *, write_json, write_text):
                            f"writes {sorted(q.name for q in pages)}")  # fmt: skip
     for path, text in pages.items():
         write_text(path, text)
+    draw.app.write(pages)  # the cards, for a board built by the further-reply rule
     urls = sorted(
         f"{draw.chrome.SITE_URL}/{p.stem if p.stem != 'index' else ''}"
         for p in pages

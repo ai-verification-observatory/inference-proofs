@@ -1,0 +1,248 @@
+/* base.css: tokens, the frame (bar, stage, foot, finder) and the shared pieces.
+   A view's own file uses these tokens and pieces and adds only what is its own, under its own prefix.
+
+   Tokens    colour --night --lift --lift2 --white --soft (running text that steps back) --muted --rule --hair --blue --green --amber --red --stock
+             a model's ink: --ink-<model id, dots as dashes> on :root, and --m wherever App.inked(el, model) set it
+             type   --disp --mono; display sizes --d-xl 88 --d-l 56 --d-m 32 --d-s 22 --d-xs 17; mono --m-l 15 --m-m 13 --m-s 12
+             space  --s1 4 --s2 8 --s3 12 --s4 16 --s5 24 --s6 32 --s7 48 --s8 64 --s9 96; --gut the page's side margin
+             frame  --bar-h, --page-max, --edge; --card-hand, --card-table (set as --card-w)
+             motion --d1 120ms --d2 220ms --d3 320ms --d4 420ms (the turn only); --e-out (arrive) --e-io (travel) --e-in (leave)
+   Pieces    .page .h1 .h2 .h3 .d .label .prose .data      type and the page column
+             .fig (b + i)  .standing  .tag  .ledger  .disclosure  .crumb  .btn  .seg  .sheet  .lnk  .term  .kbd
+             .inkband  .inkrule  .empty (a place with nothing in it)  .scroll  .sr  .hand-size .table-size
+             .cell (a cell of the card's colour bar, on the night ground)  .mark (a grade or a check's state: its cell and its word)
+             .ext (a link that leaves the site)  .btn.is-off (a button that waits for something: aria-disabled)
+   The body never scrolls sideways and is never a scroll container: position:sticky works in every view. */
+
+:root{
+  --night:#07080c; --lift:#111218; --lift2:#191b24; --white:#fff; --muted:#8a8d97; --rule:#5c5f6b; --hair:#262833;
+  --soft:#c9ccd6; --blue:#5b7bff; --green:#6ffeb7; --amber:#ffb020; --red:#e03c44; --stock:#f7f5ee; --m:#fff;
+  --disp:"Big Shoulders Display","Arial Narrow",sans-serif; --mono:"Martian Mono",ui-monospace,Menlo,monospace;
+  --d-xl:88px; --d-l:56px; --d-m:32px; --d-s:22px; --d-xs:17px; --m-l:15px; --m-m:13px; --m-s:12px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px; --s9:96px;
+  --gut:48px; --bar-h:56px; --page-max:1536px;
+  --edge:max(var(--gut),calc((100vw - var(--page-max))/2));      /* where the page column starts: the bar aligns on it */
+  /* a card held up fits under the bar on a 900 px window, and never goes under 320 px */
+  --card-hand:max(320px,min(460px,calc(100vw - 2*var(--gut)),calc((100vh - var(--bar-h) - 228px)/1.52))); --card-table:280px;
+  --d1:120ms; --d2:220ms; --d3:320ms; --d4:420ms;
+  --e-out:cubic-bezier(.22,.82,.24,1); --e-io:cubic-bezier(.6,0,.2,1); --e-in:cubic-bezier(.5,0,.8,.4);
+  color-scheme:dark;
+}
+@media (max-width:760px){
+  :root{--gut:16px; --bar-h:52px; --d-xl:56px; --d-l:40px; --d-m:26px; --d-s:20px}
+}
+
+*,*:before,*:after{box-sizing:border-box}
+html{background:var(--night);-webkit-text-size-adjust:100%;overflow-x:clip;scroll-padding-top:calc(var(--bar-h) + 16px)}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--night);color:var(--white);
+  font:400 var(--m-m)/20px var(--mono);font-stretch:87.5%;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip}
+h1,h2,h3,h4,p,dl,dd,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{appearance:none;background:none;border:0;padding:0;margin:0;cursor:pointer}
+[hidden]{display:none!important}
+:focus{outline:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+/* a heading or the stage takes the focus after a move so that keys start from there: no ring on what cannot be acted on */
+.stage:focus-visible,h1[tabindex="-1"]:focus-visible,h2[tabindex="-1"]:focus-visible,div[tabindex="-1"]:focus-visible{outline:0}
+::selection{background:var(--blue);color:#fff}
+
+/* ---------- type ---------- */
+.h1,.h2,.h3,.d{font-family:var(--disp);font-stretch:100%;text-transform:uppercase;margin:0}
+.h1{font-weight:900;font-size:var(--d-l);line-height:.9;letter-spacing:-.006em;text-wrap:balance}
+.h2{font-weight:800;font-size:var(--d-m);line-height:.94;letter-spacing:.006em}
+.h3{font-weight:800;font-size:var(--d-s);line-height:1;letter-spacing:.02em}
+.d{font-weight:700;font-size:var(--d-xs);line-height:1;letter-spacing:.04em}
+.label{font:500 var(--m-s)/16px var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.prose{font:400 var(--m-l)/24px var(--mono);font-stretch:87.5%;max-width:68ch;text-wrap:pretty}
+.data{font:500 var(--m-m)/20px var(--mono);font-stretch:87.5%;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* a link in running text: the cobalt line is the interface's ink. A term opens in the glossary. */
+.lnk{box-shadow:inset 0 -2px 0 var(--blue);padding-bottom:2px;transition:box-shadow var(--d1) var(--e-out)}
+.lnk:hover{box-shadow:inset 0 -2px 0 var(--white)}
+.term{border-bottom:1px dotted var(--muted);padding-bottom:1px}
+.term:hover{border-bottom-color:var(--white)}
+.kbd,kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border:1px solid var(--rule);font:500 12px/1 var(--mono);color:var(--muted)}
+
+/* ---------- a figure with its unit: <span class="fig is-l"><b>40.85</b><i class="x">×</i></span> ---------- */
+.fig{display:inline-flex;align-items:baseline;font-family:var(--disp);font-stretch:100%;font-size:var(--d-s);line-height:.8;white-space:nowrap;color:var(--white);font-variant-numeric:tabular-nums}
+.fig b{font-weight:800;letter-spacing:-.004em}
+.fig i{font-style:normal;font-weight:700;font-size:max(12px,.5em);margin-left:.24em;letter-spacing:.03em}
+.fig i.x{font-weight:900;font-size:.6em;margin-left:.06em;transform:translateY(-.08em)}
+.fig.is-m{font-size:var(--d-m)}.fig.is-l{font-size:var(--d-l)}.fig.is-xl{font-size:var(--d-xl)}
+.fig.is-l b,.fig.is-xl b{font-weight:900;letter-spacing:-.012em}
+.fig.is-nil b{font-weight:700;font-size:var(--d-xs);letter-spacing:.04em;text-transform:uppercase;color:var(--white)}
+/* rolling: App.roll(el, text) */
+.roll{display:inline-flex}
+.roll-c{position:relative;display:block;clip-path:inset(0 -1em)}
+.roll-c .roll-z{visibility:hidden}
+.roll-s{position:absolute;left:0;top:0;display:block;will-change:transform}
+.roll-s i{display:block;font-style:normal}
+
+/* ---------- the standing, on the night ground ---------- */
+.standing{display:inline-block;font:800 15px/1 var(--disp);font-stretch:100%;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;padding:.26em .5em .2em;color:var(--white);box-shadow:inset 0 0 0 1.5px var(--white)}
+.standing.is-green{background:var(--green);color:var(--night);box-shadow:none}
+.standing.is-red{background:var(--red);color:var(--white);box-shadow:none}
+.tag{display:inline-block;font:500 12px/1 var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;padding:5px 7px 4px;border:1px solid var(--rule);color:var(--muted)}
+
+/* ---------- a state ink on the night ground: the card's own cell, and the word beside it.
+   <span class="mark"><i class="cell is-amber is-lower"></i><b>Partly met</b></span>   App.grade(criterion), App.state(check), App.cell(inkClasses)
+   Full: Met (green), Mostly met (amber), Not met and Failed (red). Half in its frame: Partly met. A red frame: Not stated.
+   A white frame: Not decided. The word is always there; the ink classes set --c (card.css) and nothing else. ---------- */
+.cell{display:inline-block;flex:none;width:8px;height:18px;background:var(--c,transparent)}
+.cell.is-lower{background:linear-gradient(0deg,var(--c) 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px var(--c)}
+.cell.is-open{background:none;box-shadow:inset 0 0 0 1.5px var(--c)}
+.cell.is-hollow{background:none;box-shadow:inset 0 0 0 1.5px var(--white)}
+.mark{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;color:var(--white)}
+.mark>b{font:700 var(--d-xs)/1 var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;padding-top:1px}
+.mark.is-l{gap:10px}.mark.is-l>b{font-weight:800;font-size:var(--d-s);letter-spacing:.03em}.mark.is-l>.cell{width:9px;height:22px}
+.mark.is-r{flex-direction:row-reverse}
+/* a link that leaves the site says so */
+.ext{text-decoration:underline;text-decoration-color:var(--rule);text-decoration-thickness:1px;text-underline-offset:4px;transition:text-decoration-color var(--d1)}
+.ext:after{content:"";display:inline-block;width:.56em;height:.56em;margin-left:.34em;background:currentColor;opacity:.7;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' d='M3 1h6v6M9 1 1 9'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' d='M3 1h6v6M9 1 1 9'/%3E%3C/svg%3E") center/contain no-repeat}
+.ext:hover{text-decoration-color:var(--white)}
+
+/* ---------- a ledger: one quantity a row, one unit a quantity. <dl class="ledger"><div><dt>…</dt><dd>…</dd></div></dl> or a table ---------- */
+.ledger{display:grid;margin:0;border-top:1px solid var(--rule)}
+.ledger>div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s5);padding:10px 0 9px;border-bottom:1px solid var(--hair)}
+.ledger dt{font:500 var(--m-m)/20px var(--mono);font-stretch:87.5%;color:var(--muted)}
+.ledger dd{font:500 var(--m-m)/20px var(--mono);font-stretch:87.5%;font-variant-numeric:tabular-nums;text-align:right}
+table.ledger{display:table;border-collapse:collapse;width:100%;font:500 var(--m-m)/20px var(--mono);font-stretch:87.5%;font-variant-numeric:tabular-nums}
+table.ledger th{font:500 var(--m-s)/16px var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 16px 9px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
+table.ledger td{padding:10px 16px 9px 0;border-bottom:1px solid var(--hair);vertical-align:baseline}
+table.ledger .n{text-align:right;white-space:nowrap}
+table.ledger th:last-child,table.ledger td:last-child{padding-right:0}
+
+/* ---------- a disclosure: <details class="disclosure"><summary>…</summary>…</details> ---------- */
+.disclosure{border-top:1px solid var(--hair)}
+.disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);min-height:44px;padding:10px 0;cursor:pointer;list-style:none}
+.disclosure>summary::-webkit-details-marker{display:none}
+.disclosure>summary:after{content:"";flex:none;width:13px;height:13px;background:linear-gradient(var(--white),var(--white)) center/100% 1.6px no-repeat,linear-gradient(var(--white),var(--white)) center/1.6px 100% no-repeat;transition:transform var(--d2) var(--e-out)}
+.disclosure[open]>summary:after{background:linear-gradient(var(--white),var(--white)) center/100% 1.6px no-repeat;transform:rotate(180deg)}
+.disclosure>summary:hover{color:var(--white)}
+.disclosure>:not(summary){padding-bottom:var(--s4)}
+
+/* ---------- the way back, buttons, a segmented control, a sheet ---------- */
+.crumb{display:inline-flex;align-items:center;gap:9px;height:32px;font:700 var(--d-xs)/1 var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);transition:color var(--d1)}
+.crumb:before{content:"";width:18px;height:10px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M18 5H1.5M5.5 1l-4 4 4 4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M18 5H1.5M5.5 1l-4 4 4 4'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform var(--d2) var(--e-out)}
+.crumb:hover{color:var(--white)}.crumb:hover:before{transform:translateX(-3px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:36px;padding:0 14px;border:1px solid var(--rule);background:none;color:var(--white);
+  font:500 var(--m-s)/1 var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:border-color var(--d1),background var(--d1),color var(--d1)}
+.btn:hover{border-color:var(--white)}
+.btn:active{transform:translateY(1px)}
+.btn.is-solid,.btn.is-on,.btn[aria-pressed=true],.btn[aria-current]{background:var(--white);border-color:var(--white);color:var(--night)}
+.btn.is-ink{background:var(--m);border-color:var(--m);color:var(--night)}
+.btn svg{width:18px;height:13px;flex:none}
+.btn[disabled]{color:var(--rule);border-color:var(--hair);cursor:default}
+.btn.is-off{opacity:.4;cursor:default;pointer-events:none}
+.seg{display:inline-flex}
+.seg>.btn+.btn{margin-left:-1px}
+.seg>.btn:focus-visible,.seg>.btn:hover{position:relative;z-index:1}
+.sheet{background:var(--lift);border:1px solid var(--hair);padding:var(--s5)}
+.scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent;overscroll-behavior:contain}
+
+/* ---------- a model's ink: flat, black type on it ---------- */
+.inkband{background:var(--m);color:var(--night)}
+.inkrule{border-top:2px solid var(--m)}
+/* a place with nothing in it: four corner ticks, its words inside */
+.empty{position:relative;display:grid;place-items:center;text-align:center;color:var(--muted);
+  background:
+    linear-gradient(var(--rule),var(--rule)) 0 0/14px 1px no-repeat,linear-gradient(var(--rule),var(--rule)) 0 0/1px 14px no-repeat,
+    linear-gradient(var(--rule),var(--rule)) 100% 0/14px 1px no-repeat,linear-gradient(var(--rule),var(--rule)) 100% 0/1px 14px no-repeat,
+    linear-gradient(var(--rule),var(--rule)) 0 100%/14px 1px no-repeat,linear-gradient(var(--rule),var(--rule)) 0 100%/1px 14px no-repeat,
+    linear-gradient(var(--rule),var(--rule)) 100% 100%/14px 1px no-repeat,linear-gradient(var(--rule),var(--rule)) 100% 100%/1px 14px no-repeat}
+.hand-size{--card-w:var(--card-hand)}
+.table-size{--card-w:var(--card-table)}
+
+/* ================= the frame ================= */
+.skip{position:fixed;left:var(--gut);top:-60px;z-index:90;background:var(--white);color:var(--night);padding:10px 14px;font:500 var(--m-s)/1 var(--mono);letter-spacing:.07em;text-transform:uppercase}
+.skip:focus{top:10px}
+
+.bar{position:sticky;top:0;z-index:60;flex:none;height:var(--bar-h);display:flex;align-items:stretch;gap:var(--s6);padding:0 var(--edge);background:var(--night);border-bottom:1px solid var(--hair)}
+.lockup{display:flex;align-items:center;gap:9px;font:800 22px/1 var(--disp);font-stretch:100%;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;padding-top:1px}
+.lockup-ts{width:27px;height:18px;color:var(--blue);margin-top:-1px}
+.places{position:relative;display:flex;align-items:stretch;gap:var(--s6);padding-left:var(--s6);margin-left:2px}
+.places:before{content:"";position:absolute;left:0;top:50%;height:18px;margin-top:-9px;border-left:1px solid var(--rule)}
+.places a{display:flex;align-items:center;font:700 20px/1 var(--disp);font-stretch:100%;letter-spacing:.045em;text-transform:uppercase;color:var(--muted);padding-top:1px;transition:color var(--d1)}
+.places a:hover,.places a.is-on{color:var(--white)}
+.places a:focus-visible{outline-offset:-6px}
+.places-on{position:absolute;left:0;bottom:-1px;width:100px;height:2px;background:var(--blue);transform-origin:0 50%;opacity:0;transition:transform var(--d3) var(--e-io),opacity var(--d2)}
+/* who runs it: one step from any screen, quiet, before the finder */
+.bar-who{margin-left:auto;align-self:center;display:flex;align-items:center;gap:.6em;height:36px;font:500 var(--m-s)/1 var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;color:var(--muted);transition:color var(--d1)}
+.bar-who:hover,.bar-who[aria-current]{color:var(--white)}
+.bar-who span{display:inline}
+.find{position:relative;align-self:center;display:flex;align-items:center;gap:10px;width:344px;height:36px;padding:0 8px 0 12px;border:1px solid var(--rule);cursor:text;transition:border-color var(--d1)}
+.find:hover{border-color:var(--white)}
+.find:focus-within{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.find-i{width:14px;height:14px;flex:none;color:var(--muted)}
+.find input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;font:500 var(--m-m)/1 var(--mono);font-stretch:87.5%;color:var(--white)}
+.find input::placeholder{color:var(--muted);font-size:var(--m-s);letter-spacing:.07em;text-transform:uppercase;opacity:1}
+.find:focus-within .find-k,html.is-finding .find-k{display:none}
+/* the way out of the finder, in the field: the key on a wide window, a 44 px button on a narrow one */
+.find-x{display:none;flex:none;align-items:center;justify-content:center;height:24px;margin-right:-2px;color:var(--muted)}
+.find-x svg{display:none;width:14px;height:14px}
+.find-x:hover kbd{color:var(--white);border-color:var(--white)}
+html.is-finding .find-x{display:flex}
+
+.stage{flex:1 0 auto;position:relative;outline:0;min-height:calc(100vh - var(--bar-h) - 72px)}
+.page{width:min(100% - 2*var(--gut),var(--page-max));margin-inline:auto;padding-block:var(--s6) var(--s8)}
+
+.foot{flex:none;display:flex;flex-wrap:wrap;gap:6px var(--s5);align-items:baseline;width:min(100% - 2*var(--gut),var(--page-max));margin-inline:auto;
+  padding:var(--s5) 0;border-top:1px solid var(--hair);font:400 var(--m-s)/20px var(--mono);font-stretch:87.5%;color:var(--muted)}
+.foot .lnk{color:var(--white)}
+
+/* the finder */
+.finder{position:fixed;inset:var(--bar-h) 0 0 0;z-index:58}
+.find-scrim{position:absolute;inset:0;background:rgba(7,8,12,.72)}
+.find-scrim{touch-action:none}
+.find-list{position:absolute;top:8px;right:var(--edge);width:min(620px,calc(100vw - 2*var(--gut)));max-height:calc(100% - 24px);background:var(--lift);border:1px solid var(--rule);padding:4px 0 8px;overscroll-behavior:contain}
+.find-g+.find-g{border-top:1px solid var(--hair);margin-top:8px}
+.find-gh{display:flex;justify-content:space-between;padding:14px 16px 8px}
+.find-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px 12px;padding:2px 16px 10px;--card-w:100%}
+.find-card{position:relative;display:block;cursor:pointer;min-width:0}
+.find-card .ipc{pointer-events:none}
+.find-card.is-on:after{content:"";position:absolute;inset:-5px;border:2px solid var(--blue);pointer-events:none}
+.find-rows{display:grid}
+.find-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s4);padding:9px 16px 8px;min-height:38px}
+.find-row b{font:700 var(--d-xs)/20px var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.find-row .label{flex:0 1 auto;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.find-row.is-on{background:var(--lift2);box-shadow:inset 2px 0 0 var(--blue)}
+.find-none{padding:18px 16px 12px}
+
+/* a window too narrow for the whole bar: who runs it goes on two lines, the field keeps its words */
+@media (max-width:1100px) and (min-width:761px){
+  .bar{gap:var(--s5)}
+  .places{gap:var(--s5);padding-left:var(--s5)}
+  .bar-who{display:block;line-height:14px;text-align:right}
+  .bar-who span{display:block}
+}
+@media (max-width:760px){
+  .bar{gap:0}
+  .lockup span{display:none}
+  .lockup-ts{width:30px;height:20px}
+  .places{gap:16px;padding-left:16px;margin-left:14px}
+  .places a{font-size:19px}
+  /* who runs it stays in the bar, set on two lines */
+  .bar-who{height:auto;margin-right:6px;font:700 13px/12px var(--disp);font-stretch:100%;letter-spacing:.05em;text-align:right;gap:.3em}
+  @media (max-width:430px){.bar-who{display:block;font-size:12px}.bar-who span{display:block}}
+  .find{width:40px;height:36px;padding:0;justify-content:center;border-color:transparent;gap:0}
+  .find input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:16px}       /* 16 px: a phone does not zoom the page on focus */
+  .find-i{width:17px;height:17px;color:var(--white)}
+  .find-k{display:none}
+  html.is-finding .bar .lockup,html.is-finding .bar .places,html.is-finding .bar .bar-who{display:none}
+  html.is-finding .find{width:100%;height:44px;padding:0 0 0 12px;justify-content:flex-start;gap:10px;border-color:var(--blue)}
+  html.is-finding .find input{position:static;opacity:1}
+  html.is-finding .find-i{width:14px;height:14px;color:var(--muted)}
+  html.is-finding .find-x{width:44px;height:44px;margin:0;color:var(--white)}
+  .find-x kbd{display:none}
+  .find-x svg{display:block}
+  /* the list leaves a strip of the page at the foot of the screen: a tap there closes the finder */
+  .find-list{top:0;right:0;width:100%;max-height:calc(100% - 56px);border-width:0 0 1px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*:before,*:after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}
+}

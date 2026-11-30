@@ -15,7 +15,8 @@ v1.0's slots are filled).
    byte for byte, so the digest the sessions recorded still matches.
 3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
    --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json) and the site from it
-   into OUT/site, and prints each row's CO-9 figures as the board stores them.
+   into OUT/site, and prints each row's CO-9 figures as the board stores them. A further-reply
+   board also gets the cards (`web/app/`, web/README.md), in OUT/site/app.
 
 Nothing outside OUT changes. The copy is still labelled v1.0: this is a preview of a rule and of
 its figures, not a release. SASH reads "Not passed yet" in it, since these sessions ran no control.

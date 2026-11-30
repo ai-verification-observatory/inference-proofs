@@ -539,9 +539,9 @@ def lead_words(row):
     (CO-7, amended 2026-11-17: not every system times them apart, so they are no surface figure)."""
     _, f, _ = lead_figure(row)
     said = f"{FIGURE_HEAD['multiple']}: {fig_words(f)}"
-    if further():  # CO-9: the proving multiple beside it, or that it is not measured
+    if further():  # CO-9: the proving multiple first, or that it is not measured, then the total
         p = proving_figure(row)
-        said += f"; {FIGURE_HEAD['proving']}: {fig_words(p) if has(p) else NOT_SPLIT}"
+        said = f"{FIGURE_HEAD['proving']}: {fig_words(p) if has(p) else NOT_SPLIT}; {said}"
     return said
 
 

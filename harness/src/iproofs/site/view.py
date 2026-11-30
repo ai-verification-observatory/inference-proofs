@@ -286,11 +286,57 @@ def _row(raw: dict[str, Any], at: str, board: str | None, rung: dict[str, Any]) 
         "proving_batch": raw.get("proving_batch"),
         "further_split": raw.get("further_reply_split"),
         "one_time_setups": [dict(s) for s in raw.get("one_time_setups") or []],
+        # CO-10 (proposed): the further reply on the prompt side and on the reply side; None on
+        # a board that stores none
+        "sides": _row_sides(raw.get("sides"), f"{at}/sides", board),
         # completeness, the one property tested here (MC-6, amended 2026-11-15): the replies of
         # the counted sessions, every one released with an accepted proof (Terms, Session)
         "honest_accepted": sum(sum(s.get("groups") or ()) for s in raw["sessions"]),
         # where the row's plain numbers (session values, mean prefix) are read from
         "record": f"{board}#{at}" if board else at,
+    }  # fmt: skip
+
+
+SIDE_FIGURES = tuple(f"{side}_{k}" for side in ("prompt", "reply") for k in (
+    "gpu_seconds", "generation_gpu_seconds", "proving_gpu_seconds", "multiple",
+    "proving_multiple"))  # fmt: skip
+
+
+def _row_sides(raw: dict[str, Any] | None, at: str, board: str | None) -> dict[str, Any] | None:
+    """CO-10 (proposed): a row's further reply by side, each figure labelled as the board stores
+    it, with where each part's per-side core comes from and the positions the rest is apportioned
+    by; None where the board stores none."""
+    if raw is None:
+        return None
+    return {
+        "figures": {k: figure(raw.get(k), f"{at}/{k}", board) for k in SIDE_FIGURES},
+        "cause": raw.get("cause"),
+        "positions": raw.get("positions"),
+        "proving_core": raw.get("proving_core"),
+        "generation_core": raw.get("generation_core"),
+        "sessions": [dict(s) for s in raw.get("sessions") or []],
+    }
+
+
+def _baseline_sides(
+    raw: dict[str, Any] | None, at: str, board: str | None
+) -> dict[str, Any] | None:
+    """CO-10 (proposed): serving on the prompt side (request A at its full load) and on the reply
+    side (the rung's request less it), with request A's run; None where the board stores none."""
+    if raw is None:
+        return None
+    return {
+        "prompt": _serving(figure(raw.get("prompt_gpu_seconds_per_reply"),
+                                  f"{at}/prompt_gpu_seconds_per_reply", board)),
+        "reply": _serving(figure(raw.get("reply_gpu_seconds_per_reply"),
+                                 f"{at}/reply_gpu_seconds_per_reply", board)),
+        "share": figure(raw.get("prompt_share"), f"{at}/prompt_share", board),
+        "run_id": raw.get("run_id"),
+        "workload": raw.get("workload"),
+        "concurrency": raw.get("concurrency"),
+        "gpus": raw.get("gpus"),
+        "request": raw.get("request"),
+        "cause": raw.get("cause"),
     }  # fmt: skip
 
 
@@ -329,6 +375,7 @@ def _baseline(raw: dict[str, Any] | None, at: str, board: str | None) -> dict[st
                     "rate": _serving(figure(c["replies_per_gpu_second"],
                                             f"{at}/ladder/{i}/replies_per_gpu_second", board))}
                    for i, c in enumerate(raw.get("ladder") or [])],
+        "sides": _baseline_sides(raw.get("sides"), f"{at}/sides", board),
     }  # fmt: skip
 
 

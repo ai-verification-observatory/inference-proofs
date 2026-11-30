@@ -56,6 +56,7 @@ from .words import (
     FURTHER,
     GRADE_WORD,
     LADDER_COLS,
+    LADDER_HEAD_FURTHER,
     NOT_SPLIT,
     NULL_WORD,
     PETAL_NAME,
@@ -582,7 +583,8 @@ def filled(text):
 # USD, which is printed under Cost on a system's page only)
 FIGURES = ("multiple", "proof-size", "check-time", "fidelity")
 # on a board built by the further-reply rule (CO-9, Q55): the proving multiple beside the total
-FIGURES_FURTHER = ("multiple", "proving", "proof-size", "check-time", "fidelity")
+# (owner, 2026-11-27: the proving multiple leads, the total after it)
+FIGURES_FURTHER = ("proving", "multiple", "proof-size", "check-time", "fidelity")
 
 
 def figure_cols():
@@ -608,7 +610,13 @@ def heads():
     definition on the checks page (Fidelity to the figure's, not the check's: FIGURE_ANCHOR), the
     plain question the column answers in its title (`FIGURE_ASK`, amended 2026-11-23, Q54)."""
     ask = FIGURE_ASK | (FIGURE_ASK_FURTHER if further() else {})
-    return [defined(FIGURE_HEAD[f], FIGURE_ANCHOR.get(f, f), ask[f]) for f in figure_cols()]
+    return [defined(head_word(f), FIGURE_ANCHOR.get(f, f), ask[f]) for f in figure_cols()]
+
+
+def head_word(f):
+    """A figure column's head in words: on a further-reply board the two multiples' are one word
+    each (`LADDER_HEAD_FURTHER`)."""
+    return (LADDER_HEAD_FURTHER if further() else {}).get(f) or FIGURE_HEAD[f]
 
 
 def heads_html():
@@ -628,7 +636,7 @@ def heads_html():
 def sr_head():
     """A model's table's column names, for a screen reader only: the heads printed once over the
     board say the figures' to the eye, and the square, the glyph and the name say the rest."""
-    names = (*LADDER_COLS, *(FIGURE_HEAD[f] for f in figure_cols()))
+    names = (*LADDER_COLS, *(head_word(f) for f in figure_cols()))
     return ('<thead class="srh"><tr>' + "".join(
         f'<th scope="col"><span class="sr">{e(n)}</span></th>' for n in names) + "</tr></thead>")  # fmt: skip
 
@@ -654,8 +662,12 @@ def row_html(row, rung):
     )
     at = href(row)
     multiple = multiple_html(row, bare=True, to=f"{at}#cost", rates=f"{at}#{RATE_ANCHOR}")
+    lead, second = multiple, ()
+    if further():  # CO-9: the proving multiple leads the row, the total stands after it
+        lead = proving_html(row, bare=True, to=f"{at}#cost")
+        second = (("cv", multiple),)
     cells = (
-        *((("cv", proving_html(row, bare=True, to=f"{at}#cost")),) if further() else ()),
+        *second,
         ("cc", linked_fig(fig_html(size, counted(row), sub=BARE), size, f"{at}#cost")),
         ("ct", linked_fig(fig_html(verify, counted(row), sub=BARE), verify, f"{at}#cost")),
         ("ck", fidelity_word(row)),
@@ -669,7 +681,7 @@ def row_html(row, rung):
         f'<td class="cg"><span class="sr pw">{states_words(row)}</span>'
         f'<a class="glyph" href="{e(at)}" tabindex="-1" aria-hidden="true">{glyph}</a></td>'
         f'<th class="csys{placed}" scope="row"><a class="sname" href="{e(at)}">{e(name_of(row))}</a>'
-        f'<span class="st">{standing_html(row)}</span></th><td class="cm">{multiple}</td>{figs}</tr>'
+        f'<span class="st">{standing_html(row)}</span></th><td class="cm">{lead}</td>{figs}</tr>'
     )
 
 
@@ -687,12 +699,14 @@ def divider_html(rung):
     fid = (
         f'<span class="lbl">{heads()[-1]}</span><span class="dcp">{copies}</span>' if copies else ""
     )
-    span = ' colspan="2"' if further() else ""
+    # the serving rate over the column of the rows' proved rate: the total's, the second of a
+    # further-reply board's figure columns
+    skip = '<td class="dve"></td>' if further() else ""
     return (f'<tr class="dv"><td class="dvh" colspan="3">'
             f'<div class="dvn"><span class="rk">{e(params(rung["parameters_total"]))}</span>'
             f'<h2 class="rm" id="h-{rid}">{nobreak(rung["model"])}</h2>{none}</div></td>'
-            f'<td class="dvs" colspan="2"><span class="dl">{e(FIGURE_HEAD["serving"])}</span> '
-            f'{served_html(rung["baseline"])}</td><td class="dve"{span}></td>'
+            f'{skip}<td class="dvs" colspan="2"><span class="dl">{e(FIGURE_HEAD["serving"])}</span> '
+            f'{served_html(rung["baseline"])}</td><td class="dve"></td>'
             f'<td class="dvf">{fid}</td></tr>')  # fmt: skip
 
 
