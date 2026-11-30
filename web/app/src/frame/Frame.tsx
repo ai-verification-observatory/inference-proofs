@@ -143,7 +143,7 @@ export function Frame() {
         };
         /* the keys start where the eye is: the card that has just flown home from its page; else the view's own choice
            when it is in sight; else the stage */
-        const from = prev.view === 'prover' ? prev.key.split('/')[2] : undefined;
+        const from = prev.view === 'prover' ? prev.path.split('/')[2] : undefined;
         const home =
           from && leaf.view !== 'prover'
             ? ([...(s?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(

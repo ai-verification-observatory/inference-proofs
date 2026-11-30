@@ -101,19 +101,20 @@ export function go(address: string, o: GoOptions = {}): void {
   if (onFinder) {
     useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     moved();
-    void router.navigate({ href: want, replace: true, state: { d: ++depth, prev: here() } });
+    void router.navigate({ href: want, replace: true, resetScroll: false, state: { d: ++depth, prev: here() } });
   } else if (o.replace) {
     useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     void router.navigate({
       href: want,
       replace: true,
+      resetScroll: false,
       state: { ...(s?.prev ? { prev: s.prev } : {}), ...(s?.y != null ? { y: s.y } : {}), d: s?.d ?? depth },
     });
   } else {
     saveScroll();
     useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     moved();
-    void router.navigate({ href: want, state: { d: ++depth, prev: here() } });
+    void router.navigate({ href: want, resetScroll: false, state: { d: ++depth, prev: here() } });
   }
 }
 
@@ -185,7 +186,19 @@ function dropFinder(): void {
   }
 }
 
-/* ---------------- start: the router, Back and Forward ---------------- */
+/* ---------------- start: the router, Back and Forward ----------------
+   Read when this module loads, before the router's history exists: the position a reload puts back, and the listener
+   that hears Back and Forward first (the router's own listener, added when its history is made, comes after it). */
+let onPop: ((e: PopStateEvent) => void) | null = null;
+if (typeof window !== 'undefined') {
+  const s0 = state();
+  useFrame.setState({ how: { pop: false, first: true, same: false, y: s0?.y ?? null }, still: s0?.y != null });
+  addEventListener('popstate', (e) => onPop?.(e), true);
+}
+
+/* the address the browser shows, read from location (the router may not have read it yet) */
+const shownNow = (): string => addressOf(location.pathname + location.search) ?? '/';
+
 export function attach(r: AppRouter): () => void {
   router = r;
   try {
@@ -193,9 +206,7 @@ export function attach(r: AppRouter): () => void {
   } catch {
     /* old */
   }
-  const s = state();
-  depth = s?.d ?? 0;
-  useFrame.setState({ how: { pop: false, first: true, same: false, y: s?.y ?? null }, still: s?.y != null });
+  depth = state()?.d ?? 0;
   /* Back and Forward: the frame is told before the router draws the entry */
   const pop = (e: PopStateEvent): void => {
     const st: unknown = e.state;
@@ -218,14 +229,13 @@ export function attach(r: AppRouter): () => void {
     if (frame().finder.open) closeFinder({ silent: true, popped: true });
     const u = upTo;
     upTo = null;
-    if (u && performance.now() - u.at < 1000 && parse(here()).key !== u.key) {
+    if (u && performance.now() - u.at < 1000 && parse(shownNow()).key !== u.key) {
       queueMicrotask(() => go(u.href));
       return;
     }
     useFrame.setState({ how: { pop: true, first: false, same: false, y: es?.y ?? null }, still: true, from: here() });
   };
-  /* capture: before the router's own listener */
-  addEventListener('popstate', pop, true);
+  onPop = pop;
   let t = 0;
   const scroll = (): void => {
     clearTimeout(t);
@@ -234,7 +244,7 @@ export function attach(r: AppRouter): () => void {
   addEventListener('scroll', scroll, { passive: true });
   addEventListener('pagehide', saveScroll);
   return () => {
-    removeEventListener('popstate', pop, true);
+    onPop = null;
     removeEventListener('scroll', scroll);
     removeEventListener('pagehide', saveScroll);
   };

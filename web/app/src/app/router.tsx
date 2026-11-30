@@ -170,20 +170,23 @@ const prover = createRoute({
 /* ---------------- Learn ---------------- */
 const learn = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/learn/{-$a}/{-$b}',
+  /* more parts of the path are dropped (match of learn.js reads two) */
+  path: '/learn/{-$a}/{-$b}/$',
   staticData: { view: 'learn' },
   beforeLoad: () => preload('learn'),
   validateSearch: (s: Record<string, unknown>): z.infer<typeof LearnSearch> => LearnSearch.parse(s),
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ context, params, deps: { search }, location }) => {
-    const [d, words, proverWords] = await Promise.all([
+    /* the rules: the line on figures by side that a step quotes (learn.js notBySide) */
+    const [d, words, proverWords, rules] = await Promise.all([
       shared(context),
       context.source.get('learn'),
       context.source.get('prover'),
+      context.source.get('rules'),
     ]);
     const p = learnDef.params(d, params, search);
     written(shown(location), learnDef.canon(d, p, search));
-    return { meta: learnDef.meta(d, p, search), p, words, proverWords };
+    return { meta: learnDef.meta(d, p, search), p, search, words, proverWords, rules };
   },
 });
 
@@ -196,14 +199,15 @@ const rulesLoader = async (
 ) => {
   const [d, words] = await Promise.all([shared(context), context.source.get('rules')]);
   const p = rulesDef.params(d, words, path, search);
-  if (!p) return { meta: lostMeta(shown), p: null, words };
+  if (!p) return { meta: lostMeta(shown), p: null, words, lost: true };
   written(shown, rulesDef.canon(d, words, p));
   return { meta: rulesDef.meta(d, words, p), p, words };
 };
 const rulesSearch = (s: Record<string, unknown>): z.infer<typeof RulesSearch> => RulesSearch.parse(s);
 const rules = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/rules/{-$a}/{-$b}',
+  /* more parts of the path are dropped (read() of rules.js takes three) */
+  path: '/rules/{-$a}/{-$b}/$',
   staticData: { view: 'rules' },
   beforeLoad: () => preload('rules'),
   validateSearch: rulesSearch,
@@ -213,7 +217,7 @@ const rules = createRoute({
 });
 const about = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/about/{-$a}',
+  path: '/about/{-$a}/$',
   staticData: { view: 'rules' },
   beforeLoad: () => preload('rules'),
   validateSearch: rulesSearch,
@@ -223,7 +227,7 @@ const about = createRoute({
 });
 const glossary = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/glossary/{-$a}',
+  path: '/glossary/{-$a}/$',
   staticData: { view: 'rules' },
   beforeLoad: () => preload('rules'),
   validateSearch: rulesSearch,
@@ -233,7 +237,8 @@ const glossary = createRoute({
 });
 const autoresearch = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/autoresearch',
+  /* more parts of the path are dropped (canon of rules.js: #/autoresearch/x is #/autoresearch) */
+  path: '/autoresearch/$',
   staticData: { view: 'autoresearch' },
   beforeLoad: () => preload('autoresearch'),
   loader: async ({ context, location }) => {
@@ -284,7 +289,8 @@ export function createAppRouter(o: { history: RouterHistory; source: Source; isS
     parseSearch,
     stringifySearch,
     defaultPreload: false,
-    scrollRestoration: false,
+    /* the frame keeps and puts back the scroll position (app/nav.ts): the router never moves it */
+    scrollRestoration: () => false,
     trailingSlash: 'never',
   });
 }

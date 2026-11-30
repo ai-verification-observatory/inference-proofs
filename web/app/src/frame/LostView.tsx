@@ -1,9 +1,8 @@
-/* An address nothing answers (core.js `lost`) */
-import { getRouteApi } from '@tanstack/react-router';
+/* An address nothing answers (core.js `lost`), or one a view does not know: the address as it is shown */
+import { useRouterState } from '@tanstack/react-router';
 import { Lost } from './pieces';
 
-const route = getRouteApi('/$');
 export function LostView() {
-  const { address } = route.useLoaderData();
+  const address = useRouterState({ select: (s) => s.location.pathname + s.location.searchStr });
   return <Lost address={address} />;
 }
