@@ -1,5 +1,5 @@
-/* The frame's moves inside one screen (js/core.js: App.scrollTo, App.reveal, App.roll, App.move), on the app's one
-   engine (./spring.ts). Every one is quiet under prefers-reduced-motion, writes transform and opacity only, takes over
+/* The moves inside one screen (the page scrolled, a reveal, a rolling numeral, a change on the same screen, a line
+   that glides), on the app's one engine (./spring.ts). Every one is quiet under prefers-reduced-motion, writes transform and opacity only, takes over
    from where the element is when it is asked again, and plays nothing while frame().still (a screen put back as it
    was). The moves between screens (a card that travels to its page) are the frame's own (frame/screens.ts). */
 import { flight } from '../card/flight';
@@ -10,17 +10,16 @@ import { frame } from './store';
 /* ---------------- the page scrolled to a place, on a spring ----------------
    scrollTo(y | element [, smooth [, {block: 'start' | 'center' | 'nearest', pad}]]). Returns the time it takes, in ms.
    The reader's wheel, touch or key takes over at once. An element is brought under the sticky line (--stick). */
-let scrollOff: (() => void) | null = null;
 export type ScrollOptions = { block?: 'start' | 'center' | 'nearest'; pad?: number };
 const page = (): HTMLElement => document.documentElement;
 /* the page's scroll stopped where it is (a new screen puts its own scroll position) */
 export function stopScroll(): void {
-  scrollOff?.();
   release(page(), 'scroll');
 }
+/* what the reader does that takes the scroll over */
+const TAKE_OVER: ReadonlyArray<keyof WindowEventMap> = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
 export function scrollTo(to: number | Element, smooth = false, o: ScrollOptions = {}): number {
-  scrollOff?.();
-  release(page(), 'scroll');
+  stopScroll();
   let y = typeof to === 'number' ? to : 0;
   if (to instanceof Element) {
     const r = to.getBoundingClientRect();
@@ -40,16 +39,8 @@ export function scrollTo(to: number | Element, smooth = false, o: ScrollOptions 
     window.scrollTo(0, y);
     return 0;
   }
-  const evs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-  const stop = (): void => {
-    release(page(), 'scroll');
-  };
-  for (const e of evs) addEventListener(e, stop, { capture: true, passive: true });
-  scrollOff = () => {
-    for (const e of evs) removeEventListener(e, stop, true);
-    scrollOff = null;
-  };
-  const off = scrollOff;
+  /* the reader's listeners go with the scroll: its end (at rest, stopped, taken over) removes them */
+  for (const e of TAKE_OVER) addEventListener(e, stopScroll, { capture: true, passive: true });
   spring(page(), 'scroll', {
     from: { y: y0 },
     to: { y },
@@ -58,7 +49,7 @@ export function scrollTo(to: number | Element, smooth = false, o: ScrollOptions 
     velocity: { y: 0 },
     write: (v) => window.scrollTo(0, v.y ?? y),
     end: () => {
-      if (scrollOff === off) off();
+      for (const e of TAKE_OVER) removeEventListener(e, stopScroll, true);
     },
   });
   return settles(MOVE, dist, 1);
@@ -83,11 +74,12 @@ export function reveal(
    The element's text is replaced while it rolls and put back as plain text when it ends. Its digits are
    <span class="roll-d">, never <i> (an <i> inside .fig is a unit). Call it from an effect, after React has drawn
    the old text; React must not own the element's children (render it with no children, set its text here). */
-type Rolling = HTMLElement & { _roll?: number };
-const escText = (c: string): string => (c === ' ' ? ' ' : c);
-export function roll(node: Rolling, text: string): void {
-  const from = node.dataset.t ?? node.textContent ?? '';
-  node.dataset.t = text;
+/* each numeral rolling: the text it goes to, and the roll that writes it (a later roll takes over) */
+const rolls = new WeakMap<HTMLElement, { text: string; token: number }>();
+export function roll(node: HTMLElement, text: string): void {
+  const from = rolls.get(node)?.text ?? node.textContent ?? '';
+  const token = rolls.get(node)?.token ?? 0;
+  rolls.set(node, { text, token });
   node.setAttribute('aria-label', text);
   if (from === text) {
     if (node.textContent !== text && !node.classList.contains('roll')) node.textContent = text;
@@ -99,8 +91,8 @@ export function roll(node: Rolling, text: string): void {
   }
   /* a step of the strip is a line and a quarter of the size: the tail of a comma shows under its line while it rolls
      (base.css .roll-c.is-roll leaves that room in sight) and nothing of the next character stands in it */
-  const token = (node._roll ?? 0) + 1;
-  node._roll = token;
+  const mine = token + 1;
+  rolls.set(node, { text, token: mine });
   const cs = getComputedStyle(node);
   const fs = Number.parseFloat(cs.fontSize);
   const lh = Number.parseFloat(cs.lineHeight) || fs * 1.2;
@@ -111,7 +103,7 @@ export function roll(node: Rolling, text: string): void {
       const s = document.createElement('span');
       s.className = 'roll-c';
       s.setAttribute('aria-hidden', 'true');
-      s.textContent = escText(c);
+      s.textContent = c;
       return s;
     }),
   );
@@ -120,7 +112,7 @@ export function roll(node: Rolling, text: string): void {
   let pending = 0;
   const done = (): void => {
     pending--;
-    if (pending <= 0 && node._roll === token) {
+    if (pending <= 0 && rolls.get(node)?.token === mine) {
       node.classList.remove('roll');
       node.textContent = text;
     }
@@ -145,14 +137,14 @@ export function roll(node: Rolling, text: string): void {
     col.classList.add('is-roll');
     const z = document.createElement('span');
     z.className = 'roll-z';
-    z.textContent = escText(b);
+    z.textContent = b;
     const strip = document.createElement('span');
     strip.className = 'roll-s';
     for (const c of seq) {
       const d = document.createElement('span');
       d.className = 'roll-d';
       d.style.height = `${step}px`;
-      d.textContent = escText(c);
+      d.textContent = c;
       strip.append(d);
     }
     col.replaceChildren(z, strip);
@@ -175,13 +167,15 @@ export function roll(node: Rolling, text: string): void {
    const snap = snapshot(); setState(...); then, once React has drawn it (a layout effect), land(snap). An element
    that keeps its data-key, or is passed, moves from its old place to its new one (FLIP, on the MOVE spring). */
 export type Snapshot = Map<Element | string, DOMRect>;
+/* the key an element travels by (data-key: a prover's card is 'card:<id>') */
+export const dataKey = (el: Element): string => el.getAttribute('data-key') ?? '';
 const near = (r: DOMRect): boolean =>
   r.width > 0 && r.bottom > -200 && r.top < innerHeight + 200 && r.right > -200 && r.left < innerWidth + 200;
 export function snapshot(root: ParentNode = document, also: Iterable<Element> = []): Snapshot {
   const m: Snapshot = new Map();
   for (const n of root.querySelectorAll<HTMLElement>('[data-key]')) {
     const r = n.getBoundingClientRect();
-    const k = n.dataset.key ?? '';
+    const k = dataKey(n);
     if (near(r) && !m.has(k)) m.set(k, r);
   }
   for (const n of also) m.set(n, n.getBoundingClientRect());
@@ -218,4 +212,15 @@ export function land(snap: Snapshot, root: ParentNode = document): void {
     const n = [...root.querySelectorAll(`[data-key="${CSS.escape(k)}"]`)].find((x) => x.getClientRects().length > 0);
     if (n) travel(n, from);
   }
+}
+
+/* ---------------- a line under one item of a row glides from the item it was under ----------------
+   The style sheet lays the line out under the item shown (the bar's places, the rules' chapters); glide(line, from)
+   draws it from under `from`, at that item's width, and it goes to rest where it is laid out (FLIP on the MOVE spring:
+   transform only, from the line's own transform-origin). A glide asked while one runs takes over from where the line
+   is. Quiet under reduced motion. */
+export function glide(line: HTMLElement, from: HTMLElement): Run | null {
+  const w = line.offsetWidth;
+  if (!w) return null;
+  return arrive(line, { x: from.offsetLeft - line.offsetLeft, sx: from.offsetWidth / w }, { slot: 'glide' });
 }

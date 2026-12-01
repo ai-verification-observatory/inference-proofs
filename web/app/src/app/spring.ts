@@ -9,10 +9,14 @@
    - Every move comes to rest within 500 ms (spring.test.ts), and is quiet under prefers-reduced-motion: nothing is
      written, the element stays where it is laid out.
    - The engine is a chunk of its own, loaded once the page has loaded (warm(), from the frame). A move asked for
-     before it is in holds its first frame and starts when it lands; if it cannot load, the move ends where it rests. */
+     before it is in holds its first frame and starts when it lands; if it cannot load, the move ends where it rests.
+
+   The registry of the moves (`slots`, the moves waiting for the engine, the engine once loaded) is the one
+   module-level state of the motion engine. */
 import { reduced } from '../lib/media';
 
-export type Vals = Record<string, number>;
+/* the numbers a move drives, by name: spring(el, 'fade', {from: {o: 1}, to: {o: 0}, write: (v) => v.o ...}) */
+export type Vals<K extends string = string> = { readonly [P in K]?: number | undefined };
 /* a spring's feel: its period in seconds, were it not damped, and its damping ratio (1: it comes to rest without
    passing its mark; under 1 it passes it a little and comes back) */
 export type Feel = { readonly frequency: number; readonly damping: number };
@@ -29,13 +33,23 @@ export const SWAP: Feel = { frequency: 0.08, damping: 1 };
 export const TURN: Feel = { frequency: 0.3, damping: 0.75 };
 /* a column of a numeral rolling to its new figure */
 export const ROLL: Feel = { frequency: 0.25, damping: 0.85 };
-/* a card answering the pointer: it follows the pointer at once and closes 30 % of the way a frame (60 Hz), as the
-   hand-written card did (overdamped: its slow time is 47 ms, its fast one 3 ms) */
+/* a card answering the pointer: it follows the pointer at once and closes 30 % of the way a frame (60 Hz)
+   (overdamped: its slow time is 47 ms, its fast one 3 ms) */
 export const POINT: Feel = { frequency: 0.0788, damping: 2 };
+
+/* the engine's numbers, whatever their names */
+type Nums = Record<string, number>;
 
 /* how near its mark a number is at rest: px for an offset, a ratio for a scale or an opacity */
 const PRECISION: Vals = { x: 0.2, y: 0.2, s: 0.0005, sx: 0.0005, sy: 0.0005, o: 0.004, t: 0.001 };
 const precisionOf = (k: string, p: Vals | undefined): number => p?.[k] ?? PRECISION[k] ?? 0.005;
+
+/* the numbers that are set, as the engine reads them */
+function nums(v: Vals): Nums {
+  const out: Nums = {};
+  for (const [k, x] of Object.entries(v)) if (x !== undefined) out[k] = x;
+  return out;
+}
 
 /* the time a spring takes to come to rest from `distance` away, in ms: react-spring's own integration (1 ms steps),
    so a caller that waits for a move (a scroll) knows how long it is */
@@ -61,6 +75,7 @@ let engine: Engine | null = null;
 let loading: Promise<void> | null = null;
 const waiting = new Set<Live>();
 
+/* never rejects: an engine that cannot load ends every move held where it rests, and a later move asks again */
 export function warm(): Promise<void> {
   loading ??= import('./engine').then(
     (m) => {
@@ -69,7 +84,6 @@ export function warm(): Promise<void> {
       waiting.clear();
     },
     () => {
-      /* not loaded (the network): every move held ends where it rests; a later move asks again */
       loading = null;
       for (const l of [...waiting]) {
         l.spec.write(l.to);
@@ -81,22 +95,22 @@ export function warm(): Promise<void> {
 }
 
 /* ---------------- a move ---------------- */
-export type Spec = {
+export type Spec<K extends string = string> = {
   /* where the numbers start, and where they go */
-  from: Vals;
-  to: Vals;
+  from: Vals<K>;
+  to: Vals<K>;
   feel: Feel;
   /* ms before it starts: the first frame is written meanwhile */
   delay?: number;
   /* how near its mark each number is at rest (else PRECISION) */
-  precision?: Vals | undefined;
+  precision?: Vals<K> | undefined;
   /* the speed each number starts at, per ms; by default the speed of the move this one takes over from */
   velocity?: Vals | undefined;
   /* leaves in the next frame of the engine, not the frame after: a move that answers the pointer, asked for in an
      event, never in a long task */
   prompt?: boolean;
   /* writes the numbers on the element: called at once with `from`, then once a frame */
-  write(v: Vals): void;
+  write(v: Vals<K>): void;
   /* called once: at rest (true), or stopped or taken over by another move (false) */
   end?(rest: boolean): void;
 };
@@ -104,33 +118,34 @@ type Live = {
   spec: Spec;
   key: object;
   slot: string;
-  vals: Vals;
-  to: Vals;
+  vals: Nums;
+  to: Nums;
   vel: Vals | undefined;
   asked: number;
   ctrl: Ctrl | null;
   over: boolean;
 };
-export type Run = {
+export type Run<K extends string = string> = {
   /* sends the move to other numbers from where it is, at the speed it has */
-  aim(to: Vals): void;
+  aim(to: Vals<K>): void;
   /* stops it where it is (its end is told: false) */
   stop(): void;
   /* the numbers written last */
   readonly vals: Vals;
 };
+/* a move stopped: its numbers and their speed, to take over from */
 export type Was = { vals: Vals; vel: Vals };
 
 const slots = new WeakMap<object, Map<string, Live>>();
 
 function speedOf(l: Live): Vals {
-  const v: Vals = {};
+  if (!l.ctrl) return { ...(l.vel ?? {}) };
+  const v: Nums = {};
   for (const k of Object.keys(l.to)) {
-    const s = l.ctrl?.springs[k]?.velocity;
+    const s = l.ctrl.springs[k]?.velocity;
     v[k] = typeof s === 'number' ? s : (l.vel?.[k] ?? 0);
   }
-  /* held, not started: it has the speed it was given */
-  return l.ctrl ? v : { ...(l.vel ?? {}) };
+  return v;
 }
 
 function finish(l: Live, rest: boolean): void {
@@ -166,7 +181,7 @@ function launch(l: Live): void {
     }),
     onChange: () => {
       if (l.over) return;
-      l.vals = c.get();
+      l.vals = nums(c.get());
       l.spec.write(l.vals);
     },
     onRest: () => {
@@ -184,47 +199,43 @@ export function release(key: object, slot: string): Was | null {
   return was;
 }
 
-const near = (a: Vals, b: Vals, p: Vals | undefined): boolean =>
+const near = (a: Nums, b: Nums, p: Vals | undefined): boolean =>
   Object.keys(b).every((k) => Math.abs((a[k] ?? 0) - (b[k] ?? 0)) <= precisionOf(k, p));
+
+function register(l: Live): void {
+  let m = slots.get(l.key);
+  if (!m) {
+    m = new Map();
+    slots.set(l.key, m);
+  }
+  m.set(l.slot, l);
+}
 
 /* a move of one element (`key`, in `slot`): takes over the move in the slot, writes `from` at once, then springs to
    `to`. Null under reduced motion (its end is told at once, at rest) or when there is nowhere to go. */
-export function spring(key: object, slot: string, spec: Spec): Run | null {
-  let m = slots.get(key);
-  const was = m?.get(slot);
+export function spring<K extends string>(key: object, slot: string, spec: Spec<K>): Run<K> | null {
+  const was = slots.get(key)?.get(slot);
   const vel = spec.velocity ?? (was ? speedOf(was) : undefined);
   if (was) finish(was, false);
-  const still = !vel || Object.values(vel).every((v) => Math.abs(v) < 1e-6);
-  if (reduced() || (still && near(spec.from, spec.to, spec.precision))) {
+  const from = nums(spec.from);
+  const to = nums(spec.to);
+  const still = !vel || Object.values(vel).every((v) => v === undefined || Math.abs(v) < 1e-6);
+  if (reduced() || (still && near(from, to, spec.precision))) {
     spec.end?.(true);
     return null;
   }
-  const l: Live = {
-    spec,
-    key,
-    slot,
-    vals: { ...spec.from },
-    to: { ...spec.to },
-    vel,
-    asked: performance.now(),
-    ctrl: null,
-    over: false,
-  };
-  if (!m) {
-    m = new Map();
-    slots.set(key, m);
-  }
-  m.set(slot, l);
-  spec.write(l.vals);
+  const l: Live = { spec, key, slot, vals: from, to, vel, asked: performance.now(), ctrl: null, over: false };
+  register(l);
+  l.spec.write(l.vals);
   if (engine) (spec.prompt ? launch : go)(l);
   else {
     waiting.add(l);
     void warm();
   }
   return {
-    aim(to) {
+    aim(next) {
       if (l.over) return;
-      l.to = { ...to };
+      l.to = nums(next);
       if (!l.ctrl) return;
       const { frequency, damping } = l.spec.feel;
       void l.ctrl.start({
@@ -241,18 +252,10 @@ export function spring(key: object, slot: string, spec: Spec): Run | null {
 
 /* ---------------- a pose: an element drawn off where it is laid out ---------------- */
 /* x, y: an offset (px, or em); s: a scale, or sx and sy; o: an opacity. Rest: no offset, scale 1, opacity 1. */
-export type Pose = { x?: number; y?: number; s?: number; sx?: number; sy?: number; o?: number };
-const REST: Required<Pose> = { x: 0, y: 0, s: 1, sx: 1, sy: 1, o: 1 };
-const KEYS = ['x', 'y', 's', 'sx', 'sy', 'o'] as const;
-
-function valsOf(p: Pose): Vals {
-  const v: Vals = {};
-  for (const k of KEYS) {
-    const x = p[k];
-    if (x != null) v[k] = x;
-  }
-  return v;
-}
+type PoseKey = 'x' | 'y' | 's' | 'sx' | 'sy' | 'o';
+export type Pose = Vals<PoseKey>;
+const REST: Readonly<Record<PoseKey, number>> = { x: 0, y: 0, s: 1, sx: 1, sy: 1, o: 1 };
+const KEYS: readonly PoseKey[] = ['x', 'y', 's', 'sx', 'sy', 'o'];
 
 type Styled = Element & ElementCSSInlineStyle;
 /* writes a pose on an element, and gives the element back its own inline style for what it wrote when the move ends
@@ -266,11 +269,11 @@ function poser(el: Styled, o: { origin?: string | undefined; unit?: 'px' | 'em' 
   let held = false;
   const u = o.unit ?? 'px';
   return {
-    write(v: Vals): void {
+    write({ x, y, s, sx, sy, o: op }: Pose): void {
       const t: string[] = [];
-      if (v.x != null || v.y != null) t.push(`translate(${(v.x ?? 0).toFixed(3)}${u},${(v.y ?? 0).toFixed(3)}${u})`);
-      if (v.s != null) t.push(`scale(${v.s.toFixed(5)})`);
-      else if (v.sx != null || v.sy != null) t.push(`scale(${(v.sx ?? 1).toFixed(5)},${(v.sy ?? 1).toFixed(5)})`);
+      if (x != null || y != null) t.push(`translate(${(x ?? 0).toFixed(3)}${u},${(y ?? 0).toFixed(3)}${u})`);
+      if (s != null) t.push(`scale(${s.toFixed(5)})`);
+      else if (sx != null || sy != null) t.push(`scale(${(sx ?? 1).toFixed(5)},${(sy ?? 1).toFixed(5)})`);
       if (!moved && !faded) {
         /* first frame: a transition of the style sheet on what moves is held off */
         held = /\b(all|transform|opacity)\b/.test(getComputedStyle(el).transitionProperty);
@@ -281,9 +284,9 @@ function poser(el: Styled, o: { origin?: string | undefined; unit?: 'px' | 'em' 
         moved = true;
         st.transform = t.join(' ');
       }
-      if (v.o != null) {
+      if (op != null) {
         faded = true;
-        st.opacity = v.o.toFixed(4);
+        st.opacity = op.toFixed(4);
       }
     },
     restore(): void {
@@ -320,19 +323,21 @@ export function arrive(el: Styled, from: Pose | ((el: Styled) => Pose | null), o
   if (reduced()) return null;
   const f = typeof from === 'function' ? from(el) : from;
   if (!f) return null;
-  const fv = valsOf(f);
-  const tv: Vals = {};
-  for (const k of Object.keys(fv)) tv[k] = o.to?.[k as keyof Pose] ?? REST[k as keyof Pose];
-  for (const [k, v] of Object.entries(valsOf(o.to ?? {}))) {
-    tv[k] = v;
-    fv[k] ??= REST[k as keyof Pose];
-  }
-  /* what the move taken over was drawing and this one does not ask for goes on to rest from where it is */
-  for (const [k, v] of Object.entries(was?.vals ?? {}))
-    if (fv[k] == null && k in REST) {
-      fv[k] = v;
-      tv[k] = REST[k as keyof Pose];
+  const fv: Record<PoseKey, number | undefined> = { ...REST_NONE };
+  const tv: Record<PoseKey, number | undefined> = { ...REST_NONE };
+  for (const k of KEYS) {
+    const a = f[k];
+    const b = o.to?.[k];
+    /* asked for: from where it is said to be, to where it is said to go (rest by default) */
+    if (a != null || b != null) {
+      fv[k] = a ?? REST[k];
+      tv[k] = b ?? REST[k];
+    } else if (was?.vals[k] != null) {
+      /* what the move taken over was drawing and this one does not ask for goes on to rest from where it is */
+      fv[k] = was.vals[k];
+      tv[k] = REST[k];
     }
+  }
   const p = poser(el, o);
   return spring(el, slot, {
     from: fv,
@@ -349,6 +354,14 @@ export function arrive(el: Styled, from: Pose | ((el: Styled) => Pose | null), o
     },
   });
 }
+const REST_NONE: Record<PoseKey, number | undefined> = {
+  x: undefined,
+  y: undefined,
+  s: undefined,
+  sx: undefined,
+  sy: undefined,
+  o: undefined,
+};
 
 /* a pose held where it is (an element kept unseen until another move takes it over): stopped by release() or by the
    next move in its slot, which gives the element back its own style */
@@ -356,14 +369,9 @@ export function hold(el: Styled, pose: Pose, slot = 'pose'): void {
   release(el, slot);
   if (reduced()) return;
   const p = poser(el, {});
-  const v = valsOf(pose);
+  const v = nums(pose);
   p.write(v);
-  let m = slots.get(el);
-  if (!m) {
-    m = new Map();
-    slots.set(el, m);
-  }
-  const l: Live = {
+  register({
     spec: { from: v, to: v, feel: FADE, write: p.write, end: () => p.restore() },
     key: el,
     slot,
@@ -373,8 +381,7 @@ export function hold(el: Styled, pose: Pose, slot = 'pose'): void {
     asked: performance.now(),
     ctrl: null,
     over: false,
-  };
-  m.set(slot, l);
+  });
 }
 
 /* an element printed again from its left edge (a clip that opens, as a band or a part of a card is printed): nothing of
@@ -392,8 +399,8 @@ export function wipe(el: Styled, o: { opaque?: boolean; feel?: Feel; slot?: stri
     to: { w: 0 },
     feel: o.feel ?? FADE,
     precision: { w: 0.1 },
-    write: (v) => {
-      st.clipPath = `inset(0 ${(v.w ?? 0).toFixed(2)}% 0 0)`;
+    write: ({ w }) => {
+      st.clipPath = `inset(0 ${(w ?? 0).toFixed(2)}% 0 0)`;
     },
     end: () => {
       st.clipPath = was.clip;
