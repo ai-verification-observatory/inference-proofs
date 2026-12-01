@@ -1,6 +1,6 @@
 /* The cards' Vite plugin.
    Head: every page loads the faces first, and runs src/boot.ts, built as a classic script of its own, before its body
-   is drawn (it names the engine on <html>: lib/engine.ts).
+   is drawn (it keeps an address the prerender did not write unseen until the client draws it: app/fresh.ts).
    Dev: serves the data files at <base>data/ and the site's faces and icons at /fonts/ and /og/, as the deployment does.
    Build: once the client bundle is written, builds the server entry (src/entry-server.tsx), then writes every address
    of the app as its own HTML (prerender.ts), and copies the data files beside them. */
@@ -43,9 +43,7 @@ async function boot(): Promise<string> {
 }
 
 function isServerEntry(m: unknown): m is ServerEntry {
-  return (
-    typeof m === 'object' && m !== null && 'render' in m && 'addresses' in m && 'loadData' in m && 'disagreed' in m
-  );
+  return typeof m === 'object' && m !== null && 'render' in m && 'addresses' in m && 'loadData' in m && 'unstable' in m;
 }
 
 export function cards({ data, out, base }: Options): Plugin[] {
@@ -65,7 +63,7 @@ export function cards({ data, out, base }: Options): Plugin[] {
       bootFile = `assets/boot-${createHash('sha256').update(code).digest('hex').slice(0, 8)}.js`;
       this.emitFile({ type: 'asset', fileName: bootFile, source: code });
     },
-    /* the script that names the engine, first; the faces of the site, which every page loads first */
+    /* the head script, first; the faces of the site, which every page loads first */
     transformIndexHtml: {
       order: 'post',
       handler: () => [
@@ -123,7 +121,7 @@ export function cards({ data, out, base }: Options): Plugin[] {
         build: { ssr: 'entry-server.tsx', outDir: tmp, emptyOutDir: true, copyPublicDir: false },
       });
       const entry: unknown = await import(pathToFileURL(path.join(tmp, 'entry-server.js')).href);
-      if (!isServerEntry(entry)) throw new Error('entry-server.tsx exports render, addresses, loadData and disagreed');
+      if (!isServerEntry(entry)) throw new Error('entry-server.tsx exports render, addresses, loadData and unstable');
       const target = path.join(out, 'data');
       if (path.resolve(target) !== path.resolve(data)) {
         mkdirSync(target, { recursive: true });

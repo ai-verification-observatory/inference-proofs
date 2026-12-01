@@ -12,7 +12,7 @@ export interface ServerEntry {
   addresses(data: unknown): Promise<string[]>;
   render(address: string, data: unknown): Promise<Page>;
   varsCss(): string;
-  disagreed(data: unknown): Promise<string[]>;
+  unstable(data: unknown): Promise<string[]>;
   LOST: string;
 }
 
@@ -41,9 +41,6 @@ export async function prerender(entry: ServerEntry, o: { data: string; out: stri
   const template = readFileSync(path.join(o.out, 'index.html'), 'utf8');
   const data = entry.loadData(o.data);
   const list = await entry.addresses(data);
-  /* a fitted size is written for each engine; a choice of words or of a line break is one for all (lib/measure.ts) */
-  const apart = await entry.disagreed(data);
-  if (apart.length) throw new Error(`the engines set these cards apart:\n${apart.join('\n')}`);
   if (new Set(list).size !== list.length) throw new Error('an address is listed twice');
   for (const address of list) {
     const p = await entry.render(address, data);
@@ -54,5 +51,10 @@ export async function prerender(entry: ServerEntry, o: { data: string; out: stri
   /* an address nothing answers: the page of the lost view, drawn again by the client at the address typed */
   writeFileSync(path.join(o.out, '404.html'), page(template, await entry.render(entry.LOST, data), o.base, true));
   writeFileSync(path.join(o.out, 'vars.css'), entry.varsCss());
+  /* a choice of words or of a line break is one for every engine (lib/measure.ts); checked once vars.css is written, as
+     the check draws every card a second time */
+  const flips = await entry.unstable(data);
+  if (flips.length)
+    throw new Error(`these cards would choose other words or line breaks in a wider canvas:\n${flips.join('\n')}`);
   return list.length + 1;
 }

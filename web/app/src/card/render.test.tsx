@@ -8,7 +8,7 @@ import { board } from '../app/board';
 import { IP } from '../data/ip';
 import { Note } from '../data/note';
 import { View } from '../data/view';
-import { disagreements } from '../lib/measure';
+import { widened } from '../lib/measure';
 import { Card, CardWorld } from './Card';
 import { type Item, parts, type Side, type Size, world } from './model';
 
@@ -54,6 +54,25 @@ describe('a card drawn on the server', () => {
           /* the same markup every time: what the server writes is what the browser hydrates */
           expect(draw(item, size, side)).toBe(html);
         });
+  it('every card keeps its words and line breaks where a canvas sets the type a little wider', () => {
+    const plain = (html: string): string => html.replace(/ class="[^"]*"/g, '');
+    const all = (w: typeof W): string[] =>
+      items.flatMap((item) =>
+        SIZES.flatMap((size) =>
+          SIDES.map((side) =>
+            plain(
+              renderToString(
+                <CardWorld value={w}>
+                  <Card {...item} size={size} side={side} />
+                </CardWorld>,
+              ),
+            ),
+          ),
+        ),
+      );
+    const wide = widened(() => all(world({ ip, view: View.parse(read('view')), note: Note.parse(read('note')) })));
+    expect(wide).toEqual(all(W));
+  });
   it('prints only the parts shown, and marks one', () => {
     const fp = items[0];
     if (!fp) throw new Error('no prover');
@@ -62,12 +81,6 @@ describe('a card drawn on the server', () => {
     expect(html).toMatch(/class="ipc-foot is-unprinted" data-part="imprint"/);
     expect(html).toMatch(/class="ipc-key" aria-hidden="true"/);
     expect(html).toMatch(/class="ipc ipc-prover v\w+ has-mark"/);
-  });
-  it('every card at every size and side: each engine would choose the same words and line breaks', () => {
-    const apart = disagreements(() => {
-      for (const item of items) for (const size of SIZES) for (const side of SIDES) draw(item, size, side);
-    });
-    expect(apart).toEqual([]);
   });
   it('names itself as the old card did', () => {
     const fp = items[0];

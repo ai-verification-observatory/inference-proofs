@@ -1,31 +1,23 @@
 /* Writes metrics.json and metrics.check.json beside this file: the widths lib/measure.ts sets type with.
 
    Run from web/ (the faces in web/fonts/, the data in web/app/data/):
-     node --experimental-strip-types app/src/lib/metrics.gen.ts            measure, check the three engines, write
-     node --experimental-strip-types app/src/lib/metrics.gen.ts --verify   check the committed table, write nothing
+     node --experimental-strip-types app/src/lib/metrics.gen.ts                  measure in Chrome, write both files
+     node --experimental-strip-types app/src/lib/metrics.gen.ts --check webkit   measure in another engine, write nothing:
+                                                                                print how far its canvas is from the table
+                                                                                (--list: each string more than 0.01 px off)
    Run it again when a face file, the faces' weights or the characters the data can hold change.
 
    How: a page that loads the two faces as data/fonts.css declares them (the same files, the same unicode ranges) is
-   opened in a real browser, and type is measured with canvas measureText at 100 px, as js/card.js measures.
-   - Chrome (Blink) gives the table: every character of the set below alone, and every ordered pair of them with the
-     font's kerning on and off. A pair's kerning is the difference; what is left of the pair less its two advances is
-     what a substitution does to it (ff is set as one narrower glyph).
-   - Blink shapes a line word by word, a space with the word after it, so it never kerns a character with the space
-     after it. WebKit shapes the line whole: the kerning of those pairs ("T ", "f ") is read from WebKit's canvas.
-   - The font's units per em are read from its file (its head table): Gecko rounds a variable glyph's advance to them.
-   Then each engine's canvas is held to the table as ./canvas.ts sets a line for that engine, on every pair and on the
-   data's real strings (names, standings, questions, figures): nothing is written if one is off by more than 0.01 px
-   (on a long line, by more than its sum in single precision can drift: canvas.ts tolerance).
-   A weight that draws exactly as another one (the display face is declared 800 to 900: 600 and 700 are drawn at 800)
-   is written as an alias of it. metrics.check.json keeps the real strings with the width each engine's canvas gave
-   them: measure.test.ts holds the table to them. */
+   opened in a real browser; every character of the set below is measured alone, and every ordered pair of them, with
+   canvas measureText at 100 px, as js/card.js measures. A pair's kerning is its width less its two advances. A weight
+   that draws exactly as another one (the display face is declared 800 to 900: 600 and 700 are drawn at 800) is written
+   as an alias of it. metrics.check.json holds real names and figures of the data with the width the canvas gave them:
+   measure.test.ts checks the table against them. */
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brotliDecompressSync } from 'node:zlib';
-import { type Browser, chromium, firefox, type Page, webkit } from '@playwright/test';
-import { setWidth, type Table, tolerance } from './canvas.ts';
-import { ENGINES, type Engine } from './engine.ts';
+import { chromium, firefox, type Page, webkit } from '@playwright/test';
 import { sig } from './format.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -105,8 +97,6 @@ function strings(): string[] {
     '1st',
     '2nd',
     'of 3 passed',
-    'off the shelf',
-    'NOT PASSED YET',
   ])
     add(t);
   return [...out].sort();
@@ -115,58 +105,11 @@ function strings(): string[] {
 const fontsCss = (): string =>
   readFileSync(path.join(APP, 'data', 'fonts.css'), 'utf8').replaceAll('../../fonts/', '/fonts/');
 
-/* the units per em of a face, from the head table of its woff2 file: the table directory, then the brotli stream of the
-   tables in its order */
-function unitsPerEm(family: string): number {
-  const faces: { faces: { fam: string; file: string; subset: string }[] } = JSON.parse(
-    readFileSync(path.join(WEB, 'fonts', 'faces.json'), 'utf8'),
-  );
-  const f = faces.faces.find((x) => x.fam === family && x.subset === 'latin');
-  if (!f) throw new Error(`no file for ${family}`);
-  const b = readFileSync(path.join(WEB, 'fonts', f.file));
-  if (b.toString('latin1', 0, 4) !== 'wOF2') throw new Error(`${f.file} is not a woff2 file`);
-  let p = 48;
-  const base128 = (): number => {
-    let v = 0;
-    for (let i = 0; i < 5; i++) {
-      const x = b[p++] ?? 0;
-      v = v * 128 + (x & 0x7f);
-      if (!(x & 0x80)) return v;
-    }
-    throw new Error(`a bad length in the table directory of ${f.file}`);
-  };
-  /* a table is named by an index into the format's list (head is 1, glyf 10, loca 11) or by its tag (index 63) */
-  const dir: { known: number; len: number }[] = [];
-  for (let i = 0, n = b.readUInt16BE(12); i < n; i++) {
-    const flags = b[p++] ?? 0;
-    const known = flags & 0x3f;
-    if (known === 63) p += 4;
-    const orig = base128();
-    /* a transformed table carries its transformed length: glyf and loca are transformed unless their version is 3,
-       any other table when its version is not 0 */
-    const version = (flags >> 6) & 3;
-    const transformed = known === 10 || known === 11 ? version === 0 : version !== 0;
-    dir.push({ known, len: transformed ? base128() : orig });
-  }
-  const tables = brotliDecompressSync(b.subarray(p, p + b.readUInt32BE(20)));
-  let at = 0;
-  for (const t of dir) {
-    if (t.known === 1) return tables.readUInt16BE(at + 18);
-    at += t.len;
-  }
-  throw new Error(`no head table in ${f.file}`);
-}
+type Raw = { adv: Record<string, number>; pair: Record<string, number> };
 
-type Raw = { adv: Record<string, number>; pair: Record<string, number>; flat: Record<string, number> };
-type Measured = {
-  tables: Record<string, Record<string, Raw>>;
-  checks: { face: string; weight: number; text: string; width: number }[];
-};
-
-/* measure in an open page: every character, every pair (with the kerning off too when `flat`), the check strings */
-async function measure(page: Page, chars: string[], texts: string[], o: { flat: boolean }) {
+async function measureAll(page: Page, chars: string[], texts: string[]) {
   return page.evaluate(
-    async ({ faces, chars, texts, size, o }): Promise<Measured> => {
+    async ({ faces, chars, texts, size }) => {
       const loads: Promise<unknown>[] = [];
       for (const f of Object.values(faces))
         for (const w of f.weights)
@@ -174,57 +117,28 @@ async function measure(page: Page, chars: string[], texts: string[], o: { flat: 
       await Promise.all(loads);
       const ctx = document.createElement('canvas').getContext('2d');
       if (!ctx) throw new Error('no canvas');
-      const tables: Measured['tables'] = {};
-      const checks: Measured['checks'] = [];
+      const tables: Record<string, Record<string, { adv: Record<string, number>; pair: Record<string, number> }>> = {};
+      const checks: { face: string; weight: number; text: string; width: number }[] = [];
       for (const [name, f] of Object.entries(faces)) {
-        const t: Record<string, Raw> = {};
-        tables[name] = t;
+        tables[name] = {};
         for (const w of f.weights) {
           ctx.font = `${w} ${f.stretch} ${size}px "${f.family}"`;
-          ctx.fontKerning = 'auto';
           const adv: Record<string, number> = {};
           const pair: Record<string, number> = {};
-          const flat: Record<string, number> = {};
           for (const a of chars) adv[a] = ctx.measureText(a).width;
           for (const a of chars) for (const b of chars) pair[a + b] = ctx.measureText(a + b).width;
+          const t = tables[name];
+          if (t) t[String(w)] = { adv, pair };
           for (const text of texts) checks.push({ face: name, weight: w, text, width: ctx.measureText(text).width });
-          if (o.flat) {
-            ctx.fontKerning = 'none';
-            for (const a of chars) for (const b of chars) flat[a + b] = ctx.measureText(a + b).width;
-          }
-          t[String(w)] = { adv, pair, flat };
         }
       }
       return { tables, checks };
     },
-    { faces: FACES, chars, texts, size: SIZE, o },
+    { faces: FACES, chars, texts, size: SIZE },
   );
 }
 
 const round = (x: number): number => Math.round(x * 1e5) / 1e5;
-const EPS = 5e-4;
-
-/* the table: Blink's advances, kerning and substitutions, with WebKit's kerning of the pairs at a space */
-function table(blink: Raw, wk: Raw): Table {
-  const adv: Record<string, number> = {};
-  const kern: Record<string, number> = {};
-  const sub: Record<string, number> = {};
-  for (const [c, w] of Object.entries(blink.adv)) adv[c] = round(w);
-  for (const [p, w] of Object.entries(blink.pair)) {
-    const [a, b] = [...p];
-    if (a === undefined || b === undefined) continue;
-    const both = (blink.adv[a] ?? 0) + (blink.adv[b] ?? 0);
-    const flat = blink.flat[p] ?? w;
-    if (b === ' ') {
-      const k = (wk.pair[p] ?? 0) - (wk.adv[a] ?? 0) - (wk.adv[b] ?? 0);
-      if (Math.abs(k) >= EPS) kern[p] = round(k);
-      continue;
-    }
-    if (Math.abs(w - flat) >= EPS) kern[p] = round(w - flat);
-    if (Math.abs(flat - both) >= EPS) sub[p] = round(flat - both);
-  }
-  return { adv, kern, sub };
-}
 
 function same(a: Raw, b: Raw): boolean {
   return (
@@ -232,9 +146,25 @@ function same(a: Raw, b: Raw): boolean {
   );
 }
 
-async function open(engine: Engine): Promise<{ browser: Browser; page: Page }> {
-  const type = engine === 'webkit' ? webkit : engine === 'gecko' ? firefox : chromium;
-  const browser = await type.launch(engine === 'blink' ? { channel: 'chrome' } : {});
+/* the table as written: advances, and the kerning of the pairs whose width is not the sum of their advances */
+function table(raw: Raw): { adv: Record<string, number>; kern: Record<string, number> } {
+  const adv: Record<string, number> = {};
+  const kern: Record<string, number> = {};
+  for (const [c, w] of Object.entries(raw.adv)) adv[c] = round(w);
+  for (const [p, w] of Object.entries(raw.pair)) {
+    const [a, b] = [...p];
+    if (a === undefined || b === undefined) continue;
+    const k = w - (raw.adv[a] ?? 0) - (raw.adv[b] ?? 0);
+    if (Math.abs(k) >= 5e-4) kern[p] = round(k);
+  }
+  return { adv, kern };
+}
+
+async function main(): Promise<void> {
+  const at = process.argv.indexOf('--check');
+  const engine = at >= 0 ? (process.argv[at + 1] ?? 'webkit') : 'chrome';
+  const type = engine === 'webkit' ? webkit : engine === 'firefox' ? firefox : chromium;
+  const browser = await type.launch(engine === 'chrome' ? { channel: 'chrome' } : {});
   const page = await browser.newPage();
   await page.route('http://metrics.test/**', (route) => {
     const p = new URL(route.request().url()).pathname;
@@ -243,122 +173,84 @@ async function open(engine: Engine): Promise<{ browser: Browser; page: Page }> {
     return route.fulfill({ body: `<!doctype html><style>${fontsCss()}</style><p>.</p>`, contentType: 'text/html' });
   });
   await page.goto('http://metrics.test/');
-  return { browser, page };
-}
-
-async function measureIn(engine: Engine, chars: string[], texts: string[]): Promise<Measured> {
-  const { browser, page } = await open(engine);
-  try {
-    return await measure(page, chars, texts, { flat: engine === 'blink' });
-  } finally {
-    await browser.close();
-  }
-}
-
-type Faces = Record<
-  string,
-  { family: string; stretch: string; upm: number; weights: Record<string, string>; tables: Record<string, Table> }
->;
-
-/* each engine's canvas against the table as ./canvas.ts sets a line for that engine: on every pair and every check
-   string, the strings more than 0.01 px off (ten at most an engine) */
-function verify(faces: Faces, measured: Record<Engine, Measured>): string[] {
-  const bad: string[] = [];
-  for (const e of ENGINES) {
-    let worst = 0;
-    let off = 0;
-    const check = (face: string, weight: number, text: string, got: number): void => {
-      const f = faces[face];
-      const key = f?.weights[String(weight)];
-      const t = key === undefined ? undefined : f?.tables[key];
-      if (!f || !t) throw new Error(`no table for ${face} ${weight}`);
-      const w = setWidth(t, f.upm, text, SIZE, e);
-      const d = Math.abs(w - got);
-      worst = Math.max(worst, d);
-      if (d > tolerance(text, got) && ++off <= 10)
-        bad.push(`${e} ${face} ${weight} ${JSON.stringify(text)}: table ${w.toFixed(4)}, canvas ${got.toFixed(4)}`);
-    };
-    const m = measured[e];
-    for (const [face, ws] of Object.entries(m.tables))
-      for (const [w, r] of Object.entries(ws))
-        for (const [p, got] of Object.entries(r.pair)) check(face, Number(w), p, got);
-    for (const c of m.checks) check(c.face, c.weight, c.text, c.width);
-    console.log(`${e}: ${off} strings off the table, the widest gap ${worst.toFixed(4)} px`);
-  }
-  return bad;
-}
-
-async function main(): Promise<void> {
-  const verifying = process.argv.includes('--verify');
   const chars = charset();
   const texts = strings();
-  const measured: Record<Engine, Measured> = {
-    blink: await measureIn('blink', chars, texts),
-    webkit: await measureIn('webkit', chars, texts),
-    gecko: await measureIn('gecko', chars, texts),
-  };
-  const file = path.join(HERE, 'metrics.json');
-  const faces: Faces = verifying ? JSON.parse(readFileSync(file, 'utf8')).faces : {};
-  if (!verifying)
-    for (const name of ['disp', 'mono'] satisfies FaceName[]) {
-      const f = FACES[name];
-      const raw = measured.blink.tables[name] ?? {};
-      const wk = measured.webkit.tables[name] ?? {};
-      const weights: Record<string, string> = {};
-      const kept: Record<string, Table> = {};
-      for (const w of f.weights) {
-        const r = raw[String(w)];
-        const k = wk[String(w)];
-        if (!r || !k) continue;
-        const twin = Object.keys(kept).find((x) => {
-          const o = raw[x];
-          return o !== undefined && same(o, r);
-        });
-        if (twin) weights[String(w)] = twin;
-        else {
-          weights[String(w)] = String(w);
-          kept[String(w)] = table(r, k);
-        }
-      }
-      faces[name] = { family: f.family, stretch: f.stretch, upm: unitsPerEm(f.family), weights, tables: kept };
+  const { tables, checks } = await measureAll(page, chars, texts);
+  await browser.close();
+
+  const faces: Record<
+    string,
+    {
+      family: string;
+      stretch: string;
+      weights: Record<string, string>;
+      tables: Record<string, ReturnType<typeof table>>;
     }
-  const bad = verify(faces, measured);
-  if (bad.length)
-    throw new Error(`an engine's canvas is not the table's derivation; nothing written:\n${bad.join('\n')}`);
-  if (verifying) return;
-  const about =
-    'Generated by app/src/lib/metrics.gen.ts (run it from web/ to write this file again). Widths in px at 100 px: advances, kerning and substitutions from Chrome canvas measureText, the kerning of a character with the space after it from WebKit; upm read from the font file.';
-  writeJson(file, { about, size: SIZE, faces });
-  const checks = measured.blink.checks.map((c, i) => ({
-    face: c.face,
-    weight: c.weight,
-    text: c.text,
-    blink: round(c.width),
-    webkit: round(measured.webkit.checks[i]?.width ?? Number.NaN),
-    gecko: round(measured.gecko.checks[i]?.width ?? Number.NaN),
-  }));
-  writeJson(path.join(HERE, 'metrics.check.json'), {
-    about:
-      'Generated by app/src/lib/metrics.gen.ts: real strings and the width each engine’s canvas gave them at 100 px.',
-    checks,
+  > = {};
+  for (const name of ['disp', 'mono'] satisfies FaceName[]) {
+    const f = FACES[name];
+    const raw = tables[name] ?? {};
+    const weights: Record<string, string> = {};
+    const kept: Record<string, ReturnType<typeof table>> = {};
+    for (const w of f.weights) {
+      const r = raw[String(w)];
+      if (!r) continue;
+      const twin = Object.keys(kept).find((k) => {
+        const o = raw[k];
+        return o !== undefined && same(o, r);
+      });
+      if (twin) weights[String(w)] = twin;
+      else {
+        weights[String(w)] = String(w);
+        kept[String(w)] = table(r);
+      }
+    }
+    faces[name] = { family: f.family, stretch: f.stretch, weights, tables: kept };
+  }
+
+  if (at >= 0) {
+    /* another engine: how far its canvas is from the committed table */
+    const committed: { faces: typeof faces } = JSON.parse(readFileSync(path.join(HERE, 'metrics.json'), 'utf8'));
+    let worst = 0;
+    let off = 0;
+    for (const c of checks) {
+      const f = committed.faces[c.face];
+      const key = f?.weights[String(c.weight)];
+      const t = key ? f?.tables[key] : undefined;
+      if (!t) continue;
+      const cs = [...c.text];
+      let w = 0;
+      cs.forEach((ch, i) => {
+        w += t.adv[ch] ?? 0;
+        const next = cs[i + 1];
+        if (next !== undefined) w += t.kern[ch + next] ?? 0;
+      });
+      const d = Math.abs(w - c.width);
+      worst = Math.max(worst, d);
+      if (d > 0.01) {
+        off++;
+        if (process.argv.includes('--list'))
+          console.log(c.face, c.weight, JSON.stringify(c.text), w.toFixed(3), c.width.toFixed(3));
+      }
+    }
+    console.log(
+      `${engine}: ${checks.length} strings, ${off} more than 0.01 px from the table, the widest gap ${worst.toFixed(4)} px`,
+    );
+    return;
+  }
+  const head =
+    'Generated by app/src/lib/metrics.gen.ts (run it from web/ to write this file again). Widths in px at 100 px, Chrome canvas measureText; kern: a pair less its two advances.';
+  writeFileSync(path.join(HERE, 'metrics.json'), `${JSON.stringify({ about: head, size: SIZE, faces })}\n`);
+  writeFileSync(
+    path.join(HERE, 'metrics.check.json'),
+    `${JSON.stringify({ about: 'Generated by app/src/lib/metrics.gen.ts: real strings and the width Chrome canvas gave them at 100 px.', checks: checks.map((c) => ({ ...c, width: round(c.width) })) }, null, 0)}\n`,
+  );
+  /* written as the repository formats JSON */
+  execFileSync('npx', ['biome', 'format', '--write', 'metrics.json', 'metrics.check.json'], {
+    cwd: HERE,
+    stdio: 'ignore',
   });
   console.log(`metrics: ${chars.length} characters, ${checks.length} checks written`);
 }
-
-/* JSON as the repository writes it (iproofs fmt, Python's json): keys sorted as strings (a JS object would list "0"
-   to "9" first), two spaces, UTF-8 as it is */
-function canonical(x: unknown, at = ''): string {
-  const inner = `${at}  `;
-  if (Array.isArray(x)) return x.length ? `[\n${x.map((v) => inner + canonical(v, inner)).join(',\n')}\n${at}]` : '[]';
-  if (x && typeof x === 'object') {
-    const keys = Object.keys(x).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    const o: Record<string, unknown> = { ...x };
-    return keys.length
-      ? `{\n${keys.map((k) => `${inner}${JSON.stringify(k)}: ${canonical(o[k], inner)}`).join(',\n')}\n${at}}`
-      : '{}';
-  }
-  return JSON.stringify(x);
-}
-const writeJson = (file: string, x: unknown): void => writeFileSync(file, `${canonical(x)}\n`);
 
 await main();

@@ -6,7 +6,7 @@ import type { Check, Criterion, Figure, IP, NotRun, Rung, System } from '../data
 import type { Note } from '../data/note';
 import type { View } from '../data/view';
 import { nb, nth, params as paramsOf, plural, sig, times } from '../lib/format';
-import { agreed, type Em, type PerEngine, perEngine } from '../lib/measure';
+import { em } from '../lib/measure';
 
 export { fmt, nth, plural } from '../lib/format';
 
@@ -37,8 +37,8 @@ export type World = {
   note: Note;
   /* the site's text with its retired words changed (App.words); format.ts words() */
   words: (text: string) => string;
-  /* the width of the figure block of every small prover card: what the widest figure of the board needs, by engine */
-  miniWide: PerEngine<number>;
+  /* the width of the figure block of every small prover card: what the widest figure of the board needs */
+  miniWide: number;
 };
 
 export function world(o: { ip: IP; view?: View | null; note?: Note; words?: (t: string) => string }): World {
@@ -122,12 +122,10 @@ export function copies(r: Pick<Rung, 'fidelity_copies'> | null): Copy[] {
 }
 
 /* ---------- type: widths in em, so a name, a numeral or a line is set to fit ---------- */
-/* Each takes the measure of an engine (lib/measure.ts ems): js/card.js measured with the canvas of the browser it ran
-   in, and a size is worked out for each engine (perEngine), a choice made alike (agreed). */
 /* a line of small display type, tracked: its width in em of its own size */
-export const line = (em: Em, t: string, weight: number, track: number): number =>
+export const line = (t: string, weight: number, track: number): number =>
   em(t.toUpperCase(), weight) + t.length * track;
-export function nameSize(em: Em, name: string, max: number, room: number, two: number): { ns: number; long: boolean } {
+export function nameSize(name: string, max: number, room: number, two: number): { ns: number; long: boolean } {
   const w = em(name.toUpperCase());
   if (w * max <= room) return { ns: max, long: false };
   if (room / w >= max * 0.6) return { ns: +(room / w).toFixed(2), long: false };
@@ -137,7 +135,7 @@ export function nameSize(em: Em, name: string, max: number, room: number, two: n
 export const TABLE_MIN = 256; /* five to a row on a 1440 px window */
 export const SMALL = { hand: 4.55, table: +((14.5 / TABLE_MIN) * 100).toFixed(2) } as const;
 /* the figures of one row share one size: the largest at which the widest of them fits its column */
-export function figSize(em: Em, texts: readonly (string | null)[], room: number, max: number, size: Size): number {
+export function figSize(texts: readonly (string | null)[], room: number, max: number, size: Size): number {
   const fd = size === 'hand' ? SMALL.hand : SMALL.table;
   let fs = max;
   for (const t of texts) {
@@ -149,7 +147,7 @@ export function figSize(em: Em, texts: readonly (string | null)[], room: number,
 }
 /* large words on one line if they fit at `max`, else on two balanced lines, broken where the wider line is narrowest */
 export type Two = { size: number; lines: [string] | [string, string] };
-export function fitTwo(em: Em, text: string, max: number, room: number, min = 0): Two {
+export function fitTwo(text: string, max: number, room: number, min = 0): Two {
   const words = text.toUpperCase().split(' ');
   const one = em(words.join(' '));
   if (one * max <= room || words.length < 2) return { size: +Math.min(max, room / one).toFixed(2), lines: [text] };
@@ -168,9 +166,9 @@ export function fitTwo(em: Em, text: string, max: number, room: number, min = 0)
     lines: [raw.slice(0, at).join(' '), raw.slice(at).join(' ')],
   };
 }
-export const leadSize = (em: Em, t: string, max: number, unit?: number): number =>
+export const leadSize = (t: string, max: number, unit?: number): number =>
   +Math.min(max, 88.2 / (em(t) + (unit == null ? 0.32 : unit))).toFixed(2);
-export const nilSize = (em: Em, t: string, max: number): number => +Math.min(max, 87 / em(t.toUpperCase())).toFixed(2);
+export const nilSize = (t: string, max: number): number => +Math.min(max, 87 / em(t.toUpperCase())).toFixed(2);
 
 /* ---------- the standing in words ---------- */
 /* the criterion is Fidelity; the check says it is a check */
@@ -264,45 +262,38 @@ export function standing(w: World, s: Sys): Standing {
       ];
     forms = all.filter((f): f is string => !!f);
   }
+  /* widths: in hundredths of the card for a card in hand; in px at the floors of the narrowest card on the table */
+  const chip = line(s.standing, 800, 0.05) + 0.8;
+  const chipU = chip * SMALL.hand;
+  const chipPx = chip * 14.5;
   const last = forms[forms.length - 1] ?? '';
+  const fitted = (room: number, size: number): string => forms.find((f) => line(f, 700, 0.035) * size <= room) ?? last;
   const r = rungOf(w, s);
   const passed = r ? r.systems.filter((x) => x.passed).length : 0;
-  const tails = [`of ${passed} passed`, `of ${passed}`] as const;
-  const word = s.position == null ? '' : nth(s.position);
-  /* the forms that fit, chosen alike by every engine. Widths: in hundredths of the card for a card in hand; in px at
-     the floors of the narrowest card on the table */
-  const fit = agreed(
-    perEngine((em) => {
-      const chip = line(em, s.standing, 800, 0.05) + 0.8;
-      const chipU = chip * SMALL.hand;
-      const chipPx = chip * 14.5;
-      const fitted = (room: number, size: number): string =>
-        forms.find((f) => line(em, f, 700, 0.035) * size <= room) ?? last;
-      const onW = line(em, `on ${r ? shortModel(r.model) : s.rung}`, 700, 0.035) * 14.5;
-      const box = (Math.max(1.36, em(word.toUpperCase(), 900) + 0.44) + 0.36) * 14.5;
-      return {
-        long: fitted(88.8 - chipU - 2.6, SMALL.hand),
-        mid: fitted(280 * 0.888 - chipPx - 8, 14.5),
-        short: fitted(TABLE_MIN * 0.888 - chipPx - 8, 14.5),
-        tail: tails.find((t) => onW + 8 + box + line(em, t, 700, 0.035) * 14.5 <= TABLE_MIN * 0.888) ?? tails[1],
-      };
-    }),
-    `${s.id}: the forms of its standing`,
-  );
   /* a place among the provers that passed on this model: "2nd of 3 passed". With one passed there is no place to
      print. A prover that passed and has no place says so: "not ranked". */
   let rank: Rank | null = null;
-  if (s.passed && s.position != null && passed > 1)
-    rank = { n: s.position, of: passed, word, long: tails[0], short: fit.tail };
-  else if (s.passed && s.position == null)
+  if (s.passed && s.position != null && passed > 1) {
+    const word = nth(s.position);
+    const onW = line(`on ${r ? shortModel(r.model) : s.rung}`, 700, 0.035) * 14.5;
+    const box = (Math.max(1.36, em(word.toUpperCase(), 900) + 0.44) + 0.36) * 14.5;
+    const tails = [`of ${passed} passed`, `of ${passed}`] as const;
+    rank = {
+      n: s.position,
+      of: passed,
+      word,
+      long: tails[0],
+      short: tails.find((t) => onW + 8 + box + line(t, 700, 0.035) * 14.5 <= TABLE_MIN * 0.888) ?? tails[1],
+    };
+  } else if (s.passed && s.position == null)
     rank = { n: null, of: passed, word: '', long: 'not ranked', short: 'not ranked' };
   return {
     word: s.standing,
     passed: !!s.passed,
     detail: forms[0] ?? '',
-    long: fit.long,
-    mid: fit.mid,
-    short: fit.short,
+    long: fitted(88.8 - chipU - 2.6, SMALL.hand),
+    mid: fitted(280 * 0.888 - chipPx - 8, 14.5),
+    short: fitted(TABLE_MIN * 0.888 - chipPx - 8, 14.5),
     failed: failed.length,
     held,
     und,
@@ -333,19 +324,12 @@ export const checkForms = (c: Check): string[] =>
    beside the longest of their names. */
 export function checkWords(s: Sys): (c: Check) => [string, string] {
   const und = s.checks.filter(open);
+  const longest = Math.max(0, ...und.map((c) => line(checkName(c), 800, 0.03)));
   const room = (88.8 - 2.7 - 2.2 - 2.2) / SMALL.hand;
   const nForms = Math.max(1, ...und.map((c) => checkForms(c).length));
   const pick = (f: string[], at: number): string => f[Math.min(at, f.length - 1)] ?? '';
-  const at = agreed(
-    perEngine((em) => {
-      const longest = Math.max(0, ...und.map((c) => line(em, checkName(c), 800, 0.03)));
-      let at = 0;
-      while (at < nForms - 1 && und.some((c) => longest + line(em, pick(checkForms(c), at), 700, 0.035) + 0.4 > room))
-        at++;
-      return at;
-    }),
-    `${s.id}: the form of its checks not decided`,
-  );
+  let at = 0;
+  while (at < nForms - 1 && und.some((c) => longest + line(pick(checkForms(c), at), 700, 0.035) + 0.4 > room)) at++;
   return (c) =>
     c.state === 'held'
       ? ['Passed', 'Passed']
@@ -441,27 +425,25 @@ export function notRunSource(
    small prover card has one width, so that the names of a column share a left edge: what the widest figure of the
    board needs, 62 px at least ("24,020×"; the body of a 172 px card then holds NOT PASSED YET). */
 export const MINI_FIG = 15.5;
-export const miniNeed = (em: Em, t: string): number => Math.ceil(em(t) * MINI_FIG + em('×') * 12 + 1 + 12);
-export function miniWide(ip: IP): PerEngine<number> {
-  return perEngine((em) =>
-    Math.max(
-      62,
-      ...ip.rungs
-        .flatMap((r) => r.systems)
-        .map((s) => {
-          const x = val(s.proving_x);
-          return x == null ? 0 : miniNeed(em, sig(x));
-        }),
-    ),
+export const miniNeed = (t: string): number => Math.ceil(em(t) * MINI_FIG + em('×') * 12 + 1 + 12);
+export function miniWide(ip: IP): number {
+  return Math.max(
+    62,
+    ...ip.rungs
+      .flatMap((r) => r.systems)
+      .map((s) => {
+        const x = val(s.proving_x);
+        return x == null ? 0 : miniNeed(sig(x));
+      }),
   );
 }
 /* the name of a small card: on one line at 13 to `max` px, or on two where the card has the height for it (a plate,
    a small card with nothing under its name): it is never cut there */
 export type SmallName = { two: true; size: number; lines: [string] | [string, string] } | { two: false; size: number };
-export function smallName(em: Em, name: string, room: number, max: number, canTwo: boolean): SmallName {
+export function smallName(name: string, room: number, max: number, canTwo: boolean): SmallName {
   const one = room / em(name.toUpperCase());
   if (one < 13 && canTwo) {
-    const f = fitTwo(em, name, 15, room, 12);
+    const f = fitTwo(name, 15, room, 12);
     return { two: true, size: +f.size.toFixed(1), lines: f.lines };
   }
   return { two: false, size: +Math.max(13, Math.min(max, one)).toFixed(1) };

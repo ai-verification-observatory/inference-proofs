@@ -9,7 +9,7 @@ import { createAppRouter } from './app/router';
 import { words } from './app/words';
 import { Card, CardWorld, type Item, world } from './card';
 import { type DataName, held, parse, type Source } from './data/load';
-import { disagreements } from './lib/measure';
+import { widened } from './lib/measure';
 import * as learnDef from './views/learn/def';
 import * as proverDef from './views/prover/def';
 import * as proversDef from './views/provers/def';
@@ -76,28 +76,42 @@ export async function render(
   return { html, title: `${title ? `${title}, ` : ''}Inference Proofs`, description };
 }
 
-/* Every card of the board at every size and side, drawn: the choices of words or of a line break that an engine would
-   make apart from Blink (lib/measure.ts agreed). A page can carry a fitted size for each engine, not a sentence for
-   each: the prerender stops on any. */
-export async function disagreed(data: unknown): Promise<string[]> {
-  if (!isSource(data)) throw new Error('disagreed needs the data loadData read');
+/* Every card of the board at every size and side, drawn as it is and drawn with the type set a little wider
+   (lib/measure.ts widened): the cards whose words or line breaks would change where an engine's canvas sets the faces
+   wider than the table. A page carries one choice for every engine: the prerender stops on any. The markup is compared
+   without its classes (a fitted size is a class of vars.css). */
+export async function unstable(data: unknown): Promise<string[]> {
+  if (!isSource(data)) throw new Error('unstable needs the data loadData read');
   const [ip, view, note] = await Promise.all([data.get('ip'), data.get('view'), data.get('note')]);
   const b = board(ip);
-  const w = world({ ip: b.ip, view, note, words });
   const items: Item[] = [
     ...b.systems.map((d): Item => ({ kind: 'prover', data: d })),
     ...b.rungs.map((d): Item => ({ kind: 'model', data: d })),
     ...b.notRun.map((d): Item => ({ kind: 'notrun', data: d })),
     { kind: 'pile', data: { count: b.notRun.length, label: 'systems not run' } },
   ];
-  return disagreements(() => {
-    for (const it of items)
-      for (const size of ['hand', 'table', 'mini', 'plate'] as const)
-        for (const side of ['front', 'back'] as const)
+  const draw = (): string[] => {
+    const w = world({ ip: b.ip, view, note, words });
+    return items.flatMap((it) =>
+      (['hand', 'table', 'mini', 'plate'] as const).flatMap((size) =>
+        (['front', 'back'] as const).map((side) =>
           renderToString(
             <CardWorld value={w}>
               <Card {...it} size={size} side={side} />
             </CardWorld>,
-          );
-  });
+          ).replace(/ class="[^"]*"/g, ''),
+        ),
+      ),
+    );
+  };
+  const at = draw();
+  const wide = widened(draw);
+  const names = items.flatMap((it) =>
+    (['hand', 'table', 'mini', 'plate'] as const).flatMap((size) =>
+      (['front', 'back'] as const).map(
+        (side) => `${it.kind === 'pile' ? 'pile' : `${it.kind} ${it.data.id}`} ${size} ${side}`,
+      ),
+    ),
+  );
+  return names.filter((_, k) => at[k] !== wide[k]);
 }
