@@ -8,6 +8,7 @@
    or closed, the next prover with the arrows); a link to another screen pushes. Back, Forward and a reload put the
    page back as it was: the card on its side, the folds open, nothing plays. */
 import { canonical, href } from '../../app/addr';
+import { assertNever } from '../../lib/assert';
 import { critSlug, type ProverParams, type Section } from './def';
 
 /* a fold's state rides in the address (/p/<id>/<section>/<item>); the page keeps it while the address moves on (a fold
@@ -182,6 +183,8 @@ export function railAt(rail: Rail, read: Section | null | undefined, params: Pro
       return rail.to;
     case 'reading':
       return read === undefined ? params.section : read;
+    default:
+      return assertNever(rail);
   }
 }
 /* how the line under the tab moves to the section the rail says: it glides after a travel the reader asked for or a

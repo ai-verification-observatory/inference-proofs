@@ -24,6 +24,7 @@ import { frame, useFrame } from '../../app/store';
 import { ink, useCardWorld } from '../../card';
 import { A } from '../../frame/link';
 import { Crumb, Standing } from '../../frame/pieces';
+import { assertNever } from '../../lib/assert';
 import { vars } from '../../lib/vars';
 import { cx, F, ViewData } from './bits';
 import { type Ctx, stepTo } from './ctx';
@@ -161,6 +162,8 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
           live = false;
         };
       }
+      default:
+        return assertNever(l);
     }
   });
   useLayoutEffect(() => perform(st.landing), [st.landing]);

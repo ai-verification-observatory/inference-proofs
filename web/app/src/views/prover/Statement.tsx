@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { href, rule as ruleAddr } from '../../app/addr';
 import { A } from '../../frame/link';
+import { assertNever } from '../../lib/assert';
 import { NoRecord, Out, ReadFrom, Rec, T } from './bits';
 import { type Accept, type Quote, statementView } from './claim';
 import type { Ctx } from './ctx';
@@ -48,6 +49,8 @@ function AcceptHow({ how }: { how: Accept }) {
     case 'stated':
     case 'not stated':
       return how;
+    default:
+      return assertNever(how);
   }
 }
 const NotStated = () => <span className="muted">not stated</span>;

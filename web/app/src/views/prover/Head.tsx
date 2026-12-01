@@ -4,6 +4,7 @@ import type { Ref } from 'react';
 import { href, model as modelAddr } from '../../app/addr';
 import { A } from '../../frame/link';
 import { Standing } from '../../frame/pieces';
+import { assertNever } from '../../lib/assert';
 import { cx, F, FigOf, Out, Rec, Rule, T, Term } from './bits';
 import type { Ctx } from './ctx';
 import { useLit } from './Sec';
@@ -98,6 +99,8 @@ function FactValue({ f }: { f: Fact }) {
           </span>
         </>
       );
+    default:
+      return assertNever(f);
   }
 }
 const partOf = (f: Fact): string | undefined => ('part' in f ? f.part : undefined);
