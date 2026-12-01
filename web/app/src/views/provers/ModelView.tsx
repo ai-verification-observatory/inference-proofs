@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useKeys } from '../../app/keys';
 import { reveal } from '../../app/motion';
 import { go } from '../../app/nav';
+import { arrive, FADE } from '../../app/spring';
 import { frame } from '../../app/store';
 import { Card, copies, ink, type Side, useCardWorld } from '../../card';
 import type { Rung } from '../../data/ip';
@@ -61,16 +62,13 @@ function ModelPage({ r }: { r: Rung }) {
     if (side !== 'front') setSide('front');
   }
 
-  /* the bars of the serving ladder grow from their foot, all within 370 ms */
+  /* the bars of the serving ladder grow from their foot, all within 500 ms */
   const grow = (): void => {
     if (reduced() || frame().still) return;
-    body.current?.querySelectorAll('.provers-lad i').forEach((b, k) => {
-      b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], {
-        duration: 260,
-        delay: k * 12,
-        easing: 'cubic-bezier(.22,.82,.24,1)',
-        fill: 'backwards',
-      });
+    const bars = [...(body.current?.querySelectorAll<HTMLElement>('.provers-lad i') ?? [])];
+    const step = Math.min(12, 200 / Math.max(1, bars.length));
+    bars.forEach((b, k) => {
+      arrive(b, { sy: 0 }, { feel: FADE, delay: k * step });
     });
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the view is mounted

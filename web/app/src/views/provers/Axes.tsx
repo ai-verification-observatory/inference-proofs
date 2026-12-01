@@ -16,6 +16,7 @@ import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
 import { reveal } from '../../app/motion';
 import { back, go } from '../../app/nav';
+import { arrive, FADE } from '../../app/spring';
 import { frame as frameNow, prerendered } from '../../app/store';
 import { Card, ink, useCardWorld, type World } from '../../card';
 import { A } from '../../frame/link';
@@ -171,21 +172,22 @@ export function Axes() {
     [...pl.querySelectorAll<HTMLElement>('.provers-mk')].forEach((mk, i) => {
       const a = prev.get(mk.dataset.id ?? '');
       if (!a) {
-        mk.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
+        arrive(mk, { o: 0 }, { feel: FADE });
         return;
       }
-      const d = mk.querySelector('.provers-dot');
-      if (!d) return;
-      const b = d.getBoundingClientRect();
-      const dx = a.left + a.width / 2 - b.left - b.width / 2;
-      const dy = a.top + a.height / 2 - b.top - b.height / 2;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      mk.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], {
-        duration: Math.round(clamp(220, 180 + Math.hypot(dx, dy) * 0.3, 340)),
-        delay: Math.min(i, 10) * 12,
-        easing: 'cubic-bezier(.22,.82,.24,1)',
-        fill: 'backwards',
-      });
+      /* each mark from where its dot was drawn last (a mark in its journey is taken where it is) */
+      arrive(
+        mk,
+        (n) => {
+          const d = n.querySelector('.provers-dot');
+          if (!d) return null;
+          const b = d.getBoundingClientRect();
+          const dx = a.left + a.width / 2 - b.left - b.width / 2;
+          const dy = a.top + a.height / 2 - b.top - b.height / 2;
+          return Math.abs(dx) < 1 && Math.abs(dy) < 1 ? null : { x: dx, y: dy };
+        },
+        { delay: Math.min(i, 10) * 12 },
+      );
     });
   });
   /* the window changed size, or the faces landed: the plots are drawn again in the same frame, and nothing plays */
@@ -214,7 +216,7 @@ export function Axes() {
       for (const n of r.querySelectorAll(
         '.provers-dot, .provers-tv, .provers-lines, .provers-gl, .provers-yax, .provers-xt',
       ))
-        n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 420 });
+        if (n instanceof HTMLElement || n instanceof SVGElement) arrive(n, { o: 0 }, { feel: FADE, delay: 160 });
   }, []);
 
   useKeys({

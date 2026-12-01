@@ -14,6 +14,7 @@ import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
 import { reveal } from '../../app/motion';
 import { back, go, prev, up, url } from '../../app/nav';
+import { arrive, DEAL, FADE, wipe } from '../../app/spring';
 import { frame } from '../../app/store';
 import { Card, type CardHandle, flight, ink, useCardWorld } from '../../card';
 import { ProverCard } from '../../frame/ProverCard';
@@ -108,14 +109,14 @@ export function Home() {
     if (!r) return;
     const dealt = fam(from) == null;
     /* the cards are dealt out of bands that are printed already (the heads of the models are in the first frame), each
-       hand within half a second: the last card has landed 480 ms after the first one left */
+       hand within half a second: the last card has landed within 500 ms of the first one leaving */
     if (dealt && !reduced())
       for (const row of r.querySelectorAll<HTMLElement>('.provers-hand')) {
         const head = row.parentElement?.querySelector('.provers-band')?.getBoundingClientRect() ?? null;
         const list = [...row.querySelectorAll<HTMLElement>(':scope > .ipc')];
-        const step = Math.min(40, 200 / Math.max(1, list.length));
+        const step = Math.min(30, 120 / Math.max(1, list.length));
         list.forEach((c, i) => {
-          flight(handles.current.get(c) ?? c, head, { delay: i * step, duration: 280, z: 40 + i, entrance: true });
+          flight(handles.current.get(c) ?? c, head, { delay: i * step, feel: DEAL, z: 40 + i, entrance: true });
         });
       }
     if (dealt) reveal(r.querySelectorAll('.provers-ttl > *, .provers-ctl > *'));
@@ -124,10 +125,7 @@ export function Home() {
     if (fromM && from && !reduced() && !frame().still) {
       const id = from.split('?')[0]?.split('/')[2];
       const band = r.querySelector(`.provers-model[aria-label] .provers-band[href$="/m/${CSS.escape(id ?? '')}"]`);
-      band?.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], {
-        duration: 300,
-        easing: 'cubic-bezier(.22,.82,.24,1)',
-      });
+      if (band instanceof HTMLElement) wipe(band);
     }
   }, []);
   /* the window changed size, or the faces landed: the table is laid again in the same frame, and nothing plays */
@@ -158,46 +156,44 @@ export function Home() {
         els[Math.min(els.length - 1, Math.max(1, m.per - 1))]?.focus({ preventScroll: true });
       if (reduced() || frame().still) continue;
       if (h.stack) {
-        /* a large hand opens, closes or changes order in 300 ms: the cards that were on the table slide to their places,
-           flat; the others come up where they stand, in the order of the file */
+        /* a large hand opens, closes or changes order within 500 ms: the cards that were on the table slide to their
+           places, flat; the others come up where they stand, in the order of the file */
         let k = 0;
         for (const c of els) {
           const a = b.rects.get(c.dataset.id ?? '');
           /* a card new to the table, and every card of a file that changes order (strips that cross are a heap), comes
              up in place */
           if (!a || (h.open && how === 'move')) {
-            c.animate([{ opacity: 0 }, { opacity: 1 }], {
-              duration: 140,
-              delay: Math.min(160, k++ * 8),
-              easing: 'ease-out',
-              fill: 'backwards',
-            });
+            arrive(c, { o: 0 }, { feel: FADE, delay: Math.min(160, k++ * 8) });
             continue;
           }
-          const n = c.getBoundingClientRect();
-          const dx = a.left - n.left;
-          const dy = a.top - n.top;
-          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-          c.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], {
-            duration: 280,
-            easing: 'cubic-bezier(.22,.82,.24,1)',
-          });
+          /* a card's moves are one at a time: the slide takes over its flight, if it is in one */
+          arrive(
+            c,
+            (el) => {
+              const n = el.getBoundingClientRect();
+              const dx = a.left - n.left;
+              const dy = a.top - n.top;
+              return Math.abs(dx) < 1 && Math.abs(dy) < 1 ? null : { x: dx, y: dy };
+            },
+            { slot: 'fly', feel: DEAL },
+          );
         }
-        pile?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+        if (pile) arrive(pile, { o: 0 }, { feel: FADE });
         continue;
       }
       /* a hand changes order in under half a second, however many cards it holds */
       const head = row.parentElement?.querySelector('.provers-band')?.getBoundingClientRect() ?? null;
       const pileRect = b.piles.get(r.id) ?? null;
-      const step = Math.min(16, 180 / Math.max(1, els.length));
+      const step = Math.min(16, 120 / Math.max(1, els.length));
       els.forEach((c, i) => {
         flight(handles.current.get(c) ?? c, b.rects.get(c.dataset.id ?? '') ?? pileRect ?? head, {
           delay: i * step,
-          duration: 300,
+          feel: DEAL,
           z: 40 + i,
         });
       });
-      pile?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      if (pile) arrive(pile, { o: 0 }, { feel: FADE });
     }
   }, [p]);
 

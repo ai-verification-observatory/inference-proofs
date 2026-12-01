@@ -17,11 +17,25 @@ import {
   useMemo,
   useRef,
 } from 'react';
+import { arrive, FADE } from '../app/spring';
 import { frame, useFrame } from '../app/store';
 import { reduced } from '../lib/media';
 import { vars } from '../lib/vars';
 import { face, type Print, small } from './faces';
-import { flag, type Listening, listen, paint, placeKey, pose, poseIf, reflag, resized, turned, wipeIn } from './live';
+import {
+  flag,
+  inkFrom,
+  type Listening,
+  listen,
+  paint,
+  placeKey,
+  pose,
+  poseIf,
+  reflag,
+  resized,
+  turned,
+  wipeIn,
+} from './live';
 import { type Item, ink, label, partSide, parts, printed, rungOf, type Side, type Size, type World } from './model';
 
 /* ---------- the world a card is printed in ---------- */
@@ -200,21 +214,10 @@ export function Card(props: CardProps) {
     const was = last.current;
     /* another record on the same card (Card.update): the ink changes through the old one, the words that change come up */
     if (was && full && was.it !== it && was.it.kind === it.kind && !reduced()) {
-      if (was.color && color && was.color !== color)
-        node.animate([{ '--m': was.color }, { '--m': color }], { duration: 320, easing: 'ease-out' });
+      if (was.color && color && was.color !== color) inkFrom(node, was.color, color);
       for (const n of node.querySelectorAll<HTMLElement>('[data-k]')) {
         const k = `${n.closest('.ipc-back') ? 'b' : 'f'}:${n.dataset.k}`;
-        if (was.texts.get(k) !== (n.textContent ?? ''))
-          n.animate(
-            [
-              { opacity: 0, transform: 'translateY(.3em)' },
-              { opacity: 1, transform: 'none' },
-            ],
-            {
-              duration: 260,
-              easing: 'cubic-bezier(.2,.8,.2,1)',
-            },
-          );
+        if (was.texts.get(k) !== (n.textContent ?? '')) arrive(n, { o: 0, y: 0.3 }, { feel: FADE, unit: 'em' });
       }
     }
     last.current = { it, color, texts: full ? texts(node) : new Map() };
@@ -224,9 +227,6 @@ export function Card(props: CardProps) {
   useLayoutEffect(() => {
     const node = el.current;
     if (!node) return;
-    /* the turn leaves from the style the card has now: a card turned in the frame it is drawn in still turns */
-    const turn = node.querySelector('.ipc-turn');
-    if (turn) getComputedStyle(turn).getPropertyValue('--turn');
     /* a card that has just flown under the pointer does not take the second click of a double click (keys stay live) */
     const guard = (e: MouseEvent): void => {
       if (node.dataset.landing && e.detail > 0) {

@@ -1,7 +1,7 @@
 /* The card, pixel for pixel: every kind, size and side of the real data, drawn by the old card (js/card.js at OLD_REF,
    Card.create in the old app) and by the new one (src/card, in the lab: drawn as the server draws it, then hydrated),
    in the same place on the same ground; the old one's picture is the reference, the new one may differ by no pixel.
-   Then a turn, filmed in both at the same instants (every animation held at the same time), a mark, the parts shown,
+   Then a turn (its ends compared the same way, its course held to the contract of a move), a mark, the parts shown,
    another record, another size, and the part under the pointer, compared the same way.
    Chrome runs without its GPU raster here: it shades a gradient a level apart from one page to the next. The lab is
    built without a CSS minifier (lab.config.ts): Firefox draws a minified alpha (#ffffffbf for .75) a level apart.
@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { oldTree, WEB } from './site';
+import { oldTree, rasterAtRest, WEB } from './site';
 
 const ORIGIN = 'http://card.test';
 const LAB = path.join(WEB, 'app', 'e2e', '.lab');
@@ -269,61 +269,191 @@ for (const c of CARDS)
       });
     }
 
-/* the turn, filmed: each frame is the card with every animation of the page held at the same time since the turn */
-const FRAMES = [0, 60, 120, 180, 240, 300, 360, 420, 600];
+/* the turn. Its ends are the old card's, pixel for pixel; its course is a spring of the new app's engine (the owner let
+   the time of a move change), held to the contract of every move: at rest within 500 ms, transform and opacity only,
+   no jump when it starts, sent back from where it is with no jump, quiet under reduced motion */
+type Frame = { t: number; angle: number | null; turning: boolean; props: string[] };
+/* the card turned to a side by the lab, then sampled at every frame until it is at rest: the angle the card is drawn
+   at, its flag, and every property written in a style attribute of the card; `back` sends it back after that many ms */
+async function film(page: Page, to: 'back' | 'front', back?: number): Promise<{ frames: Frame[]; sent: number }> {
+  return page.evaluate(
+    ({ to, back }) =>
+      new Promise<{ frames: Frame[]; sent: number }>((done) => {
+        const el = document.querySelector<HTMLElement>('#host .ipc');
+        const turn = el?.querySelector<HTMLElement>('.ipc-turn');
+        if (!el || !turn || !window.lab) throw new Error('no card');
+        const lab = window.lab;
+        const frames: Frame[] = [];
+        const angle = (): number | null => {
+          const m = /rotateY\((-?[\d.]+)deg\)/.exec(turn.style.transform);
+          return m ? Number(m[1]) : null;
+        };
+        const sample = (t: number): void => {
+          const props = new Set<string>();
+          for (const n of [el, ...el.querySelectorAll<HTMLElement>('[style]')])
+            for (let i = 0; i < n.style.length; i++) props.add(n.style.item(i));
+          frames.push({ t, angle: angle(), turning: el.classList.contains('is-turning'), props: [...props] });
+        };
+        const t0 = performance.now();
+        let sent = -1;
+        lab.turn(to);
+        sample(0);
+        let rest = 0;
+        /* a frame is stamped with the time the browser gives it (the time its moves are drawn for) */
+        const tick = (now: number): void => {
+          const t = now - t0;
+          if (back != null && sent < 0 && t >= back) {
+            sent = t;
+            lab.turn(to === 'back' ? 'front' : 'back');
+          }
+          sample(t);
+          const f = frames[frames.length - 1];
+          rest = f && !f.turning && f.angle == null ? rest + 1 : 0;
+          if (rest >= 3 || t > 2000) done({ frames, sent });
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    { to, back },
+  );
+}
+/* when the card is at rest after `from` ms, on the clock a move runs by: the time between two frames drawn, counted up
+   to 64 ms (the engine's own step: a browser that stalls, as one does under a full parallel run, holds the move
+   rather than letting it leap) */
+function restsAt(frames: Frame[], from = 0): number {
+  let clock = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const f = frames[i];
+    const p = frames[i - 1];
+    if (!f || !p || f.t < from) continue;
+    clock += Math.min(64, f.t - Math.max(p.t, from));
+    if (!f.turning && f.angle == null) return clock;
+  }
+  return Infinity;
+}
+/* the times the card's angle changes its way (by more than half a degree): a turn on a spring from rest goes one way,
+   passes its side a little and comes back (one change); sent back half way, one more. A turn that started again from
+   its side, or leapt to its end, would show more */
+function turns(frames: Frame[]): number {
+  const a = frames.map((f) => f.angle).filter((x): x is number => x != null);
+  let way = 0;
+  let n = 0;
+  let at = a[0] ?? 0;
+  for (const x of a.slice(1)) {
+    if (Math.abs(x - at) < 0.5) continue;
+    const w = Math.sign(x - at);
+    if (way && w !== way) n++;
+    way = w;
+    at = x;
+  }
+  return n;
+}
+/* the old card turned to a side and come to rest (a card drawn under a turn is rasterized as it was turned) */
+async function turnOld(page: Page, to: Spec['side']): Promise<void> {
+  await page.evaluate((to) => {
+    const el = document.querySelector<HTMLElement>('#host .ipc');
+    if (!el || !window.Card) throw new Error('no card');
+    window.Card.flip(el, to);
+  }, to);
+  await page.waitForTimeout(800);
+}
+
 for (const c of [
   { kind: 'prover', id: 'flashprove', size: 'hand' },
   { kind: 'model', id: 'llama-4-maverick', size: 'table' },
 ] as const)
-  test(`a turn of ${c.kind} ${c.id}, ${c.size}, filmed`, async ({ browser }) => {
-    for (const to of ['back', 'front'] as const)
-      for (const t of FRAMES) {
-        const spec: Spec = { ...c, side: to === 'back' ? 'front' : 'back' };
-        const a = await browser.newPage();
-        const b = await browser.newPage();
-        await Promise.all([openOld(a), openNew(b)]);
-        await drawOld(a, spec);
-        await a.locator('#host').screenshot();
-        await drawNew(b, spec);
-        await b.locator('#host').screenshot();
-        await drawOld(a, spec);
-        await drawNew(b, spec);
-        /* a turn is a reader's gesture on a card already on screen: a frame has been drawn since the card was */
-        const frames = (): Promise<void> =>
-          new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-        await Promise.all([a.evaluate(frames), b.evaluate(frames)]);
-        await a.evaluate(
-          ({ to, t }) => {
-            const el = document.querySelector<HTMLElement>('#host .ipc');
-            if (!el || !window.Card) throw new Error('no card');
-            window.Card.flip(el, to);
-            for (const an of document.getAnimations()) {
-              an.pause();
-              an.currentTime = t;
-            }
-          },
-          { to, t },
-        );
-        await b.evaluate(
-          ({ to, t }) => {
-            window.lab?.turn(to);
-            for (const an of document.getAnimations()) {
-              an.pause();
-              an.currentTime = t;
-            }
-          },
-          { to, t },
-        );
-        const name = `card-turn-${c.kind}-${c.id}-${to}-${t}.png`;
-        reference(name, await stable(a, 'allow'));
-        await expect(b.locator('#host')).toHaveScreenshot(name, {
-          maxDiffPixels: 0,
-          threshold: 0,
-          animations: 'allow',
-        });
-        await Promise.all([a.close(), b.close()]);
-      }
+  for (const to of ['back', 'front'] as const)
+    test(`a turn of ${c.kind} ${c.id}, ${c.size}, to its ${to}`, async ({ browser }) => {
+      const from: Spec['side'] = to === 'back' ? 'front' : 'back';
+      const a = await browser.newPage();
+      const b = await browser.newPage();
+      await Promise.all([openOld(a), openNew(b)]);
+      /* the old card turned the same way: the picture the turn ends on */
+      await drawOld(a, { ...c, side: from });
+      await a.locator('#host').screenshot();
+      await drawOld(a, { ...c, side: from });
+      await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await turnOld(a, to);
+      await drawNew(b, { ...c, side: from });
+      await b.locator('#host').screenshot();
+      await drawNew(b, { ...c, side: from });
+      const frames = (): Promise<void> =>
+        new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      await b.evaluate(frames);
+      const run = await film(b, to);
+      const f = run.frames;
+      const start = to === 'back' ? 0 : -180;
+      const end = to === 'back' ? -180 : 0;
+      /* it starts where the card was: the first frame drawn is the side it leaves */
+      expect(f[0]?.angle).toBeCloseTo(start, 0);
+      expect(f[0]?.turning).toBe(true);
+      /* it turns the whole way, no frame jumps, it comes back by little past its side, and it is at rest within 500 ms */
+      expect(turns(f)).toBeLessThanOrEqual(1);
+      const angles = f.map((x) => x.angle).filter((x): x is number => x != null);
+      /* (the spring rests within 0.2 degree of its side; a browser under load may skip a frame or two before that) */
+      expect(Math.min(...angles.map((x) => Math.abs(x - end)))).toBeLessThan(3);
+      expect(Math.max(...angles.map((x) => (to === 'back' ? -x - 180 : x)))).toBeLessThan(8);
+      expect(restsAt(f)).toBeLessThan(500);
+      /* transform and opacity only */
+      expect([...new Set(f.flatMap((x) => x.props))].sort()).toEqual(['opacity', 'transform']);
+      /* at rest: the old card's picture of that side, and no style left on the card */
+      expect(await b.locator('#host [style]').count()).toBe(0);
+      reference(`card-turned-${c.kind}-${c.id}-${to}.png`, await stable(a, 'allow'));
+      await expect(b.locator('#host')).toHaveScreenshot(`card-turned-${c.kind}-${c.id}-${to}.png`, {
+        maxDiffPixels: 0,
+        threshold: 0,
+        animations: 'allow',
+      });
+      await Promise.all([a.close(), b.close()]);
+    });
+
+test('a turn sent back half way comes back from where it is', async ({ browser }) => {
+  const a = await browser.newPage();
+  const b = await browser.newPage();
+  await Promise.all([openOld(a), openNew(b)]);
+  const spec: Spec = { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' };
+  await drawOld(a, spec);
+  await a.locator('#host').screenshot();
+  await drawOld(a, spec);
+  await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  /* the old card turned and sent back as soon (its own turn, a CSS transition, sent back from where it is) */
+  await turnOld(a, 'back');
+  await turnOld(a, 'front');
+  await drawNew(b, spec);
+  await b.locator('#host').screenshot();
+  await drawNew(b, spec);
+  await b.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const run = await film(b, 'back', 60);
+  const f = run.frames;
+  expect(run.sent).toBeGreaterThan(0);
+  /* it went part of the way, then came back from there: no frame jumps, it never reached the back */
+  const went = Math.min(...f.map((x) => x.angle ?? 0));
+  expect(went).toBeLessThan(-10);
+  expect(went).toBeGreaterThan(-170);
+  expect(turns(f)).toBeLessThanOrEqual(2);
+  /* at rest within 500 ms of the second gesture, on the front, as the old card is drawn there */
+  expect(restsAt(f, run.sent)).toBeLessThan(500);
+  expect(await b.locator('#host [style]').count()).toBe(0);
+  reference('card-turned-back-half-way.png', await stable(a, 'allow'));
+  await expect(b.locator('#host')).toHaveScreenshot('card-turned-back-half-way.png', {
+    maxDiffPixels: 0,
+    threshold: 0,
+    animations: 'allow',
   });
+  await Promise.all([a.close(), b.close()]);
+});
+
+test.describe('under reduced motion', () => {
+  test('a turn is quiet: the card is on its other side in the frame that asks for it', async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1200, height: 900 } });
+    const b = await ctx.newPage();
+    await openNew(b);
+    await drawNew(b, { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' });
+    const run = await film(b, 'back');
+    expect(run.frames.every((x) => x.angle == null && !x.turning && x.props.length === 0)).toBe(true);
+    await ctx.close();
+  });
+});
 
 /* ---------- the card at work: a mark, the parts shown, another record, the pointer ---------- */
 type Act = { old: string; new: Parameters<NonNullable<Window['lab']>['set']>[0] };
@@ -413,6 +543,8 @@ for (const w of WORK)
       await Promise.all([a.evaluate(frames), b.evaluate(frames)]);
     }
     await Promise.all([a.waitForTimeout(w.wait), b.waitForTimeout(w.wait)]);
+    /* the card as it is, whatever its layers were drawn under on the way (a browser artefact: e2e/site.ts) */
+    await Promise.all([rasterAtRest(a), rasterAtRest(b)]);
     const name = `card-work-${w.name}.png`;
     reference(name, await stable(a, 'allow'));
     await expect(b.locator('#host')).toHaveScreenshot(name, { maxDiffPixels: 0, threshold: 0, animations: 'allow' });

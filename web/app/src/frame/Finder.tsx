@@ -4,9 +4,9 @@
 import { lazyRouteComponent } from '@tanstack/react-router';
 import { type MouseEvent, type ReactNode, Suspense, useEffect, useRef } from 'react';
 import { go, url } from '../app/nav';
+import { arrive, SWAP } from '../app/spring';
 import { frame, useFrame } from '../app/store';
 import type { FinderEntry } from '../app/views';
-import { reduced } from '../lib/media';
 
 /* the index of everything the finder knows, gathered once when it first opens (frame/index.ts) */
 type IndexLoader = () => Promise<FinderEntry[]>;
@@ -163,18 +163,7 @@ export function Finder({ own }: { own: FinderEntry[] }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     document.documentElement.classList.toggle('is-finding', open);
-    if (open && !reduced() && list.current) {
-      list.current.animate(
-        [
-          { opacity: 0, transform: 'translateY(-8px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        {
-          duration: 160,
-          easing: 'cubic-bezier(.22,.82,.24,1)',
-        },
-      );
-    }
+    if (open && list.current) arrive(list.current, { o: 0, y: -8 }, { feel: SWAP });
   }, [open]);
   /* the page behind does not scroll: the scrim takes the wheel and the finger; the list keeps its own scroll */
   useEffect(() => {

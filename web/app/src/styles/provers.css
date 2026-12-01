@@ -1501,9 +1501,6 @@ html[data-client] .provers-plane:not(.is-laid) .provers-plot > * {
 .provers-minis .ipc-mb {
   gap: 6px;
 }
-.provers-drawn.is-quick .ipc-turn {
-  transition-duration: 0.34s;
-}
 .provers-minis .ipc {
   transition: opacity var(--duration-d2);
 }

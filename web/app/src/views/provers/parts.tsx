@@ -3,8 +3,9 @@
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { parse } from '../../app/addr';
 import { useLayout } from '../../app/layout';
+import { arrive, SWAP } from '../../app/spring';
 import { A } from '../../frame/link';
-import { is, reduced } from '../../lib/media';
+import { is } from '../../lib/media';
 import { vars } from '../../lib/vars';
 import { axesCanon } from './def';
 import { short } from './model';
@@ -167,7 +168,7 @@ export function usePicker(o: PickerOptions): Picker {
   };
 
   /* opened: the list lies between the two gutters of the page (pulled left when it would pass the right one, never past
-     the left one), and comes down in 140 ms */
+     the left one), and comes down */
   useLayoutEffect(() => {
     const list = listEl.current;
     if (!isOpen || !list) return;
@@ -177,14 +178,7 @@ export function usePicker(o: PickerOptions): Picker {
     if (b.right > innerWidth - g) dx = innerWidth - g - b.right;
     if (b.left + dx < g) dx = g - b.left;
     if (dx) list.style.left = `${(Number.parseFloat(getComputedStyle(list).left) || 0) + dx}px`;
-    if (!reduced())
-      list.animate(
-        [
-          { opacity: 0, transform: `translateY(${up ? 6 : -6}px)` },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 140, easing: 'cubic-bezier(.22,.82,.24,1)' },
-      );
+    arrive(list, { o: 0, y: up ? 6 : -6 }, { feel: SWAP });
   }, [isOpen, up]);
   /* the option the keys are on is in sight in the list */
   useLayoutEffect(() => {
