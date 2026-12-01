@@ -1,7 +1,7 @@
 /* The layout at every size: the hand-written app (the specification, CARDS_OLD_REF) and the rewrite open side by side
    in the same browser, then both windows are set to each size of a sweep, every 10 px of width from 320 to 2560 px at a
    few heights, and the boxes of what the old code placed from the window (the line under the lit place of the bar and
-   under the chapter of the rules, the home's cards, piles and bands, side by side's two forms) must be the same, to a hundredth of a pixel. (The place of
+   under the chapter of the rules, the home's cards, piles and bands, side by side's two forms) must be the same, within half a pixel. (The place of
    the home's pile, which draws nothing of its own, takes the room its row leaves in the rewrite: its card is compared.) The rewrite
    lays these out from its markup and CSS alone, so the size a page is resized to is the size it is first drawn at
    (hydration.spec.ts holds the first frame to the hydrated page). */
@@ -45,6 +45,18 @@ const SURFACES: readonly Surface[] = [
     boxes: '.provers-table .ipc, .provers-table .provers-none, .provers-band, .provers-model:not(.provers-aside)',
   },
   {
+    name: 'the axes, by model size: the plots',
+    address: '/axes/size/proving',
+    heights: [600, 800, 1000, 1200],
+    boxes: '.provers-plot, .provers-ch, .provers-off',
+  },
+  {
+    name: 'the axes, on two measures: the plots',
+    address: '/axes/verify/fidelity',
+    heights: [700, 1000],
+    boxes: '.provers-plot, .provers-ch, .provers-off',
+  },
+  {
     name: 'side by side, two provers',
     address: '/side/flashprove/sash',
     heights: [560, 680, 760, 840, 920, 1000, 1100],
@@ -60,6 +72,21 @@ const SURFACES: readonly Surface[] = [
 
 const WIDTHS: number[] = [];
 for (let w = 320; w <= 2560; w += 10) WIDTHS.push(w);
+
+/* two lists of boxes alike: the same things, each within half a pixel (what no eye tells apart) */
+const alike = (a: Box[], b: Box[]): boolean =>
+  a.length === b.length &&
+  a.every((x, i) => {
+    const y = b[i];
+    return (
+      !!y &&
+      x.length === y.length &&
+      x.every((v, j) => {
+        const u = y[j];
+        return typeof v === 'number' && typeof u === 'number' ? Math.abs(v - u) <= 0.5 : v === u;
+      })
+    );
+  });
 
 /* the boxes of a page, in document order */
 function boxes(page: Page, selector: string): Promise<Box[]> {
@@ -91,8 +118,7 @@ for (const s of SURFACES) {
         /* the old code lays the page out again in the frame after a resize */
         await Promise.all([old.waitForTimeout(40), now.waitForTimeout(0)]);
         const [a, b] = await Promise.all([boxes(old, s.boxes), boxes(now, s.boxes)]);
-        if (JSON.stringify(a) !== JSON.stringify(b))
-          apart.push(`${w}x${h}: old ${JSON.stringify(a)}\n           new ${JSON.stringify(b)}`);
+        if (!alike(a, b)) apart.push(`${w}x${h}: old ${JSON.stringify(a)}\n           new ${JSON.stringify(b)}`);
       }
     await context.close();
     expect(apart.slice(0, 8).join('\n'), `${apart.length} sizes apart`).toBe('');

@@ -723,12 +723,28 @@
   }
 }
 
-/* every model is its own plot: its ticks at its left, its own lines, a gap before the next */
+/* every model is its own plot: its ticks at its left, its own lines, a gap before the next. The plots stand one under
+   the other on a phone, or when a column would be under 300 px (js/provers.js frame()): --provers-stacked is 1px then,
+   from the window and the width of the page (the container "axes"). A plot is as tall as the window leaves (the same
+   rule as frame(): 432 px less, 468 px on two measures, 320 to 660 px), or one under the other as the board sets it
+   (--provers-hstack). */
+@property --provers-stacked {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-axes {
+  container: axes / inline-size;
+}
 .provers-plane {
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   column-gap: var(--spacing-s5);
   margin-top: var(--spacing-s5);
+  --provers-stacked: max(
+    clamp(0px, (761px - 100vw) * 100000, 1px),
+    clamp(0px, (324px * var(--n) - 24px - 100cqw) * 100000, 1px)
+  );
 }
 .provers-ch {
   grid-row: 1;
@@ -744,7 +760,15 @@
   grid-row: 2;
   grid-column: calc(var(--i) + 1);
   position: relative;
-  height: var(--h);
+  height: clamp(320px, 100vh - var(--provers-hk, 432px), 660px);
+}
+.provers-plane.is-facet {
+  --provers-hk: 468px;
+}
+/* what is placed on a plot (its scale, its lines, its marks and their names) is placed by the view for the plot's size,
+   once it is drawn (Axes.tsx): until then it is not shown (html[data-client], src/boot.ts) */
+html[data-client] .provers-plane:not(.is-laid) .provers-plot > * {
+  opacity: 0;
 }
 .provers-yax {
   position: absolute;
@@ -1735,39 +1759,41 @@ a.provers-fn:active {
   margin-top: var(--spacing-s4);
 }
 
-/* plots too narrow for a name beside a mark (a phone, a narrow window, many models: js sets is-stack): one under the other */
-.provers-plane.is-stack {
-  grid-template-columns: minmax(0, 1fr);
-}
-.provers-plane.is-stack .provers-ch {
-  grid-column: 1;
-  grid-row: calc(var(--i) * 3 + 1);
-}
-.provers-plane.is-stack .provers-plot {
-  grid-column: 1;
-  grid-row: calc(var(--i) * 3 + 2);
-}
-.provers-plane.is-stack .provers-off {
-  grid-column: 1;
-  grid-row: calc(var(--i) * 3 + 3);
-  padding-bottom: var(--spacing-s6);
-}
-/* there a plot with provers and no mark on it gives way to the line under it; a model with no prover is its words, 72 px tall */
-.provers-plane.is-stack .provers-plot.is-void {
-  display: none;
-}
-.provers-plane.is-stack .provers-plot.is-none {
-  display: block;
-  height: 72px;
-}
-.provers-plane.is-stack .provers-plot.is-none .provers-yax,
-.provers-plane.is-stack .provers-plot.is-none .provers-gl,
-.provers-plane.is-stack .provers-plot.is-none .provers-lines,
-.provers-plane.is-stack .provers-plot.is-none .provers-xt {
-  display: none;
-}
-.provers-plane.is-stack .provers-plot.is-none .provers-void {
-  inset: 0;
+/* plots too narrow for a name beside a mark (a phone, a narrow window, many models): one under the other, each across
+   the plane (see .provers-plane) */
+@container style(--provers-stacked: 1px) {
+  .provers-plane .provers-ch {
+    grid-column: 1 / -1;
+    grid-row: calc(var(--i) * 3 + 1);
+  }
+  .provers-plane .provers-plot {
+    grid-column: 1 / -1;
+    grid-row: calc(var(--i) * 3 + 2);
+    height: var(--provers-hstack);
+  }
+  .provers-plane .provers-off {
+    grid-column: 1 / -1;
+    grid-row: calc(var(--i) * 3 + 3);
+    padding-bottom: var(--spacing-s6);
+  }
+  /* there a plot with provers and no mark on it gives way to the line under it; a model with no prover is its words, 72 px
+     tall */
+  .provers-plane .provers-plot.is-void {
+    display: none;
+  }
+  .provers-plane .provers-plot.is-none {
+    display: block;
+    height: 72px;
+  }
+  .provers-plane .provers-plot.is-none .provers-yax,
+  .provers-plane .provers-plot.is-none .provers-gl,
+  .provers-plane .provers-plot.is-none .provers-lines,
+  .provers-plane .provers-plot.is-none .provers-xt {
+    display: none;
+  }
+  .provers-plane .provers-plot.is-none .provers-void {
+    inset: 0;
+  }
 }
 
 /* a window too low for a card held beside the page: the model's card scrolls with the page */

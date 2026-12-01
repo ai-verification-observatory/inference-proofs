@@ -8,6 +8,8 @@
    If the client cannot draw (its bundle does not load, or it throws), the mark comes off and the page of the path is
    shown: boot.ts listens for an error before anything else runs. */
 export const DRAWING_ATTR = 'data-drawing';
+/* the client runs: what it alone places for the window (the axes' plots) waits for it, unseen (provers.css) */
+export const CLIENT_ATTR = 'data-client';
 
 export const notWritten = (loc: Pick<Location, 'search' | 'hash'>): boolean =>
   loc.search !== '' || loc.hash.startsWith('#/');
@@ -18,13 +20,14 @@ export function unmark(doc: Document): void {
 
 /* run before the body is drawn */
 export function markDrawing(doc: Document, win: Window): void {
-  if (!notWritten(win.location)) return;
-  doc.documentElement.setAttribute(DRAWING_ATTR, '');
+  doc.documentElement.setAttribute(CLIENT_ATTR, '');
+  if (notWritten(win.location)) doc.documentElement.setAttribute(DRAWING_ATTR, '');
   /* a script that does not load (an error on its element, heard in the capture phase), a throw, a promise rejected;
      not an image or a face that fails to load */
   const off = (e: Event): void => {
     if (e.type === 'error' && e.target !== win && !(e.target instanceof HTMLScriptElement)) return;
     unmark(doc);
+    doc.documentElement.removeAttribute(CLIENT_ATTR);
     win.removeEventListener('error', off, true);
     win.removeEventListener('unhandledrejection', off);
   };
