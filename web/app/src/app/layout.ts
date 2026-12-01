@@ -1,51 +1,56 @@
-/* App.onLayout: fn(why) at most once a frame when the window changes size ('resize'), and once when the faces land
-   after the first drawing ('fonts'): measure again, lay out again, play nothing (frame().still is true while fn runs). */
-import { useEffect, useRef } from 'react';
+/* Layout passes: fn(why) at most once a frame when the window changes size ('resize'), and once when the faces land
+   after the first drawing ('fonts'): measure again, lay out again, play nothing (frame().still is true while fn runs).
+   The frame relays the window's changes (useLayoutRelay); a view answers them with useLayout. */
+import { useEffect } from 'react';
 import { fonts, fontsIn } from '../lib/fonts';
+import { nextFrame } from '../lib/time';
 import { useFrame } from './store';
 
-type Fn = (why: 'resize' | 'fonts') => void;
-const fns = new Set<{ current: Fn }>();
-let raf = 0;
-let pending: 'resize' | 'fonts' | null = null;
+type Why = 'resize' | 'fonts';
 
-function relay(why: 'resize' | 'fonts'): void {
-  pending = why === 'fonts' || pending === 'fonts' ? 'fonts' : 'resize';
-  if (raf) return;
-  raf = requestAnimationFrame(() => {
-    const w = pending ?? 'resize';
-    raf = 0;
-    pending = null;
-    const was = useFrame.getState().still;
-    useFrame.setState({ still: true });
-    try {
-      for (const f of [...fns]) {
+/* a view's answer to each layout pass. An answer that throws is reported, and the others still run. */
+export function useLayout(fn: (why: Why) => void): void {
+  useEffect(
+    () =>
+      useFrame.subscribe((s, was) => {
+        if (s.layout === was.layout || !s.layout.why) return;
         try {
-          f.current(w);
+          fn(s.layout.why);
         } catch (e) {
-          console.error(e);
+          reportError(e);
         }
-      }
-    } finally {
-      useFrame.setState((s) => ({ still: was, layout: { n: s.layout.n + 1, why: w } }));
-    }
-  });
+      }),
+    [fn],
+  );
 }
 
-export function startLayout(): () => void {
-  const r = (): void => relay('resize');
-  addEventListener('resize', r);
-  if (!fontsIn()) void fonts().then(() => relay('fonts'));
-  return () => removeEventListener('resize', r);
-}
-
-export function useLayout(fn: Fn): void {
-  const ref = useRef(fn);
-  ref.current = fn;
+/* the frame: the window resized, the faces landed, relayed once a frame (a pass for the faces wins over a resize) */
+export function useLayoutRelay(): void {
   useEffect(() => {
-    fns.add(ref);
+    const frame = nextFrame();
+    let why: Why = 'resize';
+    let live = true;
+    const relay = (w: Why): void => {
+      if (w === 'fonts') why = 'fonts';
+      if (frame.pending) return;
+      frame.start(() => {
+        const was = useFrame.getState().still;
+        const w2 = why;
+        why = 'resize';
+        useFrame.setState((s) => ({ still: true, layout: { n: s.layout.n + 1, why: w2 } }));
+        useFrame.setState({ still: was });
+      });
+    };
+    const resize = (): void => relay('resize');
+    addEventListener('resize', resize);
+    if (!fontsIn())
+      void fonts().then(() => {
+        if (live) relay('fonts');
+      });
     return () => {
-      fns.delete(ref);
+      live = false;
+      frame.cancel();
+      removeEventListener('resize', resize);
     };
   }, []);
 }

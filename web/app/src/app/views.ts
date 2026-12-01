@@ -1,12 +1,11 @@
 /* What the frame knows of a view, whatever draws it. A route's loader returns its view's `Meta` beside the data the view
-   draws from; the frame reads the leaf route's (frame/Frame.tsx) to light the bar, title the page, and know the way
-   back. The old app's App.view(name, {place, title, up, canon, finder}) is this, split between the route table
-   (app/router.tsx) and each view's def module. */
+   draws from; the frame reads the leaf route's (frame/meta.ts) to light the bar, title the page, and know the way
+   back. A view is defined by its routes (app/router.tsx) and its def module (views/<family>/def.ts). */
 
 /* the one thing of the bar that is lit: a place, Who runs it ('about', no place lit), or nothing */
 export type Place = 'provers' | 'learn' | 'rules' | 'about' | null;
 
-/* the views of the old app; a change of address inside one view updates it, a change to another mounts that one */
+/* the views; a change of address inside one view updates it, a change to another mounts that one */
 export type ViewName =
   | 'provers'
   | 'provers-axes'
@@ -28,6 +27,21 @@ export type Meta = {
   /* where Esc and the way back lead, or null for the home's own */
   up: string | null;
 };
+
+const NO_META: Meta = { title: '', description: '', place: null, up: null };
+const PLACES: ReadonlyArray<Place> = ['provers', 'learn', 'rules', 'about', null];
+const isPlace = (x: unknown): x is Place => PLACES.some((p) => p === x);
+
+/* the Meta a route's loader returned beside its data, or none */
+export function metaOf(data: unknown): Meta {
+  if (!data || typeof data !== 'object' || !('meta' in data)) return NO_META;
+  const m = data.meta;
+  if (!m || typeof m !== 'object' || !('title' in m && 'place' in m && 'up' in m && 'description' in m)) return NO_META;
+  const { title, place, up, description } = m;
+  if (typeof title !== 'string' || typeof description !== 'string' || !(up === null || typeof up === 'string'))
+    return NO_META;
+  return isPlace(place) ? { title, description, place, up } : NO_META;
+}
 
 /* an entry of the finder: a view's finder() gives a list of them */
 export type FinderEntry = {

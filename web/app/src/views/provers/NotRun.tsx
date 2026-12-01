@@ -122,7 +122,7 @@ export function NotRunView() {
     if (!r) return;
     const how = frame().how;
     /* the reason of the address is brought in sight, unless the frame puts the reader back where they were */
-    if (p.reason && !p.s && !(how.pop || (how.first && how.y != null))) {
+    if (p.reason && !p.s && !(how.kind === 'pop' || (how.kind === 'first' && how.y != null))) {
       const s = r.querySelector(`.provers-reason[data-reason="${CSS.escape(p.reason)}"]`);
       if (s) setTimeout(() => scrollTo(s, false, { block: 'center' }), 0);
     }
@@ -155,7 +155,7 @@ export function NotRunView() {
   useEffect(() => {
     const before = was.current;
     was.current = p.reason;
-    if (!p.reason || p.reason === before || p.s || frame().how.pop) return;
+    if (!p.reason || p.reason === before || p.s || frame().how.kind === 'pop') return;
     const s = root.current?.querySelector(`.provers-reason[data-reason="${CSS.escape(p.reason)}"]`);
     if (s) scrollTo(s, true, { block: 'center' });
   }, [p.reason, p.s]);

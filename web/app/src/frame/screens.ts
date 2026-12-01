@@ -1,4 +1,4 @@
-/* The moves between two screens (js/core.js: snapshot, travel, morph, land). Before the address changes the frame
+/* The moves between two screens. Before the address changes the frame
    notes where every keyed element is (data-key: a prover's card is 'card:<id>'); once the new screen is drawn, an
    element that keeps its key takes the journey from where it was: a card at full size flies (its flight, src/card),
    another element travels (FLIP); a card that lands as its small form (a mark on a chart, a plate) is a copy that flies
@@ -8,7 +8,7 @@
    The moves are springs of the app's one engine (app/spring.ts), not Motion's layoutId: a move starts from where the
    element was drawn last (in flight or at rest), which a layout transition set before the new screen is laid out
    cannot know, and a move into a screen drawn on the server writes no style in its markup. */
-import { actedOn } from '../app/nav';
+import { dataKey } from '../app/motion';
 import { arrive, hold, MOVE, release, SWAP, spring } from '../app/spring';
 import { flight } from '../card/flight';
 import { reduced } from '../lib/media';
@@ -19,15 +19,14 @@ export type ScreenSnap = Map<string, Was>;
 const near = (r: DOMRect): boolean =>
   r.width > 0 && r.bottom > -200 && r.top < innerHeight + 200 && r.right > -200 && r.left < innerWidth + 200;
 
-/* where every keyed element is, before a change: the one the reader acted on is where an element leaves from; else
-   the first one on the page */
-export function snapshotScreen(): ScreenSnap {
+/* where every keyed element is, before a change: the one holding what the reader acted on is where an element leaves
+   from; else the first one on the page */
+export function snapshotScreen(acted: Element | null): ScreenSnap {
   const m: ScreenSnap = new Map();
-  const acted = actedOn();
   for (const n of document.querySelectorAll<HTMLElement>('[data-key]')) {
     const r = n.getBoundingClientRect();
     if (!near(r)) continue;
-    const k = n.dataset.key ?? '';
+    const k = dataKey(n);
     const mine = !!acted && (acted === n || n.contains(acted));
     if (!m.has(k) || mine) m.set(k, { rect: r, el: n, mine });
   }
@@ -56,7 +55,7 @@ function travel(node: HTMLElement, from: DOMRect, guard: boolean): void {
   );
 }
 
-const isSmall = (n: HTMLElement): boolean => n.dataset.size === 'mini' || n.dataset.size === 'plate';
+const isSmall = (n: HTMLElement): boolean => ['mini', 'plate'].includes(n.getAttribute('data-size') ?? '');
 
 /* a card that lands as its small form: the copy of the card flies there and gives way to the small one */
 function morph(node: HTMLElement, was: Was, wait: number): void {
@@ -128,7 +127,7 @@ export function landScreen(snap: ScreenSnap, stage: ParentNode, guard: boolean):
   const rank = (n: HTMLElement): number => (isSmall(n) ? 1 : 0);
   const best = new Map<string, HTMLElement>();
   for (const n of stage.querySelectorAll<HTMLElement>('[data-key]')) {
-    const k = n.dataset.key ?? '';
+    const k = dataKey(n);
     if (!snap.has(k) || !near(n.getBoundingClientRect())) continue;
     const b = best.get(k);
     if (!b || rank(n) < rank(b)) best.set(k, n);
