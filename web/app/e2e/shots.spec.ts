@@ -3,6 +3,7 @@
    and 1440 by 900; a long page also whole, at 1440 by 900. A shot is named by its kind and its size, never by the form of
    its address: the same names hold for the rewrite.
    Make the references with CARDS_TARGET=old and --update-snapshots; they live in e2e/.refs/<browser>/ (not committed). */
+import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, SIZES, settled, test, visit } from './site';
 
@@ -13,6 +14,9 @@ interface Shot {
   act?: (page: Page) => Promise<void>;
   /* a long page: also one capture of the whole page at 1440 by 900 */
   whole?: boolean;
+  /* what is left out of the capture (drawn unseen, in its place): an address as the page prints it, which the two forms
+     of address write apart ('#/p/nobody', '/p/nobody'), and whose width follows its text */
+  hide?: string;
 }
 
 const finder = (text: string) => async (page: Page) => {
@@ -56,8 +60,8 @@ const SHOTS: Shot[] = [
   { name: 'glossary-letter', address: '/glossary?at=S' },
   { name: 'glossary-term', address: '/glossary/commitment' },
   { name: 'autoresearch', address: '/autoresearch', whole: true },
-  { name: 'lost', address: '/nothing-here' },
-  { name: 'lost-prover', address: '/p/nobody' },
+  { name: 'lost', address: '/nothing-here', hide: '.lost .data' },
+  { name: 'lost-prover', address: '/p/nobody', hide: '.lost .data' },
   { name: 'finder-empty', address: '/', act: finder('') },
   { name: 'finder-typed', address: '/', act: finder('sash') },
   { name: 'finder-nothing-found', address: '/', act: finder('qqqq') },
@@ -98,10 +102,13 @@ for (const size of SIZES) {
         await visit(page, shot.address);
         await still(page);
         if (shot.act) await shot.act(page);
-        await expect(page).toHaveScreenshot(`${shot.name}-${size.name}.png`);
+        const stylePath = shot.hide ? test.info().outputPath('hide.css') : [];
+        if (shot.hide)
+          writeFileSync(test.info().outputPath('hide.css'), `${shot.hide} { visibility: hidden !important; }`);
+        await expect(page).toHaveScreenshot(`${shot.name}-${size.name}.png`, { stylePath });
         if (shot.whole && size.name === 'desktop') {
           await throughout(page);
-          await expect(page).toHaveScreenshot(`${shot.name}-${size.name}-whole.png`, { fullPage: true });
+          await expect(page).toHaveScreenshot(`${shot.name}-${size.name}-whole.png`, { fullPage: true, stylePath });
         }
         expect(errors).toEqual([]);
       });

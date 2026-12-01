@@ -40,7 +40,9 @@ export default defineConfig({
           groups: [
             {
               name: (id: string) =>
-                /node_modules|\/src\/(app|lib|data|card)\/|\/src\/frame\/(?!FinderList|LostView)/.test(id) ? 'core' : null,
+                /node_modules|\/src\/(app|lib|data|card)\/|\/src\/frame\/(?!FinderList|LostView)/.test(id)
+                  ? 'core'
+                  : null,
             },
           ],
         },

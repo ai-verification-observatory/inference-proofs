@@ -255,7 +255,9 @@ export function Side() {
         }
       />
       <div className="provers-pair">
+        {/* the two forms of a place are drawn afresh when the window changes over (js/provers.js all(false)) */}
         <Slot
+          key={narrow ? 'a-narrow' : 'a'}
           k="a"
           s={sa}
           o={sb}
@@ -308,6 +310,7 @@ export function Side() {
           ))}
         </div>
         <Slot
+          key={narrow ? 'b-narrow' : 'b'}
           k="b"
           s={sb}
           o={sa}

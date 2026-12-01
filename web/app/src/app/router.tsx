@@ -24,6 +24,31 @@ import type { Meta } from './views';
 
 export type RouterContext = { source: Source };
 
+/* a view's definition, read by its route when asked for (its own chunk), and held once read: a later move to the view
+   does not wait for a task of its own (an import() resolves in a later task even when its module is in) */
+function held<T>(load: () => Promise<T>): () => T | Promise<T> {
+  let value: T | null = null;
+  let loading: Promise<T> | null = null;
+  return () => {
+    if (value) return value;
+    loading ??= load().then((m) => {
+      value = m;
+      return m;
+    });
+    return loading;
+  };
+}
+const defs = {
+  prover: held(() => import('../views/prover/def')),
+  learn: held(() => import('../views/learn/def')),
+  rules: held(() => import('../views/rules/def')),
+};
+export const preloadDefs = (): void => {
+  void defs.prover();
+  void defs.learn();
+  void defs.rules();
+};
+
 /* the query as the address writes it: every value a string, nothing parsed as JSON */
 function parseSearch(s: string): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(s.startsWith('?') ? s.slice(1) : s));
@@ -157,11 +182,7 @@ const prover = createRoute({
   validateSearch: (s: Record<string, unknown>): z.infer<typeof BackSearch> => BackSearch.parse(s),
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ context, params, deps: { search }, location }) => {
-    const [d, words, proverDef] = await Promise.all([
-      shared(context),
-      context.source.get('prover'),
-      import('../views/prover/def'),
-    ]);
+    const [d, words, proverDef] = await Promise.all([shared(context), context.source.get('prover'), defs.prover()]);
     const p = proverDef.params(d.board, params, search);
     written(shown(location), proverDef.canon(d.board, p));
     return { meta: proverDef.meta(d.board, p), p, words };
@@ -184,7 +205,7 @@ const learn = createRoute({
       context.source.get('learn'),
       context.source.get('prover'),
       context.source.get('rules'),
-      import('../views/learn/def'),
+      defs.learn(),
     ]);
     const p = learnDef.params(d, params, search);
     written(shown(location), learnDef.canon(d, p, search));
@@ -199,11 +220,7 @@ const rulesLoader = async (
   search: { term?: string | undefined; at?: string | undefined },
   shown: string,
 ) => {
-  const [d, words, rulesDef] = await Promise.all([
-    shared(context),
-    context.source.get('rules'),
-    import('../views/rules/def'),
-  ]);
+  const [d, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
   const p = rulesDef.params(d, words, path, search);
   if (!p) return { meta: lostMeta(shown), p: null, words, lost: true };
   written(shown, rulesDef.canon(d, words, p));
@@ -248,11 +265,7 @@ const autoresearch = createRoute({
   staticData: { view: 'autoresearch' },
   beforeLoad: () => preload('autoresearch'),
   loader: async ({ context, location }) => {
-    const [, words, rulesDef] = await Promise.all([
-      shared(context),
-      context.source.get('rules'),
-      import('../views/rules/def'),
-    ]);
+    const [, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
     written(shown(location), '/autoresearch');
     return { meta: rulesDef.autoresearchMeta(words), words };
   },

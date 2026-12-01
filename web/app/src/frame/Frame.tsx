@@ -7,11 +7,25 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { key as keyOf } from '../app/addr';
 import { keyFn } from '../app/keys';
 import { startLayout } from '../app/layout';
-import { act, addressOf, attach, back, closeFinder, go, openFinder, sinceMove, takeSnapshot, up } from '../app/nav';
+import {
+  act,
+  addressOf,
+  attach,
+  back,
+  closeFinder,
+  go,
+  openFinder,
+  shutFinder,
+  sinceMove,
+  takeSnapshot,
+  up,
+} from '../app/nav';
+import { preloadDefs } from '../app/router';
 import { frame, useFrame } from '../app/store';
 import { words } from '../app/words';
 import { Card, CardWorld, world } from '../card';
-import { VIEWS } from '../views/registry';
+import { NAMES } from '../data/load';
+import { preloadAll, VIEWS } from '../views/registry';
 import { Bar, Finder } from './Bar';
 import { preloadFinder, setFinderCard, setFinderClose, setFinderIndex } from './Finder';
 import { Foot, NoteLine } from './Foot';
@@ -58,8 +72,15 @@ export function Frame() {
   /* the frame's listeners, once */
   useEffect(() => {
     const detach = attach(router);
-    /* the finder's list, once the page is drawn: ready before it is first opened */
-    const idle = window.setTimeout(preloadFinder, 400);
+    /* the finder's list, every view and what each reads, once the page is drawn: ready before they are first asked
+       for, so that the first move to another screen draws it at once (a card flies from the frame it was clicked in) */
+    const idle = window.setTimeout(() => {
+      preloadFinder();
+      preloadAll();
+      const source = router.options.context.source;
+      for (const n of NAMES) source.get(n).catch(() => {});
+      preloadDefs();
+    }, 400);
     const stopLayout = startLayout();
     setFinderClose(() => closeFinder());
     /* a second click never lands elsewhere */
@@ -142,6 +163,8 @@ export function Frame() {
   useLayoutEffect(() => {
     const prev = was.current;
     was.current = leaf;
+    /* the finder that asked for this screen goes with the screen it leaves */
+    shutFinder();
     useFrame.setState({ meta: leaf.meta });
     document.title = `${leaf.meta.title ? `${leaf.meta.title}, ` : ''}Inference Proofs`;
     const how = frame().how;
@@ -153,28 +176,33 @@ export function Frame() {
       if (how.y != null) window.scrollTo(0, how.y);
     } else {
       window.scrollTo(0, how.y ?? 0);
-      /* what kept its key takes the journey from the screen left */
-      if (prev && stage.current) landScreen(takeSnapshot(), stage.current, true);
-      if (prev && !how.first) {
-        const s = stage.current;
-        const seen = (n: Element | null): n is HTMLElement => {
-          if (!(n instanceof HTMLElement)) return false;
-          const r = n.getBoundingClientRect();
-          return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
-        };
-        /* the keys start where the eye is: the card that has just flown home from its page; else the view's own choice
-           when it is in sight; else the stage */
-        const from = prev.view === 'prover' ? prev.path.split('/')[2] : undefined;
-        const home =
-          from && leaf.view !== 'prover'
-            ? ([...(s?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
-                (n) => n.dataset.key === keyOf('card', from) && n.tabIndex >= 0,
-              ) ?? null)
-            : null;
-        const auto = s?.querySelector('[data-autofocus]') ?? null;
-        const f = seen(home) ? home : seen(auto) ? auto : s;
-        f?.focus({ preventScroll: true });
-      }
+      /* what kept its key takes the journey from the screen left, then the keys start where the eye is. Both once the
+         view has laid itself out for this window (a view that measures draws again in the same task, after this
+         effect: js/core.js mounted the view, measured, before it landed) */
+      const snap = prev ? takeSnapshot() : null;
+      queueMicrotask(() => {
+        if (snap && stage.current) landScreen(snap, stage.current, true);
+        if (prev && !how.first) {
+          const s = stage.current;
+          const seen = (n: Element | null): n is HTMLElement => {
+            if (!(n instanceof HTMLElement)) return false;
+            const r = n.getBoundingClientRect();
+            return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+          };
+          /* the card that has just flown home from its page; else the view's own choice when it is in sight; else the
+             stage */
+          const from = prev.view === 'prover' ? prev.path.split('/')[2] : undefined;
+          const home =
+            from && leaf.view !== 'prover'
+              ? ([...(s?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
+                  (n) => n.dataset.key === keyOf('card', from) && n.tabIndex >= 0,
+                ) ?? null)
+              : null;
+          const auto = s?.querySelector('[data-autofocus]') ?? null;
+          const f = seen(home) ? home : seen(auto) ? auto : s;
+          f?.focus({ preventScroll: true });
+        }
+      });
     }
     const t = requestAnimationFrame(() => useFrame.setState({ still: false, how: { ...frame().how, first: false } }));
     return () => cancelAnimationFrame(t);

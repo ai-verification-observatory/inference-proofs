@@ -3,7 +3,7 @@
    opts.guard: until 150 ms after it has landed the card takes no pointer click (the card's own capture listener reads
    data-landing). opts.entrance: an arrival, not a move: it does not play while frame().still. Quiet under reduced
    motion. Pass the card's handle when there is one: it holds the card's part events while it flies. */
-import { frame } from '../app/store';
+import { frame, prerendered } from '../app/store';
 import { reduced } from '../lib/media';
 import type { CardHandle } from './Card';
 
@@ -30,7 +30,11 @@ export function flight(card: CardHandle | HTMLElement, from: DOMRect | null, o: 
     el._fly = null;
     el.classList.remove('is-flying');
   }
-  if (!from || reduced() || (o.entrance && frame().still)) return null;
+  if (!from || reduced()) return null;
+  if (o.entrance && frame().still) {
+    if (prerendered && frame().how.first) asIfDealt(el, from);
+    return null;
+  }
   const to = el.getBoundingClientRect();
   if (!to.width) return null;
   const dx = from.left + from.width / 2 - (to.left + to.width / 2);
@@ -84,6 +88,29 @@ export function flight(card: CardHandle | HTMLElement, from: DOMRect | null, o: 
   fly.onfinish = done;
   fly.oncancel = done;
   return fly;
+}
+
+/* An arrival the hand-written app played on the first drawing of a page, which the prerender has already put on screen
+   at rest (it does not play: the first paint does not move). Chrome rasterizes a card whose layer is first drawn under a
+   scale apart from one first drawn at rest (some glyphs land a pixel apart, and stay so once the card has landed): the
+   card is laid out afresh and drawn for one frame at a scale of 0.9999 (under 0.03 px at its edges), which leaves it as
+   the hand-written app's flight left it. Nothing moves; other browsers draw it as before. */
+function asIfDealt(el: HTMLElement, from: DOMRect): void {
+  const to = el.getBoundingClientRect();
+  const s = to.width ? from.width / to.width : 1;
+  const dist = Math.hypot(
+    from.left + from.width / 2 - to.left - to.width / 2,
+    from.top + from.height / 2 - to.top - to.height / 2,
+  );
+  /* no flight (the card is where it would fly from), or one that does not scale: nothing to leave */
+  if (s === 1 || (dist < 1 && Math.abs(s - 1) < 0.01)) return;
+  const a = document.activeElement;
+  if (a && el.contains(a)) return;
+  el.style.display = 'none';
+  void el.offsetWidth;
+  el.style.removeProperty('display');
+  if (!el.getAttribute('style')) el.removeAttribute('style');
+  el.animate([{ transform: 'scale(0.9999)' }, { transform: 'none' }], { duration: 1 });
 }
 
 /* a hand dealt from one place: each flight 300 ms at most, the whole hand down within 500 ms of the gesture */

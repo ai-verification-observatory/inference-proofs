@@ -14,7 +14,7 @@ import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
 import { reveal } from '../../app/motion';
 import { back, go } from '../../app/nav';
-import { frame as frameNow } from '../../app/store';
+import { frame as frameNow, prerendered } from '../../app/store';
 import { Card, ink, useCardWorld, type World } from '../../card';
 import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
@@ -96,7 +96,10 @@ export function Axes() {
   const [sizes, setSizes] = useState<Sizes>(() => firstSizes(cols, sc.facet, tvSmall ? 17 : 22));
   const placed: Placed[] = cols.map((c) => place(c, f, sc.facet, sizes));
   const [guide, setGuide] = useState<{ i: number; g: Guide; W: number } | null>(null);
-  const [, redraw] = useState(0);
+  /* the plots are drawn afresh (js/provers.js draw(): plane.replaceChildren()) when the window changes size, and once
+     when the prerender's plots are laid out again for this window: a card Chrome has painted and then moved is
+     rasterized a pixel apart from one first painted in its place */
+  const [gen, setGen] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const { mY, mX, facet, sy } = sc;
@@ -138,8 +141,12 @@ export function Axes() {
       W,
       rem,
     });
+    const afresh = (): void => {
+      if (prerendered && frameNow().how.first) setGen((g) => g + 1);
+    };
     if (JSON.stringify(nf) !== JSON.stringify(f)) {
       setF(nf);
+      afresh();
       return;
     }
     const ns: Sizes = {};
@@ -149,6 +156,7 @@ export function Axes() {
     }
     if (JSON.stringify(ns) !== JSON.stringify(sizes)) {
       setSizes(ns);
+      afresh();
       return;
     }
     /* settled: the journey, each mark from where it was */
@@ -178,7 +186,7 @@ export function Axes() {
   /* the window changed size, or the faces landed: the plots are drawn again in the same frame, and nothing plays */
   useLayout(() => {
     setGuide(null);
-    redraw((n) => n + 1);
+    setGen((g) => g + 1);
   });
   /* the axes last shown: the switch of the three layouts leads back to them */
   useEffect(() => rememberAxes(axesCanon(p)), [p]);
@@ -304,7 +312,7 @@ export function Axes() {
       </div>
       <div className={`provers-plane${facet ? ' is-facet' : ''}${f.ph ? ' is-stack' : ''} ${planeCls}`} ref={plane}>
         {cols.map((c, i) => (
-          <Fragment key={c.r.id}>
+          <Fragment key={`${c.r.id}:${gen}`}>
             <header className={`provers-ch ${vars({ '--i': i })} ${inked(ink(w, c.r))}`}>
               <ModelBand id={c.r.id} model={c.r.model} keyed />
               <span className="label">{`${params(c.r.parameters_total)} parameters`}</span>

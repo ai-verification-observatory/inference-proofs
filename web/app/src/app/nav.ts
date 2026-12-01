@@ -10,7 +10,7 @@ import type { HistoryState } from '@tanstack/react-router';
 import { type ScreenSnap, snapshotScreen } from '../frame/screens';
 import { canonical, parse } from './addr';
 import type { AppRouter } from './router';
-import { frame, useFrame } from './store';
+import { frame, prerendered, useFrame } from './store';
 
 declare module '@tanstack/history' {
   interface HistoryState {
@@ -99,9 +99,10 @@ export function go(address: string, o: GoOptions = {}): void {
   if (o.from) act(o.from);
   const want = canonical(address);
   /* a result picked in the finder: the finder's step of the history becomes the new address */
-  const onFinder = closeFinder({ keep: true });
+  const onFinder = closeFinder({ keep: true, later: true });
   upTo = null;
   if (want === here() && !o.force) {
+    shutFinder();
     if (onFinder) dropFinder();
     if (!o.replace) same();
     return;
@@ -167,23 +168,41 @@ export function openFinder(text?: string): void {
 }
 
 /* o.keepFocus: the focus stays where it is. o.popped: Back has already taken the finder's step. o.keep: the step is
-   left for the caller (go() makes it the new address). Returns true when a step of the history is still the finder's. */
+   left for the caller (go() makes it the new address). o.later: the finder is put away with the screen it opens
+   (shutFinder(), called by the frame when the new screen is drawn): the hand-written app closed it and drew the new
+   screen in one task, so no frame showed the page behind. Returns true when a step of the history is still the
+   finder's. */
 export function closeFinder(
-  o: { silent?: boolean; keepFocus?: boolean; popped?: boolean; keep?: boolean } = {},
+  o: { silent?: boolean; keepFocus?: boolean; popped?: boolean; keep?: boolean; later?: boolean } = {},
 ): boolean {
   if (!frame().finder.open) return false;
-  useFrame.setState({ finder: { open: false, text: '', active: -1 } });
-  const at = document.activeElement;
-  if (at instanceof HTMLElement && at.closest('.find') && !o.keepFocus) {
-    at.blur();
-    if (!o.silent && finderFocus instanceof HTMLElement && finderFocus.isConnected)
-      finderFocus.focus({ preventScroll: true });
+  if (o.later) {
+    shutting = window.setTimeout(shutFinder, 1000);
+  } else {
+    useFrame.setState({ finder: { open: false, text: '', active: -1 } });
+    const at = document.activeElement;
+    if (at instanceof HTMLElement && at.closest('.find') && !o.keepFocus) {
+      at.blur();
+      if (!o.silent && finderFocus instanceof HTMLElement && finderFocus.isConnected)
+        finderFocus.focus({ preventScroll: true });
+    }
   }
   const had = finderEntry;
   if (!o.keep && Math.abs(scrollY - finderY) > 1) window.scrollTo(0, finderY);
   if (o.popped) finderEntry = false;
   else if (!o.keep) dropFinder();
   return had && !!o.keep;
+}
+/* the finder closed by a move it asked for (closeFinder({later})): put away now, with the new screen */
+let shutting = 0;
+export function shutFinder(): void {
+  if (!shutting) return;
+  clearTimeout(shutting);
+  shutting = 0;
+  if (!frame().finder.open) return;
+  useFrame.setState({ finder: { open: false, text: '', active: -1 } });
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at.closest('.find')) at.blur();
 }
 function dropFinder(): void {
   if (!finderEntry) return;
@@ -202,7 +221,11 @@ function dropFinder(): void {
 let onPop: ((e: PopStateEvent) => void) | null = null;
 if (typeof window !== 'undefined') {
   const s0 = state();
-  useFrame.setState({ how: { pop: false, first: true, same: false, y: s0?.y ?? null }, still: s0?.y != null });
+  /* a reload put back where it was, or a page the prerender has already drawn on screen: the first drawing is still */
+  useFrame.setState({
+    how: { pop: false, first: true, same: false, y: s0?.y ?? null },
+    still: s0?.y != null || prerendered,
+  });
   addEventListener('popstate', (e) => onPop?.(e), true);
 }
 
