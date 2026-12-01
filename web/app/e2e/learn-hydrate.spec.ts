@@ -33,9 +33,10 @@ async function shot(browser: Browser, address: string, width: number, height: nu
   try {
     const page = await ctx.newPage();
     const errors = await serve(page);
-    await page.goto(url(address), { waitUntil: 'load' });
+    /* scripts off, nothing can be asked of the page (Firefox runs no evaluation then): the faces are in once the
+       network is idle */
+    await page.goto(url(address), { waitUntil: 'networkidle' });
     if (js) await settled(page);
-    else await page.evaluate(() => document.fonts.ready.then(() => undefined));
     expect(errors, `${address} at ${width} by ${height}: errors`).toEqual([]);
     return await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
   } finally {

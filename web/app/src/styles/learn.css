@@ -3245,9 +3245,11 @@
     display: none;
   }
   /* the current step's tab stands in the middle of the row from the first frame (learn.js scrolled the row to it): a
-     snap point the row holds until the app has taken the page over, then a row that scrolls freely */
+     snap point the row holds until the reader moves it, then a row that scrolls freely. learn.js measured
+     the tab from the page's edge, a gutter left of the row's: the middle it scrolled to is a gutter right of the row's */
   .learn-tabs:not(.is-free) {
     scroll-snap-type: x mandatory;
+    scroll-padding-left: calc(2 * var(--gut));
   }
   .learn-tabs:not(.is-free) .learn-tab[aria-current] {
     scroll-snap-align: center;

@@ -700,7 +700,6 @@ function Walk() {
           roll(nowEl, to);
         }
       }
-      tabInSight();
       /* the sentence and its figure are there at once; what explains them follows */
       if (anim && !(was?.mode === 'step' && was.i === i))
         reveal(below.current?.querySelectorAll('.learn-terms, .learn-means, .learn-note, .learn-why, .learn-deep'), {
@@ -716,6 +715,8 @@ function Walk() {
         unprint(i, was ? 60 : 420);
       } else layPrint(i, animate && moved && !swapped && was?.mode === 'step', was?.i ?? -1);
     }
+    /* the row of tabs brings the current tab in sight (the style sheet's snap point does, until the reader moved it) */
+    if (was) tabInSight();
     const hm = HERO_RE.exec(belowHtml);
     heroWas.current = hm?.[1] ?? null;
     if (!animate) {
@@ -762,17 +763,22 @@ function Walk() {
   });
   /* the row of tabs scrolls by itself where it is one line: the current one is brought in sight */
   function tabInSight(): void {
+    if (!freeRef.current) return;
     const tabs = top.current?.querySelector<HTMLElement>('.learn-tabs');
     const cur = tabs?.querySelector<HTMLElement>('[aria-current]');
     if (tabs && cur && tabs.scrollWidth > tabs.clientWidth)
       tabs.scrollLeft = cur.offsetLeft - (tabs.clientWidth - cur.offsetWidth) / 2;
   }
-  useLayoutEffect(() => {
-    tabInSight();
-  });
-  /* the row of tabs scrolls freely once the app has the page (its first frame held the current tab in the middle) */
-  const [free, setFree] = useState(false);
-  useEffect(() => setFree(true), []);
+  /* The row of tabs holds the current tab in its middle by a snap point of the style sheet (learn.js scrolled it so),
+     through hydration, the faces landing and a move to another step; once the reader moves the row it scrolls freely,
+     and a move to another step brings the current tab in sight as learn.js did */
+  const [free, setFreeS] = useState(false);
+  const freeRef = useRef(false);
+  const setFree = (): void => {
+    if (freeRef.current) return;
+    freeRef.current = true;
+    setFreeS(true);
+  };
 
   /* ---------- a turn changes this screen, not the place: the address is replaced, with the side that is up ---------- */
   function turn(): void {
@@ -957,7 +963,15 @@ function Walk() {
             ))}
           </ol>
         </nav>
-        <nav className={cx('learn-tabs', free && 'is-free')} data-scroll="" aria-label={CH[cur]?.[0]}>
+        <nav
+          className={cx('learn-tabs', free && 'is-free')}
+          data-scroll=""
+          aria-label={CH[cur]?.[0]}
+          onPointerDown={setFree}
+          onWheel={setFree}
+          onTouchStart={setFree}
+          onFocus={setFree}
+        >
           {S.list.map((s0, k) =>
             s0.ch !== cur ? null : (
               <A
