@@ -241,6 +241,11 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
   /* ---------- the page ---------- */
   const folds = useMemo(() => ({ state: st.folds, toggle: onFold }), [st.folds, onFold]);
   const lit = useMemo(() => ({ hover, flash }), [hover, flash]);
+  /* the sheet is drawn again only when what it holds changes: a mark or a part lit reach their pieces by context */
+  const sheetEl = useMemo(
+    () => <Sheet key={s.id} c={c} crit={st.crit} onCrit={onCrit} openOther={openOther} head={head} rail={rail} />,
+    [s.id, c, st.crit, onCrit, openOther],
+  );
   const strip = stripOf(c);
   const inked = vars({ '--m': ink(w, s.rungRef), ...(actsH == null ? {} : { '--acts-h': `${actsH}px` }) });
   return (
@@ -270,17 +275,7 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
             <FoldsData value={folds}>
               <SeenData value={seen.seen}>
                 <LitData value={lit}>
-                  <RailData value={{ at, move: railMove(railSt), onTab }}>
-                    <Sheet
-                      key={s.id}
-                      c={c}
-                      crit={st.crit}
-                      onCrit={onCrit}
-                      openOther={openOther}
-                      head={head}
-                      rail={rail}
-                    />
-                  </RailData>
+                  <RailData value={{ at, move: railMove(railSt), onTab }}>{sheetEl}</RailData>
                 </LitData>
               </SeenData>
             </FoldsData>

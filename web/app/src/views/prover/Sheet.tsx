@@ -1,7 +1,7 @@
-/* The data sheet of a prover's page: the head, the rail, the six sections, the foot. Drawn again only when what it
-   shows changes (memo): a mark on the card, a part lit, the section read reach the pieces that show them through
-   their contexts (Sec, Rail). Drawn afresh for another prover (keyed by the page). */
-import { memo, type Ref } from 'react';
+/* The data sheet of a prover's page: the head, the rail, the six sections, the foot. The page draws it again only when
+   what it shows changes (the element is kept, Page.tsx): a mark on the card, a part lit, the section read reach the
+   pieces that show them through their contexts (Sec, Rail). Drawn afresh for another prover (keyed by the page). */
+import type { Ref } from 'react';
 import { Checks } from './Checks';
 import { Cost } from './Cost';
 import { Criteria } from './Criteria';
@@ -28,7 +28,7 @@ const DEFS = (
   </svg>
 );
 
-export const Sheet = memo(function Sheet({
+export function Sheet({
   c,
   crit,
   onCrit,
@@ -57,4 +57,4 @@ export const Sheet = memo(function Sheet({
       <Others c={c} open={openOther} />
     </>
   );
-});
+}

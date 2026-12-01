@@ -4,7 +4,7 @@
    followed tab gives. Components take what these hooks return and render it; they never query or write the DOM. */
 import { type RefObject, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLayout } from '../../app/layout';
-import { travel as glide } from '../../app/motion';
+import { land } from '../../app/motion';
 import { frame } from '../../app/store';
 import { fonts, fontsIn } from '../../lib/fonts';
 import { reduced } from '../../lib/media';
@@ -214,7 +214,7 @@ export function useTabLine(tabs: El, line: El, at: Section | null, move: 'glide'
     if (l && tab && from && move === 'glide' && !frame().still) {
       const r = l.getBoundingClientRect();
       const f = from.getBoundingClientRect();
-      glide(l, new DOMRect(f.left, r.top, f.width, r.height));
+      land(new Map([[l, new DOMRect(f.left, r.top, f.width, r.height)]]));
     }
     if (tab && row.scrollWidth > row.clientWidth + 1) {
       const x = Math.max(

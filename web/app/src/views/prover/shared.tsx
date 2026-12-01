@@ -4,13 +4,16 @@
    '../../lib/safe-html', useTimeout and useNextFrame from '../../lib/time' instead, and bits.tsx takes retireHtml's
    SafeHtml as it is (no `safe`). */
 import { type ComponentPropsWithRef, createElement, useEffect, useState } from 'react';
-import { z } from 'zod/mini';
 
 /* ---------------- lib/safe-html.ts ---------------- */
-export const SafeHtml = z.string().brand<'SafeHtml'>();
-export type SafeHtml = z.infer<typeof SafeHtml>;
-/* until retireHtml (app/words.ts) returns SafeHtml itself: the markup it retired, branded */
-export const safe = (h: string): SafeHtml => SafeHtml.parse(h);
+declare const brand: unique symbol;
+export type SafeHtml = string & { readonly [brand]: 'SafeHtml' };
+/* the one place a string becomes SafeHtml in this stand-in: markup retireHtml (app/words.ts) has retired */
+const retired = (h: string): h is SafeHtml => typeof h === 'string';
+export function safe(h: string): SafeHtml {
+  if (retired(h)) return h;
+  throw new Error('markup that is not a string');
+}
 
 /* ---------------- frame/Html.tsx ---------------- */
 type Tag = 'article' | 'dd' | 'div' | 'figure' | 'li' | 'p' | 'span' | 'td';
