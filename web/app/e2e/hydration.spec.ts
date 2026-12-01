@@ -1,7 +1,7 @@
 /* No pixel moves at hydration, and no state is painted that the address does not name.
 
-   An address the prerender wrote: at each size the page is taken as the browser first draws it, with JavaScript off,
-   and again once it is hydrated and has settled: the two pictures must be the same, pixel for pixel. A page that lands
+   An address the prerender wrote: at each size the page is taken as the browser first draws it, before the client runs
+   (its bundle held back; the head's own script, which names the engine, runs), and again once it is hydrated and has settled: the two pictures must be the same, pixel for pixel. A page that lands
    on a part of itself after load (a reason of the systems not run: the old app's way) is compared at its top.
 
    An address it did not write (a query, an old #/ address): the host serves the page of its path, and nothing of it
@@ -135,7 +135,7 @@ test.describe('no pixel moves at hydration', () => {
       test.setTimeout(10 * 60_000);
       const out: string[] = [];
       for (const [w, h] of SIZES) {
-        const first = await picture(browser, address, w, h, 'off');
+        const first = await picture(browser, address, w, h, 'held');
         const after = await picture(browser, address, w, h, 'on');
         expect(first.errors, `${address} at ${w}x${h}, first drawn`).toEqual([]);
         expect(after.errors, `${address} at ${w}x${h}, hydrated`).toEqual([]);
@@ -185,6 +185,7 @@ test.describe('nothing is painted before an address the prerender did not write 
             const root = document.getElementById('root');
             frames.push({
               drawing: document.documentElement.hasAttribute('data-drawing'),
+              // biome-ignore lint/performance/useDomNodeTextContent: the text painted, not the text the markup holds
               text: root ? root.innerText : null,
             });
             if (frames.length < 2000 && !Object.hasOwn(window, '__stop')) requestAnimationFrame(tick);
@@ -197,6 +198,7 @@ test.describe('nothing is painted before an address the prerender did not write 
         const seen = await p.evaluate(() => {
           Object.assign(window, { __stop: true });
           const frames: unknown = Reflect.get(window, '__frames');
+          // biome-ignore lint/performance/useDomNodeTextContent: the text painted, not the text the markup holds
           const final = document.getElementById('root')?.innerText ?? '';
           const list = Array.isArray(frames) ? frames : [];
           const shown = list.filter((f) => !f.drawing && f.text !== null);
