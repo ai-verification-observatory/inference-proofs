@@ -45,11 +45,12 @@ export function useReadAhead(router: AppRouter): boolean {
 }
 
 /* a second click never lands elsewhere: the second click of a double click is dropped when the first one has just
-   changed the screen */
+   changed the screen. The time is the click's own (its timeStamp), not the time its handler runs: a click held in the
+   queue by a busy page is still the second click of the double click it was. */
 export function useDoubleClickGuard(): void {
   useEffect(() => {
     const dbl = (e: MouseEvent): void => {
-      const since = frame().nav?.sinceMove() ?? Number.POSITIVE_INFINITY;
+      const since = frame().nav?.sinceMove(e.timeStamp) ?? Number.POSITIVE_INFINITY;
       if (e.detail >= 2 && since < 250) {
         e.preventDefault();
         e.stopImmediatePropagation();

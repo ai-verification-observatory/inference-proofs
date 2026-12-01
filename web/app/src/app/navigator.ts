@@ -93,8 +93,9 @@ export class Navigator {
     const a = this.#acted;
     return a && Date.now() - a.at < 1200 ? a.el : null;
   }
-  sinceMove(): number {
-    return performance.now() - this.#movedAt;
+  /* ms from the last change of screen to `at` (a time on performance.now()'s clock, such as an event's timeStamp) */
+  sinceMove(at: number): number {
+    return at - this.#movedAt;
   }
 
   go(address: string, o: GoOptions = {}): void {
