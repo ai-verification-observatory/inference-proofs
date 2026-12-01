@@ -4,7 +4,7 @@
    the page at every size, before and after hydration. What the style sheet cannot know is given here, once, as values:
    the widths of the labels and figures (read from the faces' tables, lib/measure.ts), the text's tokens and how they set
    at each height of their box (a step function of the height, written as rules under a container query), the sizes
-   at which the model's name fits its box, and the few columns where learn.js's floating point rounded a tie down.
+   at which the model's name fits its box.
 
    learn.js measured with the reader's rem; the tables are read at 16 px a rem, the prerender's. */
 import { width } from '../../lib/measure';
@@ -132,33 +132,6 @@ function measureRules(id: TextId, lens: readonly number[]): number[] {
   return [...caps];
 }
 
-/* The column lines of a measure: column k starts at Math.round(k * (w / cap)), learn.js's double. The style sheet
-   rounds the exact ratio, half up; where learn.js's double fell just under a half, it rounded down: those columns are
-   listed per width of the box and measure (at most five), and the style sheet takes a px off them. */
-export function tiesDown(w: number, cap: number): number[] {
-  const out: number[] = [];
-  const unit = w / cap;
-  for (let k = 0; k <= cap + 1; k++)
-    if (Math.round(k * unit) !== Math.floor((2 * k * w + cap) / (2 * cap))) out.push(k);
-  return out;
-}
-const TIES = 5;
-/* the widest box a text has (the drawing is 1240 px at most: 19% of it) */
-const W_TEXT = 236;
-function tieRules(caps: readonly number[]): void {
-  for (const cap of caps)
-    for (let w = 1; w <= W_TEXT; w++) {
-      const ks = tiesDown(w, cap);
-      if (!ks.length) continue;
-      if (ks.length > TIES) throw new Error(`more than ${TIES} ties at ${w}/${cap}`);
-      const v: Record<`--${string}`, number> = {};
-      ks.forEach((k, n) => {
-        v[`--t${n + 1}`] = k;
-      });
-      varsWhen('.learn-tr', `style(--dw-tw: ${w}) and style(--cap: ${cap})`, v);
-    }
-}
-
 /* ---------------- the model's name, set to its box: two lines at most, never broken inside a word ---------------- */
 const nameW = (t: string, fs: number): number => width(t, 900, fs, 'disp') + 0.005 * fs * [...t].length;
 /* the lines the name takes in a box `iw` px wide at a size (learn.js set it in the box and counted) */
@@ -210,7 +183,7 @@ const nameH = (lines: number, fs: number): number => Math.round(lines * 0.94 * f
 export type Text = { id: TextId; lens: number[] };
 type Drawn = { cls: string; texts: Text[]; rulers: number };
 let drawn: { key: string; v: Drawn } | null = null;
-/* what every drawing of one request reads: the labels' widths, the texts' measures and ties, the sheets' and the
+/* what every drawing of one request reads: the labels' widths, the texts' measures, the sheets' and the
    proof's dashes, the heights of the model's name. Once for a request (its counts of tokens) */
 export function drawing(NP: number, NR: number): Drawn {
   const key = `${NP}/${NR}`;
@@ -245,7 +218,6 @@ export function drawing(NP: number, NR: number): Drawn {
     texts.push({ id, lens });
     for (const c of measureRules(id, lens)) caps.add(c);
   }
-  tieRules([...caps]);
   const out: Drawn = { cls: vars(v as Vars), texts, rulers: Math.max(...caps) + 2 };
   drawn = { key, v: out };
   return out;

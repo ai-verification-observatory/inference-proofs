@@ -670,11 +670,6 @@
   inherits: true;
   initial-value: 0px;
 }
-@property --dw-tw {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
 @property --dw-fs {
   syntax: "<number>";
   inherits: true;
@@ -1225,7 +1220,6 @@
   width: var(--dw-pw);
   height: var(--dw-bh);
   container: ltk / size;
-  --dw-tw: round(tan(atan2(var(--dw-pw), 1px)), 1);
 }
 .learn-txt[data-it="reply"] {
   left: var(--dw-rx);
@@ -1249,33 +1243,7 @@
   height: 0;
   width: calc(
     round(down, var(--k1) * var(--dw-pw) / var(--cap) + 0.5005px, 1px) -
-    round(down, var(--kk) * var(--dw-pw) / var(--cap) + 0.5005px, 1px) -
-    1px *
-    (
-      1 -
-      abs(sign(var(--k1) - var(--t1, -1))) +
-      1 -
-      abs(sign(var(--k1) - var(--t2, -1))) +
-      1 -
-      abs(sign(var(--k1) - var(--t3, -1))) +
-      1 -
-      abs(sign(var(--k1) - var(--t4, -1))) +
-      1 -
-      abs(sign(var(--k1) - var(--t5, -1)))
-    ) +
-    1px *
-    (
-      1 -
-      abs(sign(var(--kk) - var(--t1, -1))) +
-      1 -
-      abs(sign(var(--kk) - var(--t2, -1))) +
-      1 -
-      abs(sign(var(--kk) - var(--t3, -1))) +
-      1 -
-      abs(sign(var(--kk) - var(--t4, -1))) +
-      1 -
-      abs(sign(var(--kk) - var(--t5, -1)))
-    )
+    round(down, var(--kk) * var(--dw-pw) / var(--cap) + 0.5005px, 1px)
   );
 }
 .learn-tok {
@@ -1752,13 +1720,11 @@
 }
 
 /* ---- under the drawing: the times under the parts they measure, or as a list where two of them would meet. The
-   times are in the flow, and the drawing ends 16 px under them at the whole px learn.js measured (offsetHeight): a
-   figure's line is 0.8 of its size, so a browser that sets the times a fraction high or low rounds them ---- */
+   times are in the flow, and the drawing ends 16 px under them ---- */
 .learn-fx {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  height: calc-size(auto, round(size, 1px));
   margin-top: calc(var(--dw-y0) - var(--dw-bh));
   padding-bottom: 4px;
 }

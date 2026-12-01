@@ -62,7 +62,7 @@ export function vars(v: Vars): string {
    data). The query and the class are the code's, never a reader's; the rules that hold together never overlap, so
    their order in the sheet does not matter. */
 const CLASS = /^\.[a-z][\w-]*$/i;
-const TERM = String.raw`(?:\((?:width|height) (?:<|>|<=|>=) \d+(?:\.\d+)?px\)|style\(--[a-z][\w-]*: -?\d+(?:\.\d+)?\))`;
+const TERM = String.raw`\((?:width|height) (?:<|>|<=|>=) \d+(?:\.\d+)?px\)`;
 const QUERY = new RegExp(String.raw`^(?:[a-z][\w-]* )?${TERM}(?: and ${TERM})*$`, 'i');
 export function varsWhen(cls: string, query: string, v: Vars): void {
   const css = body(v);

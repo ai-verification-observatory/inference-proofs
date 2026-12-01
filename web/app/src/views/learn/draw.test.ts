@@ -2,7 +2,7 @@
    drawing out (e2e/learn-draw.spec.ts holds it to the hand-written app at every size); these are what it cannot
    compute. */
 import { describe, expect, it } from 'vitest';
-import { FS, measureOf, nameFit, rng, setLines, tiesDown, tokenLens } from './draw';
+import { FS, measureOf, nameFit, rng, setLines, tokenLens } from './draw';
 
 /* learn.js tokenLines, as it was */
 function tokenLines(n: number, W: number, H: number, seed: number) {
@@ -68,21 +68,6 @@ describe('a text of tokens', () => {
         expect(at.map((a) => a.line)).toEqual(old.rects.map((r) => r.line));
       }
     });
-  it('starts a column where learn.js put a token, a px off where its double rounded a half down', () => {
-    const wrong: string[] = [];
-    let most = 0;
-    for (let cap = 40; cap <= 138; cap += 2)
-      for (let w = 1; w <= 236; w++) {
-        const ties = tiesDown(w, cap);
-        most = Math.max(most, ties.length);
-        for (let k = 0; k <= cap + 1; k++) {
-          const exact = Math.floor((2 * k * w + cap) / (2 * cap));
-          if (exact - (ties.includes(k) ? 1 : 0) !== Math.round(k * (w / cap))) wrong.push(`${w}/${cap}/${k}`);
-        }
-      }
-    expect(wrong).toEqual([]);
-    expect(most).toBeLessThanOrEqual(5);
-  });
 });
 
 describe("the model's name", () => {
