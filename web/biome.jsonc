@@ -1,4 +1,6 @@
 // The cards (app/): lint and format. The old hand-written app (app/js, app/css) and the data are not linted.
+// Every rule set here is an error: a rule that is wrong for the whole codebase is turned off once, here, with its
+// reason, never suppressed line by line.
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
@@ -12,24 +14,58 @@
   "linter": {
     "rules": {
       "preset": "recommended",
-      "suspicious": { "noExplicitAny": "error" },
-      "style": { "noNonNullAssertion": "error" },
-      // the markup is the hand-written app's, the specification of this port: the browser suite judges it with axe
-      "a11y": {
-        "noStaticElementInteractions": "off",
-        "useKeyWithClickEvents": "off",
-        "useSemanticElements": "off",
-        "useFocusableInteractive": "off",
-        "noAriaHiddenOnFocusable": "off",
-        "useValidAnchor": "off"
+      "correctness": {
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error",
+        "noComponentHookFactories": "error",
+        "noNestedComponentDefinitions": "error",
+        "noReactPropAssignments": "error",
+        "useJsxKeyInIterable": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUnreachable": "error",
+        "noUnsafeFinally": "error"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "error",
+        "noExplicitAny": "error",
+        "noImplicitAnyLet": "error",
+        "noEvolvingTypes": "error",
+        "noImportCycles": "error",
+        "noDoubleEquals": "error",
+        "noTsIgnore": "error",
+        "noFocusedTests": "error",
+        "noThenProperty": "error",
+        "useErrorMessage": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "useImportType": "error",
+        "useExportType": "error",
+        "noParameterAssign": "error",
+        "noNestedTernary": "error",
+        "noDescendingSpecificity": "error",
+        "useThrowOnlyError": "error",
+        "noCommonJs": "error",
+        "noDefaultExport": "error"
+      },
+      "complexity": {
+        "noImportantStyles": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
       }
     }
   },
-  // the ported stylesheets keep the hand-written app's cascade (its order and its !important): that order is the look
   "overrides": [
     {
-      "includes": ["app/src/styles/**"],
-      "linter": { "rules": { "style": { "noDescendingSpecificity": "off" }, "complexity": { "noImportantStyles": "off" } } }
+      // a tool's configuration file and Playwright's global setup are read through their default export
+      "includes": ["app/*.config.ts", "app/e2e/global-setup.ts"],
+      "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]
 }
