@@ -43,14 +43,14 @@ export function sideBefore(led: HTMLElement | null, was: SideParams, now: SidePa
   const rolls = new Map<string, string>();
   const texts = new Map<string, string>();
   for (const n of led?.querySelectorAll<HTMLElement>('[data-cell]') ?? []) {
-    const k = n.getAttribute('data-cell') ?? '';
+    const k = n.dataset['cell'] ?? '';
     texts.set(k, n.textContent ?? '');
     const r = n.querySelector<HTMLElement>('[data-roll]');
-    if (r) rolls.set(k, r.getAttribute('data-t') ?? r.textContent ?? '');
+    if (r) rolls.set(k, r.dataset['t'] ?? r.textContent ?? '');
   }
   return {
     same: was.a === now.a && was.b === now.b,
-    pick: at instanceof HTMLElement ? (at.getAttribute('data-pick') ?? null) : null,
+    pick: at instanceof HTMLElement ? (at.dataset['pick'] ?? null) : null,
     turned: !!at?.classList.contains('provers-turn'),
     rolls,
     texts,
@@ -78,7 +78,7 @@ export function playSide(o: {
     }
     /* what changed says so: numerals roll, words come up */
     for (const c of o.led?.querySelectorAll<HTMLElement>('[data-cell]') ?? []) {
-      const k = c.getAttribute('data-cell') ?? '';
+      const k = c.dataset['cell'] ?? '';
       const n = c.querySelector<HTMLElement>('[data-roll]');
       const was = b.rolls.get(k);
       if (n && was != null && was !== n.textContent) {

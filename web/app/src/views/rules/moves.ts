@@ -8,7 +8,7 @@ import { frame } from '../../app/store';
 import { reduced } from '../../lib/media';
 import { all, itemNode, one, type Refs, show } from './place';
 
-const idOf = (n: HTMLElement): string => n.getAttribute('data-item') ?? ' head';
+const idOf = (n: HTMLElement): string => n.dataset['item'] ?? ' head';
 /* the head and every rule of the list: what moves when a rule opens */
 const movers = (main: ParentNode | null): HTMLElement[] =>
   [one('.rules-head', main), ...all('.rules-item', main)].filter((n): n is HTMLElement => !!n);
@@ -22,7 +22,7 @@ export function markChapter(r: Refs, was: string | null): void {
   const n = r.nav.current;
   const a = one('a[aria-current]', n);
   if (!on || !n || !a) return;
-  const from = was && was !== a.getAttribute('data-s') ? one(`a[data-s="${CSS.escape(was)}"]`, n) : null;
+  const from = was && was !== a.dataset['s'] ? one(`a[data-s="${CSS.escape(was)}"]`, n) : null;
   if (from && !frame().still) glide(on, from);
   if (n.scrollWidth > n.clientWidth + 2)
     n.scrollTo({ left: Math.max(0, a.offsetLeft - 16), behavior: reduced() || frame().still ? 'auto' : 'smooth' });
@@ -51,7 +51,7 @@ export function measure(r: Refs, open: string | null): Before | null {
   const anchor = acting ?? focused ?? was;
   return {
     first: new Map(movers(main).map((n) => [idOf(n), n.getBoundingClientRect()])),
-    anchor: anchor instanceof HTMLElement ? anchor.getAttribute('data-item') : null,
+    anchor: anchor instanceof HTMLElement ? (anchor.dataset['item'] ?? null) : null,
     acting: !!acting,
     hadCells: shown(was ? one('.rules-cells', was) : null),
     keys: snapshot(root),

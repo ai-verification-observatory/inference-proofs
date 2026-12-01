@@ -55,7 +55,7 @@ function travel(node: HTMLElement, from: DOMRect, guard: boolean): void {
   );
 }
 
-const isSmall = (n: HTMLElement): boolean => ['mini', 'plate'].includes(n.getAttribute('data-size') ?? '');
+const isSmall = (n: HTMLElement): boolean => ['mini', 'plate'].includes(n.dataset['size'] ?? '');
 
 /* a card that lands as its small form: the copy of the card flies there and gives way to the small one */
 function morph(node: HTMLElement, was: Was, wait: number): void {

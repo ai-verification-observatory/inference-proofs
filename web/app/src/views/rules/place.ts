@@ -120,8 +120,8 @@ export function walk(r: Refs, from: EventTarget | null, down: boolean): boolean 
 export function termAt(target: EventTarget | null, within: Element | null): { id: string; slot: string } | null {
   const el = target instanceof Element ? target.closest<HTMLElement>('a.term[data-term]') : null;
   if (!el || !within?.contains(el)) return null;
-  const slot = el?.closest<HTMLElement>('[data-slot]')?.getAttribute('data-slot');
-  return slot ? { id: el.getAttribute('data-term') ?? '', slot } : null;
+  const slot = el?.closest<HTMLElement>('[data-slot]')?.dataset['slot'];
+  return slot ? { id: el.dataset['term'] ?? '', slot } : null;
 }
 /* a link a click is on, that leads inside the app in this tab and is not the way back */
 export function linkAt(target: EventTarget | null): HTMLAnchorElement | null {

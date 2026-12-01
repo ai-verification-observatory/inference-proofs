@@ -134,7 +134,7 @@ export function unmoved(m: Motion): void {
 const partAt = (e: Event): string | null => {
   const t = e.target;
   const n = t instanceof Element ? t.closest<HTMLElement>('[data-part]') : null;
-  return n?.getAttribute('data-part') ?? null;
+  return n?.dataset['part'] ?? null;
 };
 
 /* a live card answers the pointer and tells the part under it; the returned function stops it */

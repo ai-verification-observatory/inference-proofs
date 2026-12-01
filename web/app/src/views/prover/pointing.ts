@@ -10,7 +10,7 @@ type El = RefObject<HTMLElement | null>;
 /* the part of the card a pointer or the focus is on, in the sheet: a row, a figure, a block, not a whole section */
 export function partAt(target: EventTarget | null, sheet: HTMLElement | null): string | null {
   const n = target instanceof Element ? target.closest<HTMLElement>('[data-part]:not(.prover-sec)') : null;
-  return n && sheet?.contains(n) ? n.getAttribute('data-part') : null;
+  return n && sheet?.contains(n) ? (n.dataset['part'] ?? null) : null;
 }
 /* a part the card leads to: the first one drawn on the page, and the section it is (or is in) */
 export function partOn(
@@ -27,7 +27,7 @@ export function partOn(
 /* the part of the card a click on it lands on (none for plain stock, or a click from the keyboard) */
 export function partClicked(e: { detail: number; target: EventTarget | null; currentTarget: Element }): string | null {
   const n = e.detail && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-part]') : null;
-  return n && e.currentTarget.contains(n) ? n.getAttribute('data-part') : null;
+  return n && e.currentTarget.contains(n) ? (n.dataset['part'] ?? null) : null;
 }
 /* a focus the keyboard gave (a mark is shown for it, not for a click) */
 export const byKeyboard = (target: EventTarget | null): boolean =>

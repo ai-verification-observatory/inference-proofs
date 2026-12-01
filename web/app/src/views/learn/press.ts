@@ -181,7 +181,7 @@ function createPress(): Press {
     },
     unprintOrder(card, keep, side) {
       if (!card) return [];
-      const all = [...card.querySelectorAll<HTMLElement>('[data-part]')].map((n) => n.getAttribute('data-part') ?? '');
+      const all = [...card.querySelectorAll<HTMLElement>('[data-part]')].map((n) => n.dataset['part'] ?? '');
       const extra = [...new Set(all)].filter((pp) => pp && !keep.has(pp) && !/^(criteria|checks)$/.test(pp));
       const y = (pp: string): number => {
         const n = partOf(card, side, pp);
@@ -203,7 +203,7 @@ function createPress(): Press {
 /* the part of the card a click landed on, when the step has printed it */
 export function printedPartAt(target: EventTarget | null): string | null {
   const part = target instanceof Element ? target.closest<HTMLElement>('[data-part]') : null;
-  return part && !part.classList.contains('is-unprinted') ? part.getAttribute('data-part') : null;
+  return part && !part.classList.contains('is-unprinted') ? (part.dataset['part'] ?? null) : null;
 }
 
 /* the part a part of the card is printed in (a row of the checks in the checks), or null */

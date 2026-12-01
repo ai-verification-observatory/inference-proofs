@@ -25,7 +25,7 @@ function keyOf(root: HTMLElement | null, a: Element | null): FocusKey | null {
   for (const s of CONTROLS) if (a.closest(s)) return { k: 'control', selector: s };
   if (a.closest('.learn-chs')) return { k: 'chapter' };
   const row = a.closest<HTMLElement>('.learn-src');
-  if (row) return { k: 'row', part: row.getAttribute('data-part') ?? '' };
+  if (row) return { k: 'row', part: row.dataset['part'] ?? '' };
   return { k: 'tab' };
 }
 

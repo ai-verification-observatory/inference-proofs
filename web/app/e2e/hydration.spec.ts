@@ -16,6 +16,15 @@ import type { Browser } from '@playwright/test';
 import { moved } from './png';
 import { expect, serve, settled, TARGET, test, url } from './site';
 
+/* a frame the browser painted while the page was drawn: whether it was still unseen, and the root's painted text */
+type Painted = { drawing: boolean; text: string | null };
+declare global {
+  interface Window {
+    paintedFrames?: Painted[];
+    stopFrames?: boolean;
+  }
+}
+
 const SIZES = [
   [320, 640],
   [390, 844],
@@ -146,15 +155,15 @@ test.describe('nothing is painted before an address the prerender did not write 
         const p = await context.newPage();
         const errors = await serve(p);
         await p.addInitScript(() => {
-          const frames: { drawing: boolean; text: string | null }[] = [];
-          Object.assign(window, { __frames: frames });
+          const frames: Painted[] = [];
+          window.paintedFrames = frames;
           const tick = (): void => {
             const root = document.getElementById('root');
             frames.push({
               drawing: document.documentElement.hasAttribute('data-drawing'),
               text: root ? window.painted(root) : null,
             });
-            if (frames.length < 2000 && !Object.hasOwn(window, '__stop')) requestAnimationFrame(tick);
+            if (frames.length < 2000 && !window.stopFrames) requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         });
@@ -162,11 +171,10 @@ test.describe('nothing is painted before an address the prerender did not write 
         await settled(p, 900);
         await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
         const seen = await p.evaluate(() => {
-          Object.assign(window, { __stop: true });
-          const frames: unknown = Reflect.get(window, '__frames');
+          window.stopFrames = true;
+          const list = window.paintedFrames ?? [];
           const root = document.getElementById('root');
           const final = root ? window.painted(root) : '';
-          const list = Array.isArray(frames) ? frames : [];
           const shown = list.filter((f) => !f.drawing && f.text !== null);
           const wrong = shown.findIndex((f) => f.text !== final);
           return {

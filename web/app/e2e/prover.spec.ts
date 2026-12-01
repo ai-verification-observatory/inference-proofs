@@ -13,7 +13,7 @@ const state = (page: Page) =>
     pressed: document.querySelector('[data-turn]')?.getAttribute('aria-pressed'),
     open: [...document.querySelectorAll<HTMLDetailsElement>('.prover-fold')]
       .filter((d) => d.open)
-      .map((d) => d.getAttribute('data-item'))
+      .map((d) => d.dataset['item'])
       .sort(),
     crit: [...document.querySelectorAll('.prover-cr.is-open')].map((n) => n.getAttribute('data-crit')),
   }));

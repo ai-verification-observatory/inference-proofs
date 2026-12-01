@@ -63,8 +63,8 @@ export function handsBefore(rows: ReadonlyMap<string, HTMLElement>): HandsBefore
   for (const [id, row] of rows) {
     if (row.contains(document.activeElement)) focus = id;
     for (const c of cardsOf(row)) {
-      const cid = c.getAttribute('data-id');
-      if (c.getAttribute('data-kind') === 'pile') piles.set(id, c.getBoundingClientRect());
+      const cid = c.dataset['id'];
+      if (c.dataset['kind'] === 'pile') piles.set(id, c.getBoundingClientRect());
       else if (cid) rects.set(cid, c.getBoundingClientRect());
     }
   }
@@ -94,7 +94,7 @@ export function layHand(o: {
        others, and every card of a file that changes order (strips that cross are a heap), come up where they stand */
     let k = 0;
     for (const c of els) {
-      const a = b.rects.get(c.getAttribute('data-id') ?? '');
+      const a = b.rects.get(c.dataset['id'] ?? '');
       if (!a || (o.form.kind === 'filed' && o.moved)) {
         arrive(c, { o: 0 }, { feel: FADE, delay: Math.min(160, k++ * 8) });
         continue;
@@ -116,7 +116,7 @@ export function layHand(o: {
     const from = b.piles.get(o.rung) ?? bandOf(row);
     const step = Math.min(16, 120 / Math.max(1, els.length));
     els.forEach((c, i) => {
-      flight(o.handles.get(c) ?? c, b.rects.get(c.getAttribute('data-id') ?? '') ?? from, {
+      flight(o.handles.get(c) ?? c, b.rects.get(c.dataset['id'] ?? '') ?? from, {
         delay: i * step,
         feel: DEAL,
         z: 40 + i,
@@ -186,7 +186,7 @@ export function dotsBefore(plane: HTMLElement | null): Map<string, DOMRect> | nu
     const d = mk.querySelector('.provers-dot');
     if (!d) continue;
     const b = d.getBoundingClientRect();
-    for (const id of (mk.getAttribute('data-ids') || mk.getAttribute('data-id') || '').split(' ')) out.set(id, b);
+    for (const id of (mk.dataset['ids'] || mk.dataset['id'] || '').split(' ')) out.set(id, b);
   }
   return out;
 }
@@ -195,7 +195,7 @@ export function dotsBefore(plane: HTMLElement | null): Map<string, DOMRect> | nu
 export function moveMarks(plane: HTMLElement, was: ReadonlyMap<string, DOMRect>): void {
   if (reduced()) return;
   [...plane.querySelectorAll<HTMLElement>('.provers-mk')].forEach((mk, i) => {
-    const a = was.get(mk.getAttribute('data-id') ?? '');
+    const a = was.get(mk.dataset['id'] ?? '');
     if (!a) {
       arrive(mk, { o: 0 }, { feel: FADE });
       return;

@@ -80,7 +80,7 @@ export function tagSizes(pl: HTMLElement): Sizes {
   const out: Record<string, { w: number; h: number }> = {};
   for (const mk of pl.querySelectorAll<HTMLElement>('.provers-mk')) {
     const tag = mk.querySelector<HTMLElement>(':scope > .provers-tag');
-    const id = mk.getAttribute('data-id');
+    const id = mk.dataset['id'];
     if (tag && id) out[id] = { w: tag.offsetWidth, h: tag.offsetHeight };
   }
   return out;

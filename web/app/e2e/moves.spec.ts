@@ -35,7 +35,8 @@ async function roll(page: Page, sel: string): Promise<void> {
       }
       return i;
     };
-    const film = { shots: [] as Shot[], t0: performance.now(), on: true };
+    const shots: Shot[] = [];
+    const film = { shots, t0: performance.now(), on: true };
     window.film = film;
     /* a frame is stamped with the time the browser gives the frame (the time its moves are drawn for) */
     const shoot = (now = performance.now()): void => {

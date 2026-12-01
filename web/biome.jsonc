@@ -52,7 +52,10 @@
         "noDefaultExport": "error"
       },
       "complexity": {
-        "noImportantStyles": "error"
+        "noImportantStyles": "error",
+        // TypeScript's noPropertyAccessFromIndexSignature (tsconfig) asks for x['key'] on a record or a dataset, so that
+        // a key that may be missing reads as one; this rule asks for x.key, the opposite. The compiler's rule is kept.
+        "useLiteralKeys": "off"
       },
       "nursery": {
         "noFloatingPromises": "error",

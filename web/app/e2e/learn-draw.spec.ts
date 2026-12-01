@@ -103,7 +103,7 @@ function grab(): Geo {
     for (const st of ['learn-on', 'learn-off']) {
       const grp = g.querySelector(`:scope > .${st}`);
       if (!grp) continue;
-      const k = `${g.getAttribute('data-it')}/${st}`;
+      const k = `${g.dataset['it']}/${st}`;
       for (const t of grp.querySelectorAll('.learn-tks')) {
         const rs = [...t.querySelectorAll('path')].filter(seen).map(shape);
         if (rs.length) add(k, r2(union(rs)));
@@ -113,11 +113,11 @@ function grab(): Geo {
         if (!LINES.test(dd) || !seen(s)) continue;
         for (const m of dd.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)/g)) {
           const [x0, y, x1] = [Number(m[1]), Number(m[2]), Number(m[3])];
-          add(`${g.getAttribute('data-it')}/sheet`, r2({ x: o.x + x0, y: o.y + y - 0.5, width: x1 - x0, height: 1 }));
+          add(`${g.dataset['it']}/sheet`, r2({ x: o.x + x0, y: o.y + y - 0.5, width: x1 - x0, height: 1 }));
         }
       }
       for (const s of grp.querySelectorAll('rect.learn-shl'))
-        if (seen(s)) add(`${g.getAttribute('data-it')}/sheet`, r2(shape(s)));
+        if (seen(s)) add(`${g.dataset['it']}/sheet`, r2(shape(s)));
       for (const s of grp.querySelectorAll('rect, path')) {
         if (s.closest('pattern, .learn-tl, .learn-tks') || s.matches('.learn-shl') || !seen(s)) continue;
         if (s.matches('path.learn-ol') && LINES.test(s.getAttribute('d') ?? '')) continue;
@@ -141,10 +141,7 @@ function grab(): Geo {
   }
   for (const a of d.querySelectorAll<SVGElement>('svg path.learn-ar[data-a], svg .learn-arw')) {
     const parts = a.matches('.learn-arw') ? [...a.children].filter(seen) : [a];
-    add(
-      `arrow/${a.getAttribute('data-a')}`,
-      `${r2(union(parts.map(shape)))}${a.classList.contains('is-dim') ? ' dim' : ''}`,
-    );
+    add(`arrow/${a.dataset['a']}`, `${r2(union(parts.map(shape)))}${a.classList.contains('is-dim') ? ' dim' : ''}`);
   }
   const HTML = [
     '.learn-mname',

@@ -9,7 +9,7 @@ export type Words = ReadonlyMap<string, string>;
 function wordsOf(el: HTMLElement): Words {
   const m = new Map<string, string>();
   for (const n of el.querySelectorAll<HTMLElement>('[data-k]'))
-    m.set(`${n.closest('.ipc-back') ? 'b' : 'f'}:${n.getAttribute('data-k')}`, n.textContent);
+    m.set(`${n.closest('.ipc-back') ? 'b' : 'f'}:${n.dataset['k']}`, n.textContent);
   return m;
 }
 /* the ink changes through the old one (--m, mixed in sRGB) */
@@ -47,7 +47,7 @@ export function useRecordChange(
     if (!was || was.record === record || was.kind !== kind || !full || reduced()) return;
     if (was.ink && ink && was.ink !== ink) inkFrom(el, was.ink, ink);
     for (const n of el.querySelectorAll<HTMLElement>('[data-k]')) {
-      const k = `${n.closest('.ipc-back') ? 'b' : 'f'}:${n.getAttribute('data-k')}`;
+      const k = `${n.closest('.ipc-back') ? 'b' : 'f'}:${n.dataset['k']}`;
       if (was.words.get(k) !== n.textContent) arrive(n, { o: 0, y: 0.3 }, { feel: FADE, unit: 'em' });
     }
   }, [ref, kind, record, ink, full]);
