@@ -2,7 +2,6 @@
    it, and the finder's field. It lights exactly one thing: a place, or Who runs it on #/about. */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { closeFinder, openFinder } from '../app/nav';
-import { useFrame } from '../app/store';
 import type { Place } from '../app/views';
 import type { Note } from '../data/note';
 import { reduced } from '../lib/media';
@@ -19,8 +18,8 @@ const PLACES: ReadonlyArray<readonly [Lit, string, string]> = [
 
 const lit = (p: Place): Lit | null => PLACES.find(([name]) => name === p)?.[0] ?? null;
 
-export function Bar({ note }: { note: Note }) {
-  const place = useFrame((s) => s.meta.place);
+/* the place lit is the leaf route's (frame/meta.ts), the same on the server and in the browser: the first frame lights it */
+export function Bar({ note, place }: { note: Note; place: Place }) {
   const line = useRef<HTMLElement>(null);
   const bar = useRef<HTMLElement>(null);
   /* the place the line stands under: the one lit, else the last one lit, which the line fades out under (base.css: it

@@ -220,7 +220,7 @@ export function Frame() {
       >
         To the page
       </a>
-      <Bar note={note} />
+      <Bar note={note} place={leaf.meta.place} />
       <NoteLine note={note} />
       <main className={`stage view-${leaf.view}`} id="stage" tabIndex={-1} ref={stage}>
         <View key={leaf.view} />
