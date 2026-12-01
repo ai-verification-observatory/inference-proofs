@@ -11,22 +11,53 @@
 import { z } from 'zod/mini';
 import raw from './metrics.json';
 
-const Table = z.object({ adv: z.record(z.string(), z.number()), kern: z.record(z.string(), z.number()) });
+/* metrics.json: the characters measured, once; for each table their advances in that order, and the pairs that kern
+   (two characters a pair, one string) with how much */
+const Stored = z.object({
+  adv: z.array(z.number()),
+  kern: z.object({ pairs: z.string(), by: z.array(z.number()) }),
+});
 const Metrics = z.object({
   size: z.number(),
+  chars: z.string(),
   faces: z.record(
     z.string(),
     z.object({
       family: z.string(),
       stretch: z.string(),
       weights: z.record(z.string(), z.string()),
-      tables: z.record(z.string(), Table),
+      tables: z.record(z.string(), Stored),
     }),
   ),
 });
-type Table = z.infer<typeof Table>;
+type Table = { adv: ReadonlyMap<string, number>; kern: ReadonlyMap<string, number> };
 
 const M = Metrics.parse(raw);
+const CHARS = [...M.chars];
+
+function tableFrom(name: string, t: z.infer<typeof Stored>): Table {
+  const pairs = [...t.kern.pairs];
+  if (t.adv.length !== CHARS.length || pairs.length !== 2 * t.kern.by.length)
+    throw new Error(`metrics.json: the table ${name} does not match its characters`);
+  return {
+    adv: new Map(t.adv.map((w, i) => [CHARS[i] ?? '', w])),
+    kern: new Map(t.kern.by.map((k, i) => [`${pairs[2 * i]}${pairs[2 * i + 1]}`, k])),
+  };
+}
+/* every face and weight a card is set in, by "face weight" (a weight drawn as another one shares its table) */
+function tablesOf(): ReadonlyMap<string, Table> {
+  const out = new Map<string, Table>();
+  for (const [face, f] of Object.entries(M.faces)) {
+    const built = new Map(Object.entries(f.tables).map(([w, t]) => [w, tableFrom(`${face} ${w}`, t)]));
+    for (const [w, drawnAs] of Object.entries(f.weights)) {
+      const t = built.get(drawnAs);
+      if (!t) throw new Error(`metrics.json: ${face} ${w} is drawn as ${drawnAs}, which it does not hold`);
+      out.set(`${face} ${w}`, t);
+    }
+  }
+  return out;
+}
+const TABLES = tablesOf();
 
 export type Face = 'disp' | 'mono';
 
@@ -48,9 +79,7 @@ export function widened<T>(draw: () => T): T {
 const MISSING = 0.5;
 
 function tableOf(face: Face, weight: number): Table {
-  const f = M.faces[face];
-  const key = f?.weights[String(weight)];
-  const t = key === undefined ? undefined : f?.tables[key];
+  const t = TABLES.get(`${face} ${weight}`);
   if (!t) throw new Error(`no metrics for ${face} ${weight}`);
   return t;
 }
@@ -60,12 +89,11 @@ export function width(text: string, weight = 900, size: number = M.size, face: F
   const t = tableOf(face, weight);
   const cs = [...text];
   let w = 0;
-  for (let i = 0; i < cs.length; i++) {
-    const c = cs[i] ?? '';
-    w += t.adv[c] ?? MISSING * M.size;
+  cs.forEach((c, i) => {
+    w += t.adv.get(c) ?? MISSING * M.size;
     const next = cs[i + 1];
-    if (next !== undefined) w += t.kern[c + next] ?? 0;
-  }
+    if (next !== undefined) w += t.kern.get(c + next) ?? 0;
+  });
   return (w * size * scale) / M.size;
 }
 
@@ -76,5 +104,5 @@ export const em = (text: string, weight = 900, face: Face = 'disp'): number =>
 /* true when every character of text is in the table */
 export function known(text: string, weight = 900, face: Face = 'disp'): boolean {
   const t = tableOf(face, weight);
-  return [...text].every((c) => t.adv[c] !== undefined);
+  return [...text].every((c) => t.adv.has(c));
 }
