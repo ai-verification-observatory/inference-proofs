@@ -115,8 +115,11 @@ for (const s of SURFACES) {
     for (const h of s.heights)
       for (const w of WIDTHS) {
         await Promise.all([old.setViewportSize({ width: w, height: h }), now.setViewportSize({ width: w, height: h })]);
-        /* the old code lays the page out again in the frame after a resize */
-        await Promise.all([old.waitForTimeout(40), now.waitForTimeout(0)]);
+        /* the old code lays the page out again in the frame after a resize: its next two frames have been drawn (a
+           fixed wait let WebKit picture the old page at the width before) */
+        const frames = (): Promise<void> =>
+          new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        await Promise.all([old.evaluate(frames), now.evaluate(frames)]);
         const [a, b] = await Promise.all([boxes(old, s.boxes), boxes(now, s.boxes)]);
         if (!alike(a, b)) apart.push(`${w}x${h}: old ${JSON.stringify(a)}\n           new ${JSON.stringify(b)}`);
       }
