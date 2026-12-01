@@ -49,15 +49,15 @@ const TYPES: Record<string, string> = {
 const isFile = (f: string): boolean => existsSync(f) && statSync(f).isFile();
 
 /* the file that answers a path, as the static host does: a file, else the folder's index.html, else the 404 page */
-function answer(urlPath: string): { file: string; status: number } | null {
-  const web = TARGET === 'old' ? oldTree() : WEB;
+function answer(urlPath: string, target: 'old' | 'new'): { file: string; status: number } | null {
+  const web = target === 'old' ? oldTree() : WEB;
   if (urlPath.startsWith('/fonts/') || urlPath.startsWith('/og/')) {
     const f = path.join(web, urlPath);
     return isFile(f) ? { file: f, status: 200 } : null;
   }
   if (!urlPath.startsWith(BASE)) return null;
   const rest = urlPath.slice(BASE.length);
-  const root = TARGET === 'old' ? path.join(web, 'app') : path.join(WEB, 'app', 'dist');
+  const root = target === 'old' ? path.join(web, 'app') : path.join(WEB, 'app', 'dist');
   const f = path.join(root, rest);
   if (!f.startsWith(root)) return null;
   if (isFile(f)) return { file: f, status: 200 };
@@ -65,11 +65,12 @@ function answer(urlPath: string): { file: string; status: number } | null {
   if (isFile(index)) return { file: index, status: 200 };
   const lost = path.join(root, '404.html');
   /* the deployment rewrites an address nothing answers to the lost page, with 200, as the hash-routed app answered */
-  if (TARGET === 'new' && isFile(lost)) return { file: lost, status: 200 };
+  if (target === 'new' && isFile(lost)) return { file: lost, status: 200 };
   return null;
 }
 
-export async function serve(page: Page): Promise<string[]> {
+/* a test that holds the two apps side by side serves each from its own page (target) */
+export async function serve(page: Page, target: 'old' | 'new' = TARGET): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   page.on('console', (m) => {
@@ -77,7 +78,7 @@ export async function serve(page: Page): Promise<string[]> {
   });
   await page.route(`${ORIGIN}/**`, (route) => {
     const p = decodeURIComponent(new URL(route.request().url()).pathname);
-    const a = answer(p);
+    const a = answer(p, target);
     if (!a) {
       if (!p.endsWith('favicon.ico')) errors.push(`404 ${p}`);
       return route.fulfill({ status: 404, body: 'not found' });
@@ -92,9 +93,9 @@ export async function serve(page: Page): Promise<string[]> {
 }
 
 /* an address as the target reads it */
-export function url(address: string): string {
+export function url(address: string, target: 'old' | 'new' = TARGET): string {
   const a = address.startsWith('/') ? address : `/${address}`;
-  if (TARGET === 'old') return `${ORIGIN}${BASE}index.html#${a}`;
+  if (target === 'old') return `${ORIGIN}${BASE}index.html#${a}`;
   return `${ORIGIN}${BASE}${a.slice(1)}`;
 }
 

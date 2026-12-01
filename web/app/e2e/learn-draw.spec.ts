@@ -1,0 +1,207 @@
+/* The drawing of one request, laid out by the style sheet, against the hand-written app that laid it out in script from
+   the window: at every 10 px of window width from 320 to 2560, at heights where its forms and its height change, every
+   part of the drawing, every token of its texts, its labels, brackets, times and captions, the sides under it and the
+   prover field stand in the same boxes, to the hundredth of a px.
+
+   The two apps draw a few things with other shapes: the corners around a part are one path in the hand-written app and
+   four in the new one, the five lines of an unlit text one path and five rects, an arrow one path and a rect with its
+   head, a token a rect and a grid cell with its bar. Each is compared as what is drawn: the corners' and the arrow's
+   outer box, each line's pixel row, each bar's box. */
+import type { Browser, Page } from '@playwright/test';
+import { expect, serve, TARGET, test, url } from './site';
+
+test.skip(TARGET === 'old', 'compares the hand-written app with the new one');
+
+const ADDRESSES = [
+  '/learn',
+  '/learn/request?prover=flashprove',
+  '/learn/proving?prover=flashprove',
+  '/learn/proving?prover=sash',
+  '/learn/writing?prover=sash',
+  '/learn/two-sides?prover=sash',
+  '/learn/one-time-work?prover=sash',
+  '/learn/model-check?prover=sash',
+  '/learn/prompt-check?prover=sash',
+  '/learn/reply-check?prover=flashprove',
+  '/learn/verify-check?prover=sash',
+  '/learn/fidelity-check?prover=sash',
+  '/learn/criteria?prover=flashprove',
+];
+/* two columns at 900 and 1300; one column at 640 (under 650 high); a short window at 540 */
+const HEIGHTS = [540, 640, 900, 1300];
+/* every 10 px, and the widths where a form changes (761, 1100, 1181) or where a choice was once made apart (653) */
+const WIDTHS = [...Array.from({ length: (2560 - 320) / 10 + 1 }, (_, i) => 320 + 10 * i), 653, 759, 761, 1099, 1181];
+
+type Geo = Record<string, string[]> | null;
+
+/* the drawing as boxes relative to its own box, by what they are */
+function grab(): Geo {
+  const d = document.querySelector<HTMLElement>('.learn-draw');
+  if (!d || d.hidden) return null;
+  const o = d.getBoundingClientRect();
+  const r2 = (r: { x: number; y: number; width: number; height: number }): string =>
+    [r.x - o.x, r.y - o.y, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(',');
+  type Box = { x: number; y: number; width: number; height: number };
+  const union = (rs: Box[]): Box => {
+    const x0 = Math.min(...rs.map((r) => r.x));
+    const y0 = Math.min(...rs.map((r) => r.y));
+    return {
+      x: x0,
+      y: y0,
+      width: Math.max(...rs.map((r) => r.x + r.width)) - x0,
+      height: Math.max(...rs.map((r) => r.y + r.height)) - y0,
+    };
+  };
+  /* a shape's geometry (its stroke left out: browsers bound a stroke apart), in the drawing's px: the svg stands at
+     the drawing's corner */
+  const svg = d.querySelector('svg');
+  const shape = (el: Element): Box => {
+    if (!(el instanceof SVGGraphicsElement) || !svg) return el.getBoundingClientRect();
+    const b = el.getBBox();
+    const m =
+      svg
+        .getCTM()
+        ?.inverse()
+        .multiply(el.getCTM() ?? new DOMMatrix()) ?? new DOMMatrix();
+    const ps = [
+      new DOMPoint(b.x, b.y),
+      new DOMPoint(b.x + b.width, b.y),
+      new DOMPoint(b.x, b.y + b.height),
+      new DOMPoint(b.x + b.width, b.y + b.height),
+    ].map((q) => q.matrixTransform(m));
+    const xs = ps.map((q) => q.x);
+    const ys = ps.map((q) => q.y);
+    return {
+      x: o.x + Math.min(...xs),
+      y: o.y + Math.min(...ys),
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
+    };
+  };
+  const seen = (el: Element): boolean => {
+    for (let e: Element | null = el; e && e !== d; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || Number(cs.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const LINES = /^M[\d. ]+H[\d.]+M/;
+  const out: Record<string, string[]> = {};
+  const add = (k: string, v: string): void => {
+    const list = out[k] ?? [];
+    list.push(v);
+    out[k] = list;
+  };
+  add('draw', [o.width, o.height, getComputedStyle(d).marginTop].join(','));
+  for (const g of d.querySelectorAll<SVGGElement>('svg .learn-it')) {
+    for (const st of ['learn-on', 'learn-off']) {
+      const grp = g.querySelector(`:scope > .${st}`);
+      if (!grp) continue;
+      const k = `${g.dataset.it}/${st}`;
+      for (const t of grp.querySelectorAll('.learn-tks')) {
+        const rs = [...t.querySelectorAll('path')].filter(seen).map(shape);
+        if (rs.length) add(k, r2(union(rs)));
+      }
+      for (const s of grp.querySelectorAll<SVGPathElement>('path.learn-ol')) {
+        const dd = s.getAttribute('d') ?? '';
+        if (!LINES.test(dd) || !seen(s)) continue;
+        for (const m of dd.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)/g)) {
+          const [x0, y, x1] = [Number(m[1]), Number(m[2]), Number(m[3])];
+          add(`${g.dataset.it}/sheet`, r2({ x: o.x + x0, y: o.y + y - 0.5, width: x1 - x0, height: 1 }));
+        }
+      }
+      for (const s of grp.querySelectorAll('rect.learn-shl')) if (seen(s)) add(`${g.dataset.it}/sheet`, r2(shape(s)));
+      for (const s of grp.querySelectorAll('rect, path')) {
+        if (s.closest('pattern, .learn-tl, .learn-tks') || s.matches('.learn-shl') || !seen(s)) continue;
+        if (s.matches('path.learn-ol') && LINES.test(s.getAttribute('d') ?? '')) continue;
+        add(k, r2(shape(s)));
+      }
+    }
+  }
+  for (const id of ['prompt', 'reply']) {
+    for (const r of d.querySelectorAll<SVGRectElement>(`svg .learn-it[data-it=${id}] .learn-on rect`))
+      add(`${id}/tok`, [r.x.baseVal.value, r.y.baseVal.value, r.width.baseVal.value, r.height.baseVal.value].join(','));
+    for (const t of d.querySelectorAll(`.learn-txt[data-it=${id}] .learn-tok`)) {
+      const r = t.getBoundingClientRect();
+      const cs = getComputedStyle(t, '::before');
+      add(
+        `${id}/tok`,
+        [r.x - o.x, r.y - o.y, Number.parseFloat(cs.width), Number.parseFloat(cs.height)]
+          .map((x) => Math.round(x * 100) / 100)
+          .join(','),
+      );
+    }
+  }
+  for (const a of d.querySelectorAll<SVGElement>('svg path.learn-ar[data-a], svg .learn-arw')) {
+    const parts = a.matches('.learn-arw') ? [...a.children].filter(seen) : [a];
+    add(`arrow/${a.dataset.a}`, `${r2(union(parts.map(shape)))}${a.classList.contains('is-dim') ? ' dim' : ''}`);
+  }
+  const HTML = [
+    '.learn-mname',
+    '.learn-mname b',
+    '.learn-lab',
+    '.learn-lab small',
+    '.learn-brk',
+    '.learn-brk i',
+    '.learn-pf',
+    '.learn-pf .fig',
+    '.learn-pfl',
+    '.learn-pfl p',
+    '.learn-altlab',
+    '.learn-alt',
+    '.learn-alt u',
+    '.learn-altln',
+    '.learn-verdict',
+    '.learn-strike',
+  ];
+  for (const sel of HTML)
+    for (const e of d.querySelectorAll(sel)) {
+      if (!seen(e) || !e.getClientRects().length) continue;
+      const cs = getComputedStyle(e);
+      const what =
+        sel === '.learn-mname b'
+          ? cs.fontSize
+          : sel === '.learn-lab'
+            ? // biome-ignore lint/performance/useDomNodeTextContent: the label a reader sees, not the two the markup holds
+              `${e instanceof HTMLElement ? e.innerText : ''}|${cs.visibility}`
+            : '';
+      add(sel, `${r2(e.getBoundingClientRect())} ${what}`);
+    }
+  for (const e of document.querySelectorAll('.learn-sides > div, .learn-len'))
+    add('sides', r2(e.getBoundingClientRect()));
+  for (const e of document.querySelectorAll('.learn-pick')) {
+    if (!e.getClientRects().length) continue;
+    const r = e.getBoundingClientRect();
+    add('pick', [r.x, r.y + scrollY, r.width, r.height].join(','));
+  }
+  for (const [k, v] of Object.entries(out)) if (!k.endsWith('/tok')) v.sort();
+  return out;
+}
+
+async function open(browser: Browser, target: 'old' | 'new', address: string, height: number): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: WIDTHS[0] ?? 320, height }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await serve(page, target);
+  await page.goto(url(address, target), { waitUntil: 'load' });
+  await page.waitForFunction(() => document.fonts.status === 'loaded' && !!document.querySelector('.learn-draw'));
+  await page.waitForTimeout(600);
+  return page;
+}
+
+for (const address of ADDRESSES)
+  for (const height of HEIGHTS)
+    test(`${address} at ${height} px high: the drawing as the hand-written app drew it`, async ({ browser }) => {
+      test.setTimeout(900_000);
+      const old = await open(browser, 'old', address, height);
+      const now = await open(browser, 'new', address, height);
+      for (const width of WIDTHS) {
+        await old.setViewportSize({ width, height });
+        await now.setViewportSize({ width, height });
+        /* the hand-written app lays the drawing out again on the next frame of a resize */
+        await old.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await now.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        expect.soft(await now.evaluate(grab), `${address} at ${width} by ${height}`).toEqual(await old.evaluate(grab));
+      }
+      await old.context().close();
+      await now.context().close();
+    });
