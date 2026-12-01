@@ -7,12 +7,12 @@ import { flushSync } from 'react-dom';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { board } from '../app/board';
+import { words } from '../app/words';
 import { Card, CardWorld, type Item, type Side, type Size, world } from '../card';
 import { IP } from '../data/ip';
 import { Note } from '../data/note';
 import { View } from '../data/view';
 import { fonts } from '../lib/fonts';
-import { words } from '../app/words';
 
 export type LabCard = {
   kind: Item['kind'];

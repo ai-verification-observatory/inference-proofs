@@ -854,7 +854,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
       const tg = e.target instanceof Element ? e.target.closest('.rules-nm a') : null;
       if (!tg) return;
       const all = $$('.rules-nm h2 a', main.current);
-      const n = all[all.findIndex((x) => x === tg) + (e.key === 'ArrowDown' ? 1 : -1)];
+      const n = all[all.indexOf(tg) + (e.key === 'ArrowDown' ? 1 : -1)];
       if (n) {
         e.preventDefault();
         n.focus();

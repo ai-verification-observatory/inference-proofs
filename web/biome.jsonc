@@ -22,5 +22,12 @@
         "useValidAnchor": "off"
       }
     }
-  }
+  },
+  // the ported stylesheets keep the hand-written app's cascade (its order and its !important): that order is the look
+  "overrides": [
+    {
+      "includes": ["app/src/styles/**"],
+      "linter": { "rules": { "style": { "noDescendingSpecificity": "off" }, "complexity": { "noImportantStyles": "off" } } }
+    }
+  ]
 }
