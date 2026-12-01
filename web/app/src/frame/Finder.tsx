@@ -1,50 +1,75 @@
-/* The finder (core.js `finder`): the field in the bar and the list under it. It opens on a key typed in the field, on
-   the down arrow, on a click, on "/" or Cmd K; never on focus alone. While open it holds one step of the history
-   (app/nav.ts), so Back closes it and leads nowhere else. Enter opens the best match. */
-import { lazyRouteComponent } from '@tanstack/react-router';
-import { type MouseEvent, type ReactNode, Suspense, useEffect, useRef } from 'react';
-import { go, url } from '../app/nav';
+/* The finder: the field in the bar and the list under it. It opens on a key typed in the field, on the down arrow, on a
+   click, on "/" or Cmd K; never on focus alone. While open it holds one step of the history (app/navigator.ts), so
+   Back closes it and leads nowhere else. Enter opens the option in hand. What it shows is frame/useFinder.ts's. */
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
+import { url } from '../app/base';
+import { closeFinder, go, openFinder } from '../app/nav';
 import { arrive, SWAP } from '../app/spring';
-import { frame, useFrame } from '../app/store';
+import { useFrame } from '../app/store';
 import type { FinderEntry } from '../app/views';
+import { focusStage } from './arrival';
+import { type FinderView, setActive } from './useFinder';
 
-/* the index of everything the finder knows, gathered once when it first opens (frame/index.ts) */
-type IndexLoader = () => Promise<FinderEntry[]>;
-let loadIndex: IndexLoader = () => Promise.resolve([]);
-export function setFinderIndex(fn: IndexLoader): void {
-  loadIndex = fn;
-}
-/* a mini card in a row of cards; given by the frame so this file does not hold the card */
-type CardSlot = (e: FinderEntry) => ReactNode;
-let cardOf: CardSlot = () => null;
-export function setFinderCard(fn: CardSlot): void {
-  cardOf = fn;
+/* an option picked: its address opened, here or in another tab */
+function pick(view: FinderView, n: number, aside = false): void {
+  const e = view.options[n];
+  if (!e) return;
+  if (aside) window.open(url(e.href), '_blank', 'noopener');
+  else go(e.href);
 }
 
-export const set = (f: Partial<{ open: boolean; text: string; active: number }>): void =>
-  useFrame.setState((s) => ({ finder: { ...s.finder, ...f } }));
+function keyDown(e: KeyboardEvent<HTMLElement>, view: FinderView, open: boolean): void {
+  const count = view.options.length;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (!open) openFinder();
+    else if (count) setActive((view.active + 1) % count);
+    return;
+  }
+  /* the field focused and closed (a reader who tabbed to it): Enter opens the list, Esc gives the keys back to the page */
+  if (!open) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      openFinder();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.target instanceof HTMLElement) e.target.blur();
+      focusStage();
+    }
+    return;
+  }
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (count) setActive((view.active - 1 + count) % count);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (view.active >= 0) pick(view, view.active);
+    else if (count && view.text.trim()) pick(view, 0);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeFinder();
+  } else if (e.key === 'Tab') closeFinder({ silent: true, keepFocus: true });
+}
 
-/* the field, in the bar */
-export function FinderField({
-  onOpen,
-  onClose,
-}: {
-  onOpen: (text?: string) => void;
-  onClose: (o?: { silent?: boolean; keepFocus?: boolean }) => void;
-}) {
+/* the field, in the bar. A click anywhere on it (its glass, its padding) opens the finder, or brings the focus back to
+   the field. Its keys are the text field's (the close button's are the button's own). */
+export function FinderField({ view }: { view: FinderView }) {
   const open = useFrame((s) => s.finder.open);
-  const text = useFrame((s) => s.finder.text);
-  const active = useFrame((s) => s.finder.active);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open && document.activeElement !== input.current) input.current?.focus({ preventScroll: true });
   }, [open]);
   return (
-    <div
+    <search
       className="find"
       onClick={() => {
-        if (!frame().finder.open) onOpen();
+        if (!open) openFinder();
         else if (document.activeElement !== input.current) input.current?.focus();
+      }}
+      onKeyDown={(e) => {
+        if (e.target === input.current) keyDown(e, view, open);
       }}
     >
       <svg className="find-i" viewBox="0 0 16 16" aria-hidden="true">
@@ -60,178 +85,94 @@ export function FinderField({
         id="find-in"
         type="text"
         role="combobox"
-        aria-expanded={open ? 'true' : 'false'}
+        aria-expanded={open}
         aria-controls="find-list"
         aria-autocomplete="list"
-        aria-activedescendant={open && active >= 0 ? `find-o${active}` : undefined}
+        aria-activedescendant={open && view.active >= 0 ? `find-o${view.active}` : undefined}
         autoComplete="off"
         spellCheck={false}
         placeholder="Find a prover, a rule, a word"
         aria-label="Find a prover, a model, a rule, a word"
-        value={text}
-        onChange={(e) => {
-          set({ text: e.target.value });
-          onOpen(e.target.value);
-        }}
-        onKeyDown={(e) => keyDown(e.nativeEvent, onOpen, onClose)}
+        value={view.text}
+        onChange={(e) => openFinder(e.target.value)}
       />
-      <kbd className="find-k" aria-hidden="true">
+      <span className="kbd find-k" aria-hidden="true">
         /
-      </kbd>
+      </span>
       <button
         className="find-x"
         type="button"
         aria-label="Close the finder"
         onClick={(e) => {
           e.stopPropagation();
-          onClose();
+          closeFinder();
         }}
       >
-        <kbd aria-hidden="true">esc</kbd>
+        <span className="kbd" aria-hidden="true">
+          esc
+        </span>
         <svg viewBox="0 0 14 14" aria-hidden="true">
           <path d="M2 2l10 10M12 2 2 12" stroke="currentColor" strokeWidth="1.6" fill="none" />
         </svg>
       </button>
-    </div>
+    </search>
   );
 }
 
-/* the options shown, in the order of the list: Enter and the arrows walk them */
-let shown: FinderEntry[] = [];
-
-function keyDown(
-  e: KeyboardEvent,
-  onOpen: (t?: string) => void,
-  onClose: (o?: { silent?: boolean; keepFocus?: boolean }) => void,
-): void {
-  const f = frame().finder;
-  if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    if (!f.open) {
-      onOpen();
-      return;
-    }
-    if (shown.length) set({ active: (f.active + 1) % shown.length });
-    return;
-  }
-  /* the field focused and closed (a reader who tabbed to it): Enter opens the list, Esc gives the keys back to the page */
-  if (!f.open) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      onOpen();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.target instanceof HTMLElement) e.target.blur();
-      document.getElementById('stage')?.focus({ preventScroll: true });
-    }
-    return;
-  }
-  if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    if (shown.length) set({ active: (f.active - 1 + shown.length) % shown.length });
-  } else if (e.key === 'Enter') {
-    e.preventDefault();
-    if (f.active >= 0) pick(f.active);
-    else if (shown.length && f.text.trim()) pick(0);
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    e.stopPropagation();
-    onClose();
-  } else if (e.key === 'Tab') onClose({ silent: true, keepFocus: true });
-}
-
-function pick(n: number): void {
-  const e = shown[n];
-  if (!e) return;
-  const from = document.querySelector(`#find-o${n} .ipc`);
-  go(e.href, { from });
-}
-
-/* the list, under the bar: the shell is drawn with the page; what it lists (frame/FinderList.tsx, with the index and
-   the scoring) loads in its own chunk once the page is drawn, before the finder is first opened */
-const List = lazyRouteComponent(() => import('./FinderList'), 'FinderList');
-export const preloadFinder = (): void => {
-  void List.preload?.();
-};
-export function setShown(list: FinderEntry[]): void {
-  shown = list;
-}
-export function Finder({ own }: { own: FinderEntry[] }) {
+/* the list, under the bar, over a scrim that closes it. The page behind does not scroll: the scrim takes the wheel and
+   the finger; the list keeps its own scroll. */
+export function Finder({ view, card }: { view: FinderView; card: (e: FinderEntry) => ReactNode }) {
   const open = useFrame((s) => s.finder.open);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    document.documentElement.classList.toggle('is-finding', open);
     if (open && list.current) arrive(list.current, { o: 0, y: -8 }, { feel: SWAP });
   }, [open]);
-  /* the page behind does not scroll: the scrim takes the wheel and the finger; the list keeps its own scroll */
   useEffect(() => {
     const fd = box.current;
     const l = list.current;
-    if (!fd || !l) return;
+    const sc = scrim.current;
+    if (!fd || !l || !sc) return;
     const wheel = (e: WheelEvent): void => {
       const max = l.scrollHeight - l.clientHeight;
-      const inList = e.target instanceof Element && !!e.target.closest('#find-list');
+      const inList = e.target instanceof Node && l.contains(e.target);
       if (!inList || max <= 0 || (e.deltaY < 0 && l.scrollTop <= 0) || (e.deltaY > 0 && l.scrollTop >= max - 1))
         e.preventDefault();
     };
-    const scrim = fd.querySelector('.find-scrim');
-    const touch = (e: Event): void => e.preventDefault();
+    const touch = (e: TouchEvent): void => e.preventDefault();
     fd.addEventListener('wheel', wheel, { passive: false });
-    scrim?.addEventListener('touchmove', touch, { passive: false });
+    sc.addEventListener('touchmove', touch, { passive: false });
     return () => {
       fd.removeEventListener('wheel', wheel);
-      scrim?.removeEventListener('touchmove', touch);
+      sc.removeEventListener('touchmove', touch);
     };
   }, []);
-  /* with Cmd, Ctrl, Shift or another button a row is a link (the browser opens it in a tab), and a card opens the same way */
-  const aside = (e: MouseEvent): boolean => !!(e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
-  const inTab = (e: MouseEvent, o: Element): void => {
-    if (o.tagName === 'A') return;
-    e.preventDefault();
-    const it = shown[Number(o.getAttribute('data-n'))];
-    if (it) window.open(url(it.href), '_blank', 'noopener');
-  };
+  const List = view.lib?.FinderList;
   return (
     <div className="finder" id="finder" hidden={!open} ref={box}>
-      <div className="find-scrim" onClick={() => closeFromList()} />
-      <div
-        className="find-list scroll"
-        id="find-list"
-        role="listbox"
-        aria-label="Found"
-        ref={list}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => {
-          const o = e.target instanceof Element ? e.target.closest('[role=option]') : null;
-          if (!o) return;
-          if (aside(e)) return inTab(e, o);
-          e.preventDefault();
-          pick(Number(o.getAttribute('data-n')));
-        }}
-        onAuxClick={(e) => {
-          const o = e.target instanceof Element ? e.target.closest('[role=option]') : null;
-          if (o && e.button === 1) inTab(e, o);
-        }}
-        onPointerMove={(e) => {
-          const o = e.target instanceof Element ? e.target.closest('[role=option]') : null;
-          const k = o ? Number(o.getAttribute('data-n')) : -1;
-          if (o && k !== frame().finder.active) set({ active: k });
-        }}
-      >
-        {open ? (
-          <Suspense fallback={null}>
-            <List own={own} index={loadIndex} card={cardOf} />
-          </Suspense>
+      <button
+        className="find-scrim"
+        type="button"
+        tabIndex={-1}
+        aria-label="Close the finder"
+        ref={scrim}
+        onClick={() => closeFinder()}
+      />
+      <div className="find-list scroll" id="find-list" role="listbox" aria-label="Found" ref={list}>
+        {/* the answer to what is typed, drawn anew for each query (its options are that query's results) */}
+        {open && List ? (
+          <List
+            key={view.text}
+            groups={view.groups}
+            text={view.text}
+            active={view.active}
+            card={card}
+            onPick={(n, aside) => pick(view, n, aside)}
+            onHover={setActive}
+          />
         ) : null}
       </div>
     </div>
   );
-}
-
-/* the scrim closes the finder; set by the frame (it owns the history step) */
-let closeFromList: () => void = () => undefined;
-export function setFinderClose(fn: () => void): void {
-  closeFromList = fn;
 }

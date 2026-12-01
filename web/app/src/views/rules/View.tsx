@@ -18,6 +18,9 @@ import { land, reveal, type Snapshot, scrollTo, snapshot } from '../../app/motio
 import { addressOf, back, go, here } from '../../app/nav';
 import { arrive, FADE, MOVE, type Run, release, SWAP, spring } from '../../app/spring';
 import { frame, type How, useFrame } from '../../app/store';
+
+/* how the address was asked for, and whether it is the one already shown (a link to it, followed again) */
+type Asked = How & { readonly same?: boolean };
 import { Card } from '../../card';
 import type { RulesWords } from '../../data/rules';
 import { A } from '../../frame/link';
@@ -617,8 +620,8 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   };
 
   /* a chapter drawn (setSection of rules.js): the drawing itself is React's; here what follows it */
-  function setSection(q: Params, firstTime: boolean, how: How): void {
-    const kept = !!(how.pop || (how.first && how.y != null));
+  function setSection(q: Params, firstTime: boolean, how: Asked): void {
+    const kept = !!(how.kind === 'pop' || (how.kind === 'first' && how.y != null));
     settle();
     v.sec = sec;
     v.item = item;
@@ -655,12 +658,12 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     else place(q, false);
   }
   /* a rule opened or closed in place (setItem of rules.js) */
-  function setItem(q: Params, how: How): void {
+  function setItem(q: Params, how: Asked): void {
     const s = v.sec;
     if (!s) return;
     const next = item;
     const was = v.item;
-    const kept = !!how.pop;
+    const kept = how.kind === 'pop';
     if (s.flat || s.id === 'glossary') {
       v.item = s.id === 'glossary' ? null : next;
       v.termAt = s.id === 'glossary' ? termAt : null;
@@ -734,7 +737,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     }
   }
   /* update() of rules.js: a new address inside this view */
-  function update(q: Params, how: How): void {
+  function update(q: Params, how: Asked): void {
     if (sec !== v.sec) {
       setSection(q, false, how);
       if (q.term) setTerm(q.term);
@@ -760,14 +763,14 @@ function Rules({ m, p }: { m: Model; p: Params }) {
       /* mount: the frame's `how` of the first drawing reads the entry's position itself */
       const st: unknown = typeof history !== 'undefined' ? history.state : null;
       const y = st && typeof st === 'object' && 'y' in st && typeof st.y === 'number' ? st.y : null;
-      const how: How = how0.first ? { ...how0, y: how0.y ?? y } : how0;
+      const how: How = how0.kind === 'first' ? { ...how0, y: how0.y ?? y } : how0;
       committed.current = key;
       v.p = p;
-      v.cold = !!how.first;
+      v.cold = how.kind === 'first';
       setSection(p, true, how);
       if (p.term) setTerm(p.term);
       v.cold = false;
-      if (!how.first) reveal($$('.rules-row > .crumb, .rules-secs a', band.current), { stagger: 14, y: 4 });
+      if (how.kind !== 'first') reveal($$('.rules-row > .crumb, .rules-secs a', band.current), { stagger: 14, y: 4 });
       return;
     }
     committed.current = key;
@@ -972,7 +975,7 @@ export function Autoresearch() {
       scrollTo(d, true, { block: 'nearest' });
     };
     r.addEventListener('click', click);
-    if (!frame().how.first)
+    if (frame().how.kind !== 'first')
       reveal($$('.rules-main > .crumb, .rules-head > *, .rules-mock, .rules-item', main.current), {
         stagger: 24,
         y: 8,

@@ -1,4 +1,4 @@
-/* The finder's index, scoring and groups (core.js `finder`), apart from the page so it can be tested.
+/* The finder's index, scoring and groups, apart from the page so it can be tested.
    A word of the query matches where a word begins (in the name, the keys, the kind); four letters or more also match
    inside a name. The best match first: by score, then the shorter name, then the order of the index. The groups follow:
    the one that holds the best match is drawn first, so Enter opens what the eye reads first. */
@@ -35,6 +35,12 @@ export function score(e: FinderEntry, words: readonly string[]): number {
   return s;
 }
 
+/* how many entries a group shows: of cards or of rows, with something typed or at rest */
+const CAP: Readonly<Record<'cards' | 'rows', Readonly<Record<'typed' | 'rest', number>>>> = {
+  cards: { typed: 9, rest: 6 },
+  rows: { typed: 6, rest: 8 },
+};
+
 export type Group = { kind: string; name: string; entries: FinderEntry[]; more: number; cards: boolean };
 
 /* what the list shows for a query: the groups in order, each with its first entries */
@@ -61,7 +67,7 @@ export function find(index: readonly FinderEntry[], query: string): Group[] {
     /* at rest: where one can go */
     if (!words.length && (kind === 'not run' || kind === 'term' || kind === 'check' || kind === 'criterion')) continue;
     const cards = !!list[0]?.e.card;
-    const cap = cards ? (words.length ? 9 : 6) : words.length ? 6 : 8;
+    const cap = CAP[cards ? 'cards' : 'rows'][words.length ? 'typed' : 'rest'];
     out.push({ kind, name, entries: list.slice(0, cap).map((h) => h.e), more: list.length - cap, cards });
   }
   return out;
@@ -72,3 +78,6 @@ export function tagOf(e: FinderEntry, group: string): string {
   const t = String(e.sub ?? '').trim();
   return t && t.toLowerCase() !== String(group).toLowerCase() ? t : '';
 }
+
+/* an entry's identity in the list: its address and its name (two entries may share an address, never both) */
+export const entryKey = (e: FinderEntry): string => `${e.href} ${e.label}`;

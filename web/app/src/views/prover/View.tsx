@@ -124,7 +124,7 @@ function Page({ p, s, c }: { p: ProverParams; s: BoardSystem; c: Ctx }) {
     setTaken(now);
     if (shown === s.id && !m.current.wrote.has(now)) {
       const how = frame().how;
-      if ((how.pop || p.back) && back !== p.back) setBack(p.back);
+      if ((how.kind === 'pop' || p.back) && back !== p.back) setBack(p.back);
       if (p.section === 'criteria' && p.item !== 'scope') {
         const sl = p.item ? critSlug(p.item) : null;
         if (sl && sl !== crit && !frame().still) m.current.reveal = sl;
@@ -348,7 +348,7 @@ function Page({ p, s, c }: { p: ProverParams; s: BoardSystem; c: Ctx }) {
     placeRef.current(true);
     band();
     /* the head arrives, unless the page is put back as it was, or is the page the server drew */
-    if (!frame().still && !frame().how.first) {
+    if (!frame().still && frame().how.kind !== 'first') {
       const h = sheet.current?.querySelector('.prover-head');
       if (h) reveal(h.children, drawn.current ? { stagger: 30, y: 8 } : { stagger: 40, y: 10 });
     }
@@ -428,7 +428,7 @@ function Page({ p, s, c }: { p: ProverParams; s: BoardSystem; c: Ctx }) {
        so above). A link inside the page does not turn a card that lies on its back: the address takes the side the
        card shows. */
     let q = p;
-    if (how.pop || p.back) st.back = p.back;
+    if (how.kind === 'pop' || p.back) st.back = p.back;
     else if (st.back) {
       q = { ...p, back: true };
       queueMicrotask(() => {
@@ -442,7 +442,7 @@ function Page({ p, s, c }: { p: ProverParams; s: BoardSystem; c: Ctx }) {
       st.reveal = null;
       if (b) reveal(b.children, { stagger: 30, y: 8 });
     }
-    if (how.y == null && (moved || q.item)) goToRef.current(q.section, !how.pop, q.item);
+    if (how.y == null && (moved || q.item)) goToRef.current(q.section, how.kind !== 'pop', q.item);
   }, [p]);
   /* a link to the address already shown: its item is brought back in sight */
   const same = useFrame((x) => x.same);

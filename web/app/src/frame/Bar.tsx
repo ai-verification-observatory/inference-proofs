@@ -1,13 +1,16 @@
-/* The bar (core.js `bar`): the lockup, the build's note, the three places with the one line under the lit one, Who runs
-   it, and the finder's field. It lights exactly one thing: a place, or Who runs it on #/about. */
+/* The bar: the lockup, the build's note, the three places with the one line under the lit one, Who runs it, and the
+   finder's field. It lights exactly one thing: a place, or Who runs it on /about. While the finder is open it is
+   .is-finding (base.css gives the field the bar on a phone). */
 import { useLayoutEffect, useRef, useState } from 'react';
-import { closeFinder, openFinder } from '../app/nav';
+import { glide } from '../app/motion';
+import { release } from '../app/spring';
+import { useFrame } from '../app/store';
 import type { Place } from '../app/views';
 import type { Note } from '../data/note';
-import { reduced } from '../lib/media';
-import { Finder, FinderField } from './Finder';
+import { FinderField } from './Finder';
 import { A } from './link';
 import { NoteTag, Turnstile } from './pieces';
+import type { FinderView } from './useFinder';
 
 type Lit = Exclude<Place, 'about' | null>;
 const PLACES: ReadonlyArray<readonly [Lit, string, string]> = [
@@ -18,46 +21,33 @@ const PLACES: ReadonlyArray<readonly [Lit, string, string]> = [
 
 const lit = (p: Place): Lit | null => PLACES.find(([name]) => name === p)?.[0] ?? null;
 
+/* The line under the places. The style sheet places it under the place it stands under (base.css: anchored to the
+   word that carries data-line): the place lit, else the last one lit, under which it fades out. A change from one
+   lit place to another glides it from the place left; lit from none, it is there at once. */
+type Line = { lit: Lit | null; under: Lit | null; from: Lit | null };
+
 /* the place lit is the leaf route's (frame/meta.ts), the same on the server and in the browser: the first frame lights it */
-export function Bar({ note, place }: { note: Note; place: Place }) {
-  const line = useRef<HTMLElement>(null);
-  const bar = useRef<HTMLElement>(null);
-  /* the place the line stands under: the one lit, else the last one lit, which the line fades out under (base.css: it
-     is placed by the browser, from the markup, under the word that names it) */
-  const [under, setUnder] = useState<Lit | null>(lit(place));
+export function Bar({ note, place, finder }: { note: Note; place: Place; finder: FinderView }) {
+  const finding = useFrame((s) => s.finder.open);
   const now = lit(place);
-  if (now && now !== under) setUnder(now);
-  /* the line glides from the place it was under to the one lit (the old line's place: its word's, as js/core.js put
-     it); it is put there at once when it was under none (the first drawing, a place lit again), and no word of the bar
-     then fades to its ink */
-  const was = useRef<Lit | null>(now);
+  const [line, setLine] = useState<Line>({ lit: now, under: now, from: null });
+  if (now !== line.lit) setLine({ lit: now, under: now ?? line.under, from: line.lit && now ? line.lit : null });
+  const lineEl = useRef<HTMLElement>(null);
+  const places = useRef(new Map<Lit, HTMLAnchorElement>());
   useLayoutEffect(() => {
-    const on = line.current;
-    const b = bar.current;
-    const before = was.current;
-    was.current = now;
-    if (!on || !b || before === now) return;
-    if (!before && now) {
-      b.classList.add('is-still');
-      void on.offsetWidth;
-      b.classList.remove('is-still');
-      return;
-    }
-    const from = before ? b.querySelector<HTMLElement>(`.places a[data-place="${before}"]`) : null;
-    if (!from || !now || reduced() || !on.offsetWidth) return;
-    on.animate(
-      [
-        {
-          transform: `translateX(${from.offsetLeft - on.offsetLeft}px) scaleX(${from.offsetWidth / on.offsetWidth})`,
-        },
-        { transform: 'none' },
-      ],
-      { duration: 320, easing: 'cubic-bezier(.6,0,.2,1)' },
-    );
-  }, [now]);
+    const el = lineEl.current;
+    const from = line.from ? places.current.get(line.from) : undefined;
+    if (el && from) glide(el, from);
+  }, [line]);
+  useLayoutEffect(() => {
+    const el = lineEl.current;
+    return () => {
+      if (el) release(el, 'glide');
+    };
+  }, []);
   const who = place === 'about';
   return (
-    <header className="bar" id="bar" ref={bar}>
+    <header className={finding ? 'bar is-finding' : 'bar'} id="bar">
       <A className="lockup" href="/" aria-label="Inference Proofs, the provers">
         <span>Inference</span>
         <Turnstile className="lockup-ts" />
@@ -71,19 +61,24 @@ export function Bar({ note, place }: { note: Note; place: Place }) {
             href={href}
             data-place={name}
             className={place === name ? 'is-on' : undefined}
-            data-line={under === name ? '' : undefined}
+            data-line={line.under === name ? '' : undefined}
             aria-current={place === name ? 'page' : undefined}
+            ref={(el) => {
+              if (el) places.current.set(name, el);
+              return () => {
+                places.current.delete(name);
+              };
+            }}
           >
             {label}
           </A>
         ))}
-        <i className="places-on" aria-hidden="true" ref={line} />
+        <i className="places-on" aria-hidden="true" ref={lineEl} />
       </nav>
       <A className="bar-who" href="/about" aria-current={who ? 'page' : undefined}>
         <span>Who</span> <span>runs it</span>
       </A>
-      <FinderField onOpen={openFinder} onClose={closeFinder} />
+      <FinderField view={finder} />
     </header>
   );
 }
-export { Finder };

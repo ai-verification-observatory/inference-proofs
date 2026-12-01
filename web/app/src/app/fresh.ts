@@ -2,8 +2,7 @@
    of the hash-routed app (#/p/flashprove), or an address nothing answers (the host serves 404.html, which the prerender
    marks with data-fresh on <html>). A static host serves a page that is not the state the address names, so nothing of it is painted until the client has drawn the address (entry-client.tsx, in one
    task): src/boot.ts marks <html> before the body is drawn, base.css keeps #root unseen while the mark is on, and
-   the client takes it off in the frame it draws. The hand-written app painted nothing before its script had drawn
-   either. With scripts off the mark is never set, and the page reads as its path.
+   the client takes it off in the frame it draws. With scripts off the mark is never set, and the page reads as its path.
 
    If the client cannot draw (its bundle does not load, or it throws), the mark comes off and the page of the path is
    shown: boot.ts listens for an error before anything else runs. */

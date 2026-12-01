@@ -1,15 +1,11 @@
-/* What the finder knows (core.js `own`): every prover (on its model), every model, every system not run, the places.
+/* What the finder knows of its own: every prover (on its model), every model, every system not run, the places.
    The views add their own entries (each def's finder()), gathered once the finder first opens. */
 import { href, model, notRun, prover } from '../app/addr';
 import type { Board } from '../app/board';
 import type { FinderEntry } from '../app/views';
 import { params } from '../lib/format';
 
-const cache = new WeakMap<Board, FinderEntry[]>();
-
 export function ownEntries(b: Board): FinderEntry[] {
-  const was = cache.get(b);
-  if (was) return was;
   const out: FinderEntry[] = [];
   for (const s of b.systems)
     out.push({
@@ -42,6 +38,5 @@ export function ownEntries(b: Board): FinderEntry[] {
   ];
   for (const [label, path, keys] of places)
     out.push({ label, kind: 'place', href: href(path), ...(keys ? { keys } : {}) });
-  cache.set(b, out);
   return out;
 }

@@ -24,7 +24,7 @@ export default defineConfig({
   publicDir: false,
   plugins: [react(), tailwindcss({ optimize: false }), cards({ data, out, base })],
   /* no CSS minifier: lightningcss and esbuild both write rgba(255,255,255,.75) as #ffffffbf, an alpha of 191/255, which
-     Firefox draws a level apart from .75 (src/card: the card's comparison with the hand-written one) */
+     Firefox draws a level apart from .75 */
   build: {
     outDir: out,
     /* the default folder is the build's alone; a folder given (CARDS_OUT) also holds the data the site build wrote */
@@ -41,7 +41,7 @@ export default defineConfig({
           groups: [
             {
               name: (id: string) =>
-                /node_modules\/(?!@react-spring\/)|\/src\/(app\/(?!engine)|lib\/|data\/|card\/)|\/src\/frame\/(?!FinderList|LostView)/.test(
+                /node_modules\/(?!@react-spring\/)|\/src\/(app\/(?!engine)|lib\/|data\/|card\/)|\/src\/frame\/(?!FinderList|LostView|find\.)/.test(
                   id,
                 )
                   ? 'core'

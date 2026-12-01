@@ -96,7 +96,8 @@ function boxes(page: Page, selector: string): Promise<Box[]> {
       .filter((n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden')
       .map((n) => {
         const b = n.getBoundingClientRect();
-        const name = n.dataset.size ?? n.dataset.place ?? n.className.split(' ')[0] ?? n.tagName;
+        const name =
+          n.getAttribute('data-size') ?? n.getAttribute('data-place') ?? n.className.split(' ')[0] ?? n.tagName;
         return [name, r2(b.left), r2(b.top + scrollY), r2(b.width), r2(b.height), getComputedStyle(n).opacity];
       });
   }, selector);

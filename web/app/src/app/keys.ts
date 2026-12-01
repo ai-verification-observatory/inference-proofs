@@ -1,26 +1,24 @@
-/* Keys of the mounted view (App.keys): useKeys({f: fn, ArrowRight: fn}) while the view is mounted; not heard while
-   typing or while the finder is open. A function that returns false lets the key do what it does by default. */
-import { useEffect, useRef } from 'react';
+/* Keys of the mounted view: useKeys({f: fn, ArrowRight: fn}) while the view is mounted; not heard while typing or
+   while the finder is open (the frame's keys, frame/listeners.ts, decide). A function that returns false lets the key
+   do what it does by default. The maps live in the store, the latest mounted last. */
+import { useEffect } from 'react';
+import { frame, type KeyMap, useFrame } from './store';
 
 export type KeyFn = (e: KeyboardEvent) => boolean | undefined;
-const maps = new Set<{ current: Readonly<Record<string, KeyFn>> }>();
 
-export function useKeys(map: Readonly<Record<string, KeyFn>>): void {
-  const ref = useRef(map);
-  ref.current = map;
+export function useKeys(map: KeyMap): void {
   useEffect(() => {
-    maps.add(ref);
-    return () => {
-      maps.delete(ref);
-    };
-  }, []);
+    useFrame.setState((s) => ({ keys: [...s.keys, map] }));
+    return () => useFrame.setState((s) => ({ keys: s.keys.filter((m) => m !== map) }));
+  }, [map]);
 }
 
 /* the function for a key, the latest view's first */
 export function keyFn(key: string): KeyFn | null {
-  const all = [...maps].reverse();
-  for (const m of all) {
-    const fn = m.current[key] ?? m.current[key.toLowerCase()];
+  const maps = frame().keys;
+  for (let i = maps.length - 1; i >= 0; i--) {
+    const m = maps[i];
+    const fn = m?.[key] ?? m?.[key.toLowerCase()];
     if (fn) return fn;
   }
   return null;

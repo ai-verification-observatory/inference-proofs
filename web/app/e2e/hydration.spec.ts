@@ -152,8 +152,7 @@ test.describe('nothing is painted before an address the prerender did not write 
             const root = document.getElementById('root');
             frames.push({
               drawing: document.documentElement.hasAttribute('data-drawing'),
-              // biome-ignore lint/performance/useDomNodeTextContent: the text painted, not the text the markup holds
-              text: root ? root.innerText : null,
+              text: root ? window.painted(root) : null,
             });
             if (frames.length < 2000 && !Object.hasOwn(window, '__stop')) requestAnimationFrame(tick);
           };
@@ -165,8 +164,8 @@ test.describe('nothing is painted before an address the prerender did not write 
         const seen = await p.evaluate(() => {
           Object.assign(window, { __stop: true });
           const frames: unknown = Reflect.get(window, '__frames');
-          // biome-ignore lint/performance/useDomNodeTextContent: the text painted, not the text the markup holds
-          const final = document.getElementById('root')?.innerText ?? '';
+          const root = document.getElementById('root');
+          const final = root ? window.painted(root) : '';
           const list = Array.isArray(frames) ? frames : [];
           const shown = list.filter((f) => !f.drawing && f.text !== null);
           const wrong = shown.findIndex((f) => f.text !== final);

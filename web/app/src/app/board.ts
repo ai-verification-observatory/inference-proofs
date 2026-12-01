@@ -1,4 +1,4 @@
-/* The board as every view reads it (App.board of the old app): the models, largest first as stored, each system
+/* The board as every view reads it: the models, largest first as stored, each system
    knowing its model. Read from data/ip.json once; never typed. */
 import type { IP, NotRun, Rung, System } from '../data/ip';
 

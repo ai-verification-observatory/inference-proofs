@@ -72,8 +72,8 @@ function useLearn() {
 function useArrival(root: React.RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const fr = frame();
-    if (fr.how.first || !fr.from || !/^\/learn(\/|\?|$)/.test(fr.from)) return;
-    if (!fr.how.pop && fr.how.y == null) window.scrollTo(0, 0);
+    if (fr.how.kind === 'first' || !fr.from || !/^\/learn(\/|\?|$)/.test(fr.from)) return;
+    if (fr.how.kind !== 'pop' && fr.how.y == null) window.scrollTo(0, 0);
     const auto = root.current?.querySelector<HTMLElement>('[data-autofocus]');
     const r = auto?.getBoundingClientRect();
     const f = auto && r && r.width > 0 && r.bottom > 0 && r.top < innerHeight ? auto : document.getElementById('stage');
@@ -657,7 +657,7 @@ function Walk() {
     const was = wasRef.current;
     const fr = frame();
     const how = fr.how;
-    const animate = was != null && !how.pop && !fr.still;
+    const animate = was != null && how.kind !== 'pop' && !fr.still;
     /* this very screen asked again (a turn, the rule opened or closed, its own link): only what changed is touched */
     if (was && was.mode === mode && was.i === i && was.id === sys.id) {
       if (was.side !== sd) {
@@ -685,7 +685,7 @@ function Walk() {
     if (mode === 'final' && was?.mode !== 'final') arrived.current = performance.now();
     /* a step starts at its top; a screen put back is left to the frame. The page moves first: what flies to the card
        is then measured where it will be seen */
-    if (moved && was && !(how.pop && how.y != null) && scrollY > 0) window.scrollTo(0, 0);
+    if (moved && was && !(how.kind === 'pop' && how.y != null) && scrollY > 0) window.scrollTo(0, 0);
     if (was && swapped) setMark(null);
     placePick();
     if (mode === 'hub') {

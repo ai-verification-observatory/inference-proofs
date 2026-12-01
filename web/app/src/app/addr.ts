@@ -1,5 +1,5 @@
 /* Addresses. An address is a path under the base, with its query: '/p/flashprove/cost', '/learn/proof?prover=sash',
-   '/' for the home. These builders are the only place one is written (App.href and its kin in the old app). The path
+   '/' for the home. These builders are the only place one is written . The path
    is always written in lower case; the query keeps its own. */
 
 export type Query = Readonly<Record<string, string | number | null | undefined>>;

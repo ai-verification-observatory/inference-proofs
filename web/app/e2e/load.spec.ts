@@ -27,11 +27,9 @@ test.describe('every address loads', () => {
         await visit(page, a.address, 400);
         const seen = await page.evaluate(() => {
           const stage = document.getElementById('stage');
-          // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees, not the text the markup holds
-          const text = document.body.innerText;
+          const text = window.painted(document.body);
           return {
-            // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees
-            stage: (stage?.innerText ?? '').trim().length,
+            stage: (stage ? window.painted(stage) : '').trim().length,
             wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             bad: text.match(/[^\n]*(\bundefined\b|\bNaN\b|\[object Object\])[^\n]*/g) ?? [],
             title: document.title,

@@ -1,7 +1,7 @@
 /* The routes of the app. Every state a visitor can link to or go Back to is in the address: a path under the base and
    its query. One route per shape of address, its params typed (optional segments `{-$x}`), its query checked by a zod
    schema; each names the view of the old app that draws it (staticData.view), so that a change of address inside one
-   view updates it and a change to another mounts that one (frame/Stage.tsx).
+   view updates it and a change to another mounts that one (frame/Frame.tsx).
 
    Each loader reads the data its view draws from (once: data/load.ts keeps every file it read), writes the address the
    view reads (an unknown section, step, prover... is dropped: a redirect that replaces the entry), and returns the
@@ -20,41 +20,10 @@ import * as proversDef from '../views/provers/def';
 import { preload } from '../views/registry';
 import { canonical } from './addr';
 import { board } from './board';
+import { defs } from './defs';
 import type { Meta } from './views';
 
 export type RouterContext = { source: Source };
-
-/* a view's definition, read by its route when asked for (its own chunk), and held once read: a later move to the view
-   does not wait for a task of its own (an import() resolves in a later task even when its module is in). A read that
-   fails is not held: the next one asks again. */
-function held<T>(load: () => Promise<T>): () => T | Promise<T> {
-  let value: T | null = null;
-  let loading: Promise<T> | null = null;
-  return () => {
-    if (value) return value;
-    loading ??= load().then(
-      (m) => {
-        value = m;
-        return m;
-      },
-      (e: unknown) => {
-        loading = null;
-        throw e;
-      },
-    );
-    return loading;
-  };
-}
-const defs = {
-  prover: held(() => import('../views/prover/def')),
-  learn: held(() => import('../views/learn/def')),
-  rules: held(() => import('../views/rules/def')),
-};
-/* the definitions read ahead, once the first page is drawn. A read ahead that fails (the reader leaves the page and
-   the request is cut) is not an error of the page: the route reads the definition again when it is asked for. */
-export const preloadDefs = (): void => {
-  for (const read of [defs.prover, defs.learn, defs.rules]) Promise.resolve(read()).catch(() => undefined);
-};
 
 /* the query as the address writes it: every value a string, nothing parsed as JSON */
 function parseSearch(s: string): Record<string, string> {
@@ -82,24 +51,7 @@ function written(shown: string, want: string | null): void {
   if (want != null && want !== shown) throw redirect({ href: want, replace: true });
 }
 
-export const rootRoute = createRootRouteWithContext<RouterContext>()({
-  /* the path is written in lower case (/P/FlashProve is /p/flashprove); the query keeps its own */
-  beforeLoad: ({ location }: { location: Loc }) => {
-    if (location.pathname !== location.pathname.toLowerCase()) {
-      throw redirect({ href: canonical(location.pathname + location.searchStr), replace: true });
-    }
-  },
-  loader: async ({ context }) => {
-    const [ip, view, note] = await Promise.all([
-      context.source.get('ip'),
-      context.source.get('view'),
-      context.source.get('note'),
-    ]);
-    return { board: board(ip), view, note };
-  },
-  component: Frame,
-});
-
+/* what every view reads: the board, the site's view, the build's note (each file read once: data/load.ts) */
 const shared = async (context: RouterContext) => {
   const [ip, view, note] = await Promise.all([
     context.source.get('ip'),
@@ -108,6 +60,17 @@ const shared = async (context: RouterContext) => {
   ]);
   return { board: board(ip), view, note };
 };
+
+export const rootRoute = createRootRouteWithContext<RouterContext>()({
+  /* the path is written in lower case (/P/FlashProve is /p/flashprove); the query keeps its own */
+  beforeLoad: ({ location }: { location: Loc }) => {
+    if (location.pathname !== location.pathname.toLowerCase()) {
+      throw redirect({ href: canonical(location.pathname + location.searchStr), replace: true });
+    }
+  },
+  loader: ({ context }) => shared(context),
+  component: Frame,
+});
 
 /* ---------------- Provers ---------------- */
 const home = createRoute({
@@ -199,14 +162,14 @@ const prover = createRoute({
 /* ---------------- Learn ---------------- */
 const learn = createRoute({
   getParentRoute: () => rootRoute,
-  /* more parts of the path are dropped (match of learn.js reads two) */
+  /* more parts of the path are dropped (Learn reads two) */
   path: '/learn/{-$a}/{-$b}/$',
   staticData: { view: 'learn' },
   beforeLoad: () => preload('learn'),
   validateSearch: (s: Record<string, unknown>): z.infer<typeof LearnSearch> => LearnSearch.parse(s),
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ context, params, deps: { search }, location }) => {
-    /* the rules: the line on figures by side that a step quotes (learn.js notBySide) */
+    /* the rules: the line on figures by side that a step quotes */
     const [d, words, proverWords, rules, learnDef] = await Promise.all([
       shared(context),
       context.source.get('learn'),
@@ -221,6 +184,9 @@ const learn = createRoute({
 });
 
 /* ---------------- Rules, Who runs it, the glossary ---------------- */
+/* the Meta of an address nothing answers */
+const LOST: Meta = { title: 'Nothing here', description: '', place: null, up: '/' };
+
 const rulesLoader = async (
   context: RouterContext,
   path: ReadonlyArray<string | undefined>,
@@ -229,14 +195,14 @@ const rulesLoader = async (
 ) => {
   const [d, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
   const p = rulesDef.params(d, words, path, search);
-  if (!p) return { meta: lostMeta(shown), p: null, words, lost: true };
+  if (!p) return { meta: LOST, p: null, words, lost: true };
   written(shown, rulesDef.canon(d, words, p));
   return { meta: rulesDef.meta(d, words, p), p, words };
 };
 const rulesSearch = (s: Record<string, unknown>): z.infer<typeof RulesSearch> => RulesSearch.parse(s);
 const rules = createRoute({
   getParentRoute: () => rootRoute,
-  /* more parts of the path are dropped (read() of rules.js takes three) */
+  /* more parts of the path are dropped (Rules reads three) */
   path: '/rules/{-$a}/{-$b}/$',
   staticData: { view: 'rules' },
   beforeLoad: () => preload('rules'),
@@ -267,7 +233,7 @@ const glossary = createRoute({
 });
 const autoresearch = createRoute({
   getParentRoute: () => rootRoute,
-  /* more parts of the path are dropped (canon of rules.js: #/autoresearch/x is #/autoresearch) */
+  /* more parts of the path are dropped (/autoresearch/x is /autoresearch) */
   path: '/autoresearch/$',
   staticData: { view: 'autoresearch' },
   beforeLoad: () => preload('autoresearch'),
@@ -279,18 +245,15 @@ const autoresearch = createRoute({
 });
 
 /* ---------------- an address nothing answers ---------------- */
-function lostMeta(address: string): Meta {
-  void address;
-  return { title: 'Nothing here', description: '', place: null, up: '/' };
-}
+
 const lost = createRoute({
   getParentRoute: () => rootRoute,
   path: '$',
   staticData: { view: 'lost' },
   beforeLoad: () => preload('lost'),
-  loader: async ({ context, location }) => {
+  loader: async ({ context }) => {
     await shared(context);
-    return { meta: lostMeta(shown(location)), address: location.href };
+    return { meta: LOST };
   },
 });
 

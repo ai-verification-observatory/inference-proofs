@@ -1,33 +1,45 @@
-/* What the finder lists (core.js finder.draw): the groups of what matches, the best match in hand once something is
-   typed. Loaded in its own chunk (frame/Finder.tsx draws the shell). */
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { url } from '../app/nav';
-import { useFrame } from '../app/store';
+/* What the finder lists: the groups of what matches, the option in hand marked. Loaded in its own chunk with the
+   scoring (frame/find.ts), once the page has stirred (frame/useFinder.ts). The focus stays in the field: an option is
+   never focused by the pointer (aria-activedescendant names the one in hand). A row of words is a link (with Cmd,
+   Ctrl, Shift or the middle button the browser opens it in a tab); a row of cards holds the mini card the frame
+   gives, and opens in a tab the same way. */
+import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
+import { url } from '../app/base';
 import type { FinderEntry } from '../app/views';
-import { set, setShown } from './Finder';
-import { find, tagOf } from './find';
+import { entryKey, type Group, tagOf } from './find';
 
-type Props = { own: FinderEntry[]; index: () => Promise<FinderEntry[]>; card: (e: FinderEntry) => ReactNode };
+export { find } from './find';
 
-export function FinderList({ own, index: load, card }: Props) {
-  const text = useFrame((s) => s.finder.text);
-  const active = useFrame((s) => s.finder.active);
-  const [index, setIndex] = useState<FinderEntry[] | null>(null);
-  useEffect(() => {
-    if (!index) void load().then((more) => setIndex([...own, ...more]));
-  }, [index, own, load]);
-  const groups = useMemo(() => find(index ?? own, text), [index, own, text]);
-  const words = text.trim().length > 0;
-  setShown(groups.flatMap((g) => g.entries));
-  /* the best match is in hand once something is typed */
-  useEffect(() => {
-    set({ active: words && groups.some((g) => g.entries.length) ? 0 : -1 });
-  }, [groups, words]);
-  useEffect(() => {
-    if (active < 0) return;
-    document.getElementById(`find-o${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+type Props = {
+  groups: readonly Group[];
+  text: string;
+  /* the option in hand, -1 for none */
+  active: number;
+  card: (e: FinderEntry) => ReactNode;
+  /* an option picked: its number, and whether it opens in another tab */
+  onPick: (n: number, aside: boolean) => void;
+  onHover: (n: number) => void;
+};
+
+/* each option's number in the order of the list (Enter and the arrows walk it) */
+function numbered(groups: readonly Group[]): Array<{ g: Group; rows: Array<{ e: FinderEntry; n: number }> }> {
   let n = 0;
+  return groups.map((g) => ({ g, rows: g.entries.map((e) => ({ e, n: n++ })) }));
+}
+
+const aside = (e: MouseEvent): boolean => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+/* the pointer pressed on an option leaves the focus in the field */
+const keepFocus = (e: MouseEvent): void => e.preventDefault();
+
+export function FinderList({ groups, text, active, card, onPick, onHover }: Props) {
+  /* the option in hand is kept in sight in the list */
+  const on = useRef<HTMLElement | null>(null);
+  const hold = (el: HTMLElement | null): void => {
+    on.current = el;
+  };
+  useEffect(() => {
+    if (active >= 0) on.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
   if (!groups.length)
     return (
       <div className="find-none label">
@@ -36,48 +48,59 @@ export function FinderList({ own, index: load, card }: Props) {
         </span>
       </div>
     );
-  return (
-    <>
-      {groups.map((g) => (
-        <div className="find-g" role="group" aria-label={g.name} key={g.kind}>
-          <div className="find-gh label">
-            <span>{g.name}</span>
-            {g.more > 0 ? <span>{g.more} more</span> : null}
-          </div>
-          <div className={g.cards ? 'find-cards' : 'find-rows'}>
-            {g.entries.map((e) => {
-              const k = n++;
-              const on = k === active;
-              return g.cards ? (
-                <span
-                  key={k}
-                  className={on ? 'find-card is-on' : 'find-card'}
-                  role="option"
-                  id={`find-o${k}`}
-                  data-n={k}
-                  aria-selected={on ? 'true' : 'false'}
-                >
-                  {card(e)}
-                </span>
-              ) : (
-                <a
-                  key={k}
-                  className={on ? 'find-row is-on' : 'find-row'}
-                  role="option"
-                  id={`find-o${k}`}
-                  data-n={k}
-                  aria-selected={on ? 'true' : 'false'}
-                  tabIndex={-1}
-                  href={url(e.href)}
-                >
-                  <b>{e.label}</b>
-                  {tagOf(e, g.name) ? <span className="label">{tagOf(e, g.name)}</span> : null}
-                </a>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </>
-  );
+  return numbered(groups).map(({ g, rows }) => (
+    <fieldset className="find-g" aria-label={g.name} key={g.kind}>
+      <div className="find-gh label">
+        <span>{g.name}</span>
+        {g.more > 0 ? <span>{g.more} more</span> : null}
+      </div>
+      <div className={g.cards ? 'find-cards' : 'find-rows'}>
+        {rows.map(({ e, n }) =>
+          g.cards ? (
+            <span
+              key={entryKey(e)}
+              className={n === active ? 'find-card is-on' : 'find-card'}
+              role="option"
+              id={`find-o${n}`}
+              aria-selected={n === active}
+              tabIndex={-1}
+              ref={n === active ? hold : undefined}
+              onPointerMove={() => onHover(n)}
+              onMouseDown={keepFocus}
+              onClick={(ev) => onPick(n, aside(ev))}
+              onAuxClick={(ev) => {
+                if (ev.button === 1) onPick(n, true);
+              }}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Enter') onPick(n, false);
+              }}
+            >
+              {card(e)}
+            </span>
+          ) : (
+            <a
+              key={entryKey(e)}
+              className={n === active ? 'find-row is-on' : 'find-row'}
+              role="option"
+              id={`find-o${n}`}
+              aria-selected={n === active}
+              tabIndex={-1}
+              href={url(e.href)}
+              ref={n === active ? hold : undefined}
+              onPointerMove={() => onHover(n)}
+              onMouseDown={keepFocus}
+              onClick={(ev) => {
+                if (aside(ev)) return;
+                ev.preventDefault();
+                onPick(n, false);
+              }}
+            >
+              <b>{e.label}</b>
+              {tagOf(e, g.name) ? <span className="label">{tagOf(e, g.name)}</span> : null}
+            </a>
+          ),
+        )}
+      </div>
+    </fieldset>
+  ));
 }

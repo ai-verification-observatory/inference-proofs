@@ -2,7 +2,7 @@
    A view's own file uses these tokens and pieces and adds only what is its own, under its own prefix.
 
    Tokens    colour --color-night --color-lift --color-lift2 --color-white --color-soft (running text that steps back) --color-muted --color-rule --color-hair --color-blue --color-green --color-amber --color-red --color-stock
-             a model's ink: --ink-<model id, dots as dashes> on :root, and --m wherever App.inked(el, model) set it
+             a model's ink: --ink-<model id, dots as dashes> on :root, and --m wherever a model's part is drawn
              type   --font-disp --font-mono; every size is in rem, so the reader's text size setting is followed (px at the default size):
                     display --text-d-xl 88 --text-d-l 56 --text-d-m 32 --text-d-s 22 --text-d-xs 17 (at 760 px and under: 56 40 26 20, --text-d-xs unchanged);
                     --text-d-nav 20 (19 at 760 px and under) the places of the bar, nothing else;
@@ -23,9 +23,9 @@
              .tag (a label, never a button: filled, no border)  .tag.is-note (the build's note, amber)
              .u (a unit inside an upper-cased label keeps its case: <span class="u">GPU-h</span>)
              .here (the one mark of "you are here" on a row of tabs: a 2 px cobalt line under the current tab)
-             .arw (the drawn arrow, App.icon.arrow; .arw.is-back points left)  .ico (the other drawn icons of App.icon)
-             .roll-d (a digit of a figure that rolls, App.roll; never an <i>, which is a unit inside .fig)
-             .lost (App.lost: nothing at this address)  .note (the build's note under the bar on a phone: the frame's)
+             .arw (the drawn arrow; .arw.is-back points left)  .ico (the other drawn icons)
+             .roll-d (a digit of a figure that rolls; never an <i>, which is a unit inside .fig)
+             .lost (nothing at this address)  .note (the build's note under the bar on a phone: the frame's)
              .inkband  .inkrule  .empty (a place with nothing in it)  .scroll  .sr  .hand-size .table-size
              .cell (a cell of the card's colour bar, on the night ground)  .mark (a grade or a check's state: its cell and its word)
              .ext (a link that leaves the site)  .btn.is-off (a button that waits for something: aria-disabled)
@@ -152,9 +152,6 @@ button {
   margin: 0;
   cursor: pointer;
 }
-[hidden] {
-  display: none !important;
-}
 :focus {
   outline: 0;
 }
@@ -162,8 +159,8 @@ button {
   outline: 2px solid var(--color-blue);
   outline-offset: 3px;
 }
-/* a heading or the stage takes the focus after a move so that keys start from there: no ring on what cannot be acted on */
-.stage:focus-visible,
+/* a heading or the stage takes the focus after a move so that keys start from there: no ring on what cannot be acted on
+   (the stage's own outline is .stage's, below) */
 h1[tabindex="-1"]:focus-visible,
 h2[tabindex="-1"]:focus-visible,
 div[tabindex="-1"]:focus-visible {
@@ -315,19 +312,19 @@ kbd {
 .fig.is-xl {
   font-size: var(--text-d-xl);
 }
-.fig.is-l b,
-.fig.is-xl b {
+/* the size's own weight; at the specificity of .fig b, which a view's rule for its own figures overrides */
+.fig:where(.is-l, .is-xl) b {
   font-weight: 900;
   letter-spacing: -0.012em;
 }
-.fig.is-nil b {
+.fig:where(.is-nil) b {
   font-weight: 700;
   font-size: var(--text-d-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-white);
 }
-/* rolling: App.roll(el, text) */
+/* rolling: roll(el, text) of app/motion.ts */
 .roll {
   display: inline-flex;
 }
@@ -375,7 +372,7 @@ kbd {
   color: var(--color-white);
   box-shadow: none;
 }
-/* a label, never a button: filled, no border. The build's note is .tag.is-note (App.note). */
+/* a label, never a button: filled, no border. The build's note is .tag.is-note. */
 .tag {
   display: inline-block;
   font: 500 var(--text-m-s) / 1 var(--font-mono);
@@ -394,7 +391,7 @@ kbd {
 }
 
 /* ---------- a state ink on the night ground: the card's own cell, and the word beside it.
-   <span class="mark"><i class="cell is-amber is-lower"></i><b>Partly met</b></span>   App.grade(criterion), App.state(check), App.cell(inkClasses)
+   <span class="mark"><i class="cell is-amber is-lower"></i><b>Partly met</b></span>   (frame/pieces.tsx: Grade, State, Cell)
    Full: Met (green), Mostly met (amber), Not met and Failed (red). Half in its frame: Partly met. A red frame: Not stated.
    A white frame: Not decided. The word is always there; the ink classes set --c (card.css) and nothing else. ---------- */
 .cell {
@@ -433,7 +430,7 @@ kbd {
 .mark.is-l {
   gap: 10px;
 }
-.mark.is-l > b {
+.mark:where(.is-l) > b {
   font-weight: 800;
   font-size: var(--text-d-s);
   letter-spacing: 0.03em;
@@ -628,7 +625,7 @@ table.ledger td:last-child {
 .crumb:active {
   color: var(--color-white);
 }
-/* the drawn icons of App.icon: the arrow of the way back, pointing right (is-back mirrors it), the turn, the cross, the way out */
+/* the drawn icons (frame/pieces.tsx): the arrow of the way back, pointing right (is-back mirrors it), the turn, the cross, the way out */
 .arw,
 .btn .arw {
   flex: none;
@@ -782,7 +779,7 @@ table.ledger td:last-child {
 .empty .d {
   color: var(--color-muted);
 }
-/* nothing at this address (App.lost): the title and the address as typed, in the four ticks */
+/* nothing at this address: the title and the address as typed, in the four ticks */
 .lost {
   padding: var(--spacing-s7) var(--spacing-s5);
   justify-items: start;
@@ -915,12 +912,6 @@ table.ledger td:last-child {
   opacity: 1;
   transition: none;
 }
-/* the bar placed without a move (the first drawing, the window resized, the faces landed): js/core.js bar.place */
-.bar.is-still .places a,
-.bar.is-still .places-on,
-.bar.is-still .bar-who {
-  transition: none;
-}
 /* who runs it: one step from any screen, quiet, before the finder. A place of its own: current, it carries the one mark */
 .bar-who {
   margin-left: auto;
@@ -1004,7 +995,7 @@ table.ledger td:last-child {
   opacity: 1;
 }
 .find:focus-within .find-k,
-html.is-finding .find-k {
+.bar.is-finding .find-k {
   display: none;
 }
 /* the way out of the finder, in the field: the key on a wide window, a 44 px button on a narrow one */
@@ -1028,7 +1019,7 @@ html.is-finding .find-k {
     border-color: var(--color-white);
   }
 }
-html.is-finding .find-x {
+.bar.is-finding .find-x {
   display: flex;
 }
 
@@ -1123,6 +1114,13 @@ html[data-drawing] #root > * {
   border: 1px solid var(--color-rule);
   padding: 4px 0 8px;
   overscroll-behavior: contain;
+}
+/* a group of the list: a fieldset, drawn as a plain block */
+.find-g {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .find-g + .find-g {
   border-top: 1px solid var(--color-hair);
@@ -1237,13 +1235,13 @@ html[data-drawing] #root > * {
   .find-k {
     display: none;
   }
-  html.is-finding .bar .lockup,
-  html.is-finding .bar .bar-note,
-  html.is-finding .bar .places,
-  html.is-finding .bar .bar-who {
+  .bar.is-finding .lockup,
+  .bar.is-finding .bar-note,
+  .bar.is-finding .places,
+  .bar.is-finding .bar-who {
     display: none;
   }
-  html.is-finding .find {
+  .bar.is-finding .find {
     flex: 1;
     width: auto;
     height: 44px;
@@ -1253,23 +1251,23 @@ html[data-drawing] #root > * {
     gap: 10px;
     border-color: var(--color-blue);
   }
-  html.is-finding .find input {
+  .bar.is-finding .find input {
     position: static;
     opacity: 1;
     cursor: text;
   }
-  html.is-finding .find-i {
+  .bar.is-finding .find-i {
     width: 14px;
     height: 14px;
     color: var(--color-muted);
   }
-  html.is-finding .find-x {
+  .bar.is-finding .find-x {
     width: 44px;
     height: 44px;
     margin: 0;
     color: var(--color-white);
   }
-  .find-x kbd {
+  .find-x .kbd {
     display: none;
   }
   .find-x svg {
@@ -1414,17 +1412,7 @@ html[data-drawing] #root > * {
   .bar {
     position: absolute;
   }
-  html.is-finding .bar {
+  .bar.is-finding {
     position: fixed;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *:before,
-  *:after {
-    transition-duration: 0s !important;
-    animation-duration: 0s !important;
-    scroll-behavior: auto !important;
   }
 }

@@ -147,7 +147,7 @@ export function Axes() {
       rem,
     });
     const afresh = (): void => {
-      if (prerendered && frameNow().how.first) setGen((g) => g + 1);
+      if (prerendered && frameNow().how.kind === 'first') setGen((g) => g + 1);
     };
     if (JSON.stringify(nf) !== JSON.stringify(f)) {
       setF(nf);
