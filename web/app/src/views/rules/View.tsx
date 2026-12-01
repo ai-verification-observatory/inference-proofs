@@ -851,7 +851,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     /* arrows walk the rules of a list */
     const keys = (e: KeyboardEvent): void => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      const tg = e.target instanceof Element ? e.target.closest('.rules-nm a') : null;
+      const tg = e.target instanceof Element ? e.target.closest<HTMLElement>('.rules-nm a') : null;
       if (!tg) return;
       const all = $$('.rules-nm h2 a', main.current);
       const n = all[all.indexOf(tg) + (e.key === 'ArrowDown' ? 1 : -1)];

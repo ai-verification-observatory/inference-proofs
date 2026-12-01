@@ -13,7 +13,7 @@ import { words } from '../app/words';
 import { Card, CardWorld, world } from '../card';
 import { VIEWS } from '../views/registry';
 import { Bar, Finder } from './Bar';
-import { setFinderCard, setFinderClose } from './Finder';
+import { setFinderCard, setFinderClose, setFinderIndex } from './Finder';
 import { Foot, NoteLine } from './Foot';
 import { ownEntries } from './index';
 import { type Leaf, useLeaf } from './meta';
@@ -28,6 +28,19 @@ export function Frame() {
   const stage = useRef<HTMLElement>(null);
   /* the world every card is printed in: the board, the view, the note, the site's words */
   const cards = useMemo(() => world({ ip: board.ip, view, note, words }), [board, view, note]);
+  /* what the views add to the finder (each def's finder(), in the old app's order of views), read once it opens */
+  setFinderIndex(async () => {
+    const source = router.options.context.source;
+    const [rules, provers, proverD, learnD, rulesD] = await Promise.all([
+      source.get('rules'),
+      import('../views/provers/def'),
+      import('../views/prover/def'),
+      import('../views/learn/def'),
+      import('../views/rules/def'),
+    ]);
+    const d = { board, view, note };
+    return [...provers.finder(d), ...proverD.finder(board), ...learnD.finder(d), ...rulesD.finder(d, rules)];
+  });
   /* a row of cards in the finder: the mini card, which the finder's option holds */
   setFinderCard((e) => {
     if (e.card?.kind === 'prover') {
