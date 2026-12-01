@@ -1041,6 +1041,12 @@ html.is-finding .find-x {
 body {
   padding-top: var(--bar-h);
 }
+/* an address the prerender did not write as it is shown, until the client has drawn it (app/fresh.ts): unseen, laid out
+   (what the client measures as it draws is the page's), and nothing inside can show itself (as it could through
+   visibility). #root takes no box (app.css): its parts are hidden, each whole */
+html[data-drawing] #root > * {
+  opacity: 0;
+}
 .stage {
   flex: 1 0 auto;
   position: relative;

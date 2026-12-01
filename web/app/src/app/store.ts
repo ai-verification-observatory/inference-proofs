@@ -43,7 +43,7 @@ export const useFrame = create<FrameState>()(() => ({
 }));
 
 /* the page shown is the one the prerender wrote, and is about to be hydrated (entry-client.tsx draws it afresh, before
-   the first paint, for an old #/ address, a query, the 404 page or an empty root): it is on screen already, so its first
+   it is shown, for an old #/ address, a query, the 404 page or an empty root): it is on screen already, so its first
    drawing is still and plays no entrance. Read when this module loads, before entry-client.tsx changes the address. */
 export const prerendered: boolean = (() => {
   if (typeof document === 'undefined') return false;
