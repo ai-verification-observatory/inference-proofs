@@ -5,7 +5,7 @@
    Make the references with CARDS_TARGET=old and --update-snapshots; they live in e2e/.refs/<browser>/ (not committed). */
 import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, SIZES, settled, test, visit } from './site';
+import { expect, rasterAtRest, SIZES, settled, test, visit } from './site';
 
 interface Shot {
   name: string;
@@ -78,6 +78,7 @@ async function still(page: Page): Promise<void> {
     if (y % 2 === 1) window.scrollTo(0, y - 1);
   });
   await page.waitForTimeout(100);
+  await rasterAtRest(page);
 }
 
 /* a long page brought whole into its resting state: what arrives as it scrolls into view has arrived, and the page is

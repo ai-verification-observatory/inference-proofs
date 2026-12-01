@@ -187,6 +187,28 @@ export async function settled(page: Page, ms = 700): Promise<void> {
   await page.waitForTimeout(ms);
 }
 
+/* A browser artefact, normalised before a picture. Chrome rasterizes a card whose layer was first drawn under a scale
+   (a card dealt or flown onto the page) a little apart from one first drawn at rest: some glyphs land a pixel apart,
+   and stay so. Which of the two a card got depends on how the screen was reached (the hand-written app dealt the home's
+   cards on its first load; a prerendered page is drawn at rest), not on what the page is. Every card on the page, in
+   both apps, is brought to the same state: laid out afresh, then drawn for one frame at a scale of 0.9999 (under
+   0.03 px at its edges). Nothing of the page moves; other browsers draw it as before. A card that holds the focus is
+   left as it is (laying it out afresh would take the focus from it). */
+export async function rasterAtRest(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const a = document.activeElement;
+    for (const el of document.querySelectorAll<HTMLElement>('.ipc')) {
+      if (a && el.contains(a)) continue;
+      el.style.display = 'none';
+      void el.offsetWidth;
+      el.style.removeProperty('display');
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+      el.animate([{ transform: 'scale(0.9999)' }, { transform: 'none' }], { duration: 1 });
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+}
+
 /* go to an address as a reader who types it */
 export async function visit(page: Page, address: string, ms?: number): Promise<void> {
   await page.goto(url(address), { waitUntil: 'load' });
