@@ -15,5 +15,7 @@ export const up = (address: string): void => frame().nav?.up(address);
 export const back = (): void => frame().nav?.back();
 /* the address shown, as the frame writes it */
 export const here = (): string => frame().nav?.here() ?? '/';
+/* the element the reader acted on in the last 1.2 s, or null: a move leaves from it */
+export const actedOn = (): Element | null => frame().nav?.actedOn() ?? null;
 export const openFinder = (text?: string): void => frame().nav?.openFinder(text);
 export const closeFinder = (o?: CloseOptions): void => frame().nav?.closeFinder(o);

@@ -15,6 +15,7 @@ import { back, go } from '../../app/nav';
 import { frame } from '../../app/store';
 import { type Side as CardSide, ink, partSide, useCardWorld } from '../../card';
 import { TurnIcon } from '../../frame/pieces';
+import { useTimeout } from '../../lib/time';
 import { type SideParams, sideHref } from './def';
 import { Ledger } from './Ledger';
 import { useNarrow } from './measure';
@@ -23,7 +24,6 @@ import { Top } from './parts';
 import { ledgerRows } from './rows';
 import { Slot } from './Slot';
 import { type Forms, PLACES, type Place, playSide, revealSide, sideBefore } from './sideMoves';
-import { useTimeout } from '../../lib/time';
 
 const route = getRouteApi('/side/{-$a}/{-$b}');
 const rootApi = getRouteApi('__root__');

@@ -13,11 +13,11 @@ import { Card, type CardHandle } from '../../card';
 import { A } from '../../frame/link';
 import { Arrow, Crumb, OutIcon } from '../../frame/pieces';
 import { reduced } from '../../lib/media';
+import { useTimeout } from '../../lib/time';
 import { firstDeck, nextDeck } from './deck';
 import { notRunHref, putBack } from './def';
 import { notRunLede, reasons } from './model';
 import { dealNotRun, deckView, drawFly, putBackFly } from './nrMoves';
-import { useTimeout } from '../../lib/time';
 
 const route = getRouteApi('/not-run/{-$reason}');
 const rootApi = getRouteApi('__root__');

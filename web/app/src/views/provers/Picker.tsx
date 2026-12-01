@@ -4,9 +4,9 @@
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLayout } from '../../app/layout';
 import { arrive, SWAP } from '../../app/spring';
+import { useTimeout } from '../../lib/time';
 import { vars } from '../../lib/vars';
 import { pickerShift } from './measure';
-import { useTimeout } from '../../lib/time';
 
 export type Option = { kind: 'group'; name: string } | { kind: 'item'; id: string; on: boolean; node: ReactNode };
 type Item = Extract<Option, { kind: 'item' }>;

@@ -8,7 +8,7 @@ import { land } from '../../app/motion';
 import { frame } from '../../app/store';
 import { fonts, fontsIn } from '../../lib/fonts';
 import { reduced } from '../../lib/media';
-import { useNextFrame } from '../../lib/time';
+import { nextFrame, useNextFrame } from '../../lib/time';
 import { critSlug, isSection, SECTIONS, type Section } from './def';
 import type { Target } from './state';
 
@@ -249,15 +249,16 @@ export function focusHeading(k: Section | null): void {
 /* once the faces are in (a place is measured with them), at the next frame: fn runs then, unless cancelled first */
 export function whenFacesIn(fn: () => void): () => void {
   let gone = false;
-  let raf = requestAnimationFrame(() => {
+  const t = nextFrame();
+  t.start(() => {
     if (fontsIn()) fn();
     else
       void fonts().then(() => {
-        if (!gone) raf = requestAnimationFrame(fn);
+        if (!gone) t.start(fn);
       });
   });
   return () => {
     gone = true;
-    cancelAnimationFrame(raf);
+    t.cancel();
   };
 }
