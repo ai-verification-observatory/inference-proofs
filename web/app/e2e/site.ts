@@ -192,11 +192,13 @@ export async function settled(page: Page, ms = 700): Promise<void> {
    and stay so. Which of the two a card got depends on how the screen was reached (the hand-written app dealt the home's
    cards on its first load; a prerendered page is drawn at rest), not on what the page is. Every card on the page, in
    both apps, is brought to the same state: laid out afresh, then drawn for one frame at a scale of 0.9999 (under
-   0.03 px at its edges). Nothing of the page moves; other browsers draw it as before. A card that holds the focus is
-   left as it is (laying it out afresh would take the focus from it). */
+   0.03 px at its edges). Nothing of the page moves (the scroll position, which the browser's scroll anchoring may shift
+   while a card is out of the layout, is put back); other browsers draw it as before. A card that holds the focus is
+   left as it is (laying it out afresh would take the focus from it). Used by every comparison of pictures. */
 export async function rasterAtRest(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const a = document.activeElement;
+    const y = window.scrollY;
     for (const el of document.querySelectorAll<HTMLElement>('.ipc')) {
       if (a && el.contains(a)) continue;
       el.style.display = 'none';
@@ -205,6 +207,7 @@ export async function rasterAtRest(page: Page): Promise<void> {
       if (!el.getAttribute('style')) el.removeAttribute('style');
       el.animate([{ transform: 'scale(0.9999)' }, { transform: 'none' }], { duration: 1 });
     }
+    window.scrollTo(0, y);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   });
 }
