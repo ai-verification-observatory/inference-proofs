@@ -96,16 +96,22 @@ export function Side() {
   useLayoutEffect(() => {
     if (root.current) revealSide(root.current, from);
   }, [from]);
-  useKeys({
-    f: () => {
-      if (sa || sb) turn();
-      return undefined;
-    },
-    escape: () => {
-      back();
-      return undefined;
-    },
-  });
+  useKeys([
+    [
+      'f',
+      () => {
+        if (sa || sb) turn();
+        return undefined;
+      },
+    ],
+    [
+      'Escape',
+      () => {
+        back();
+        return undefined;
+      },
+    ],
+  ]);
 
   /* ---------- the ledger: the rows take the keys from the first one again with other provers ---------- */
   const none = !sa && !sb;

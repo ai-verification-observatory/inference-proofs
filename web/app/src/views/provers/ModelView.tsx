@@ -72,14 +72,17 @@ function ModelPage({ r }: { r: Rung }) {
     go(`/m/${o.id}`, { replace: true });
     return undefined;
   };
-  useKeys({
-    f: () => {
-      turn();
-      return undefined;
-    },
-    arrowleft: () => stepTo(-1),
-    arrowright: () => stepTo(1),
-  });
+  useKeys([
+    [
+      'f',
+      () => {
+        turn();
+        return undefined;
+      },
+    ],
+    ['ArrowLeft', () => stepTo(-1)],
+    ['ArrowRight', () => stepTo(1)],
+  ]);
 
   return (
     <div className={`page provers provers-mv ${inked(ink(w, r))}`} ref={root}>

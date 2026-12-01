@@ -106,29 +106,41 @@ export function NotRunView() {
   };
   const flip = (): void =>
     setDeck((d) => (d.held ? { ...d, held: { ...d.held, side: d.held.side === 'back' ? 'front' : 'back' } } : d));
-  useKeys({
-    arrowright: () => {
-      if (!p.s) return false;
-      step(1);
-      return undefined;
-    },
-    arrowleft: () => {
-      if (!p.s) return false;
-      step(-1);
-      return undefined;
-    },
-    f: () => {
-      if (!deck.held) return false;
-      flip();
-      return undefined;
-    },
+  useKeys([
+    [
+      'ArrowRight',
+      () => {
+        if (!p.s) return false;
+        step(1);
+        return undefined;
+      },
+    ],
+    [
+      'ArrowLeft',
+      () => {
+        if (!p.s) return false;
+        step(-1);
+        return undefined;
+      },
+    ],
+    [
+      'f',
+      () => {
+        if (!deck.held) return false;
+        flip();
+        return undefined;
+      },
+    ],
     /* the way back: Put back, to the address the card was drawn from; else Provers */
-    escape: () => {
-      if (p.s) putAway();
-      else back();
-      return undefined;
-    },
-  });
+    [
+      'Escape',
+      () => {
+        if (p.s) putAway();
+        else back();
+        return undefined;
+      },
+    ],
+  ]);
 
   const src = deck.held ? V.not_run.find((x) => x.id === deck.held?.n.id)?.source?.url : null;
   return (

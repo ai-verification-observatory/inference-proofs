@@ -226,13 +226,11 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
     const n = stepTo(b, s, d);
     if (n.id !== s.id) go(proverAddr(n.id, keptSection(at)), { replace: true });
   };
-  useKeys(
-    Object.fromEntries([
-      ['f', () => void onTurn()],
-      ['ArrowRight', () => void step(1)],
-      ['ArrowLeft', () => void step(-1)],
-    ]),
-  );
+  useKeys([
+    ['f', () => void onTurn()],
+    ['ArrowRight', () => void step(1)],
+    ['ArrowLeft', () => void step(-1)],
+  ]);
   const openOther = useCallback(
     (id: string, el: HTMLElement) => go(proverAddr(id, keptSection(at)), { from: el }),
     [at],

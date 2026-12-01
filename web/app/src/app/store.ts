@@ -19,8 +19,8 @@ export type FinderState =
   | { readonly open: false }
   | { readonly open: true; readonly text: string; readonly active: number | null };
 
-/* a view's keys (app/keys.ts): a function for a key name */
-export type KeyMap = Readonly<Record<string, KeyFn>>;
+/* a view's keys (app/keys.ts): a function for a key's name, in lower case */
+export type KeyMap = ReadonlyMap<string, KeyFn>;
 
 export type FrameState = {
   /* true while a screen is put back as it was (Back, Forward, a reload, the window resized, the faces landed):

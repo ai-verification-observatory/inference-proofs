@@ -111,7 +111,7 @@ export function Autoresearch() {
     else back();
     return undefined;
   };
-  useKeys({ Escape: onEscape });
+  useKeys([['Escape', onEscape]]);
   useEffect(() => {
     if (frame().how.kind !== 'first') arriveArticle(r);
   }, [r]);

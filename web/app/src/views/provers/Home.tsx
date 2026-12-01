@@ -76,13 +76,16 @@ export function Home() {
     if (!was || was === to) up(to);
     else go(to, { replace: true });
   };
-  useKeys({
-    escape: () => {
-      if (p.open) closeHand();
-      else back();
-      return undefined;
-    },
-  });
+  useKeys([
+    [
+      'Escape',
+      () => {
+        if (p.open) closeHand();
+        else back();
+        return undefined;
+      },
+    ],
+  ]);
   const reg = (h: CardHandle | null): void => {
     if (h?.el) handles.current.set(h.el, h);
   };

@@ -132,7 +132,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     else back();
     return undefined;
   };
-  useKeys({ Escape: onEscape });
+  useKeys([['Escape', onEscape]]);
   useOn(r.root, 'click', onClick);
   useOn(r.root, 'keydown', onKeyDown);
 

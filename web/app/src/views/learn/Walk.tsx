@@ -144,15 +144,15 @@ export function Walk() {
   const turnKey = (): undefined => {
     mv.turn();
   };
-  useKeys({
-    ArrowRight: right,
-    ArrowLeft: left,
-    ArrowDown: rowKey(1),
-    ArrowUp: rowKey(-1),
-    Home: end(0),
-    End: end(S.LAST),
-    f: turnKey,
-  });
+  useKeys([
+    ['ArrowRight', right],
+    ['ArrowLeft', left],
+    ['ArrowDown', rowKey(1)],
+    ['ArrowUp', rowKey(-1)],
+    ['Home', end(0)],
+    ['End', end(S.LAST)],
+    ['f', turnKey],
+  ]);
 
   const chs = chapters(S, c, sc.i, H);
   const small = stripParts(S, sc);

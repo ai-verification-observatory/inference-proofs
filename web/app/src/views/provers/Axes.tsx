@@ -99,12 +99,15 @@ export function Axes() {
   useLayoutEffect(() => {
     if (root.current) revealAxes(root.current, from);
   }, [from]);
-  useKeys({
-    escape: () => {
-      back();
-      return undefined;
-    },
-  });
+  useKeys([
+    [
+      'Escape',
+      () => {
+        back();
+        return undefined;
+      },
+    ],
+  ]);
 
   /* ---------- the two measures, chosen in the title ---------- */
   const to = (x: Measure, y: YMeasure): void => go(axesCanon({ x: x === y ? 'size' : x, y }), { replace: false });
