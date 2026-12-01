@@ -894,18 +894,27 @@ table.ledger td:last-child {
 .places a:focus-visible {
   outline-offset: -6px;
 }
+/* the line under the lit place (js/core.js bar.place): under its word, from the word's own box, as the old code put it
+   (offsetLeft, offsetWidth: whole pixels). It stays under the last place lit while it fades out (data-line); lit again,
+   it is there at once. Its glide from one word to another is the bar's (frame/Bar.tsx). */
+.places a[data-line] {
+  anchor-name: --places-on;
+}
 .places-on {
   position: absolute;
-  left: 0;
+  position-anchor: --places-on;
+  left: round(anchor(left, 0px), 1px);
+  width: round(anchor-size(width, 0px), 1px);
   bottom: -1px;
-  width: 100px;
   height: 2px;
   background: var(--color-blue);
   transform-origin: 0 50%;
   opacity: 0;
-  transition:
-    transform var(--duration-d3) var(--ease-travel),
-    opacity var(--duration-d2);
+  transition: opacity var(--duration-d2);
+}
+.places:has(> a.is-on) > .places-on {
+  opacity: 1;
+  transition: none;
 }
 /* the bar placed without a move (the first drawing, the window resized, the faces landed): js/core.js bar.place */
 .bar.is-still .places a,

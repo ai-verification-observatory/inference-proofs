@@ -1,50 +1,61 @@
 /* The bar (core.js `bar`): the lockup, the build's note, the three places with the one line under the lit one, Who runs
    it, and the finder's field. It lights exactly one thing: a place, or Who runs it on #/about. */
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { closeFinder, openFinder } from '../app/nav';
 import { useFrame } from '../app/store';
 import type { Place } from '../app/views';
 import type { Note } from '../data/note';
+import { reduced } from '../lib/media';
 import { Finder, FinderField } from './Finder';
 import { A } from './link';
 import { NoteTag, Turnstile } from './pieces';
 
-const PLACES: ReadonlyArray<readonly [Exclude<Place, 'about' | null>, string, string]> = [
+type Lit = Exclude<Place, 'about' | null>;
+const PLACES: ReadonlyArray<readonly [Lit, string, string]> = [
   ['provers', '/', 'Provers'],
   ['learn', '/learn', 'Learn'],
   ['rules', '/rules', 'Rules'],
 ];
 
+const lit = (p: Place): Lit | null => PLACES.find(([name]) => name === p)?.[0] ?? null;
+
 export function Bar({ note }: { note: Note }) {
   const place = useFrame((s) => s.meta.place);
   const line = useRef<HTMLElement>(null);
-  const nav = useRef<HTMLElement>(null);
   const bar = useRef<HTMLElement>(null);
-  const layout = useFrame((s) => s.layout.n);
-  /* the line is put under its word at once when it was under none (the first drawing, a place lit again) or when the
-     layout changed: it never starts from the left edge, and no word of the bar fades to its ink on a first frame */
-  const lastPlace = useRef<Place | undefined>(undefined);
-  const lastLayout = useRef(layout);
+  /* the place the line stands under: the one lit, else the last one lit, which the line fades out under (base.css: it
+     is placed by the browser, from the markup, under the word that names it) */
+  const [under, setUnder] = useState<Lit | null>(lit(place));
+  const now = lit(place);
+  if (now && now !== under) setUnder(now);
+  /* the line glides from the place it was under to the one lit (the old line's place: its word's, as js/core.js put
+     it); it is put there at once when it was under none (the first drawing, a place lit again), and no word of the bar
+     then fades to its ink */
+  const was = useRef<Lit | null>(now);
   useLayoutEffect(() => {
     const on = line.current;
     const b = bar.current;
-    if (!on || !b || !nav.current) return;
-    const flat = lastLayout.current !== layout;
-    lastLayout.current = layout;
-    const jump = flat || on.style.opacity === '0' || !on.style.opacity;
-    if (jump) b.classList.add('is-still');
-    const a = nav.current.querySelector<HTMLElement>('a.is-on');
-    if (!a) on.style.opacity = '0';
-    else {
-      on.style.opacity = '1';
-      on.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`;
-    }
-    if (jump) {
+    const before = was.current;
+    was.current = now;
+    if (!on || !b || before === now) return;
+    if (!before && now) {
+      b.classList.add('is-still');
       void on.offsetWidth;
       b.classList.remove('is-still');
+      return;
     }
-    lastPlace.current = place;
-  }, [place, layout]);
+    const from = before ? b.querySelector<HTMLElement>(`.places a[data-place="${before}"]`) : null;
+    if (!from || !now || reduced() || !on.offsetWidth) return;
+    on.animate(
+      [
+        {
+          transform: `translateX(${from.offsetLeft - on.offsetLeft}px) scaleX(${from.offsetWidth / on.offsetWidth})`,
+        },
+        { transform: 'none' },
+      ],
+      { duration: 320, easing: 'cubic-bezier(.6,0,.2,1)' },
+    );
+  }, [now]);
   const who = place === 'about';
   return (
     <header className="bar" id="bar" ref={bar}>
@@ -54,13 +65,14 @@ export function Bar({ note }: { note: Note }) {
         <span>Proofs</span>
       </A>
       <NoteTag note={note} className="bar-note" />
-      <nav className="places" aria-label="Places" ref={nav}>
+      <nav className="places" aria-label="Places">
         {PLACES.map(([name, href, label]) => (
           <A
             key={name}
             href={href}
             data-place={name}
             className={place === name ? 'is-on' : undefined}
+            data-line={under === name ? '' : undefined}
             aria-current={place === name ? 'page' : undefined}
           >
             {label}
