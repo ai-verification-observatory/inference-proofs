@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { key as keyOf } from '../app/addr';
 import { keyFn } from '../app/keys';
 import { startLayout } from '../app/layout';
+import { stopScroll } from '../app/motion';
 import {
   act,
   addressOf,
@@ -189,6 +190,8 @@ export function Frame() {
       takeSnapshot();
       if (how.y != null) window.scrollTo(0, how.y);
     } else {
+      /* a scroll the view left was making ends there: this one puts its own */
+      stopScroll();
       window.scrollTo(0, how.y ?? 0);
       /* what kept its key takes the journey from the screen left, then the keys start where the eye is. Both once the
          view has laid itself out for this window (a view that measures draws again in the same task, after this

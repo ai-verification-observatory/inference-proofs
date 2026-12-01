@@ -13,6 +13,11 @@ import { frame } from './store';
 let scrollOff: (() => void) | null = null;
 export type ScrollOptions = { block?: 'start' | 'center' | 'nearest'; pad?: number };
 const page = (): HTMLElement => document.documentElement;
+/* the page's scroll stopped where it is (a new screen puts its own scroll position) */
+export function stopScroll(): void {
+  scrollOff?.();
+  release(page(), 'scroll');
+}
 export function scrollTo(to: number | Element, smooth = false, o: ScrollOptions = {}): number {
   scrollOff?.();
   release(page(), 'scroll');
