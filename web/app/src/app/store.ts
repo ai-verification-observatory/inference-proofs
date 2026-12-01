@@ -31,6 +31,8 @@ export type FrameState = {
   same: number;
   /* the address left for the one shown (the old mount()'s `from`), or null on the first drawing */
   from: string | null;
+  /* the address of the axes last drawn (the Provers views' switch of layouts leads back to it), or null before any */
+  axes: string | null;
 };
 
 export const useFrame = create<FrameState>()(() => ({
@@ -41,6 +43,7 @@ export const useFrame = create<FrameState>()(() => ({
   meta: { title: '', description: '', place: null, up: null },
   same: 0,
   from: null,
+  axes: null,
 }));
 
 /* the page shown is the one the prerender wrote, and is about to be hydrated (entry-client.tsx draws it afresh, before
