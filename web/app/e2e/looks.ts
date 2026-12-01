@@ -47,7 +47,7 @@ export async function looksAsReference(what: Page | Locator, name: string, o: Sh
   expect(existsSync(file), `${name}: no reference (run against the old app with --update-snapshots)`).toBe(true);
   const reference = readFileSync(file);
   const r = look(reference, actual);
-  if (!r.sameSize || r.pixels > LOOK.pixels) {
+  if (!r.sameSize || r.pixels > r.allowed) {
     const base = name.replace(/\.png$/, '');
     const keep = async (what: string, body: Buffer): Promise<void> => {
       const out = info.outputPath(`${base}-${what}.png`);
@@ -60,6 +60,6 @@ export async function looksAsReference(what: Page | Locator, name: string, o: Sh
   }
   expect(r.sameSize, `${name}: the picture is the size of its reference`).toBe(true);
   expect(r.pixels, `${name}: pixels out of place (more than ${LOOK.reach} px from their colour)`).toBeLessThanOrEqual(
-    LOOK.pixels,
+    r.allowed,
   );
 }

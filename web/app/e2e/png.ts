@@ -133,9 +133,13 @@ export function moved(a: Buffer, b: Buffer): string | null {
    A pixel is out of place when no pixel within REACH px of it in the other picture has its colour (within THRESHOLD),
    both ways: what moved by a px or less (a block a browser snaps to the pixel row above, a glyph rasterized a level
    apart) is in place; what moved further, changed colour, came or went is not. A picture looks as its reference
-   while at most PIXELS of its pixels are out of place: glyph edges rasterized two levels apart leave up to 39 at
-   1440 by 900 (Chrome); a label of the card painted out leaves 377, a block moved by 2 px thousands. */
-export const LOOK = { threshold: 0.2, reach: 1, pixels: 64 } as const;
+   while at most a share SHARE of its pixels (never fewer than PIXELS) are out of place: glyphs rasterized a level
+   apart leave up to 39 at 1440 by 900 (Chrome), figures Firefox sets a thousandth larger than the table (the faces'
+   one table is Chrome's) 175 at 1024 by 768 (0.022%); a label of a card painted out leaves 377, a block of text moved
+   by 2 px thousands. */
+export const LOOK = { threshold: 0.2, reach: 1, share: 0.0003, pixels: 64 } as const;
+/* the pixels a picture of `n` pixels may have out of place */
+export const allowed = (n: number): number => Math.max(LOOK.pixels, Math.floor(LOOK.share * n));
 
 /* the pixels of `a` with no pixel of their colour within `reach` px in `b` */
 function outOf(a: Picture, b: Picture, limit: number, reach: number, out: Uint8Array): void {
@@ -155,19 +159,21 @@ function outOf(a: Picture, b: Picture, limit: number, reach: number, out: Uint8A
       if (!found) out[y * w + x] = 1;
     }
 }
-export type Look = { sameSize: boolean; pixels: number; diff: Buffer | null };
+export type Look = { sameSize: boolean; pixels: number; allowed: number; diff: Buffer | null };
 /* how far a picture is from its reference, with a picture of what is out of place (red on the reference, faded) */
 export function look(reference: Buffer, actual: Buffer): Look {
   const a = decode(reference);
   const b = decode(actual);
-  if (a.width !== b.width || a.height !== b.height) return { sameSize: false, pixels: Infinity, diff: null };
+  if (a.width !== b.width || a.height !== b.height)
+    return { sameSize: false, pixels: Infinity, allowed: 0, diff: null };
+  const most = allowed(a.width * a.height);
   const limit = MAX_DELTA * LOOK.threshold * LOOK.threshold;
   const out = new Uint8Array(a.width * a.height);
   outOf(a, b, limit, LOOK.reach, out);
   outOf(b, a, limit, LOOK.reach, out);
   let pixels = 0;
   for (const o of out) pixels += o;
-  if (!pixels) return { sameSize: true, pixels, diff: null };
+  if (!pixels) return { sameSize: true, pixels, allowed: most, diff: null };
   const rgba = new Uint8Array(a.rgba.length);
   for (let p = 0; p < out.length; p++) {
     const i = p * 4;
@@ -177,7 +183,7 @@ export function look(reference: Buffer, actual: Buffer): Look {
     rgba[i + 2] = out[p] ? 0 : grey;
     rgba[i + 3] = 255;
   }
-  return { sameSize: true, pixels, diff: encode({ width: a.width, height: a.height, rgba }) };
+  return { sameSize: true, pixels, allowed: most, diff: encode({ width: a.width, height: a.height, rgba }) };
 }
 
 /* a picture as a PNG (RGBA, no filter) */
