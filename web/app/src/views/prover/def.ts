@@ -1,5 +1,4 @@
-/* A prover's page as the frame knows it (js/prover.js, App.view('prover')): what it reads of its address, the address
-   written one way, its title, the place it lights and its way back, its entries in the finder, and every address it
+/* A prover's page as the frame knows it: what it reads of its address, the address written one way, its title, the place it lights and its way back, its entries in the finder, and every address it
    writes (for the prerender).
 
    Addresses: /p/<id>[/<section>[/<item>]], ?back=1 when the held card shows its back. A section is one of SECTIONS; an
@@ -33,7 +32,7 @@ export const critSlug = (item: string): string => item.replace(/-(evidence|why)$
 
 export type ProverParams = { id: string; section: Section | null; item: string | null; back: boolean };
 
-/* an item a section has (itemOk of js/prover.js) */
+/* an item a section has */
 export function itemOk(s: Pick<BoardSystem, 'criteria'>, section: Section, item: string): boolean {
   return section === 'criteria'
     ? item === 'scope' || s.criteria.some((c) => slug(c.name) === critSlug(item))
@@ -56,12 +55,18 @@ export function params(
 export const canon = (b: Board, p: ProverParams): string | null =>
   b.system(p.id) ? href(['p', p.id, p.section, p.item], p.back ? { back: 1 } : undefined) : null;
 
+/* the title of a page: the prover and its section; an unknown prover; /p alone is no prover's page, the frame's page
+   of nothing */
+function titleOf(s: BoardSystem | null, p: ProverParams): string {
+  const sec = SECTIONS.find((x) => x[0] === p.section);
+  if (s) return s.name + (sec ? `: ${sec[1]}` : '');
+  return p.id ? 'No such prover' : 'Nothing here';
+}
+
 export function meta(b: Board, p: ProverParams): Meta {
   const s = b.system(p.id);
-  const sec = SECTIONS.find((x) => x[0] === p.section);
   return {
-    /* /p alone is no prover's page: the frame's page of nothing (match() of js/prover.js answers null) */
-    title: s ? s.name + (sec ? `: ${sec[1]}` : '') : p.id ? 'No such prover' : 'Nothing here',
+    title: titleOf(s, p),
     description: '',
     place: s || p.id ? 'provers' : null,
     up: '/',
@@ -69,7 +74,7 @@ export function meta(b: Board, p: ProverParams): Meta {
 }
 
 /* a row's name says the prover and the section; the prover's card, with its model, stands in the group above. The
-   old finder joined an array of keys into one string, with a comma. */
+   keys are one string, the words joined by a comma. */
 export function finder(b: Board): FinderEntry[] {
   return b.systems.flatMap((s) =>
     SECTIONS.map(([id, name]) => ({
