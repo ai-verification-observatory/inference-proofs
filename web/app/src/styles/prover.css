@@ -11,28 +11,20 @@
      thirds stand at 0, 4u, 8u (served, proving, writing; time to check, proof size, in USD);
      quarters at 0, 3u, 6u, 9u (the head's facts, the four cells of Fidelity). */
 
+/* --band-top: where the band of the card in hand starts, under its head, whose height card.css sets in the card's unit
+   (--u, a hundredth of --card-hand) and two px floors: the padding, the name, the standing's chip (1.36 times --fd)
+   and the line of its model. --acts-h: the height of the buttons under the card (one row or two), measured. */
 .prover {
   --m: #fff;
   --prover-rail-h: 44px;
-  --band-top: 132px;
-  --band-h: 171px;
-}
-/* the port: a page the server drew has not measured the card. The band of a card in hand starts under its head, whose
-   height css/card.css sets in the card's unit (--u, a hundredth of --card-hand) and two px floors: the padding, the
-   name, the standing's chip (1.36 times --fd) and the line of its model. The first frame takes that height; the
-   measure that follows finds the same pixel. */
-.prover {
-  --band-top: round(
-    calc(
-      var(--card-hand) *
-      0.2262 +
-      1.36 *
-      max(14.5px, var(--card-hand) * 0.041) +
-      max(11.6px, var(--card-hand) * 0.0328)
-    ),
-    1px
+  --band-top: calc(
+    var(--card-hand) *
+    0.2262 +
+    1.36 *
+    max(14.5px, var(--card-hand) * 0.041) +
+    max(11.6px, var(--card-hand) * 0.0328)
   );
-} /* js sets --band-top, --band-h (where the card's band stands) and --acts-h (the height of the buttons under the card) */
+}
 .prover-grid {
   display: grid;
   grid-template-columns: var(--card-hand) minmax(0, 1fr);
@@ -40,21 +32,19 @@
   align-items: start;
   margin-top: var(--spacing-s4);
 }
-/* held, the card stands under the rail's rule by the page's gap (as far as the window is high enough for the card and its buttons);
-   on a window too low for the two it does not stay stuck: it scrolls with the page */
+/* held, the card stands under the rail's rule by the page's gap; on a window too low for the card and its buttons there,
+   it stands higher, its foot 16 px over the window's, down to the bar's gap (--held-floor). On a window too low for
+   the two even so, it does not stay stuck: it scrolls with the page (its top is taken so far up that it never sticks;
+   the step is whole as soon as the column misses the window by a ten-thousandth of a pixel). */
 .prover-held {
+  --held-floor: calc(var(--stick) + var(--spacing-s5));
+  --held-fit: calc(100vh - var(--card-hand) * 1.52 - var(--spacing-s5) - var(--acts-h, 36px) - var(--spacing-s4));
   position: sticky;
   z-index: 2;
-  top: max(
-    calc(var(--stick) + var(--spacing-s5)),
-    min(
-      calc(var(--stick) + var(--prover-rail-h) + 1px + var(--spacing-s4)),
-      calc(100vh - var(--card-hand) * 1.52 - var(--spacing-s5) - var(--acts-h, 36px) - var(--spacing-s4))
-    )
+  top: calc(
+    max(var(--held-floor), min(calc(var(--stick) + var(--prover-rail-h) + 1px + var(--spacing-s4)), var(--held-fit))) -
+    clamp(0px, (var(--held-floor) - var(--held-fit)) * 1000000, 100000px)
   );
-}
-.prover-held.is-loose {
-  position: static;
 }
 @media (max-height: 559px) {
   .prover-held {
@@ -316,7 +306,6 @@
     margin-top: 0;
     padding-top: 0;
     border-top: 0;
-    min-height: var(--band-h);
   }
   .prover-claim {
     position: relative;
@@ -383,41 +372,29 @@
 .prover-rail a {
   scroll-margin-top: -16px;
 }
+/* the line under the current tab: under its name, from the name's own box (anchor positioning), from the first frame. It
+   stays under the last tab lit while it fades out (data-line); lit again, it is there at once. Its glide from one tab to
+   the next is the motion engine's (dom.ts useTabLine). */
+.prover-tabs a[data-line] {
+  anchor-name: --prover-tab-on;
+}
 .prover-tabs-on {
   position: absolute;
-  left: 0;
+  position-anchor: --prover-tab-on;
+  left: anchor(left, 0px);
+  width: anchor-size(width, 0px);
   bottom: -1px;
-  width: 100px;
   height: 2px;
   background: var(--color-blue);
-  transform-origin: 0 50%;
   opacity: 0;
-  transition:
-    transform var(--duration-d3) var(--ease-travel),
-    opacity var(--duration-d2);
+  transition: opacity var(--duration-d2);
 }
-.prover-tabs-on.is-flat,
-.prover-rail.is-flat .prover-tabs-on,
-.prover-rail.is-flat .prover-tabs a,
-.prover.is-flat .prover-tabs {
+.prover-tabs:has(> a[aria-current]) > .prover-tabs-on {
+  opacity: 1;
   transition: none;
 }
 .prover.is-stuck .prover-rail {
   border-top-color: transparent;
-}
-/* the first frame of a page the server drew, before the page has measured its tabs: the tab of the address carries the
-   line under it, where the sliding line then takes over (.is-live) */
-.prover-tabs a {
-  position: relative;
-}
-.prover-tabs:not(.is-live) a[aria-current]:after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--color-blue);
 }
 /* the edge of a lit row is drawn in the gutter left of the sheet: the stuck rail covers that gutter too, so no edge runs up beside it */
 .prover-rail:before {
@@ -1998,7 +1975,9 @@ details.prover-fold.is-still > .prover-fold-b > * {
   .prover.is-stuck .prover-tabs {
     transform: translateY(var(--prover-id-h));
   }
-  .prover.is-flat .prover-id {
+  /* the rail stuck or let go in one frame: nothing moves (dom.ts useStuck: quiet) */
+  .prover.is-flat .prover-id,
+  .prover.is-flat .prover-tabs {
     transition: none;
   }
   .prover-sec {
@@ -2058,9 +2037,6 @@ details.prover-fold.is-still > .prover-fold-b > * {
     display: none;
   }
   .prover-tabs-on {
-    bottom: 0;
-  }
-  .prover-tabs:not(.is-live) a[aria-current]:after {
     bottom: 0;
   }
   .prover-claim.is-lead .fig {

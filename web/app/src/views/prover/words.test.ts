@@ -1,29 +1,16 @@
-/* The page's formatter and words, each against a case worked by hand from js/prover.js. */
+/* The page's formatter and words, each against a case worked by hand. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { board } from '../../app/board';
 import { type DataName, parse } from '../../data/load';
-import {
-  copyName,
-  copyTerm,
-  critView,
-  ctxOf,
-  fill,
-  logScale,
-  modelWords,
-  noteOf,
-  pWords,
-  rankOf,
-  resolveHtml,
-  runDir,
-  runName,
-  span,
-  spell,
-  standingWords,
-  stepTo,
-  vfig,
-} from './model';
+import { ctxOf, stepTo } from './ctx';
+import { span, vfig } from './figures';
+import { critView, fill } from './grading';
+import { copyName, copyTerm, noteOf, runDir, runName, spell } from './names';
+import { resolveHtml } from './resolve';
+import { logScale, logTicks, pWords } from './scale';
+import { modelWords, nameParts, rankOf, standingWords } from './standing';
 
 const dir = path.resolve(__dirname, '..', '..', '..', 'data');
 const read = <K extends DataName>(name: K) => parse(name, readFileSync(path.join(dir, `${name}.json`), 'utf8'));
@@ -111,7 +98,7 @@ describe('words', () => {
     expect(pWords(0.0123, null, 999)).toEqual({ head: 'p = 0.012', sup: null, tail: '' });
     expect(pWords(0.001, null, 999)).toEqual({ head: 'p < 0.0010', sup: null, tail: ', the test’s floor' });
     expect(pWords(1 / 10000, null, 9999)).toEqual({ head: 'p < 1.0 × 10', sup: '−4', tail: ', the test’s floor' });
-    /* a mantissa that rounds up to 10 is printed so (js/prover.js does the same) */
+    /* a mantissa that rounds up to 10 is printed so */
     expect(pWords(1 / 10001, null, 10000)?.head).toBe('p < 10.0 × 10');
     expect(pWords(2 ** -20, { method: 'exact', n: 20 }, null)).toEqual({
       head: 'p = 9.5 × 10',
@@ -141,9 +128,23 @@ describe('the board read for a page', () => {
     if (!crit) throw new Error('a criterion');
     const v = critView(c, crit, 0);
     expect(v.slug).toBe('integrity');
-    expect(v.ctx.commit).toBe(s.commit.slice(0, 7));
-    expect(v.counts[0]).toMatch(/^Publisher’s quotes at [0-9a-f]{7} \(\d+\)$/);
-    expect(v.missing).toBe(v.need.reduce((a, l) => a + l.length, 0));
+    expect(v.counts.split(' · ')[0]).toBe(`Publisher’s quotes at ${s.commit.slice(0, 7)} (${v.g?.quotes?.length})`);
+    /* the missing items are numbered through the row, and the steps reached hold none */
+    const items = v.steps.flatMap((st) => st.items);
+    expect(items.map((it) => it.n)).toEqual(items.map((_, i) => i + 1));
+    expect(v.steps.filter((st) => st.reached).flatMap((st) => st.items)).toEqual([]);
+    expect(v.track.split('. ')).toHaveLength(3);
+  });
+  it('a name keeps its hyphenated words whole', () =>
+    expect(nameParts('Llama 4 Maverick-17B x')).toEqual([
+      { at: 0, text: 'Llama 4 ', whole: false },
+      { at: 8, text: 'Maverick-17B', whole: true },
+      { at: 20, text: ' x', whole: false },
+    ]));
+  it('an axis of many decades names every other one, the last always', () => {
+    const t = logTicks(logScale(1, 1e6));
+    expect(t.map((x) => x.words)).toEqual(['1', null, '100', null, '10,000', null, '1,000,000']);
+    expect(t.map((x) => x.anchor)).toEqual(['start', 'middle', 'middle', 'middle', 'middle', 'middle', 'end']);
   });
   it('the site’s links resolved', () => {
     const url = (a: string) => `/app${a}`;
