@@ -55,7 +55,12 @@ export function Frame() {
   const { board, view, note } = root.useLoaderData();
   const router = useRouter();
   const leaf = useLeaf();
-  const View = VIEWS[leaf.view];
+  /* the view is one element for as long as it is the view shown: what the frame alone redraws (the finder as it is
+     typed in, the read ahead) never redraws the page */
+  const page = useMemo(() => {
+    const View = VIEWS[leaf.view];
+    return <View key={leaf.view} />;
+  }, [leaf.view]);
   const stage = useRef<HTMLElement>(null);
   /* the world every card is printed in: the board, the view, the note, the site's words */
   const cards = useMemo(() => world({ ip: board.ip, view, note, words }), [board, view, note]);
@@ -81,7 +86,7 @@ export function Frame() {
       <Bar note={note} place={leaf.meta.place} finder={finder} />
       <NoteLine note={note} />
       <main className={`stage view-${leaf.view}`} id="stage" tabIndex={-1} ref={stage}>
-        <View key={leaf.view} />
+        {page}
       </main>
       <Foot ip={board.ip} view={view} note={note} />
       <Finder view={finder} card={card} />
