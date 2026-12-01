@@ -6,7 +6,7 @@ import { createBrowserHistory, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import { unmark } from './app/fresh';
+import { notWritten, unmark } from './app/fresh';
 import { createAppRouter } from './app/router';
 import { fetched } from './data/load';
 
@@ -14,7 +14,8 @@ const base = import.meta.env.BASE_URL;
 const root = document.getElementById('root');
 if (!root) throw new Error('no #root');
 
-/* an address of the hash-routed app ('#/p/flashprove') is the path it names */
+/* read before an address of the hash-routed app ('#/p/flashprove') is rewritten to the path it names */
+const fresh = notWritten(document, location) || !root.firstChild;
 const old = location.hash.startsWith('#/');
 if (old) history.replaceState(null, '', base + location.hash.slice(2));
 
@@ -25,9 +26,7 @@ const app = (
     <RouterProvider router={router} />
   </StrictMode>
 );
-const fresh = old || location.search !== '' || root.hasAttribute('data-fresh') || !root.firstChild;
 if (fresh) {
-  root.removeAttribute('data-fresh');
   const r = createRoot(root);
   flushSync(() => r.render(app));
   unmark(document);

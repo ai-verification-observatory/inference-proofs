@@ -1,6 +1,7 @@
 /* The little state that is not in the address: what the frame is doing (a screen put back as it was, the finder),
    and what a move is doing. One store, typed; read it with a selector: useFrame((s) => s.still). */
 import { create } from 'zustand';
+import { notWritten } from './fresh';
 import type { Meta } from './views';
 
 export type How = {
@@ -48,9 +49,7 @@ export const useFrame = create<FrameState>()(() => ({
 export const prerendered: boolean = (() => {
   if (typeof document === 'undefined') return false;
   const root = document.getElementById('root');
-  return (
-    !!root?.firstChild && !root.hasAttribute('data-fresh') && location.search === '' && !location.hash.startsWith('#/')
-  );
+  return !!root?.firstChild && !notWritten(document, location);
 })();
 
 /* read outside React, at the moment it is needed (a handler, an effect) */

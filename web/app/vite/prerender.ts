@@ -24,9 +24,11 @@ export function page(template: string, p: Page, base: string, lost = false): str
   const head = `<title>${esc(p.title)}</title>\n<meta name="description" content="${esc(p.description)}">\n<link rel="stylesheet" href="${base}vars.css">`;
   const out = template
     .replace(/<title>[^<]*<\/title>/, () => head)
-    .replace('<div id="root"></div>', () => `<div id="root"${lost ? ' data-fresh=""' : ''}>${p.html}</div>`);
-  if (out === template || !out.includes(p.html))
-    throw new Error('the template has no <title> or no <div id="root"></div>');
+    .replace('<div id="root"></div>', () => `<div id="root">${p.html}</div>`)
+    /* the lost page is not the page of the address it is served at: drawn fresh, unseen until drawn (app/fresh.ts) */
+    .replace(/<html\b/, (m) => (lost ? `${m} data-fresh=""` : m));
+  if (out === template || !out.includes(p.html) || (lost && !out.includes('<html data-fresh=""')))
+    throw new Error('the template has no <html>, no <title> or no <div id="root"></div>');
   return out;
 }
 
