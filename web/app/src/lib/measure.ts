@@ -1,14 +1,13 @@
 /* The width of a line of type, without the DOM: the same number on the server and in the browser, before and after
-   the faces load. It is what Chrome's canvas measureText gives once the faces are in (js/card.js measures so), read
-   from metrics.json: per character advance widths and the kerning of every pair, measured at 100 px in a real browser
-   by metrics.gen.ts (its head says how to run it again). measure.test.ts holds it to the canvas within 0.01 px.
+   the faces load. It is what Chrome's canvas measureText gives once the faces are in, read from metrics.json: per
+   character advance widths and the kerning of every pair, measured at 100 px by metrics.gen.ts (its head says how to
+   run it again). measure.test.ts holds it to the canvas within 0.01 px.
 
-   The table is Chrome's on every engine, so a page drawn on the server is the page hydrated. Another engine's canvas
-   sets the same face a little apart: WebKit kerns a character with the space after it (narrower, up to 1.5% on "not
-   run"), Firefox rounds an advance to whole font units (wider, 0.06% at most on the data's strings). A size fitted
-   here is then a few hundredths of a px off there, which no one sees; a choice of words or of a line break must not
-   flip, so every choice is drawn again with the type set WIDEN wider (`widened`), and the build stops if one would
-   change (entry-server.tsx `unstable`). */
+   The table is the one table of every engine, so a page drawn on the server is the page hydrated. Another engine sets
+   the same face a little apart (Firefox rounds an advance to whole font units: wider, 0.06% at most on the data's
+   strings). A size fitted here is then a few hundredths of a px off there, which no one sees; a choice of words or of
+   a line break must not flip, so every choice is drawn again with the type set WIDEN wider (`widened`), and the build
+   stops if one would change (entry-server.tsx `unstable`). */
 import { z } from 'zod/mini';
 import raw from './metrics.json';
 
@@ -45,7 +44,7 @@ export function widened<T>(draw: () => T): T {
   }
 }
 
-/* a character the table does not hold (none of the data's): half an em, the estimate js/card.js used for a digit */
+/* a character the table does not hold (none of the data's): half an em, about a digit */
 const MISSING = 0.5;
 
 function tableOf(face: Face, weight: number): Table {
@@ -70,7 +69,7 @@ export function width(text: string, weight = 900, size: number = M.size, face: F
   return (w * size * scale) / M.size;
 }
 
-/* the width of text in em of its own size: js/card.js em(text, weight) once the faces are in */
+/* the width of text in em of its own size */
 export const em = (text: string, weight = 900, face: Face = 'disp'): number =>
   width(text, weight, M.size, face) / M.size;
 

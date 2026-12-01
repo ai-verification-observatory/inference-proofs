@@ -1,23 +1,21 @@
-/* Writes metrics.json and metrics.check.json beside this file: the widths lib/measure.ts sets type with.
+/* Writes metrics.json and metrics.check.json beside this file: the one table of the faces lib/measure.ts sets type
+   with, on every engine.
 
    Run from web/ (the faces in web/fonts/, the data in web/app/data/):
-     node --experimental-strip-types app/src/lib/metrics.gen.ts                  measure in Chrome, write both files
-     node --experimental-strip-types app/src/lib/metrics.gen.ts --check webkit   measure in another engine, write nothing:
-                                                                                print how far its canvas is from the table
-                                                                                (--list: each string more than 0.01 px off)
+     node --experimental-strip-types app/src/lib/metrics.gen.ts
    Run it again when a face file, the faces' weights or the characters the data can hold change.
 
    How: a page that loads the two faces as data/fonts.css declares them (the same files, the same unicode ranges) is
-   opened in a real browser; every character of the set below is measured alone, and every ordered pair of them, with
-   canvas measureText at 100 px, as js/card.js measures. A pair's kerning is its width less its two advances. A weight
-   that draws exactly as another one (the display face is declared 800 to 900: 600 and 700 are drawn at 800) is written
-   as an alias of it. metrics.check.json holds real names and figures of the data with the width the canvas gave them:
-   measure.test.ts checks the table against them. */
+   opened in Chrome; every character of the set below is measured alone, and every ordered pair of them, with canvas
+   measureText at 100 px. A pair's kerning is its width less its two advances. A weight that draws exactly as another
+   one (the display face is declared 800 to 900: 600 and 700 are drawn at 800) is written as an alias of it.
+   metrics.check.json holds real names and figures of the data with the width the canvas gave them: measure.test.ts
+   checks the table against them. */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox, type Page, webkit } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { sig } from './format.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -25,7 +23,7 @@ const APP = path.resolve(HERE, '..', '..');
 const WEB = path.resolve(APP, '..');
 const SIZE = 100;
 
-/* the faces and the weights a card is set in (js/card.js em(), card.css); the mono for the imprint and the frame */
+/* the faces and the weights a card is set in (card.css); the mono for the imprint and the frame */
 const FACES = {
   disp: { family: 'Big Shoulders Display', stretch: 'normal', weights: [900, 800, 700, 600] },
   mono: { family: 'Martian Mono', stretch: 'semi-condensed', weights: [500, 400] },
@@ -161,10 +159,7 @@ function table(raw: Raw): { adv: Record<string, number>; kern: Record<string, nu
 }
 
 async function main(): Promise<void> {
-  const at = process.argv.indexOf('--check');
-  const engine = at >= 0 ? (process.argv[at + 1] ?? 'webkit') : 'chrome';
-  const type = engine === 'webkit' ? webkit : engine === 'firefox' ? firefox : chromium;
-  const browser = await type.launch(engine === 'chrome' ? { channel: 'chrome' } : {});
+  const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage();
   await page.route('http://metrics.test/**', (route) => {
     const p = new URL(route.request().url()).pathname;
@@ -208,36 +203,6 @@ async function main(): Promise<void> {
     faces[name] = { family: f.family, stretch: f.stretch, weights, tables: kept };
   }
 
-  if (at >= 0) {
-    /* another engine: how far its canvas is from the committed table */
-    const committed: { faces: typeof faces } = JSON.parse(readFileSync(path.join(HERE, 'metrics.json'), 'utf8'));
-    let worst = 0;
-    let off = 0;
-    for (const c of checks) {
-      const f = committed.faces[c.face];
-      const key = f?.weights[String(c.weight)];
-      const t = key ? f?.tables[key] : undefined;
-      if (!t) continue;
-      const cs = [...c.text];
-      let w = 0;
-      cs.forEach((ch, i) => {
-        w += t.adv[ch] ?? 0;
-        const next = cs[i + 1];
-        if (next !== undefined) w += t.kern[ch + next] ?? 0;
-      });
-      const d = Math.abs(w - c.width);
-      worst = Math.max(worst, d);
-      if (d > 0.01) {
-        off++;
-        if (process.argv.includes('--list'))
-          console.log(c.face, c.weight, JSON.stringify(c.text), w.toFixed(3), c.width.toFixed(3));
-      }
-    }
-    console.log(
-      `${engine}: ${checks.length} strings, ${off} more than 0.01 px from the table, the widest gap ${worst.toFixed(4)} px`,
-    );
-    return;
-  }
   const head =
     'Generated by app/src/lib/metrics.gen.ts (run it from web/ to write this file again). Widths in px at 100 px, Chrome canvas measureText; kern: a pair less its two advances.';
   writeFileSync(path.join(HERE, 'metrics.json'), `${JSON.stringify({ about: head, size: SIZE, faces })}\n`);
