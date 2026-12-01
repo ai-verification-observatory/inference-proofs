@@ -10,7 +10,7 @@
    term) replaces the address. Back, Forward and a reload put the screen back as it was: nothing plays, nothing scrolls
    (the frame puts the reader where they were). */
 import { getRouteApi, useMatches } from '@tanstack/react-router';
-import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { canonical, href, model as modelAddr, notRun as notRunAddr, parse } from '../../app/addr';
 import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
@@ -418,6 +418,10 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   const nav = useRef<HTMLElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLElement>(null);
+  /* the chapter the line stands under: the one shown, else the last one shown (it fades out under it) */
+  const marked = useRef<string | null>(sec?.id ?? null);
+  const [lineAt, setLineAt] = useState<string | null>(sec?.id ?? null);
+  if (sec && sec.id !== lineAt) setLineAt(sec.id);
 
   /* what the view keeps between two drawings (rules.js `st` and its lets) */
   const v = useRef<Kept>({
@@ -477,23 +481,27 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     }
   };
   /* the line under the chapter */
+  /* the line under the chapter is placed by the browser (rules.css); here it glides from the chapter it was under to
+     the one shown, and the row of chapters is scrolled to the one shown */
   function mark(): void {
     const on = line.current;
     const n = nav.current;
     if (!on || !n) return;
     const a = $('a[aria-current]', n);
-    if (!a) {
-      on.style.opacity = '0';
-      return;
-    }
-    if (on.style.opacity !== '1' || frame().still) {
-      on.style.transition = 'none';
-      requestAnimationFrame(() => {
-        on.style.transition = '';
-      });
-    }
-    on.style.opacity = '1';
-    on.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`;
+    const was = marked.current;
+    marked.current = a?.dataset.s ?? null;
+    if (!a) return;
+    const from = was && was !== a.dataset.s ? $(`a[data-s="${CSS.escape(was)}"]`, n) : null;
+    if (from && on.offsetWidth && !reduced() && !frame().still)
+      on.animate(
+        [
+          {
+            transform: `translateX(${from.offsetLeft - on.offsetLeft}px) scaleX(${from.offsetWidth / on.offsetWidth})`,
+          },
+          { transform: 'none' },
+        ],
+        { duration: 320, easing: 'cubic-bezier(.6,0,.2,1)' },
+      );
     if (n.scrollWidth > n.clientWidth + 2)
       n.scrollTo({ left: Math.max(0, a.offsetLeft - 16), behavior: reduced() || frame().still ? 'auto' : 'smooth' });
   }
@@ -900,6 +908,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
                 data-s={s.id}
                 href={m.secHref(s)}
                 aria-current={sec && s.id === sec.id ? 'page' : undefined}
+                data-line={s.id === lineAt ? '' : undefined}
               >
                 {s.title}
               </A>

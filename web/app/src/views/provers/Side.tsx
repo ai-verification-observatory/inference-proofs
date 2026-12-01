@@ -4,8 +4,10 @@
    of both cards: pointing at one marks the other.
 
    Layout: two cards in hand and a ledger between need room; when the ledger would have under 27.5rem the cards go above
-   it in their small form (is-narrow). That is measured from the window (tight()) in a layout effect; the first drawing
-   (the prerender) takes a window of 1440 by 900 px, where the cards are in hand. */
+   it in their small form. The browser decides it (provers.css, the container "side"): a place holds its card in both
+   forms, and the one of the other form is not displayed, so the first frame is right at every size. What the view does
+   differently in the small form (a click on a card opens its page, nothing is marked on a card) reads the form from the
+   page (narrowNow()). */
 import { getRouteApi } from '@tanstack/react-router';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { prover } from '../../app/addr';
@@ -39,15 +41,15 @@ const route = getRouteApi('/side/{-$a}/{-$b}');
 const rootApi = getRouteApi('__root__');
 type K = 'a' | 'b';
 const other = (k: K): K => (k === 'a' ? 'b' : 'a');
+/* a place's card in hand and its small card: the page shows one of them (provers.css) */
+type Shown = { hand?: CardHandle | null; mini?: CardHandle | null };
+const shownCard = (c: Shown): CardHandle | null =>
+  [c.hand, c.mini].find((h) => !!h?.el && h.el.getClientRects().length > 0) ?? null;
 
-/* two cards in hand and a ledger between need room: when the ledger would have under 440 px (27.5rem, the reader's text
-   size followed) the cards go above it in their small form. base.css: --card-hand, --gut 48 px */
-function tight(root: HTMLElement): boolean {
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return (
-    innerWidth < 1180 ||
-    root.clientWidth - 2 * Math.min(460, innerWidth - 96, Math.max(256, (innerHeight - 284) / 1.52)) - 64 < 27.5 * rem
-  );
+/* the form the page is in, as provers.css set it: the small cards over the ledger, or the two in hand */
+function narrowNow(root: HTMLElement): boolean {
+  const inner = root.querySelector('.provers-sidei');
+  return !!inner && Number.parseFloat(getComputedStyle(inner).getPropertyValue('--provers-narrow')) > 0;
 }
 
 export function Side() {
@@ -58,7 +60,8 @@ export function Side() {
   const [narrow, setNarrow] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const led = useRef<HTMLDivElement>(null);
-  const handles = useRef<Record<K, CardHandle | null>>({ a: null, b: null });
+  /* each place's card in its two forms; the one displayed is the one that moves */
+  const handles = useRef<Record<K, Shown>>({ a: {}, b: {} });
   const sys = (k: K): BoardSystem | null => {
     const id = p[k];
     return id ? B.system(id) : null;
@@ -84,7 +87,7 @@ export function Side() {
   });
   const [lit, setLit] = useState<string | null>(null);
   const timer = useRef(0);
-  const sideOf = (k: K): CardSide => (narrow ? 'front' : (marking.sides[k] ?? wantSide));
+  const sideOf = (k: K): CardSide => marking.sides[k] ?? wantSide;
   const mark = (part: string | null, now = false): void => {
     clearTimeout(timer.current);
     const run = (): void => {
@@ -149,7 +152,7 @@ export function Side() {
     /* a card laid in a place that was empty comes in from beside it */
     if (!quiet)
       for (const k of ['a', 'b'] as const) {
-        const h = handles.current[k];
+        const h = shownCard(handles.current[k]);
         const box = r.querySelector(`[data-slot="${k}"]`)?.getBoundingClientRect();
         if (!h?.el || !box || b.had[k] || !p[k]) continue;
         if (box.width)
@@ -194,7 +197,7 @@ export function Side() {
   useLayoutEffect(() => {
     const r = root.current;
     if (!r) return;
-    setNarrow(tight(r));
+    setNarrow(narrowNow(r));
     if (fam(from) == null)
       reveal(r.querySelectorAll('.provers-ttl > *, .provers-choose, .provers-row, .provers-acts'), {
         stagger: 14,
@@ -202,11 +205,19 @@ export function Side() {
       });
     else reveal(r.querySelectorAll('.provers-choose, .provers-row, .provers-acts'), { stagger: 12, y: 6 });
   }, []);
-  /* the window changed size: the two forms of this screen change over in the same frame */
+  /* the window changed size: the page may be in the other form (the browser changed it over); a card marked in one form
+     is not marked in the other (js/provers.js drew both places afresh) */
   useLayout(() => {
     const r = root.current;
-    if (r) setNarrow(tight(r));
+    if (r) setNarrow(narrowNow(r));
   });
+  const formWas = useRef(narrow);
+  useEffect(() => {
+    if (formWas.current === narrow) return;
+    formWas.current = narrow;
+    setMarking({ part: null, sides: { a: null, b: null } });
+    setLit(null);
+  }, [narrow]);
 
   useKeys({
     f: () => {
@@ -232,99 +243,95 @@ export function Side() {
   const turnLabel = sa && sb ? 'Turn both' : 'Turn over';
 
   return (
-    <div className={`page provers provers-sidev${narrow ? ' is-narrow' : ''}`} ref={root}>
-      <Top
-        at="side"
-        from={from}
-        title={(h1) => (
-          <h1 {...h1} className="h1">
-            Side by side
-          </h1>
-        )}
-        before={
-          <button
-            type="button"
-            className="btn provers-turn"
-            hidden={!(sa || sb) || narrow}
-            aria-pressed={p.back ? 'true' : 'false'}
-            onClick={turn}
+    <div className="page provers provers-sidev" ref={root}>
+      {/* the page's form is read here, from the page's width and the window's (provers.css --provers-narrow) */}
+      <div className="provers-sidei">
+        <Top
+          at="side"
+          from={from}
+          title={(h1) => (
+            <h1 {...h1} className="h1">
+              Side by side
+            </h1>
+          )}
+          before={
+            <button
+              type="button"
+              className="btn provers-turn"
+              hidden={!(sa || sb)}
+              aria-pressed={p.back ? 'true' : 'false'}
+              onClick={turn}
+            >
+              <TurnIcon />
+              <span>{turnLabel}</span>
+            </button>
+          }
+        />
+        <div className="provers-pair">
+          <Slot
+            k="a"
+            s={sa}
+            o={sb}
+            narrow={narrow}
+            side={sideOf('a')}
+            markPart={marking.part}
+            handles={handles.current.a}
+            to={to}
+            turn={turn}
+            light={setLit}
+            many={B.systems.length > 1}
+          />
+          <div
+            className={`provers-ledger${none ? ' is-none' : ''}${one && sa ? ` ${inked(ink(w, sa.rungRef))}` : ''}`}
+            role="table"
+            aria-label="The two provers, one quantity a row"
+            aria-hidden={none ? 'true' : undefined}
+            ref={led}
+            onPointerOver={(e) => {
+              const r = e.target instanceof Element ? e.target.closest<HTMLElement>('.provers-row') : null;
+              if (r?.dataset.part && r.dataset.part !== 'model') mark(r.dataset.part);
+              else mark(null);
+            }}
+            onPointerLeave={() => mark(null)}
+            onFocus={(e) => {
+              const r = e.target instanceof Element ? e.target.closest<HTMLElement>('.provers-row') : null;
+              if (r?.matches(':focus-visible'))
+                mark(r.dataset.part && r.dataset.part !== 'model' ? r.dataset.part : null, true);
+            }}
+            onBlur={(e) => {
+              if (!led.current?.contains(e.relatedTarget instanceof Node ? e.relatedTarget : null)) mark(null);
+            }}
+            onKeyDown={(e) => {
+              const r = e.target instanceof Element ? e.target.closest<HTMLElement>('.provers-row[tabindex]') : null;
+              if (!r || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+              const list = [...(led.current?.querySelectorAll<HTMLElement>('.provers-row[tabindex]') ?? [])];
+              const n = list[clamp(0, list.indexOf(r) + (e.key === 'ArrowDown' ? 1 : -1), list.length - 1)];
+              e.preventDefault();
+              e.stopPropagation();
+              if (!n) return;
+              setRoving(n.dataset.k ?? null);
+              n.tabIndex = 0;
+              n.focus();
+            }}
           >
-            <TurnIcon />
-            <span>{turnLabel}</span>
-          </button>
-        }
-      />
-      <div className="provers-pair">
-        {/* the two forms of a place are drawn afresh when the window changes over (js/provers.js all(false)) */}
-        <Slot
-          key={narrow ? 'a-narrow' : 'a'}
-          k="a"
-          s={sa}
-          o={sb}
-          narrow={narrow}
-          side={sideOf('a')}
-          markPart={marking.part}
-          handle={(h) => {
-            handles.current.a = h;
-          }}
-          to={to}
-          turn={turn}
-          light={setLit}
-          many={B.systems.length > 1}
-        />
-        <div
-          className={`provers-ledger${none ? ' is-none' : ''}${one && sa ? ` ${inked(ink(w, sa.rungRef))}` : ''}`}
-          role="table"
-          aria-label="The two provers, one quantity a row"
-          aria-hidden={none ? 'true' : undefined}
-          ref={led}
-          onPointerOver={(e) => {
-            const r = e.target instanceof Element ? e.target.closest<HTMLElement>('.provers-row') : null;
-            if (r?.dataset.part && r.dataset.part !== 'model') mark(r.dataset.part);
-            else mark(null);
-          }}
-          onPointerLeave={() => mark(null)}
-          onFocus={(e) => {
-            const r = e.target instanceof Element ? e.target.closest<HTMLElement>('.provers-row') : null;
-            if (r?.matches(':focus-visible'))
-              mark(r.dataset.part && r.dataset.part !== 'model' ? r.dataset.part : null, true);
-          }}
-          onBlur={(e) => {
-            if (!led.current?.contains(e.relatedTarget instanceof Node ? e.relatedTarget : null)) mark(null);
-          }}
-          onKeyDown={(e) => {
-            const r = e.target instanceof Element ? e.target.closest<HTMLElement>('.provers-row[tabindex]') : null;
-            if (!r || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-            const list = [...(led.current?.querySelectorAll<HTMLElement>('.provers-row[tabindex]') ?? [])];
-            const n = list[clamp(0, list.indexOf(r) + (e.key === 'ArrowDown' ? 1 : -1), list.length - 1)];
-            e.preventDefault();
-            e.stopPropagation();
-            if (!n) return;
-            setRoving(n.dataset.k ?? null);
-            n.tabIndex = 0;
-            n.focus();
-          }}
-        >
-          {rows.map((r) => (
-            <LedgerRow key={r.k} r={r} a={sa} b={sb} none={none} lit={lit} rove={rove} />
-          ))}
+            {rows.map((r) => (
+              <LedgerRow key={r.k} r={r} a={sa} b={sb} none={none} lit={lit} rove={rove} />
+            ))}
+          </div>
+          <Slot
+            k="b"
+            s={sb}
+            o={sa}
+            narrow={narrow}
+            side={sideOf('b')}
+            markPart={marking.part}
+            handles={handles.current.b}
+            to={to}
+            turn={turn}
+            light={setLit}
+            many={B.systems.length > 1}
+          />
         </div>
-        <Slot
-          key={narrow ? 'b-narrow' : 'b'}
-          k="b"
-          s={sb}
-          o={sa}
-          narrow={narrow}
-          side={sideOf('b')}
-          markPart={marking.part}
-          handle={(h) => {
-            handles.current.b = h;
-          }}
-          to={to}
-          turn={turn}
-          light={setLit}
-          many={B.systems.length > 1}
-        />
       </div>
     </div>
   );
@@ -338,7 +345,7 @@ function Slot({
   narrow,
   side,
   markPart,
-  handle,
+  handles,
   to,
   turn,
   light,
@@ -351,14 +358,13 @@ function Slot({
   narrow: boolean;
   side: CardSide;
   markPart: string | null;
-  handle: (h: CardHandle | null) => void;
+  handles: Shown;
   to: (k: K, id: string) => string;
   turn: () => void;
   light: (part: string | null) => void;
   many: boolean;
 }) {
   const { board: B } = rootApi.useLoaderData();
-  const cardEl = useRef<HTMLElement | null>(null);
   const lo = useRef<HTMLDivElement>(null);
   /* the models, the one of the prover already laid first: its neighbours on the same model are the ones a reader compares */
   const rungsFirst = (id: string | null) => {
@@ -437,22 +443,28 @@ function Slot({
   }
   return (
     <div className="provers-slot" data-slot={k}>
+      {/* the card in hand: a click turns it; in the small form (provers.css), a small card that opens its page */}
       <ProverCard
-        key={narrow ? 'mini' : 'hand'}
         system={s}
-        size={narrow ? 'mini' : 'hand'}
-        side={narrow ? 'front' : side}
+        size="hand"
+        side={side}
         mark={narrow ? null : markPart}
         open={false}
         ref={(h) => {
-          cardEl.current = h?.el ?? null;
-          handle(h);
+          handles.hand = h;
         }}
-        onClick={(e) => {
-          if (narrow) go(prover(s.id), { from: e.currentTarget });
-          else turn();
-        }}
+        onClick={() => turn()}
         onPart={(part) => light(part)}
+      />
+      <ProverCard
+        system={s}
+        size="mini"
+        side="front"
+        open={false}
+        ref={(h) => {
+          handles.mini = h;
+        }}
+        onClick={(e) => go(prover(s.id), { from: e.currentTarget })}
       />
       <div className="provers-acts">
         <A
@@ -462,7 +474,7 @@ function Slot({
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
             e.preventDefault();
             e.stopPropagation();
-            go(prover(s.id), { from: cardEl.current });
+            go(prover(s.id), { from: shownCard(handles)?.el ?? null });
           }}
         >
           {`Open ${s.name}`}

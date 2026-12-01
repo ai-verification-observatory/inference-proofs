@@ -3,9 +3,11 @@
    a model stand on one line, across another measure each column is a panel with its own scale. Pointing at a mark on
    two measures draws a line to each axis and its two values.
 
-   Layout: every place on a plot is computed from what is measured on the page (the plane's width, the window's height,
-   the labels of the scale, each name's size), as the old view did, in a layout effect, before the frame is painted.
-   The first drawing (the prerender) takes a window of 1440 by 900 px and the sizes of the type from lib/measure.ts. */
+   Layout: the plots' boxes are the CSS's (provers.css: their height from the window, one under the other when a column
+   would be narrow), right in the first frame. What stands on a plot (its scale, its lines, its marks and their names)
+   is placed from what is measured on the page (the plane's width, the window's height, the labels of the scale, each
+   name's size), as the old view did, in a layout effect; on the page's first load it is shown once placed (is-laid),
+   and with scripts off as the prerender placed it for a window of 1440 by 900 px. */
 import { getRouteApi } from '@tanstack/react-router';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { prover } from '../../app/addr';
@@ -100,6 +102,8 @@ export function Axes() {
      when the prerender's plots are laid out again for this window: a card Chrome has painted and then moved is
      rasterized a pixel apart from one first painted in its place */
   const [gen, setGen] = useState(0);
+  /* what stands on the plots is shown once it is placed for this window (provers.css) */
+  const [laid, setLaid] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const { mY, mX, facet, sy } = sc;
@@ -159,7 +163,8 @@ export function Axes() {
       afresh();
       return;
     }
-    /* settled: the journey, each mark from where it was */
+    /* settled: shown, then the journey, each mark from where it was */
+    if (!laid) setLaid(true);
     const prev = move.current;
     move.current = null;
     if (!prev || reduced()) return;
@@ -248,9 +253,11 @@ export function Axes() {
     label: 'The measure going across',
   });
 
+  /* the height of a plot when the plots stand one under the other: the board's (plots.ts frameOf) */
+  const hStack = frameOf({ b: B, x: p.x, y: p.y, phone: true, plane: 0, innerHeight: 0, label: 0, W: [], rem: 1 }).Hh;
   const planeCls = vars({
     '--n': B.rungs.length,
-    '--h': px(f.Hh),
+    '--provers-hstack': px(hStack),
     '--g': px(f.G),
     '--tv': tvSmall ? 'var(--text-d-xs)' : 'var(--text-d-s)',
   });
@@ -310,7 +317,7 @@ export function Axes() {
           </span>
         </span>
       </div>
-      <div className={`provers-plane${facet ? ' is-facet' : ''}${f.ph ? ' is-stack' : ''} ${planeCls}`} ref={plane}>
+      <div className={`provers-plane${facet ? ' is-facet' : ''}${laid ? ' is-laid' : ''} ${planeCls}`} ref={plane}>
         {cols.map((c, i) => (
           <Fragment key={`${c.r.id}:${gen}`}>
             <header className={`provers-ch ${vars({ '--i': i })} ${inked(ink(w, c.r))}`}>

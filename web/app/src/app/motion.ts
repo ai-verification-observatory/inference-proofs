@@ -216,7 +216,8 @@ export function land(snap: Snapshot, root: ParentNode = document): void {
       travel(k, from);
       continue;
     }
-    const n = root.querySelector(`[data-key="${CSS.escape(k)}"]`);
+    /* a page may draw a thing in two forms and show one (side by side): the one shown travels */
+    const n = [...root.querySelectorAll(`[data-key="${CSS.escape(k)}"]`)].find((x) => x.getClientRects().length > 0);
     if (n) travel(n, from);
   }
 }

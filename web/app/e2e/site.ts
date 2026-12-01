@@ -16,7 +16,8 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const WEB = path.resolve(HERE, '..', '..');
 export const ROOT = path.resolve(WEB, '..');
-export const TARGET: 'old' | 'new' = process.env.CARDS_TARGET === 'old' ? 'old' : 'new';
+export type Target = 'old' | 'new';
+export const TARGET: Target = process.env.CARDS_TARGET === 'old' ? 'old' : 'new';
 /* the last commit of the hand-written app: "web: the cards, polished" */
 export const OLD_REF = process.env.CARDS_OLD_REF ?? '577e2b0edf6b97e246008b89cd112a285e46e27c';
 export const BASE = '/app/';
@@ -48,16 +49,17 @@ const TYPES: Record<string, string> = {
 
 const isFile = (f: string): boolean => existsSync(f) && statSync(f).isFile();
 
-/* the file that answers a path, as the static host does: a file, else the folder's index.html, else the 404 page */
-function answer(urlPath: string): { file: string; status: number } | null {
-  const web = TARGET === 'old' ? oldTree() : WEB;
+/* the file that answers a path, as the static host does: a file, else the folder's index.html, else the 404 page. The
+   query is not read: a static host serves one file a path. */
+function answer(urlPath: string, target: Target): { file: string; status: number } | null {
+  const web = target === 'old' ? oldTree() : WEB;
   if (urlPath.startsWith('/fonts/') || urlPath.startsWith('/og/')) {
     const f = path.join(web, urlPath);
     return isFile(f) ? { file: f, status: 200 } : null;
   }
   if (!urlPath.startsWith(BASE)) return null;
   const rest = urlPath.slice(BASE.length);
-  const root = TARGET === 'old' ? path.join(web, 'app') : path.join(WEB, 'app', 'dist');
+  const root = target === 'old' ? path.join(web, 'app') : path.join(WEB, 'app', 'dist');
   const f = path.join(root, rest);
   if (!f.startsWith(root)) return null;
   if (isFile(f)) return { file: f, status: 200 };
@@ -65,11 +67,12 @@ function answer(urlPath: string): { file: string; status: number } | null {
   if (isFile(index)) return { file: index, status: 200 };
   const lost = path.join(root, '404.html');
   /* the deployment rewrites an address nothing answers to the lost page, with 200, as the hash-routed app answered */
-  if (TARGET === 'new' && isFile(lost)) return { file: lost, status: 200 };
+  if (target === 'new' && isFile(lost)) return { file: lost, status: 200 };
   return null;
 }
 
-export async function serve(page: Page): Promise<string[]> {
+/* the site served to a page, the target of the run by default (a test that compares the two apps serves each its own) */
+export async function serve(page: Page, target: Target = TARGET): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   page.on('console', (m) => {
@@ -77,7 +80,7 @@ export async function serve(page: Page): Promise<string[]> {
   });
   await page.route(`${ORIGIN}/**`, (route) => {
     const p = decodeURIComponent(new URL(route.request().url()).pathname);
-    const a = answer(p);
+    const a = answer(p, target);
     if (!a) {
       if (!p.endsWith('favicon.ico')) errors.push(`404 ${p}`);
       return route.fulfill({ status: 404, body: 'not found' });
@@ -92,9 +95,9 @@ export async function serve(page: Page): Promise<string[]> {
 }
 
 /* an address as the target reads it */
-export function url(address: string): string {
+export function url(address: string, target: Target = TARGET): string {
   const a = address.startsWith('/') ? address : `/${address}`;
-  if (TARGET === 'old') return `${ORIGIN}${BASE}index.html#${a}`;
+  if (target === 'old') return `${ORIGIN}${BASE}index.html#${a}`;
   return `${ORIGIN}${BASE}${a.slice(1)}`;
 }
 
@@ -188,8 +191,8 @@ export async function settled(page: Page, ms = 700): Promise<void> {
 }
 
 /* go to an address as a reader who types it */
-export async function visit(page: Page, address: string, ms?: number): Promise<void> {
-  await page.goto(url(address), { waitUntil: 'load' });
+export async function visit(page: Page, address: string, ms?: number, target: Target = TARGET): Promise<void> {
+  await page.goto(url(address, target), { waitUntil: 'load' });
   await settled(page, ms);
 }
 
