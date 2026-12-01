@@ -1,7 +1,16 @@
-/* The site's text with its retired words changed when drawn (App.words, App.retire): the stored text stays the site's.
+/* The site's text with its retired words changed when drawn: the stored text stays the site's.
    glyph and petal are criteria and criterion, Level 1 is the ladder, a rung is a model, a system page is a prover's page,
    a row is a prover's card. Then numbers are joined to their units (nb). */
 import { nb } from '../lib/format';
+import { SafeHtml } from '../lib/safe-html';
+
+/* "the glyph shows" names the five criteria: the verb agrees with a plural */
+const PLURAL: Readonly<Record<string, string>> = {
+  shows: 'show',
+  grades: 'grade',
+  records: 'record',
+  'never changes': 'never change',
+};
 
 const WORDS: ReadonlyArray<readonly [RegExp, string | ((...m: string[]) => string)]> = [
   [/The glyph is a five-petal summary showing/g, 'The five criteria show'],
@@ -11,8 +20,7 @@ const WORDS: ReadonlyArray<readonly [RegExp, string | ((...m: string[]) => strin
   ],
   [
     /\b([Tt])he glyph (shows|grades|records|never changes)\b/g,
-    (_m: string, t: string, v: string) =>
-      `${t}he criteria ${v === 'shows' ? 'show' : v === 'grades' ? 'grade' : v === 'records' ? 'record' : 'never change'}`,
+    (_m: string, t: string, v: string) => `${t}he criteria ${PLURAL[v] ?? v}`,
   ],
   [/\bThe petals are\b/g, 'The criteria are'],
   [/\bGlyph grading rules\b/g, 'The grading rules of the criteria'],
@@ -70,12 +78,13 @@ export function words(text: string | null | undefined): string {
   return nb(t);
 }
 
-/* the same for markup the data holds (App.retire on a subtree): every text between tags, except inside code, pre and
-   a link that leaves the site (a[target="_blank"]) */
-export function retireHtml(html: string | null | undefined): string {
+/* the same for markup the data holds: every text between tags, except inside code, pre and a link that leaves the site
+   (a[target="_blank"]). The markup is the data's and the code's own (never a reader's): what comes out is SafeHtml,
+   the only markup <Html> writes (lib/safe-html.ts). */
+export function retireHtml(html: string | null | undefined): SafeHtml {
   const parts = String(html ?? '').split(/(<[^>]*>)/);
   const open: string[] = [];
-  return parts
+  const out = parts
     .map((p, i) => {
       if (i % 2) {
         const m = /^<(\/?)([a-z0-9]+)([^>]*)>$/i.exec(p);
@@ -93,15 +102,8 @@ export function retireHtml(html: string | null | undefined): string {
         return p;
       }
       const inside = open.some((t) => !t.startsWith('-'));
-      return inside ? p : retireText(p);
+      return inside || !p ? p : words(p);
     })
     .join('');
-}
-
-/* the words of a text node, without nb's care for markup (the text has none) */
-function retireText(t: string): string {
-  if (!t) return t;
-  let s = t;
-  for (const [re, to] of WORDS) s = typeof to === 'string' ? s.replace(re, to) : s.replace(re, to);
-  return nb(s);
+  return SafeHtml.parse(out);
 }
