@@ -1,4 +1,4 @@
-/* rules.css: Rules, Who runs it, the glossary, Autoresearch (views/rules, ported from css/rules.css of the old app). Every class here starts with rules-.
+/* rules.css: Rules, Who runs it, the glossary, Autoresearch (views/rules). Every class here starts with rules-.
    One grid for the whole place: names | text at a measure | a margin | the mark that opens.
    In a section of rules the margin says how the provers stand: two columns of --rules-col, headed by their plates in the band,
    while the board holds two provers at most. An opened rule starts, in the text column, with one row a prover on the board:
@@ -375,7 +375,7 @@ a.rules-tag:after {
 .rules-pmb {
   grid-row: 1;
 }
-/* the row of the item's grid a piece stands on (a style attribute in the old app: a class of lib/vars.ts here) */
+/* the row of the item's grid a piece stands on: a class of lib/vars.ts */
 .rules-r,
 .rules-on,
 .rules-hb,

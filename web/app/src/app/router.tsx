@@ -1,6 +1,6 @@
 /* The routes of the app. Every state a visitor can link to or go Back to is in the address: a path under the base and
    its query. One route per shape of address, its params typed (optional segments `{-$x}`), its query checked by a zod
-   schema; each names the view of the old app that draws it (staticData.view), so that a change of address inside one
+   schema; each names the view that draws it (staticData.view), so that a change of address inside one
    view updates it and a change to another mounts that one (frame/Frame.tsx).
 
    Each loader reads the data its view draws from (once: data/load.ts keeps every file it read), writes the address the

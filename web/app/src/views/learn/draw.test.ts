@@ -1,10 +1,10 @@
-/* The values the drawing's style sheet reads (draw.ts), against learn.js's own arithmetic: the style sheet lays the
-   drawing out (e2e/learn-draw.spec.ts holds it to the hand-written app at every size); these are what it cannot
-   compute. */
+/* The values the drawing's style sheet reads (draw.ts), against the drawing's reference arithmetic, written out here
+   step by step: the style sheet lays the drawing out (e2e/learn-draw.spec.ts holds its layout at every size); these
+   are what it cannot compute. */
 import { describe, expect, it } from 'vitest';
 import { FS, measureOf, nameFit, rng, setLines, tokenLens } from './draw';
 
-/* learn.js's least pitch of a text's lines, by the height of its box */
+/* the reference's least pitch of a text's lines, by the height of its box */
 const PITCH: readonly (readonly [number, number])[] = [
   [250, 8],
   [190, 6],
@@ -12,7 +12,7 @@ const PITCH: readonly (readonly [number, number])[] = [
   [118, 4],
   [90, 3],
 ];
-/* learn.js tokenLines, as it was */
+/* the reference's lines of tokens */
 function tokenLines(n: number, W: number, H: number, seed: number) {
   const rand = rng(seed);
   const lens = [1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 7];
@@ -41,7 +41,7 @@ function tokenLines(n: number, W: number, H: number, seed: number) {
   return { capU, count, rects: lay.map((t) => ({ x: Math.round(t.u * unit), line: t.line })) };
 }
 
-/* learn.js fitName, set on the faces' tables (the box measured the name so) */
+/* the reference's fitting of a name, set on the faces' tables (the box measures the name so) */
 function fitName(name: string, iw: number, ih: number, start: number, w: (t: string, fs: number) => number) {
   const ws = name.toUpperCase().split(' ').filter(Boolean);
   for (let fs = start; fs >= 13; fs--) {
@@ -66,7 +66,7 @@ function fitName(name: string, iw: number, ih: number, start: number, w: (t: str
 
 describe('a text of tokens', () => {
   for (const seed of [11, 29])
-    it(`sets at each height as learn.js set it (seed ${seed})`, () => {
+    it(`sets at each height as the reference sets it (seed ${seed})`, () => {
       const lens = tokenLens(512, seed);
       for (let H = 64; H <= 400; H++) {
         const old = tokenLines(512, 150, H, seed);
@@ -97,7 +97,7 @@ describe("the model's name", () => {
     }
     return best || null;
   };
-  it('takes the size learn.js took, in every box', async () => {
+  it('takes the size the reference takes, in every box', async () => {
     const { width } = await import('../../lib/measure');
     const w = (t: string, fs: number): number => width(t, 900, fs, 'disp') + 0.005 * fs * [...t].length;
     const h = (l: number, fs: number): number => Math.round(l * 0.94 * fs);

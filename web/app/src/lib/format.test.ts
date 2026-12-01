@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bytes, dur, fmt, nb, nth, params, pct, plural, sig, splitFig, times, trim, whole } from './format';
 
-/* every case is the old app's own output (js/format.js, Card.fmt in js/card.js), computed by hand */
+/* every case is the site's printed form of a figure, computed by hand */
 describe('sig', () => {
   it('prints four significant figures with grouping', () => {
     expect(sig(40.85304350879595)).toBe('40.85');

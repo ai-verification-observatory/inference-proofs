@@ -1,4 +1,4 @@
-/* base.css (a port of css/base.css): the frame (bar, stage, foot, finder) and the shared pieces.
+/* base.css: the frame (bar, stage, foot, finder) and the shared pieces.
    A view's own file uses these tokens and pieces and adds only what is its own, under its own prefix.
 
    Tokens    colour --color-night --color-lift --color-lift2 --color-white --color-soft (running text that steps back) --color-muted --color-rule --color-hair --color-blue --color-green --color-amber --color-red --color-stock
