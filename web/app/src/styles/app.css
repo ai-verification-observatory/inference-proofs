@@ -1,8 +1,8 @@
-/* The cards' styles. Tailwind's theme and utilities, without its preflight: base.css sets the page as the old app did.
+/* The cards' styles. Tailwind's theme and utilities, without its preflight: base.css sets the page.
    The tokens are declared once, here, in @theme; at 760 px and under base.css gives the phone sizes. Layers, from
-   the lowest: theme, base (the frame's values), components (base.css, the card and each view, in the old app's order,
-   so they meet as they did unlayered), utilities. */
-@layer theme, base, components, utilities;
+   the lowest: theme, base (the frame's values), components (base.css, the card and each view, in
+   this order), utilities, and last what holds over every rule (states). */
+@layer theme, base, components, utilities, states;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "./base.css" layer(components);
@@ -95,5 +95,22 @@
 @layer base {
   #root {
     display: contents;
+  }
+}
+
+/* What holds over every rule of the layers before: an element hidden is not drawn, whatever display its class gives
+   it; under reduced motion nothing transitions, animates or scrolls smoothly. */
+@layer states {
+  [hidden] {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *:before,
+    *:after {
+      transition-duration: 0s;
+      animation-duration: 0s;
+      scroll-behavior: auto;
+    }
   }
 }
