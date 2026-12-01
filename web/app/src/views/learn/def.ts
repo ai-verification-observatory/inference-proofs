@@ -1,4 +1,4 @@
-/* Learn as the frame knows it (js/learn.js, App.view('learn')): what it reads of its address, the address written one
+/* Learn as the frame knows it: what it reads of its address, the address written one
    way, its title, the place it lights and its way back, its entries in the finder, every address it writes.
 
    Addresses   /learn[?prover=<id>][&side=back]                              the hub
@@ -9,12 +9,13 @@
    key is dropped, a step named by an alias or a number takes its own name. */
 import { href } from '../../app/addr';
 import type { Board, BoardSystem } from '../../app/board';
+import { frame } from '../../app/store';
 import type { FinderEntry, Meta } from '../../app/views';
 import { words } from '../../app/words';
 import type { Note } from '../../data/note';
 import type { View } from '../../data/view';
-import { chosen } from './chosen';
-import { CH, steps } from './steps';
+import { CH } from './kinds';
+import { steps } from './steps';
 
 type Shared = { board: Board; view: View; note: Note };
 export type LearnSearch = {
@@ -30,16 +31,23 @@ const page = (d: Shared, slug: string) => pages(d).find((p) => p.slug === slug) 
 
 /* the prover a step is walked with: the address's, else the one last walked with, else the board's first */
 export function proverOf(b: Board, id: string | null | undefined): BoardSystem | null {
-  return (id ? b.system(id) : null) ?? (chosen.id ? b.system(chosen.id) : null) ?? b.systems[0] ?? null;
+  const walked = frame().walked;
+  return (id ? b.system(id) : null) ?? (walked ? b.system(walked) : null) ?? b.systems[0] ?? null;
 }
 
 export const stepHref = (id: string, q?: Record<string, string | null | undefined>): string => href(['learn', id], q);
 
-/* the path read (match of js/learn.js): an article, a step anyone knows, else the hub */
+/* the article a path names: /learn/read/<slug>, or one part read/<slug> */
+function articleOf(a: string, b: string | undefined): string | null {
+  if (a === 'read') return (b ?? '').toLowerCase();
+  return /^read\//.test(a) ? a.slice(5) : null;
+}
+
+/* the path read: an article, a step anyone knows, else the hub */
 export function params(d: Shared, p: { a?: string | undefined; b?: string | undefined }, _q: LearnSearch): LearnParams {
   const hub: LearnParams = { at: 'hub', step: null, article: null };
   const a = p.a ? p.a.toLowerCase() : '';
-  const art = a === 'read' ? (p.b ?? '').toLowerCase() : /^read\//.test(a) ? a.slice(5) : null;
+  const art = articleOf(a, p.b);
   if (art != null) return page(d, art) ? { at: 'read', step: null, article: art } : hub;
   return a && steps(d.board.ip).index(a) >= 0 ? { at: 'step', step: a, article: null } : hub;
 }
@@ -87,7 +95,7 @@ function up(d: Shared, p: LearnParams, q: LearnSearch): string {
   return p.at === 'read' && f && st ? stepHref(st.id, q.prover ? { prover: q.prover } : undefined) : '/learn';
 }
 
-/* a retired word of the site's text changed at display (the article titles are the site's): learn.js `retire` */
+/* a retired word of the site's text changed at display (the article titles are the site's) */
 export const RETIRED: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bThe petals are\b/g, 'The criteria are'],
   [/\bthe glyph never changes\b/g, 'they never change'],
@@ -115,7 +123,8 @@ export const retire = (t: string | null | undefined): string =>
 export function finder(d: Shared): FinderEntry[] {
   const S = steps(d.board.ip);
   const nth = (i: number): string => `Step ${i + 1} of ${S.list.length}`;
-  const q = chosen.id ? { prover: chosen.id } : undefined;
+  const walked = frame().walked;
+  const q = walked ? { prover: walked } : undefined;
   const pi = S.list.findIndex((s) => s.id === 'proving');
   return [
     ...S.list.map((s, i) => ({

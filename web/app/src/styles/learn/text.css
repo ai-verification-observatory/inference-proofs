@@ -1,0 +1,371 @@
+/* learn/text.css: what a step says under the drawing. */
+
+/* ---------- the sentence of a step, then what it means ---------- */
+.learn-call {
+  margin-top: 14px;
+}
+.learn-pre {
+  font: 700 var(--learn-pre) / 1.12 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.012em;
+  max-width: 30em;
+  text-wrap: balance;
+}
+.learn-hero {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin: 9px 0 13px -3px;
+}
+.learn-hero .fig {
+  font-size: var(--learn-fig);
+}
+.learn-say {
+  font: 800 var(--text-d-m) / 1.06 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.004em;
+  max-width: 25em;
+  text-wrap: balance;
+}
+.learn-pre + .learn-say {
+  margin-top: 10px;
+}
+.learn-sub {
+  font: 700 var(--text-d-s) / 1.16 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.012em;
+  color: var(--color-soft);
+  max-width: 34em;
+  margin-top: 10px;
+  text-wrap: balance;
+}
+.learn-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  font: 500 var(--text-m-l) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+}
+.learn-means {
+  display: grid;
+  gap: var(--spacing-s2);
+  margin-top: 20px;
+}
+.learn-mean {
+  font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+  max-width: 68ch;
+  text-wrap: pretty;
+  color: var(--color-soft);
+}
+.learn-mean .learn-term {
+  font-weight: 600;
+  margin-right: 0.3em;
+}
+.learn-mean a {
+  color: var(--color-white);
+}
+.learn-mean sup,
+.learn-whyb sup,
+.learn-article sup {
+  font-size: var(--text-m-s);
+  line-height: 0;
+  vertical-align: 0.4em;
+}
+/* the terms of a step: each opens its entry of the glossary */
+.learn-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-s1) var(--spacing-s5);
+  margin-top: 20px;
+  font: 600 var(--text-m-l) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+}
+.learn-terms + .learn-means {
+  margin-top: var(--spacing-s2);
+}
+.learn-note {
+  margin-top: var(--spacing-s3);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.learn-deep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-s2) var(--spacing-s5);
+  margin-top: 18px;
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+}
+.learn-why {
+  max-width: 720px;
+  margin-top: var(--spacing-s4);
+  border-bottom: 1px solid var(--color-hair);
+}
+.learn-why > summary {
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.learn-whyb p {
+  font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+  text-wrap: pretty;
+}
+.learn-whyb b {
+  font-weight: 600;
+  color: var(--color-white);
+  margin-right: 0.3em;
+}
+.learn-rule > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--spacing-s4);
+  padding: 4px 0;
+}
+.learn-rule dt {
+  font: 500 var(--text-m-s) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.learn-rule dd {
+  font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+  text-wrap: pretty;
+}
+
+/* writing + proving; the 8-bit and 4-bit copies; the other models */
+.learn-sum,
+.learn-pair,
+.learn-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font: 400 var(--text-m-m) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-soft);
+}
+.learn-sum {
+  gap: 6px 10px;
+  margin-top: 16px;
+}
+.learn-sum .fig {
+  font-size: var(--text-d-m);
+}
+.learn-sum em {
+  font: 700 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  font-style: normal;
+  color: var(--color-muted);
+  margin: 0 6px;
+}
+.learn-pair {
+  gap: 6px var(--spacing-s6);
+  margin-top: 16px;
+}
+.learn-pair > span,
+.learn-others > span {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.learn-pair .fig,
+.learn-others .fig {
+  font-size: var(--text-d-s);
+}
+.learn-pair > span > i,
+.learn-others > span > i {
+  font-style: normal;
+}
+.learn-others {
+  gap: var(--spacing-s2) var(--spacing-s6);
+  margin-top: 16px;
+}
+.learn-others b {
+  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* reading the prompt, writing the reply: each a division, written under its part */
+.learn-sides {
+  display: flex;
+  margin-top: 18px;
+}
+.learn-sides > div {
+  flex: none;
+  min-width: 0;
+}
+/* the two sides stand under the parts of the drawing they measure (not on a drawing under 420 px) */
+@container learn (width >= 420px) {
+  .learn-sides {
+    --bar: calc(var(--dw-pw) - 24px);
+  }
+  .learn-side-prompt {
+    margin-left: var(--dw-px);
+    width: calc(var(--dw-rx) - var(--dw-px));
+  }
+}
+.learn-sides p {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-s2);
+  min-height: 38px;
+  white-space: nowrap;
+  font: 400 var(--text-m-m) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-soft);
+}
+.learn-sides p .fig {
+  font-size: var(--text-d-m);
+}
+.learn-sides p > b {
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  text-transform: uppercase;
+  color: var(--color-white);
+}
+.learn-sides em {
+  font: 700 var(--text-d-m) / 1 var(--font-disp);
+  font-stretch: 100%;
+  font-style: normal;
+  color: var(--color-muted);
+  width: 18px;
+  flex: none;
+}
+.learn-len {
+  display: block;
+  height: 6px;
+  margin: 0 0 13px 26px;
+  background: var(--color-white);
+  width: calc(var(--bar, 160px) * var(--len));
+  min-width: 2px;
+}
+.learn-sides .is-res {
+  width: max-content;
+  min-width: 150px;
+  border-top: var(--stroke) solid var(--color-rule);
+  padding-top: 13px;
+}
+.learn-sides .is-res .fig {
+  font-size: var(--text-d-l);
+}
+.learn-sides .is-res em {
+  font-size: var(--text-d-m);
+}
+
+/* the five criteria, in their own order, each with its cell and its grade; one criterion on its track */
+.learn-five {
+  margin-top: 22px;
+  max-width: 680px;
+  border-top: 1px solid var(--color-rule);
+}
+.learn-five li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10.5rem 6rem;
+  align-items: center;
+  column-gap: var(--spacing-s4);
+  min-height: 38px;
+  border-bottom: 1px solid var(--color-hair);
+}
+.learn-five a[data-step] {
+  justify-self: start;
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 3px 0 1px;
+  transition: box-shadow var(--duration-d1);
+}
+.learn-five a[data-step]:active {
+  box-shadow: inset 0 -2px 0 var(--color-blue);
+}
+.learn-reading {
+  justify-self: start;
+  font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.02em;
+  color: var(--color-soft);
+  white-space: nowrap;
+}
+.learn-track .learn-reading {
+  margin-left: 12px;
+}
+.learn-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-s2) 0;
+  margin-top: 20px;
+  font: 500 var(--text-m-m) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.learn-track .is-end {
+  color: var(--color-white);
+}
+.learn-ln {
+  width: 28px;
+  height: 1px;
+  background: var(--color-rule);
+  margin: 0 10px;
+  flex: none;
+}
+.learn-gap {
+  width: var(--spacing-s5);
+  flex: none;
+}
+.learn-grade {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-s2);
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-white);
+}
+.learn-grade .learn-cell {
+  width: 9px;
+  height: 18px;
+}
+.learn-hero .fig b {
+  font-weight: 900;
+  letter-spacing: -0.012em;
+}
+.learn-hero .fig i {
+  font-size: 0.42em;
+  font-weight: 800;
+  margin-left: 0.2em;
+}
+.learn-hero .fig i.x {
+  font-size: 0.6em;
+  font-weight: 900;
+  margin-left: 0.05em;
+}
+.learn-hero.is-word .fig b {
+  font-size: 0.74em;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+.learn-hero.is-nil {
+  margin-left: 0;
+}
+.learn-hero.is-nil .fig b {
+  font-size: 0.44em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.learn-whyb p + p {
+  margin-top: 10px;
+  color: var(--color-soft);
+}

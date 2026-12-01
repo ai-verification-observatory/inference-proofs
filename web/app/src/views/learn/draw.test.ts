@@ -4,13 +4,21 @@
 import { describe, expect, it } from 'vitest';
 import { FS, measureOf, nameFit, rng, setLines, tokenLens } from './draw';
 
+/* learn.js's least pitch of a text's lines, by the height of its box */
+const PITCH: readonly (readonly [number, number])[] = [
+  [250, 8],
+  [190, 6],
+  [150, 5],
+  [118, 4],
+  [90, 3],
+];
 /* learn.js tokenLines, as it was */
 function tokenLines(n: number, W: number, H: number, seed: number) {
   const rand = rng(seed);
   const lens = [1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 7];
   const toks: number[] = [];
   for (let i = 0; i < n; i++) toks.push(lens[Math.floor(rand() * lens.length)] ?? 1);
-  const minPitch = H >= 250 ? 8 : H >= 190 ? 6 : H >= 150 ? 5 : H >= 118 ? 4 : H >= 90 ? 3 : 2;
+  const minPitch = PITCH.find(([h]) => H >= h)?.[1] ?? 2;
   let capU = 40;
   let lay: { u: number; len: number; line: number }[] = [];
   let count = 1;

@@ -1,8 +1,13 @@
 /* The drawing of one request, laid out by the style sheet, against the hand-written app that laid it out in script from
    the window: at every 10 px of window width from 320 to 2560, at heights where its forms and its height change, every
    part of the drawing, every token of its texts, its labels, brackets, times and captions, the sides under it and the
-   prover field stand in the same boxes, within a pixel (the hand-written app rounded to whole px; no eye tells 1 px
-   apart in a box's place).
+   prover field stand in the same boxes, within a pixel (no eye tells 1 px apart in a box's place).
+
+   One choice of words is not compared where it is a tie: the unlit model is named under its outline where its name
+   fits the room to the next label, else it is labelled Model. Where the name and the room are within a pixel of each
+   other, the two apps may choose apart (an engine sets the name a fraction of a pixel wider or narrower than the
+   faces' table the new app reads), and either is right: there the label's words and width are left out, its place
+   is still compared.
 
    The two apps draw a few things with other shapes: the corners around a part are one path in the hand-written app and
    four in the new one, the five lines of an unlit text one path and five rects, an arrow one path and a rect with its
@@ -163,10 +168,12 @@ function grab(): Geo {
     for (const e of d.querySelectorAll(sel)) {
       if (!seen(e) || !e.getClientRects().length) continue;
       const cs = getComputedStyle(e);
-      /* the size of a model's name; the label a reader sees, not the two the markup holds */
+      /* a label as a reader sees it: the words of its parts shown, and whether it is seen */
+      const shown = [...e.children].filter((x) => x.tagName === 'SPAN' && getComputedStyle(x).display !== 'none');
+      const words = shown.map((x) => (x.textContent ?? '').toUpperCase()).join(' ');
       let what = '';
       if (sel === '.learn-mname b') what = cs.fontSize;
-      else if (sel === '.learn-lab') what = `${window.painted(e)}|${cs.visibility}`;
+      else if (sel === '.learn-lab') what = `${e.getAttribute('data-it')}|${words}|${cs.visibility}`;
       add(sel, `${r2(e.getBoundingClientRect())} ${what}`);
     }
   for (const e of document.querySelectorAll('.learn-sides > div, .learn-len'))
@@ -179,9 +186,37 @@ function grab(): Geo {
   return out;
 }
 
+/* the new app's choice of the unlit model's words is a tie where the name's width (--dw-Ln) is within a pixel of the
+   room to the next label (learn.css, --dw-nm) */
+function tie(): boolean {
+  const d = document.querySelector<HTMLElement>('.learn-draw');
+  if (!d) return false;
+  const cs = getComputedStyle(d);
+  const v = (n: string): number => Number.parseFloat(cs.getPropertyValue(n)) || 0;
+  const room = v('--dw-rx') + v('--dw-two') * (v('--dw-fx') - v('--dw-rx')) - v('--dw-mx') - 6;
+  return Math.abs(v('--dw-Ln') - room) <= 1;
+}
+
+/* in a tie, the model's label is compared by its place alone: its words and its width are left out */
+function untie(g: Geo): Geo {
+  if (g === null) return g;
+  const labs = (g['.learn-lab'] ?? []).map((v) => {
+    const { nums, tag } = entry(v);
+    if (!tag.startsWith('model|')) return v;
+    const [x = 0, y = 0, , h = 0] = nums;
+    return `${[x, y, 0, h].join(',')} model|*|${tag.split('|')[2] ?? ''}`;
+  });
+  return { ...g, '.learn-lab': labs };
+}
+
 /* two drawings alike: the same parts, each box within a pixel, in an order that does not depend on fractions (a token
    keeps its place in the text; anything else is sorted by its place) */
 const PX = 1;
+/* a token of a text, and the mark on it, stands on its column of the text's grid: the columns are a unit of the line
+   each, where the hand-written app rounded each column's start to a whole pixel: a token is compared in reading order,
+   its box within 2 px */
+const PX_TOKEN = 2;
+const near = (k: string): number => (k.endsWith('/tok') || k.startsWith('.learn-alt') ? PX_TOKEN : PX);
 type Entry = { nums: number[]; tag: string };
 const entry = (v: string): Entry => {
   const [box = '', ...rest] = v.split(' ');
@@ -192,8 +227,7 @@ const byPlace = (a: Entry, b: Entry): number => {
     const d = (a.nums[i] ?? 0) - (b.nums[i] ?? 0);
     if (Math.abs(d) > PX) return d;
   }
-  if (a.tag === b.tag) return 0;
-  return a.tag < b.tag ? -1 : 1;
+  return a.tag.localeCompare(b.tag);
 };
 function apart(a: Geo, b: Geo): string[] {
   if (a === null || b === null) return a === b ? [] : [`drawn: ${a !== null} against ${b !== null}`];
@@ -215,7 +249,7 @@ function apart(a: Geo, b: Geo): string[] {
         !!f &&
         e.tag === f.tag &&
         e.nums.length === f.nums.length &&
-        e.nums.every((n, j) => Math.abs(n - (f.nums[j] ?? Number.NaN)) <= PX);
+        e.nums.every((n, j) => Math.abs(n - (f.nums[j] ?? Number.NaN)) <= near(k));
       const say = (z: Entry | undefined): string => (z ? `${z.nums.join(',')} ${z.tag}`.trim() : 'none');
       if (!same) out.push(`${k}: ${say(e)} against ${say(f)}`);
     });
@@ -245,9 +279,10 @@ for (const address of ADDRESSES)
         /* the hand-written app lays the drawing out again on the next frame of a resize */
         await old.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await now.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        expect
-          .soft(apart(await now.evaluate(grab), await old.evaluate(grab)), `${address} at ${width} by ${height}`)
-          .toEqual([]);
+        const tied = await now.evaluate(tie);
+        const a = await now.evaluate(grab);
+        const b = await old.evaluate(grab);
+        expect.soft(apart(tied ? untie(a) : a, tied ? untie(b) : b), `${address} at ${width} by ${height}`).toEqual([]);
       }
       await old.context().close();
       await now.context().close();

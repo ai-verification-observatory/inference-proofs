@@ -40,6 +40,8 @@ export type FrameState = {
   nav: Navigator | null;
   /* the address of the axes last drawn (the Provers views' switch of layouts leads back to it), or null before any */
   axes: string | null;
+  /* the prover last walked with in Learn: a step whose address names none is walked with it (set in the browser only) */
+  walked: string | null;
 };
 
 /* the page shown is the one the prerender wrote, and is about to be hydrated (entry-client.tsx draws it afresh, before
@@ -66,6 +68,7 @@ export const useFrame = create<FrameState>()(() => ({
   keys: [],
   nav: null,
   axes: null,
+  walked: null,
 }));
 
 export const frame = (): FrameState => useFrame.getState();

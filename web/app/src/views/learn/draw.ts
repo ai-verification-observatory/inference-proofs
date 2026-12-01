@@ -1,15 +1,14 @@
-/* The drawing of one request (js/learn.js buildDraw, applyDraw, layHub) is laid out by the style sheet (css/learn.css,
-   "the drawing's arithmetic"): every place and size is computed there from the width of the reading column (a
-   container query) and the height of the window, with the arithmetic learn.js used, so the page drawn on the server is
-   the page at every size, before and after hydration. What the style sheet cannot know is given here, once, as values:
+/* The drawing of one request is laid out by the style sheet (styles/learn/arith.css): every place and size is
+   computed there from the width of the reading column (a container query) and the height of the window, so the page
+   drawn on the server is the page at every size, before and after hydration. What the style sheet cannot know is given here, once, as values:
    the widths of the labels and figures (read from the faces' tables, lib/measure.ts), the text's tokens and how they set
    at each height of their box (a step function of the height, written as rules under a container query), the sizes
    at which the model's name fits its box.
 
-   learn.js measured with the reader's rem; the tables are read at 16 px a rem, the prerender's. */
+   The tables are read at 16 px a rem, the prerender's. */
 import { width } from '../../lib/measure';
-import { type Vars, vars, varsWhen } from '../../lib/vars';
-import type { It } from './steps';
+import { vars, varsWhen } from '../../lib/vars';
+import type { It } from './kinds';
 
 const R = 16;
 
@@ -25,7 +24,7 @@ export function figW(text: string, px: number): number {
   const i = text.lastIndexOf(' ');
   const times = i < 0 && /×$/.test(text);
   const num = i < 0 ? text.replace(/×$/, '') : text.slice(0, i);
-  const unit = i < 0 ? (times ? '×' : '') : text.slice(i + 1);
+  const unit = i < 0 ? '' : text.slice(i + 1);
   let w = width(num, 800, px, 'disp') - 0.004 * px * [...num].length;
   if (times) w += 0.06 * 0.6 * px + width('×', 900, 0.6 * px, 'disp');
   else if (unit) {
@@ -54,7 +53,7 @@ export function tokenLens(n: number, seed: number): number[] {
 }
 /* a token that starts a line whatever the width: every 97th */
 export const breaks = (i: number): boolean => i > 0 && i % 97 === 0;
-/* the lines of n tokens at `cap` units a line, and the place of each (learn.js tokenLines) */
+/* the lines of n tokens at `cap` units a line, and the place of each */
 export function setLines(lens: readonly number[], cap: number): { lines: number; at: { u: number; line: number }[] } {
   let line = 0;
   let cur = 0;
@@ -69,6 +68,15 @@ export function setLines(lens: readonly number[], cap: number): { lines: number;
   });
   return { lines: line + 1, at };
 }
+/* the least pitch of a text's lines in a box of height H */
+const PITCHES: readonly (readonly [number, number])[] = [
+  [250, 8],
+  [190, 6],
+  [150, 5],
+  [118, 4],
+  [90, 3],
+];
+export const pitch = (H: number): number => PITCHES.find(([h]) => H >= h)?.[1] ?? 2;
 /* the measure the text is set to in a box of height H: the narrowest measure (40 to 138 units, by 2) whose lines fit
    the box at the box's least pitch */
 export function measureOf(
@@ -76,7 +84,7 @@ export function measureOf(
   H: number,
   linesAt: (cap: number) => number = (cap) => setLines(lens, cap).lines,
 ): { cap: number; lines: number; mp: number } {
-  const mp = H >= 250 ? 8 : H >= 190 ? 6 : H >= 150 ? 5 : H >= 118 ? 4 : H >= 90 ? 3 : 2;
+  const mp = pitch(H);
   let cap = 40;
   let lines = 1;
   for (; cap < 140; cap += 2) {
@@ -95,9 +103,8 @@ export type TextId = keyof typeof TEXTS;
 
 /* the measures of a text, as rules on its box's height (.learn-tg-<id>, under the container ltk: the box is as high as
    the drawing). A token's place is then the grid's: the box is a grid of cap + 1 columns, a token spans its length and
-   one space, and the grid places it where learn.js did (a line holds a token whose end is within cap units) */
-function measureRules(id: TextId, lens: readonly number[]): number[] {
-  const caps = new Set<number>();
+   one space, and the grid places it on a line that holds it whole (its end within cap units) */
+function measureRules(id: TextId, lens: readonly number[]): void {
   /* the lines at each measure, set once */
   const at = new Map<number, number>();
   const linesAt = (cap: number): number => {
@@ -118,7 +125,6 @@ function measureRules(id: TextId, lens: readonly number[]): number[] {
       '--tl': was.lines,
       '--mp': was.mp,
     });
-    caps.add(was.cap);
   };
   for (let H = H_MIN + 1; H <= H_MAX; H++) {
     const m = measureOf(lens, H, linesAt);
@@ -129,12 +135,11 @@ function measureRules(id: TextId, lens: readonly number[]): number[] {
     }
   }
   put(null);
-  return [...caps];
 }
 
 /* ---------------- the model's name, set to its box: two lines at most, never broken inside a word ---------------- */
 const nameW = (t: string, fs: number): number => width(t, 900, fs, 'disp') + 0.005 * fs * [...t].length;
-/* the lines the name takes in a box `iw` px wide at a size (learn.js set it in the box and counted) */
+/* the lines the name takes in a box `iw` px wide at a size, each line as full as it can be */
 function nameLines(ws: readonly string[], iw: number, fs: number): number {
   let lines = 0;
   let cur = '';
@@ -150,8 +155,8 @@ function nameLines(ws: readonly string[], iw: number, fs: number): number {
 }
 export const FS = { min: 13, max: 30 } as const;
 /* For each size, from what inner width the name stands on one line (a) and on two (b), and how wide its widest word
-   is (w). learn.js tried the sizes from round(width / 6.6) (15 to 30) down to 13 and kept the first at which the name
-   was as narrow as the box and no higher than the box, nor than two lines: the style sheet does the same with these. */
+   is (w). The style sheet tries the sizes from width / 6.6 (15 to 30) down to 13 and keeps the first at which the name
+   is as narrow as the box and no higher than the box, nor than two lines. */
 export function nameFit(name: string): Record<number, { w: number; a: number; b: number }> {
   const ws = name.toUpperCase().split(' ').filter(Boolean);
   const out: Record<number, { w: number; a: number; b: number }> = {};
@@ -175,19 +180,17 @@ export function nameFit(name: string): Record<number, { w: number; a: number; b:
   }
   return out;
 }
-/* the height the name takes on one line and on two, at each size, as learn.js rounded it (the box must be as high, less
-   a px) */
+/* the height the name takes on one line and on two, at each size (the box must be as high, less a px) */
 const nameH = (lines: number, fs: number): number => Math.round(lines * 0.94 * fs);
 
 /* ---------------- the values, as classes ---------------- */
 export type Text = { id: TextId; lens: number[] };
-type Drawn = { cls: string; texts: Text[]; rulers: number };
-let drawn: { key: string; v: Drawn } | null = null;
+export type Drawn = { cls: string; texts: Text[] };
+const TEXT_IDS: readonly TextId[] = ['prompt', 'reply'];
 /* what every drawing of one request reads: the labels' widths, the texts' measures, the sheets' and the
-   proof's dashes, the heights of the model's name. Once for a request (its counts of tokens) */
+   proof's dashes, the heights of the model's name. Computed once for a request (its counts of tokens): the view
+   keeps it (useMemo) */
 export function drawing(NP: number, NR: number): Drawn {
-  const key = `${NP}/${NR}`;
-  if (drawn?.key === key) return drawn.v;
   const v: Record<`--${string}`, string | number> = {};
   const px = (n: number): string => `${n}px`;
   const labs = { o: ['One-time', 'work'], p: ['Prompt'], r: ['Reply'], f: ['Proof'], v: ['Verifier'] } as const;
@@ -212,23 +215,17 @@ export function drawing(NP: number, NR: number): Drawn {
     v[`--nh${fs}b`] = nameH(2, fs) - 1;
   }
   const texts: Text[] = [];
-  const caps = new Set<number>();
-  for (const [id, seed] of Object.entries(TEXTS) as [TextId, number][]) {
-    const lens = tokenLens(id === 'prompt' ? NP : NR, seed);
+  for (const id of TEXT_IDS) {
+    const lens = tokenLens(id === 'prompt' ? NP : NR, TEXTS[id]);
     texts.push({ id, lens });
-    for (const c of measureRules(id, lens)) caps.add(c);
+    measureRules(id, lens);
   }
-  const out: Drawn = { cls: vars(v as Vars), texts, rulers: Math.max(...caps) + 2 };
-  drawn = { key, v: out };
-  return out;
+  return { cls: vars(v), texts };
 }
 
 /* what the drawing of one prover's model reads: the width of its name as a label (the unlit model is named under its
-   outline where there is room), and the sizes at which the name fits its box */
-const names = new Map<string, string>();
+   outline where there is room), and the sizes at which the name fits its box: the view keeps it for a name */
 export function modelName(name: string): string {
-  const had = names.get(name);
-  if (had != null) return had;
   const v: Record<`--${string}`, string> = {
     '--lwn': `${Math.round(labW(name, false))}px`,
     '--lwn-ph': `${Math.round(labW(name, true))}px`,
@@ -241,15 +238,18 @@ export function modelName(name: string): string {
     v[`--na${fs}`] = Number.isFinite(f.a) ? `${f.a}px` : '9999px';
     v[`--nb${fs}`] = Number.isFinite(f.b) ? `${f.b}px` : '9999px';
   }
-  const cls = vars(v);
-  names.set(name, cls);
-  return cls;
+  return vars(v);
 }
 
 /* ---------------- what stands under and over the drawing for a step ---------------- */
-export type Place = { at: It; fig: string; lab: string; lab2?: string };
+/* a time under the part it measures: its figure (null: not measured), its line, its second line ('' for none) */
+export type Place = { at: It; fig: string | null; lab: string; lab2: string };
 /* how wide a time stands under its part (its figure, its line, its second line), at the sizes of a phone and not */
 export function placeWidth(p: Place, phone: boolean): number {
   const fig = (phone ? 26 : 32) * (R / 16);
-  return Math.max(figW(p.fig, fig), mono(p.lab, 400, 0.8125 * R, 0), p.lab2 ? mono(p.lab2, 400, 0.8125 * R, 0) : 0);
+  return Math.max(
+    figW(p.fig ?? 'not measured', fig),
+    mono(p.lab, 400, 0.8125 * R, 0),
+    p.lab2 ? mono(p.lab2, 400, 0.8125 * R, 0) : 0,
+  );
 }
