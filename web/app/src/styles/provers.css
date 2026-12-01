@@ -1049,58 +1049,96 @@
   width: 100%;
   min-width: 0;
 }
-/* a window too narrow for two cards in hand and a ledger: the two as small cards over the ledger, kept in sight */
-.provers-sidev.is-narrow .provers-pair {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--spacing-s4) 12px;
-  --card-w: 100%;
+/* a window too narrow for two cards in hand and a ledger: the two as small cards over the ledger, kept in sight. Two
+   cards in hand and a ledger between need room: under 1180 px of window, or when the ledger would have under 27.5rem
+   (the reader's text size followed) beside two cards in hand (base.css --card-hand, the page's two gutters of 48 px and
+   the two gaps), the page is in this form (js/provers.js side(): tight()). The browser decides it: --provers-narrow is
+   1px in this form, else 0px, from the window's width, then from the width of the page (the container "side") and the
+   window's height. A tie stays in hand, as the old code's arithmetic left it: the room must be short by more than
+   0.01 px (at whole pixels a shortfall is 1/19 px or more), which no browser's rounding reaches. Both forms of a place
+   are drawn; the one that does not apply is not displayed. (A query on the size of the container could not hold the
+   window's height: WebKit does not ask it again when only the height changes.) */
+@property --provers-narrow {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
 }
-.provers-sidev.is-narrow .provers-slot {
-  grid-row: 1;
-  grid-template-columns: minmax(0, 1fr);
-  position: sticky;
-  top: var(--stick);
-  z-index: 6;
-  background: var(--color-night);
-  padding: 10px 0 12px;
-  justify-items: stretch;
-  gap: 10px;
-  align-self: stretch;
-  align-content: start;
+.provers-sidev {
+  container: side / inline-size;
 }
-.provers-sidev.is-narrow .provers-slot[data-slot="b"] {
-  grid-column: 2;
+.provers-sidei {
+  --provers-narrow: max(
+    clamp(0px, (1180px - 100vw) * 100000, 1px),
+    clamp(
+      0px,
+      (27.5rem + 64px + 2 * min(460px, 100vw - 96px, max(256px, (100vh - 284px) / 1.52)) - 100cqw - 0.01px) *
+      100000,
+      1px
+    )
+  );
 }
-/* what the sticky places hold is in sight wherever the page is: taking the focus never moves the page */
-.provers-sidev.is-narrow .provers-slot :is(a, button) {
-  scroll-margin-top: -16px;
+@container not style(--provers-narrow: 1px) {
+  .provers-slot > .ipc[data-size="mini"] {
+    display: none;
+  }
 }
-/* the two places stay over the ledger as one band: nothing of a row shows in the gap between them */
-.provers-sidev.is-narrow .provers-slot[data-slot="a"] {
-  box-shadow: 12px 0 0 var(--color-night);
-}
-/* the place whose list is open lies over the other one: the list keeps its whole border */
-.provers-sidev.is-narrow .provers-slot:has(.provers-list) {
-  z-index: 7;
-}
-/* a place still to fill is a list, not a thing to keep in sight: nothing sticks until both are laid */
-.provers-sidev.is-narrow .provers-pair:has(.provers-slot.is-empty) .provers-slot {
-  position: static;
-}
-.provers-sidev.is-narrow .provers-slot > .ipc {
-  width: 100%;
-  min-width: 0;
-}
-.provers-sidev.is-narrow .provers-ledger {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-.provers-sidev.is-narrow .provers-open {
-  display: none;
-}
-.provers-sidev.is-narrow .provers-acts {
-  justify-content: flex-start;
-  container-type: inline-size;
+@container style(--provers-narrow: 1px) {
+  .provers.provers-sidev .provers-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--spacing-s4) 12px;
+    --card-w: 100%;
+  }
+  .provers.provers-sidev .provers-slot {
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
+    position: sticky;
+    top: var(--stick);
+    z-index: 6;
+    background: var(--color-night);
+    padding: 10px 0 12px;
+    justify-items: stretch;
+    gap: 10px;
+    align-self: stretch;
+    align-content: start;
+  }
+  .provers.provers-sidev .provers-slot[data-slot="b"] {
+    grid-column: 2;
+  }
+  /* what the sticky places hold is in sight wherever the page is: taking the focus never moves the page */
+  .provers.provers-sidev .provers-slot :is(a, button) {
+    scroll-margin-top: -16px;
+  }
+  /* the two places stay over the ledger as one band: nothing of a row shows in the gap between them */
+  .provers.provers-sidev .provers-slot[data-slot="a"] {
+    box-shadow: 12px 0 0 var(--color-night);
+  }
+  /* the place whose list is open lies over the other one: the list keeps its whole border */
+  .provers.provers-sidev .provers-slot:has(.provers-list) {
+    z-index: 7;
+  }
+  /* a place still to fill is a list, not a thing to keep in sight: nothing sticks until both are laid */
+  .provers.provers-sidev .provers-pair:has(.provers-slot.is-empty) .provers-slot {
+    position: static;
+  }
+  .provers.provers-sidev .provers-slot > .ipc {
+    width: 100%;
+    min-width: 0;
+  }
+  .provers.provers-sidev .provers-ledger {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .provers.provers-sidev .provers-open {
+    display: none;
+  }
+  .provers.provers-sidev .provers-acts {
+    justify-content: flex-start;
+    container-type: inline-size;
+  }
+  .provers.provers-sidev .provers-slot > .ipc[data-size="hand"],
+  .provers.provers-sidev .provers-turn {
+    display: none;
+  }
 }
 /* a half too narrow for the button at its full tracking (a narrow phone, a larger text size) */
 @container (max-width: 11.5rem) {
@@ -1110,23 +1148,25 @@
     gap: 6px;
   }
 }
-.provers-sidev.is-narrow .provers-choose {
-  aspect-ratio: auto;
-  width: auto;
-  padding: var(--spacing-s3);
-}
-.provers-sidev.is-narrow .provers-choose .provers-lo {
-  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
-  max-height: 46vh;
-}
-.provers-sidev.is-narrow .provers-ledger {
-  --kw: minmax(6rem, 12.5rem);
-}
-/* a standing that does not fit on one line takes two inside its column: never cut, never set smaller */
-.provers-sidev.is-narrow .provers-row .standing {
-  white-space: normal;
-  text-align: center;
-  line-height: 1.1;
+@container style(--provers-narrow: 1px) {
+  .provers.provers-sidev .provers-choose {
+    aspect-ratio: auto;
+    width: auto;
+    padding: var(--spacing-s3);
+  }
+  .provers.provers-sidev .provers-choose .provers-lo {
+    grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+    max-height: 46vh;
+  }
+  .provers.provers-sidev .provers-ledger {
+    --kw: minmax(6rem, 12.5rem);
+  }
+  /* a standing that does not fit on one line takes two inside its column: never cut, never set smaller */
+  .provers.provers-sidev .provers-row .standing {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.1;
+  }
 }
 
 /* ---------- the systems not run ---------- */
@@ -1601,11 +1641,13 @@ a.provers-fn:active {
 }
 @media (max-height: 560px) {
   /* side by side: the two small cards are the one thing that stays; their buttons stand over them and scroll away */
-  .provers-sidev.is-narrow .provers-slot {
-    top: calc(var(--stick) - 56px);
-  }
-  .provers-sidev.is-narrow .provers-acts {
-    order: -1;
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-slot {
+      top: calc(var(--stick) - 56px);
+    }
+    .provers.provers-sidev .provers-acts {
+      order: -1;
+    }
   }
 }
 @media (max-width: 760px) {
@@ -1673,9 +1715,11 @@ a.provers-fn:active {
     white-space: normal;
     flex-wrap: wrap;
   }
-  .provers-sidev.is-narrow .provers-ledger {
-    --kw: 7.875rem;
-    --mk: 14px;
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-ledger {
+      --kw: 7.875rem;
+      --mk: 14px;
+    }
   }
   .provers-row {
     gap: 0 var(--spacing-s2);
@@ -1688,8 +1732,10 @@ a.provers-fn:active {
     padding: 4px 0;
   }
   /* the two models and the two standings take the room their row's name leaves */
-  .provers-sidev.is-narrow .provers-row[data-k="standing"] {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-row[data-k="standing"] {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
   }
   .provers-split {
     display: grid;
@@ -1745,11 +1791,17 @@ a.provers-fn:active {
 /* a ledger too narrow for a value on each side of a name (a narrow phone, or a larger text size): the name stands over
    its two values, which meet in the middle */
 @container (max-width: 21.9rem) {
-  .provers-row:not(.is-whole),
-  .provers-sidev.is-narrow .provers-row[data-k="standing"] {
+  .provers-row:not(.is-whole) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0 var(--spacing-s3);
     padding: 6px 0 3px;
+  }
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-row[data-k="standing"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 var(--spacing-s3);
+      padding: 6px 0 3px;
+    }
   }
   .provers-row:not(.is-whole) .provers-k {
     grid-column: 1 / -1;

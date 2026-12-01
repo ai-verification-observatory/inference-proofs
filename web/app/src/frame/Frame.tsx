@@ -195,7 +195,7 @@ export function Frame() {
           const home =
             from && leaf.view !== 'prover'
               ? ([...(s?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(
-                  (n) => n.dataset.key === keyOf('card', from) && n.tabIndex >= 0,
+                  (n) => n.dataset.key === keyOf('card', from) && n.tabIndex >= 0 && n.getClientRects().length > 0,
                 ) ?? null)
               : null;
           const auto = s?.querySelector('[data-autofocus]') ?? null;
