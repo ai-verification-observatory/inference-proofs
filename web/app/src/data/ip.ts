@@ -50,7 +50,8 @@ export type Sides = z.infer<typeof Sides>;
 export const Check = z.object({
   id: z.string(),
   name: z.string(),
-  state: z.string(),
+  /* iproofs.checks: HELD, FAILED, UNDECIDED */
+  state: z.enum(['held', 'failed', 'undecided']),
   cause: z.nullable(z.string()),
   note: z.nullable(z.string()),
 });
@@ -60,7 +61,8 @@ export const Criterion = z.object({
   id: z.string(),
   name: z.string(),
   ask: z.string(),
-  ink: z.string(),
+  /* iproofs.glyph: GREEN, AMBER, RED, HOLLOW */
+  ink: z.enum(['green', 'amber', 'red', 'hollow']),
   step: z.string(),
   grade: z.string(),
   reason: z.nullable(z.string()),

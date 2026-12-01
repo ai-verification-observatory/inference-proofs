@@ -3,7 +3,7 @@
    Every figure is read from the board; every sentence is the old file's own string. */
 import type { Board, BoardSystem } from '../../app/board';
 import { val } from '../../card/model';
-import type { NotRun, Rung, System } from '../../data/ip';
+import type { Criterion, NotRun, Rung, System } from '../../data/ip';
 import { fmt, sig, whole } from '../../lib/format';
 import type { Measure, Order } from './def';
 
@@ -204,7 +204,7 @@ export type Value =
   | { nil: string }
   | { chip: Rung }
   | { standing: BoardSystem }
-  | { grade: { grade: string; ink: string; step: string } };
+  | { grade: Pick<Criterion, 'grade' | 'ink' | 'step'> };
 export type Row = {
   k: string;
   part: string;

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { board } from '../../app/board';
+import type { Check } from '../../data/ip';
 import { type DataName, parse } from '../../data/load';
 import {
   copyName,
@@ -72,7 +73,7 @@ describe('a figure of the view', () => {
 
 describe('words', () => {
   it('the standing, in one shape', () => {
-    const c = (state: string, cause: string | null = null) => ({ id: state, name: state, state, cause, note: null });
+    const c = (state: Check['state'], cause: string | null = null) => ({ id: state, name: state, state, cause, note: null });
     expect(standingWords({ checks: [c('held'), c('held')] })).toBe('2 of our 2 checks passed');
     expect(standingWords({ checks: [c('held'), c('undecided', 'not run'), c('undecided', 'not run')] })).toBe(
       '1 of our 3 checks passed, 2 not run yet',

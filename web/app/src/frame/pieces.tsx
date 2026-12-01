@@ -1,13 +1,14 @@
 /* The shared pieces every view draws (base.css): the drawn icons, a figure with its unit, a standing, a grade or a
    check's state with its cell, the crumb, the build's note as a tag, the page of nothing at an address. Each draws the
-   markup the old app's App.* helper wrote, class for class. */
+   markup base.css styles, class for class. */
 import type { ReactNode } from 'react';
 import type { Check, Criterion } from '../data/ip';
 import type { Note } from '../data/note';
+import { assertNever } from '../lib/assert';
 import { splitFig } from '../lib/format';
 import { A } from './link';
 
-/* ---------- the drawn icons (App.icon): never a text glyph for an arrow or a cross ---------- */
+/* ---------- the drawn icons: never a text glyph for an arrow or a cross ---------- */
 export function Arrow({ back = false }: { back?: boolean }) {
   return (
     <svg className={back ? 'arw is-back' : 'arw'} viewBox="0 0 18 10" aria-hidden="true">
@@ -50,38 +51,50 @@ export function Turnstile({ className }: { className: string }) {
   );
 }
 
-/* ---------- a figure with its unit (App.fig): '18.78 MB' -> <span class="fig"><b>18.78</b><i>MB</i></span> ---------- */
+/* ---------- a figure with its unit: '18.78 MB' -> <span class="fig"><b>18.78</b><i>MB</i></span> ---------- */
 export function Fig({ text, className }: { text: string; className?: string }) {
   const f = splitFig(String(text));
   return (
     <span className={className ? `fig ${className}` : 'fig'}>
       <b>{f.num}</b>
-      {f.times ? <i className="x">×</i> : f.unit ? <i>{f.unit}</i> : null}
+      {f.times ? <i className="x">×</i> : null}
+      {!f.times && f.unit ? <i>{f.unit}</i> : null}
     </span>
   );
 }
 
-/* ---------- a standing (App.standing) ---------- */
+/* ---------- a standing ---------- */
 export function Standing({ passed, standing }: { passed: boolean; standing: string }) {
   return <span className={`standing ${passed ? 'is-green' : 'is-hollow'}`}>{standing}</span>;
 }
 
 /* ---------- a state ink on the night ground: the card's cell and the word beside it (base.css .cell, .mark) ---------- */
 export function gradeInk(c: Pick<Criterion, 'ink' | 'step' | 'grade'>): string {
-  if (c.ink === 'green') return 'is-green';
-  if (c.ink === 'amber') return `is-amber${c.step === 'amber_lower' ? ' is-lower' : ''}`;
-  if (c.ink === 'red') return `is-red${c.grade === 'Not stated' ? ' is-open' : ''}`;
-  return 'is-hollow';
+  switch (c.ink) {
+    case 'green':
+      return 'is-green';
+    case 'amber':
+      return c.step === 'amber_lower' ? 'is-amber is-lower' : 'is-amber';
+    case 'red':
+      return c.grade === 'Not stated' ? 'is-red is-open' : 'is-red';
+    case 'hollow':
+      return 'is-hollow';
+    default:
+      return assertNever(c.ink);
+  }
 }
-export const checkInk = (c: Pick<Check, 'state'>): string =>
-  c.state === 'held' ? 'is-green' : c.state === 'failed' ? 'is-red' : 'is-hollow';
-export const checkWord = (c: Pick<Check, 'state'>): string =>
-  c.state === 'held' ? 'Passed' : c.state === 'failed' ? 'Failed' : 'Not decided';
+const CHECK: Readonly<Record<Check['state'], { ink: string; word: string }>> = {
+  held: { ink: 'is-green', word: 'Passed' },
+  failed: { ink: 'is-red', word: 'Failed' },
+  undecided: { ink: 'is-hollow', word: 'Not decided' },
+};
+export const checkInk = (c: Pick<Check, 'state'>): string => CHECK[c.state].ink;
+export const checkWord = (c: Pick<Check, 'state'>): string => CHECK[c.state].word;
 
 export function Cell({ ink }: { ink?: string }) {
   return <i className={`cell ${ink || 'is-hollow'}`} aria-hidden="true" />;
 }
-export function Mark({ word, ink, mod }: { word: string; ink: string; mod?: string }) {
+export function Mark({ word, ink, mod }: { word: string; ink: string; mod?: string | undefined }) {
   return (
     <span className={mod ? `mark ${mod}` : 'mark'}>
       <Cell ink={ink} />
@@ -90,17 +103,13 @@ export function Mark({ word, ink, mod }: { word: string; ink: string; mod?: stri
   );
 }
 export function Grade({ c, mod }: { c: Pick<Criterion, 'ink' | 'step' | 'grade'>; mod?: string }) {
-  return mod ? <Mark word={c.grade} ink={gradeInk(c)} mod={mod} /> : <Mark word={c.grade} ink={gradeInk(c)} />;
+  return <Mark word={c.grade} ink={gradeInk(c)} mod={mod} />;
 }
 export function State({ c, mod }: { c: Pick<Check, 'state'>; mod?: string }) {
-  return mod ? (
-    <Mark word={checkWord(c)} ink={checkInk(c)} mod={mod} />
-  ) : (
-    <Mark word={checkWord(c)} ink={checkInk(c)} />
-  );
+  return <Mark word={checkWord(c)} ink={checkInk(c)} mod={mod} />;
 }
 
-/* ---------- the build's note as a tag (App.note): set on a preview, null on a release ---------- */
+/* ---------- the build's note as a tag: set on a preview, null on a release ---------- */
 export function NoteTag({ note, className }: { note: Note; className?: string }) {
   if (!note?.tag) return null;
   return <span className={className ? `tag is-note ${className}` : 'tag is-note'}>{note.tag}</span>;
@@ -115,7 +124,7 @@ export function Crumb({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
-/* ---------- the page of nothing at an address (App.lost) ---------- */
+/* ---------- the page of nothing at an address ---------- */
 export function Lost({ title, address }: { title?: string; address: string }) {
   return (
     <div className="page">
