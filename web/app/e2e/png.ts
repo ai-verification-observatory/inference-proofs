@@ -1,9 +1,7 @@
-/* Two pictures compared as a reader would see them, for the tests that take their own screenshots (hydration):
-   Playwright's toHaveScreenshot compares against a stored reference only. A PNG as Playwright writes it (8 bits a
-   channel, RGB or RGBA, not interlaced) is read with node:zlib; two pixels differ when their colours are further apart
-   than THRESHOLD on pixelmatch's perceptual scale (YIQ, 0 to 1), the measure toHaveScreenshot uses with the same
-   threshold (playwright.config.ts). */
-import { inflateSync } from 'node:zlib';
+/* Two pictures compared as a reader would see them (the suite's visual gate: playwright.config.ts says the rule). A
+   PNG as Playwright writes it (8 bits a channel, RGB or RGBA, not interlaced) is read and written with node:zlib; two
+   colours differ when they are further apart than a threshold on pixelmatch's perceptual scale (YIQ, 0 to 1). */
+import { deflateSync, inflateSync } from 'node:zlib';
 
 export type Picture = { width: number; height: number; rgba: Uint8Array };
 
@@ -89,16 +87,16 @@ export function decode(png: Buffer): Picture {
 
 /* the colour difference pixelmatch uses: YIQ, blended on white, squared and weighted; 35215 is its largest value */
 const MAX_DELTA = 35215;
-function delta(a: Uint8Array, b: Uint8Array, i: number): number {
+function delta(a: Uint8Array, i: number, b: Uint8Array, j: number): number {
   const blend = (c: number, alpha: number): number => 255 + ((c - 255) * alpha) / 255;
   const aa = a[i + 3] ?? 255;
-  const ba = b[i + 3] ?? 255;
+  const ba = b[j + 3] ?? 255;
   const r1 = blend(a[i] ?? 0, aa);
   const g1 = blend(a[i + 1] ?? 0, aa);
   const b1 = blend(a[i + 2] ?? 0, aa);
-  const r2 = blend(b[i] ?? 0, ba);
-  const g2 = blend(b[i + 1] ?? 0, ba);
-  const b2 = blend(b[i + 2] ?? 0, ba);
+  const r2 = blend(b[j] ?? 0, ba);
+  const g2 = blend(b[j + 1] ?? 0, ba);
+  const b2 = blend(b[j + 2] ?? 0, ba);
   const y = (r1 - r2) * 0.29889531 + (g1 - g2) * 0.58662247 + (b1 - b2) * 0.11448223;
   const ii = (r1 - r2) * 0.59597799 - (g1 - g2) * 0.2741761 - (b1 - b2) * 0.32180189;
   const q = (r1 - r2) * 0.21147017 - (g1 - g2) * 0.52261711 + (b1 - b2) * 0.31114694;
@@ -114,7 +112,7 @@ export function difference(a: Buffer, b: Buffer, threshold: number): Difference 
   if (pa.width !== pb.width || pa.height !== pb.height) return { sameSize: false, pixels: Infinity, ratio: 1 };
   const limit = MAX_DELTA * threshold * threshold;
   let pixels = 0;
-  for (let i = 0; i < pa.rgba.length; i += 4) if (delta(pa.rgba, pb.rgba, i) > limit) pixels++;
+  for (let i = 0; i < pa.rgba.length; i += 4) if (delta(pa.rgba, i, pb.rgba, i) > limit) pixels++;
   return { sameSize: true, pixels, ratio: pixels / (pa.width * pa.height) };
 }
 
@@ -129,4 +127,88 @@ export function moved(a: Buffer, b: Buffer): string | null {
   const d = difference(a, b, STILL.threshold);
   if (!d.sameSize) return 'pictures of two sizes';
   return d.pixels > STILL.pixels ? `${d.pixels} pixels apart (${(d.ratio * 100).toFixed(3)}%)` : null;
+}
+
+/* ---------- the visual gate: a picture looks as its reference ----------
+   A pixel is out of place when no pixel within REACH px of it in the other picture has its colour (within THRESHOLD),
+   both ways: what moved by a px or less (a block a browser snaps to the pixel row above, a glyph rasterized a level
+   apart) is in place; what moved further, changed colour, came or went is not. A picture looks as its reference
+   while at most PIXELS of its pixels are out of place: glyph edges rasterized two levels apart leave up to 39 at
+   1440 by 900 (Chrome); a label of the card painted out leaves 377, a block moved by 2 px thousands. */
+export const LOOK = { threshold: 0.2, reach: 1, pixels: 64 } as const;
+
+/* the pixels of `a` with no pixel of their colour within `reach` px in `b` */
+function outOf(a: Picture, b: Picture, limit: number, reach: number, out: Uint8Array): void {
+  const { width: w, height: h } = a;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (delta(a.rgba, i, b.rgba, i) <= limit) continue;
+      let found = false;
+      for (let dy = -reach; dy <= reach && !found; dy++)
+        for (let dx = -reach; dx <= reach && !found; dx++) {
+          const yy = y + dy;
+          const xx = x + dx;
+          if (yy < 0 || yy >= h || xx < 0 || xx >= w) continue;
+          if (delta(a.rgba, i, b.rgba, (yy * w + xx) * 4) <= limit) found = true;
+        }
+      if (!found) out[y * w + x] = 1;
+    }
+}
+export type Look = { sameSize: boolean; pixels: number; diff: Buffer | null };
+/* how far a picture is from its reference, with a picture of what is out of place (red on the reference, faded) */
+export function look(reference: Buffer, actual: Buffer): Look {
+  const a = decode(reference);
+  const b = decode(actual);
+  if (a.width !== b.width || a.height !== b.height) return { sameSize: false, pixels: Infinity, diff: null };
+  const limit = MAX_DELTA * LOOK.threshold * LOOK.threshold;
+  const out = new Uint8Array(a.width * a.height);
+  outOf(a, b, limit, LOOK.reach, out);
+  outOf(b, a, limit, LOOK.reach, out);
+  let pixels = 0;
+  for (const o of out) pixels += o;
+  if (!pixels) return { sameSize: true, pixels, diff: null };
+  const rgba = new Uint8Array(a.rgba.length);
+  for (let p = 0; p < out.length; p++) {
+    const i = p * 4;
+    const grey = 255 - ((255 - (a.rgba[i + 1] ?? 0)) >> 2);
+    rgba[i] = out[p] ? 255 : grey;
+    rgba[i + 1] = out[p] ? 0 : grey;
+    rgba[i + 2] = out[p] ? 0 : grey;
+    rgba[i + 3] = 255;
+  }
+  return { sameSize: true, pixels, diff: encode({ width: a.width, height: a.height, rgba }) };
+}
+
+/* a picture as a PNG (RGBA, no filter) */
+function crc32(buf: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const byte of buf) {
+    c ^= byte;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type: string, body: Uint8Array): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(body.length, 0);
+  head.write(type, 4, 'latin1');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])), 0);
+  return Buffer.concat([head, body, crc]);
+}
+export function encode(p: Picture): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(p.width, 0);
+  ihdr.writeUInt32BE(p.height, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const raw = Buffer.alloc((p.width * 4 + 1) * p.height);
+  for (let y = 0; y < p.height; y++)
+    raw.set(p.rgba.subarray(y * p.width * 4, (y + 1) * p.width * 4), y * (p.width * 4 + 1) + 1);
+  return Buffer.concat([
+    SIGNATURE,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', new Uint8Array()),
+  ]);
 }

@@ -15,22 +15,15 @@ export default defineConfig({
   forbidOnly: !local,
   reporter: local ? 'list' : [['list'], ['html', { open: 'never', outputFolder: 'e2e/.report' }]],
   timeout: 60_000,
-  /* The visual gate is perceptual: it holds the appearance, not the pixels. A pixel counts as different when its colour
-     is further than 0.2 from the reference's on pixelmatch's perceptual scale (YIQ, 0 to 1; Playwright's default,
-     anti-aliased edge pixels left out), and a picture passes while at most 0.2% of its pixels differ. Below that lie
-     only a glyph's edges rasterized a level apart (a card's layer drawn under a scale on its way, a fractional offset:
-     0.16% at most, on the home's cards at 1024 px, invisible side by side at 4x); a card or a block moved by a pixel,
-     a colour changed over a part, or a line of text added or lost changes more. Layout boxes are compared within a
-     pixel (sweep, learn-draw), fitted sizes within 2% (card.spec), and hydration by e2e/png.ts STILL. */
-  expect: {
-    toHaveScreenshot: {
-      threshold: 0.2,
-      maxDiffPixelRatio: 0.002,
-      animations: 'disabled',
-      caret: 'hide',
-      scale: 'css',
-    },
-  },
+  /* The visual gate holds the appearance, not the pixels (e2e/looks.ts, by the rule of e2e/png.ts LOOK), one rule
+     for every picture: a pixel is out of place when no pixel within 1 px of it in the other picture has its colour
+     (within 0.2 on pixelmatch's perceptual scale, YIQ 0 to 1, Playwright's default threshold), looked at both ways;
+     a picture passes with at most 64 pixels out of place. What no one sees passes: a block of text a browser snaps to
+     the next pixel row (a fractional height above it), glyphs or a card's edge rasterized a level apart (39 pixels
+     out of place at most). What anyone would see fails: a block moved by 2 px or more, a colour changed over a part,
+     a label or a line come or gone (a label of a card: 377 pixels).
+     Layout boxes are compared within a pixel (sweep, learn-draw), fitted sizes within 2% (card.spec), and
+     hydration by e2e/png.ts STILL. */
   use: { baseURL: 'http://cards.test', contextOptions: { reducedMotion: 'no-preference' }, trace: 'retain-on-failure' },
   projects: [
     {

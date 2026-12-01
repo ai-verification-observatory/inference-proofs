@@ -7,11 +7,12 @@
 
    Build the lab first:   npx vite build --config app/lab.config.ts
    Then:                  npx playwright test --config app/playwright.config.ts card.spec.ts
-   The pictures of the old card are written where toHaveScreenshot reads its references (e2e/.refs/<browser>/card-*),
+   The pictures of the old card are written where the gate reads its references (e2e/.refs/<browser>/card-*),
    anew on every run. */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { looksAsReference } from './looks';
 import { oldTree, WEB } from './site';
 
 const ORIGIN = 'http://card.test';
@@ -175,7 +176,7 @@ async function drawNew(page: Page, s: Spec): Promise<{ styles: number; errors: s
   return r;
 }
 
-/* the old card's picture once it is stable (toHaveScreenshot, on the new side, waits for two equal pictures too) */
+/* the old card's picture once it is stable (the gate, on the new side, waits for two equal pictures too) */
 async function stable(page: Page, animations: 'disabled' | 'allow'): Promise<Buffer> {
   let last: Buffer | null = null;
   for (let i = 0; i < 6; i++) {
@@ -187,7 +188,7 @@ async function stable(page: Page, animations: 'disabled' | 'allow'): Promise<Buf
   return last;
 }
 
-/* the reference: the old card's picture, written where toHaveScreenshot reads it */
+/* the reference: the old card's picture, written where the gate reads it */
 function reference(name: string, png: Buffer): void {
   const file = test.info().snapshotPath(name, { kind: 'screenshot' });
   mkdirSync(path.dirname(file), { recursive: true });
@@ -241,7 +242,7 @@ for (const c of CARDS)
         expect(drawn.errors).toEqual([]);
         expect(await b.locator('#host [style]').count()).toBe(0);
         reference(name, await stable(a, 'disabled'));
-        await expect(b.locator('#host')).toHaveScreenshot(name, { animations: 'disabled' });
+        await looksAsReference(b.locator('#host'), name, { animations: 'disabled' });
         expect(oldErrors).toEqual([]);
         expect(newErrors).toEqual([]);
         await Promise.all([a.close(), b.close()]);
@@ -374,7 +375,7 @@ for (const c of [
       /* at rest: the old card's picture of that side, and no style left on the card */
       expect(await b.locator('#host [style]').count()).toBe(0);
       reference(`card-turned-${c.kind}-${c.id}-${to}.png`, await stable(a, 'allow'));
-      await expect(b.locator('#host')).toHaveScreenshot(`card-turned-${c.kind}-${c.id}-${to}.png`, {
+      await looksAsReference(b.locator('#host'), `card-turned-${c.kind}-${c.id}-${to}.png`, {
         animations: 'allow',
       });
       await Promise.all([a.close(), b.close()]);
@@ -404,7 +405,7 @@ test('a turn sent back half way comes back from where it is', async ({ browser }
   expect(restsAt(f, run.sent)).toBeLessThan(500);
   expect(await b.locator('#host [style]').count()).toBe(0);
   reference('card-turned-back-half-way.png', await stable(a, 'allow'));
-  await expect(b.locator('#host')).toHaveScreenshot('card-turned-back-half-way.png', { animations: 'allow' });
+  await looksAsReference(b.locator('#host'), 'card-turned-back-half-way.png', { animations: 'allow' });
   await Promise.all([a.close(), b.close()]);
 });
 
@@ -510,7 +511,7 @@ for (const w of WORK)
     await Promise.all([a.waitForTimeout(w.wait), b.waitForTimeout(w.wait)]);
     const name = `card-work-${w.name}.png`;
     reference(name, await stable(a, 'allow'));
-    await expect(b.locator('#host')).toHaveScreenshot(name, { animations: 'allow' });
+    await looksAsReference(b.locator('#host'), name, { animations: 'allow' });
     await Promise.all([a.close(), b.close()]);
   });
 
