@@ -33,19 +33,6 @@
     gap: 24px;
   }
 } /* beside the two plates the row of chapters is whole from 1440 px; wider, it breathes */
-/* who runs it and Autoresearch have no row of chapters */
-.rules[data-sec="about"],
-.rules[data-sec="autoresearch"] {
-  --rules-band: 0px;
-  padding-top: var(--spacing-s6);
-}
-.rules[data-sec="about"] .rules-band {
-  display: none;
-}
-.rules[data-sec="about"] .rules-main,
-.rules[data-sec="autoresearch"] .rules-main {
-  padding-top: 0;
-}
 
 /* ---------- the band: the way back to Rules, the chapters, and the provers as the heads of two columns ---------- */
 .rules-band {
@@ -104,7 +91,12 @@
 .rules-secs::-webkit-scrollbar {
   display: none;
 }
-.rules-secs a {
+/* a link of the sticky row is in sight wherever the page is: taking the focus never moves the page (the frame's scroll-padding
+   starts 16 px under the sticky line) */
+.rules-row a {
+  scroll-margin-top: -16px;
+}
+.rules-sec {
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -112,21 +104,16 @@
   padding-top: 1px;
   transition: color var(--duration-d1);
 }
-.rules-secs a[aria-current],
-.rules-secs a:active {
+.rules-sec[aria-current],
+.rules-sec:active {
   color: var(--color-white);
 }
-.rules-secs a:focus-visible {
+.rules-sec:focus-visible {
   outline-offset: -10px;
 }
-/* a link of the sticky row is in sight wherever the page is: taking the focus never moves the page (the frame's scroll-padding
-   starts 16 px under the sticky line) */
-.rules-row a {
-  scroll-margin-top: -16px;
-}
 /* the line under the chapter shown: under its name, from the name's own box (anchor positioning); it stays under the last chapter while it fades out, and is there at once
-   when a chapter is shown again. Its glide from one name to another is the view's (View.tsx mark()). */
-.rules-secs a[data-line] {
+   when a chapter is shown again. Its glide from one name to another is the view's (moves.ts markChapter). */
+.rules-sec[data-line] {
   anchor-name: --rules-on;
 }
 .rules-secs-on {
@@ -141,7 +128,7 @@
   opacity: 0;
   transition: opacity var(--duration-d2);
 }
-.rules-secs:has(> a[aria-current]) > .rules-secs-on {
+.rules-secs:has(> .rules-sec[aria-current]) > .rules-secs-on {
   opacity: 1;
   transition: none;
 }
@@ -203,6 +190,19 @@ a.rules-tag:after {
 .rules-main {
   padding-top: var(--spacing-s7);
 }
+/* who runs it and Autoresearch have no row of chapters */
+.rules[data-sec="about"],
+.rules[data-sec="autoresearch"] {
+  --rules-band: 0px;
+  padding-top: var(--spacing-s6);
+}
+.rules[data-sec="about"] .rules-band {
+  display: none;
+}
+.rules[data-sec="about"] .rules-main,
+.rules[data-sec="autoresearch"] .rules-main {
+  padding-top: 0;
+}
 .rules-head {
   display: grid;
   grid-template-columns: var(--rules-grid);
@@ -226,9 +226,6 @@ a.rules-tag:after {
   display: grid;
   gap: var(--spacing-s4);
   min-width: 0;
-}
-.rules-lead > .rules-def {
-  margin-top: 0;
 }
 .rules-across {
   position: relative;
@@ -277,7 +274,7 @@ a.rules-tag:after {
   margin-left: -9px;
   padding-top: var(--spacing-s2);
 }
-.rules-letters a {
+.rules-lt {
   min-width: 30px;
   height: 32px;
   display: grid;
@@ -287,7 +284,7 @@ a.rules-tag:after {
   color: var(--color-muted);
   transition: color var(--duration-d1);
 }
-.rules-letters a:active {
+.rules-lt:active {
   color: var(--color-white);
 }
 
@@ -325,6 +322,10 @@ a.rules-tag:after {
 .rules-item.is-open > .rules-nm {
   position: sticky;
   top: calc(var(--rules-top) + 18px);
+}
+.rules-item.is-ix > .rules-nm {
+  position: relative;
+  top: auto;
 }
 .rules-nm .h3 {
   line-height: var(--leading-l);
@@ -396,11 +397,32 @@ a.rules-tag:after {
   max-width: 68ch;
   text-wrap: pretty;
 }
-.rules-v p + p,
-.rules-v p + ul,
-.rules-note p + p,
+/* a term opened in place, its text; the data's code, figures and bold in a rule's text */
+.rules-def p {
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-white);
+}
+.rules-v code,
+.rules-def code {
+  font: inherit;
+  background: var(--color-lift2);
+  padding: 1px 5px;
+}
+.rules-v sup {
+  font-size: max(12px, 0.8em);
+  line-height: 0;
+}
+.rules-v b {
+  font-weight: 600;
+}
 .rules-def + p,
 .rules-def + ul {
+  margin-top: 12px;
+}
+.rules-v p + p,
+.rules-v p + ul,
+.rules-note p + p {
   margin-top: 12px;
 }
 .rules-kl {
@@ -439,18 +461,18 @@ a.rules-tag:after {
 .rules-item.is-fold:not(.is-open) > .rules-nm {
   position: static;
 }
-.rules-item.is-fold:not(.is-open) .rules-tg:after {
-  content: "";
-  position: absolute;
-  inset: 0 -12px;
-  z-index: 1;
-}
 .rules-item.is-open .rules-tg:after {
   content: "";
   position: absolute;
   inset: -18px 0 auto -12px;
   height: 56px;
 } /* opened: the line of the name closes it */
+.rules-item.is-fold:not(.is-open) .rules-tg:after {
+  content: "";
+  position: absolute;
+  inset: 0 -12px;
+  z-index: 1;
+}
 .rules-tg:focus-visible {
   outline: 0;
 }
@@ -610,7 +632,7 @@ a.rules-tag:after {
   color: var(--color-muted);
   white-space: nowrap;
 }
-.rules-count b {
+.rules-count-n {
   font: 800 var(--text-d-s) / var(--leading-l) var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0;
@@ -675,7 +697,7 @@ a.rules-tag:after {
   min-width: 0;
   padding-top: 2px;
 }
-.rules-ht p {
+.rules-hl {
   font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
   font-stretch: 87.5%;
   max-width: 60ch;
@@ -709,6 +731,9 @@ a.rules-tag:after {
   max-width: none;
   margin-top: 10px;
 }
+.rules-hg + .label {
+  margin-top: var(--spacing-s2);
+}
 .rules-hb.is-many > .label {
   padding: 14px 0 0;
   line-height: var(--leading-s);
@@ -717,9 +742,6 @@ a.rules-tag:after {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   column-gap: var(--spacing-s5);
-}
-.rules-hg + .label {
-  margin-top: var(--spacing-s2);
 }
 .rules-hc {
   display: grid;
@@ -742,7 +764,7 @@ a.rules-tag:after {
   display: flex;
   gap: 2px;
 }
-.rules-ticks i {
+.rules-tick {
   width: 2px;
   background: var(--m);
 }
@@ -793,19 +815,6 @@ a.rules-tag:after {
 .rules-nw {
   white-space: nowrap;
 }
-.rules-v code,
-.rules-def code {
-  font: inherit;
-  background: var(--color-lift2);
-  padding: 1px 5px;
-}
-.rules-v sup {
-  font-size: max(12px, 0.8em);
-  line-height: 0;
-}
-.rules-v b {
-  font-weight: 600;
-}
 .rules .term {
   cursor: pointer;
 }
@@ -855,26 +864,6 @@ a.rules-tag:after {
   font-stretch: 100%;
   color: var(--color-muted);
 }
-.rules-r.is-step .rules-kl {
-  gap: 12px;
-  margin-bottom: 6px;
-}
-.rules-r.is-step .d {
-  line-height: var(--leading-l);
-  padding-top: 2px;
-}
-table.rules-tb td {
-  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
-  font-stretch: 87.5%;
-  vertical-align: top;
-}
-table.rules-tb td:first-child {
-  width: 46%;
-}
-table.rules-tb td:last-child {
-  color: var(--color-soft);
-  width: 24%;
-}
 
 /* a term opened in place */
 .rules-def {
@@ -892,10 +881,8 @@ table.rules-tb td:last-child {
   text-align: left;
   white-space: normal;
 }
-.rules-def p {
-  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono) !important;
-  font-stretch: 87.5% !important;
-  color: var(--color-white);
+.rules-lead > .rules-def {
+  margin-top: 0;
 }
 .rules-def .lnk {
   font: 500 var(--text-m-s) / var(--leading-m) var(--font-mono);
@@ -941,6 +928,15 @@ table.rules-tb td:last-child {
   color: var(--color-white);
 }
 
+.rules-r.is-step .rules-kl {
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.rules-r.is-step .d {
+  line-height: var(--leading-l);
+  padding-top: 2px;
+}
+
 /* figures an article draws from the board */
 table.rules-bt {
   margin-top: 10px;
@@ -965,11 +961,14 @@ table.rules-bt td.n {
   width: 188px;
   white-space: nowrap;
 }
-table.rules-bt thead a {
+.rules-bh {
   color: inherit;
 }
 table.rules-bt td[data-l="Prover"] > * {
   vertical-align: middle;
+}
+.rules-serv .rules-tag {
+  justify-self: start;
 }
 table.rules-bt th[scope="rowgroup"] .rules-tag {
   white-space: normal;
@@ -981,9 +980,6 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
 }
 .rules-bn:active {
   color: var(--color-blue);
-}
-.rules-serv .rules-tag {
-  justify-self: start;
 }
 .rules-morep {
   font: 500 var(--text-m-s) / var(--leading-m) var(--font-mono);
@@ -999,7 +995,7 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
   gap: 6px 14px;
   color: var(--color-white);
 }
-.rules-serv dt span:last-child {
+.rules-serv-w {
   color: var(--color-soft);
 }
 .rules-serv > div {
@@ -1025,15 +1021,11 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
 .rules-item.is-ix {
   padding-block: 17px 19px;
 }
-.rules-item.is-ix > .rules-nm {
-  position: relative;
-  top: auto;
-}
 .rules-item.is-ix .h2 {
   line-height: 2rem;
   padding-top: 2px;
 }
-.rules-item.is-ix .h2 a {
+.rules-ixh {
   transition: color var(--duration-d1);
 }
 .rules-ixu {
@@ -1044,11 +1036,11 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
   margin: 0 0 0 -26px;
   clip-path: inset(-4px -4px -4px 22px);
 }
-.rules-ixu li {
+.rules-ixi {
   display: flex;
   align-items: center;
 }
-.rules-ixu li:before {
+.rules-ixi:before {
   content: "";
   width: 4px;
   height: 4px;
@@ -1056,25 +1048,20 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
   background: var(--color-rule);
   flex: none;
 }
-.rules-ixu a {
+.rules-ixa {
   display: block;
   font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
   font-stretch: 87.5%;
   padding-block: 4px;
   transition: color var(--duration-d1);
 } /* a name on two lines stays one link */
-.rules-ixu a:active,
-.rules-ixl a:active,
-.rules-item.is-ix .h2 a:active {
-  color: var(--color-blue);
-}
 .rules-ixl {
   grid-column: 1 / 2;
   display: flex;
   flex-wrap: wrap;
   margin-left: -8px;
 }
-.rules-ixl a {
+.rules-ixlt {
   min-width: 30px;
   height: 32px;
   display: grid;
@@ -1083,6 +1070,11 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
   font: 700 var(--text-d-s) / 1 var(--font-disp);
   font-stretch: 100%;
   transition: color var(--duration-d1);
+}
+.rules-ixa:active,
+.rules-ixlt:active,
+.rules-ixh:active {
+  color: var(--color-blue);
 }
 .rules-ixn {
   grid-column: 3;
@@ -1151,29 +1143,29 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
   gap: 6px 4px;
   margin-bottom: 6px;
 }
-.rules-mock-cells span {
+.rules-mock-c {
   display: grid;
   justify-items: center;
   gap: 5px;
   min-width: 1.25rem;
 }
-.rules-mock-cells i {
+.rules-mock-sq {
   width: 14px;
   height: 14px;
   box-shadow: inset 0 0 0 var(--stroke) var(--color-rule);
 }
-.rules-mock-cells i.is-yes {
+.rules-mock-sq.is-yes {
   background: var(--color-white);
   box-shadow: none;
 }
-.rules-mock-cells i.is-kept {
+.rules-mock-sq.is-kept {
   background: var(--color-blue);
   box-shadow: none;
 }
-.rules-mock-cells i.is-run {
+.rules-mock-sq.is-run {
   box-shadow: inset 0 0 0 var(--stroke) var(--color-blue);
 }
-.rules-mock-cells b {
+.rules-mock-n {
   font: 500 var(--text-m-s) / 1 var(--font-mono);
   font-stretch: 87.5%;
   font-variant-numeric: tabular-nums;
@@ -1194,12 +1186,26 @@ table.rules-mock-t .rules-nil {
   padding: 0;
 }
 
+/* ---------- the checks' table ---------- */
+table.rules-tb td {
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  vertical-align: top;
+}
+table.rules-tb td:first-child {
+  width: 46%;
+}
+table.rules-tb td:last-child {
+  color: var(--color-soft);
+  width: 24%;
+}
+
 /* ---------- a pointer over a thing that can be acted on ---------- */
 @media (hover: hover) {
-  .rules-secs a:hover,
-  .rules-letters a:hover,
+  .rules-sec:hover,
+  .rules-lt:hover,
   .rules-src:hover,
-  table.rules-bt thead a:hover,
+  .rules-bh:hover,
   .rules-defx:hover {
     color: var(--color-white);
   }
@@ -1217,9 +1223,9 @@ table.rules-mock-t .rules-nil {
     border-bottom-color: var(--color-white);
   }
   .rules-bn:hover,
-  .rules-ixu a:hover,
-  .rules-ixl a:hover,
-  .rules-item.is-ix .h2 a:hover {
+  .rules-ixa:hover,
+  .rules-ixlt:hover,
+  .rules-ixh:hover {
     color: var(--color-blue);
   }
 }
@@ -1244,10 +1250,6 @@ table.rules-mock-t .rules-nil {
   .rules-head {
     order: 1;
     margin-top: var(--spacing-s6);
-  }
-  .rules[data-sec="about"] .rules-head,
-  .rules[data-sec="autoresearch"] .rules-head {
-    margin-top: 0;
   }
   .rules-heads {
     order: 2;
@@ -1285,9 +1287,10 @@ table.rules-mock-t .rules-nil {
   .rules-head {
     padding-bottom: var(--spacing-s5);
   }
-  .rules-item.is-open:has(.rules-hb:not(.is-many)) .rules-cells {
-    display: none;
-  } /* the band says it, with each prover's name */
+  .rules[data-sec="about"] .rules-head,
+  .rules[data-sec="autoresearch"] .rules-head {
+    margin-top: 0;
+  }
   .rules-hb {
     max-width: none;
   }
@@ -1330,6 +1333,9 @@ table.rules-mock-t .rules-nil {
     column-gap: var(--spacing-s4);
     align-self: stretch;
   }
+  .rules-item.is-open:has(.rules-hb:not(.is-many)) .rules-cells {
+    display: none;
+  } /* the band says it, with each prover's name */
   .rules-who {
     display: inline-block;
     background: var(--m);
@@ -1374,17 +1380,22 @@ table.rules-mock-t .rules-nil {
   .rules-head {
     row-gap: var(--spacing-s4);
   }
-  .rules-head > * {
-    grid-column: 1 !important;
-    grid-row: auto !important;
+  .rules-head > *,
+  .rules-head > .h1 {
+    grid-column: 1;
+    grid-row: auto;
   }
   .rules-item {
     row-gap: 8px;
     padding-block: 16px 18px;
   }
   .rules-nm {
-    position: static !important;
+    position: static;
     padding-right: calc(var(--rules-pm) + 4px);
+  }
+  .rules-item.is-flat > .rules-nm,
+  .rules-item.is-open > .rules-nm {
+    position: static;
   }
   .rules-item.is-bare > .rules-nm {
     display: none;
@@ -1431,8 +1442,12 @@ table.rules-mock-t .rules-nil {
   table.rules-bt td,
   table.rules-bt th[scope="rowgroup"] {
     display: block;
-    width: auto !important;
+    width: auto;
     height: auto;
+  }
+  table.rules-bt th[scope="rowgroup"],
+  table.rules-bt td.n {
+    width: auto;
   }
   table.rules-bt thead {
     display: none;
@@ -1472,17 +1487,17 @@ table.rules-mock-t .rules-nil {
     color: var(--color-muted);
     margin-bottom: 2px;
   }
-  .rules-letters a {
+  .rules-lt {
     min-width: 40px;
     height: 40px;
   }
   .rules-letters {
     margin-left: -12px;
   }
-  .rules-ixu a {
+  .rules-ixa {
     padding-block: 8px;
   }
-  .rules-ixl a {
+  .rules-ixlt {
     min-width: 40px;
     height: 40px;
   }
@@ -1493,7 +1508,7 @@ table.rules-mock-t .rules-nil {
     margin-left: -16px;
     clip-path: inset(-4px -4px -4px 13px);
   }
-  .rules-ixu li:before {
+  .rules-ixi:before {
     margin-inline: 6px;
   }
   table.rules-tb,
@@ -1501,7 +1516,7 @@ table.rules-mock-t .rules-nil {
   table.rules-tb tr,
   table.rules-tb td {
     display: block;
-    width: auto !important;
+    width: auto;
   }
   table.rules-tb thead {
     display: none;
@@ -1513,6 +1528,10 @@ table.rules-mock-t .rules-nil {
   table.rules-tb td {
     border: 0;
     padding: 0 0 4px;
+  }
+  table.rules-tb td:first-child,
+  table.rules-tb td:last-child {
+    width: auto;
   }
   .rules-mock-bar .tag {
     margin-left: 0;
