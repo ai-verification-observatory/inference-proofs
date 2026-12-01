@@ -72,7 +72,8 @@ function answer(urlPath: string, target: Target): { file: string; status: number
 }
 
 /* window.painted(node): the text of a node as a reader sees it, the text of every node shown in order (an element not
-   rendered or hidden gives none, a line break gives one). Installed in every page the suite serves. */
+   rendered gives none, a text whose element is hidden gives none, a line break gives one; an element drawn as its
+   children alone, display: contents, gives theirs). Installed in every page the suite serves. */
 declare global {
   interface Window {
     painted(n: Node): string;
@@ -80,8 +81,11 @@ declare global {
 }
 function installPainted(): void {
   const painted = (n: Node): string => {
-    if (n.nodeType === Node.TEXT_NODE) return n.nodeValue ?? '';
-    if (n instanceof Element && !n.checkVisibility({ visibilityProperty: true })) return '';
+    if (n.nodeType === Node.TEXT_NODE) {
+      const p = n.parentElement;
+      return p && getComputedStyle(p).visibility !== 'visible' ? '' : (n.nodeValue ?? '');
+    }
+    if (n instanceof Element && getComputedStyle(n).display === 'none') return '';
     if (n instanceof HTMLBRElement) return '\n';
     return [...n.childNodes].map(painted).join('');
   };
