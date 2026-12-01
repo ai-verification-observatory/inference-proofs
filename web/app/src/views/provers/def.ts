@@ -161,15 +161,3 @@ export function addresses(b: Board): string[] {
   for (const r of b.rungs) out.push(href(['m', r.id]));
   return out;
 }
-
-/* every address of these views with a query, as they write them: the prerender writes each one that is drawn
-   otherwise than the same path without it (vite/prerender.ts) */
-export function queryAddresses(b: Board): string[] {
-  const out: string[] = [];
-  for (const order of ORDERS)
-    for (const open of [null, ...b.rungs.map((r) => r.id)])
-      if (order !== 'board' || open) out.push(homeHref(order, open));
-  for (const a of addresses(b)) if (/^\/side(\/|$)/.test(a)) out.push(`${a}?back=1`);
-  for (const n of b.notRun) out.push(notRunCanon(notRunParams(b, undefined, n.id)));
-  return out;
-}

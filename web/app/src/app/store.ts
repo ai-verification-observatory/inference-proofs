@@ -42,14 +42,16 @@ export const useFrame = create<FrameState>()(() => ({
   from: null,
 }));
 
-/* the page shown is the one the prerender wrote, and is about to be hydrated (entry-client.tsx decides it once the
-   address is read, before anything is drawn; it draws afresh the 404 page and an address whose page is not the one
-   shown): it is on screen already, so its first drawing is still and plays no entrance */
-export let prerendered = false;
-export function setPrerendered(on: boolean): void {
-  prerendered = on;
-  if (on) useFrame.setState({ still: true });
-}
+/* the page shown is the one the prerender wrote, and is about to be hydrated (entry-client.tsx draws it afresh, before
+   the first paint, for an old #/ address, a query, the 404 page or an empty root): it is on screen already, so its first
+   drawing is still and plays no entrance. Read when this module loads, before entry-client.tsx changes the address. */
+export const prerendered: boolean = (() => {
+  if (typeof document === 'undefined') return false;
+  const root = document.getElementById('root');
+  return (
+    !!root?.firstChild && !root.hasAttribute('data-fresh') && location.search === '' && !location.hash.startsWith('#/')
+  );
+})();
 
 /* read outside React, at the moment it is needed (a handler, an effect) */
 export const frame = (): FrameState => useFrame.getState();

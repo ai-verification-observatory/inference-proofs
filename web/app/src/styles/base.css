@@ -1041,10 +1041,6 @@ html.is-finding .find-x {
 body {
   padding-top: var(--bar-h);
 }
-/* a page left for the page of its query before it is drawn (vite/hop.js): nothing of it is shown */
-html.is-hop #root {
-  visibility: hidden;
-}
 .stage {
   flex: 1 0 auto;
   position: relative;

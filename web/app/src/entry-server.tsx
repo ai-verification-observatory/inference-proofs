@@ -51,14 +51,6 @@ export async function addresses(data: unknown): Promise<string[]> {
   ];
 }
 
-/* every address with a query, as the views write them; the prerender writes those drawn otherwise than their path */
-export async function queryAddresses(data: unknown): Promise<string[]> {
-  if (!isSource(data)) throw new Error('queryAddresses needs the data loadData read');
-  const [ip, view, note] = await Promise.all([data.get('ip'), data.get('view'), data.get('note')]);
-  const d = { board: board(ip), view, note };
-  return [...proversDef.queryAddresses(d.board), ...proverDef.queryAddresses(d.board), ...learnDef.queryAddresses(d)];
-}
-
 export async function render(
   address: string,
   data: unknown,
