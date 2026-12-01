@@ -70,6 +70,7 @@ export function flight(card: CardHandle | HTMLElement, from: DOMRect | null, o: 
     if (el._fly === fly) {
       el._fly = null;
       el.style.zIndex = z;
+      if (!el.getAttribute('style')) el.removeAttribute('style');
       if (handle) handle.flying(false);
       else el.classList.remove('is-flying');
     }

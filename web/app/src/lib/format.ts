@@ -100,3 +100,8 @@ export function splitFig(text: string): { num: string; unit: string; times: bool
   }
   return { num: text.slice(0, i), unit: text.slice(i + 1), times: false };
 }
+
+/* a value of a scale's tick, as the axes print it: a whole number with its grouping from 1, three significant figures
+   under it ('10,000', '100', '0.01') */
+export const whole = (t: number): string =>
+  t >= 1 ? Math.round(t).toLocaleString('en-US') : String(Number(Number(t).toPrecision(3)));

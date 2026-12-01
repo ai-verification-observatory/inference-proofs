@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bytes, dur, fmt, nb, nth, params, pct, plural, sig, splitFig, times, trim } from './format';
+import { bytes, dur, fmt, nb, nth, params, pct, plural, sig, splitFig, times, trim, whole } from './format';
 
 /* every case is the old app's own output (js/format.js, Card.fmt in js/card.js), computed by hand */
 describe('sig', () => {
@@ -115,5 +115,13 @@ describe('words around a number', () => {
     expect(splitFig('18.78 MB')).toEqual({ num: '18.78', unit: 'MB', times: false });
     expect(splitFig('40.85×')).toEqual({ num: '40.85', unit: '×', times: true });
     expect(splitFig('1,240')).toEqual({ num: '1,240', unit: '', times: false });
+  });
+  it('whole', () => {
+    expect(whole(10000)).toBe('10,000');
+    expect(whole(100)).toBe('100');
+    expect(whole(1)).toBe('1');
+    expect(whole(0.01)).toBe('0.01');
+    expect(whole(0.000123456)).toBe('0.000123');
+    expect(whole(60)).toBe('60');
   });
 });
