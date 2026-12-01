@@ -1,30 +1,17 @@
-/* The frame's listeners on the page, one hook each, each removed when the frame goes: the navigation (its own
-   listeners: app/navigator.ts), the read ahead, the second click of a double click, the links, the keys. */
+/* The frame's listeners on the page, one hook each, each removed when the frame goes: the read ahead, the second
+   click of a double click, the links, the keys (the navigation's own are app/navigator.ts's). */
 import { useEffect, useState } from 'react';
 import { ahead } from '../app/ahead';
 import { addressOf } from '../app/base';
 import { preloadDefs } from '../app/defs';
 import { keyFn } from '../app/keys';
 import { back, closeFinder, go, openFinder, up } from '../app/nav';
-import { Navigator } from '../app/navigator';
 import type { AppRouter } from '../app/router';
 import { warm } from '../app/spring';
-import { frame, useFrame } from '../app/store';
+import { frame } from '../app/store';
 import { NAMES } from '../data/load';
 import { timeout } from '../lib/time';
 import { VIEWS } from '../views/registry';
-
-/* the frame's navigation, while the frame is mounted */
-export function useNavigator(router: AppRouter): void {
-  useEffect(() => {
-    const nav = new Navigator(router);
-    useFrame.setState({ nav });
-    return () => {
-      nav.dispose();
-      useFrame.setState({ nav: null });
-    };
-  }, [router]);
-}
 
 /* The engine of the moves, every view and what each reads: read once the page is drawn, when the reader first stirs
    (the pointer, a key, a touch, the wheel) or 400 ms after, whichever comes first. They are in before a gesture needs

@@ -1,6 +1,6 @@
-/* The frame's navigation: one Navigator while the frame is mounted in a browser (frame/listeners.ts makes it and
-   disposes of it; the store holds it for app/nav.ts). It owns what the frame does with the history, and its three
-   listeners (Back and Forward, the scroll position kept, the page hidden).
+/* The frame's navigation: one Navigator for the page in a browser, made by entry-client.tsx with the router it drives
+   and held by the store for app/nav.ts. It owns what the frame does with the history, and its three listeners (Back
+   and Forward, the scroll position kept, the page hidden), removed by dispose().
 
    History: a move to another screen is one step (a push); a change on the same screen is none (a replace). Every entry
    knows the address it was pushed from (prev): up(address) is one step back when that is where the reader came from
@@ -56,18 +56,23 @@ export class Navigator {
   /* the scroll position kept once the page has stopped scrolling for 140 ms */
   readonly #keep = timeout();
 
-  constructor(router: AppRouter) {
-    this.#router = router;
+  /* The router is made once Back and Forward are heard: the window calls its popstate listeners in the order they
+     were added, and the frame must be told of a step before the router, which may draw the entry at once, hears it. */
+  constructor(makeRouter: () => AppRouter) {
     history.scrollRestoration = 'manual';
     this.#depth = entryState()?.d ?? 0;
-    /* in the capture phase: heard before the router's own listener, which draws the entry */
-    addEventListener('popstate', this.#pop, true);
+    addEventListener('popstate', this.#pop);
     addEventListener('scroll', this.#scroll, { passive: true });
     addEventListener('pagehide', saveScroll);
+    this.#router = makeRouter();
+  }
+
+  get router(): AppRouter {
+    return this.#router;
   }
 
   dispose(): void {
-    removeEventListener('popstate', this.#pop, true);
+    removeEventListener('popstate', this.#pop);
     removeEventListener('scroll', this.#scroll);
     removeEventListener('pagehide', saveScroll);
     this.#shut.cancel();

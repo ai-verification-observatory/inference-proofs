@@ -7,7 +7,9 @@ import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { notWritten, unmark } from './app/fresh';
+import { Navigator } from './app/navigator';
 import { createAppRouter } from './app/router';
+import { useFrame } from './app/store';
 import { fetched } from './data/load';
 
 const base = import.meta.env.BASE_URL;
@@ -19,7 +21,11 @@ const fresh = notWritten(document, location) || !root.firstChild;
 const old = location.hash.startsWith('#/');
 if (old) history.replaceState(null, '', base + location.hash.slice(2));
 
-const router = createAppRouter({ history: createBrowserHistory(), source: fetched(base), isServer: false, base });
+const nav = new Navigator(() =>
+  createAppRouter({ history: createBrowserHistory(), source: fetched(base), isServer: false, base }),
+);
+useFrame.setState({ nav });
+const { router } = nav;
 await router.load();
 const app = (
   <StrictMode>

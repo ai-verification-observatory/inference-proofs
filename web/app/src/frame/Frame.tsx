@@ -18,7 +18,7 @@ import { Bar } from './Bar';
 import { Finder } from './Finder';
 import { Foot, NoteLine } from './Foot';
 import { ownEntries } from './index';
-import { useAppKeys, useDoubleClickGuard, useLinkClicks, useNavigator, useReadAhead } from './listeners';
+import { useAppKeys, useDoubleClickGuard, useLinkClicks, useReadAhead } from './listeners';
 import { useLeaf } from './meta';
 import { useFinder } from './useFinder';
 
@@ -59,7 +59,6 @@ export function Frame() {
   const stage = useRef<HTMLElement>(null);
   /* the world every card is printed in: the board, the view, the note, the site's words */
   const cards = useMemo(() => world({ ip: board.ip, view, note, words }), [board, view, note]);
-  useNavigator(router);
   const ready = useReadAhead(router);
   useDoubleClickGuard();
   useLinkClicks();

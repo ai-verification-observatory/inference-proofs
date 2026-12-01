@@ -160,8 +160,10 @@ export function Finder({ view, card }: { view: FinderView; card: (e: FinderEntry
         onClick={() => closeFinder()}
       />
       <div className="find-list scroll" id="find-list" role="listbox" aria-label="Found" ref={list}>
+        {/* the answer to what is typed, drawn anew for each query (its options are that query's results) */}
         {open && List ? (
           <List
+            key={view.text}
             groups={view.groups}
             text={view.text}
             active={view.active}

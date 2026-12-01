@@ -36,7 +36,7 @@ export type FrameState = {
   from: string | null;
   /* the keys of the views mounted, the latest last (app/keys.ts) */
   keys: readonly KeyMap[];
-  /* the frame's navigation (app/navigator.ts), while the frame is mounted in a browser */
+  /* the page's navigation (app/navigator.ts), in a browser */
   nav: Navigator | null;
 };
 
