@@ -7,6 +7,7 @@
 
    Addresses are paths under the base with their query ('/p/flashprove/cost'); url(address) is the href of a link. */
 import type { HistoryState } from '@tanstack/react-router';
+import { type ScreenSnap, snapshotScreen } from '../frame/screens';
 import { canonical, parse } from './addr';
 import type { AppRouter } from './router';
 import { frame, useFrame } from './store';
@@ -83,6 +84,14 @@ function same(): void {
   useFrame.setState((s) => ({ same: s.same + 1 }));
 }
 
+/* where every keyed element was before the address changed: the frame lands them once the new screen is drawn */
+let snap: ScreenSnap = new Map();
+export function takeSnapshot(): ScreenSnap {
+  const s = snap;
+  snap = new Map();
+  return s;
+}
+
 export type GoOptions = { replace?: boolean; from?: Element | null; force?: boolean };
 
 export function go(address: string, o: GoOptions = {}): void {
@@ -98,6 +107,7 @@ export function go(address: string, o: GoOptions = {}): void {
     return;
   }
   const s = state();
+  snap = snapshotScreen();
   if (onFinder) {
     useFrame.setState({ how: { pop: false, first: false, same: false, y: null }, still: false, from: here() });
     moved();
@@ -233,6 +243,7 @@ export function attach(r: AppRouter): () => void {
       queueMicrotask(() => go(u.href));
       return;
     }
+    snap = snapshotScreen();
     useFrame.setState({ how: { pop: true, first: false, same: false, y: es?.y ?? null }, still: true, from: here() });
   };
   onPop = pop;

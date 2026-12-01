@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { key as keyOf } from '../app/addr';
 import { keyFn } from '../app/keys';
 import { startLayout } from '../app/layout';
-import { act, addressOf, attach, back, closeFinder, go, openFinder, sinceMove, up } from '../app/nav';
+import { act, addressOf, attach, back, closeFinder, go, openFinder, sinceMove, takeSnapshot, up } from '../app/nav';
 import { frame, useFrame } from '../app/store';
 import { words } from '../app/words';
 import { Card, CardWorld, world } from '../card';
@@ -17,6 +17,7 @@ import { setFinderCard, setFinderClose, setFinderIndex } from './Finder';
 import { Foot, NoteLine } from './Foot';
 import { ownEntries } from './index';
 import { type Leaf, useLeaf } from './meta';
+import { landScreen } from './screens';
 
 const root = getRouteApi('__root__');
 
@@ -144,9 +145,13 @@ export function Frame() {
     const mounted = !prev || prev.view !== leaf.view;
     if (prev && prev.key === leaf.key) return;
     if (!mounted) {
+      /* the same view: it moves its own pieces */
+      takeSnapshot();
       if (how.y != null) window.scrollTo(0, how.y);
     } else {
       window.scrollTo(0, how.y ?? 0);
+      /* what kept its key takes the journey from the screen left */
+      if (prev && stage.current) landScreen(takeSnapshot(), stage.current, true);
       if (prev && !how.first) {
         const s = stage.current;
         const seen = (n: Element | null): n is HTMLElement => {

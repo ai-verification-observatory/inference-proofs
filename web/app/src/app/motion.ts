@@ -1,6 +1,7 @@
 /* The frame's moves inside one screen (js/core.js: App.scrollTo, App.reveal, App.roll, App.move). Every one is quiet
    under prefers-reduced-motion, transform and opacity only, and plays nothing while frame().still (a screen put back
    as it was). The moves between screens (a card that travels to its page) are the frame's own (frame/flight.ts). */
+import { flight } from '../card/flight';
 import { reduced } from '../lib/media';
 import { frame } from './store';
 
@@ -191,6 +192,8 @@ export function snapshot(root: ParentNode = document, also: Iterable<Element> = 
 }
 export function travel(node: Element, from: DOMRect): Animation | null {
   if (reduced() || !node.isConnected) return null;
+  /* a card flies (its own flight: it comes up and goes down square) */
+  if (node instanceof HTMLElement && node.classList.contains('ipc')) return flight(node, from);
   const to = node.getBoundingClientRect();
   if (!to.width || !near(to)) return null;
   const dx = from.left - to.left;
