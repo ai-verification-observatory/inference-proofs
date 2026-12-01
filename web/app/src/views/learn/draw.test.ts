@@ -10,7 +10,9 @@ import { world } from '../../card';
 import { type DataName, parse } from '../../data/load';
 import { sig } from '../../lib/format';
 import { type Env, fitName, fx, geometry, hubHeight, labFoot, lightOf, tokenLines } from './draw';
-import cases from './draw.cases.json';
+import recorded from './draw.cases.json';
+
+const cases = recorded.cases;
 import { learnModel } from './model';
 import { CHECK_DRAW, ctx, steps } from './steps';
 import { texts } from './text';

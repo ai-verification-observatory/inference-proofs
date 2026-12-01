@@ -1,283 +1,318 @@
-[
-  {
-    "a": "/learn/request?prover=flashprove",
-    "w": 320,
-    "env": {
+{
+  "cases": [
+    {
       "W": 288,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": true,
-      "figs": 60,
-      "barH": 52,
-      "foot": 137,
-      "room": 24
+      "a": "/learn/request?prover=flashprove",
+      "bh": 75,
+      "brk": "142px",
+      "env": {
+        "R": 16,
+        "W": 288,
+        "barH": 52,
+        "figs": 60,
+        "foot": 137,
+        "one": true,
+        "phone": true,
+        "room": 24,
+        "vh": 900
+      },
+      "height": "160px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        78,
+        84
+      ],
+      "nameFs": 15.0,
+      "named": "Model",
+      "under": true,
+      "w": 320
     },
-    "W": 288,
-    "bh": 75,
-    "model": [78, 84],
-    "under": true,
-    "nameFs": 15.0,
-    "named": "Model",
-    "height": "160px",
-    "marginTop": "",
-    "list": false,
-    "brk": "142px"
-  },
-  {
-    "a": "/learn/model-check?prover=flashprove",
-    "w": 320,
-    "env": {
+    {
       "W": 288,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": true,
-      "figs": 60,
-      "barH": 52,
-      "foot": 137,
-      "room": 26
+      "a": "/learn/model-check?prover=flashprove",
+      "bh": 75,
+      "brk": "142px",
+      "env": {
+        "R": 16,
+        "W": 288,
+        "barH": 52,
+        "figs": 60,
+        "foot": 137,
+        "one": true,
+        "phone": true,
+        "room": 26,
+        "vh": 900
+      },
+      "height": "160px",
+      "list": false,
+      "marginTop": "26px",
+      "model": [
+        78,
+        84
+      ],
+      "nameFs": 15.0,
+      "named": "Model",
+      "under": true,
+      "w": 320
     },
-    "W": 288,
-    "bh": 75,
-    "model": [78, 84],
-    "under": true,
-    "nameFs": 15.0,
-    "named": "Model",
-    "height": "160px",
-    "marginTop": "26px",
-    "list": false,
-    "brk": "142px"
-  },
-  {
-    "a": "/learn/fidelity-check?prover=flashprove",
-    "w": 357,
-    "env": {
+    {
       "W": 325,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": true,
-      "figs": 60,
-      "barH": 52,
-      "foot": 137,
-      "room": 42
+      "a": "/learn/fidelity-check?prover=flashprove",
+      "bh": 85,
+      "brk": "152px",
+      "env": {
+        "R": 16,
+        "W": 325,
+        "barH": 52,
+        "figs": 60,
+        "foot": 137,
+        "one": true,
+        "phone": true,
+        "room": 42,
+        "vh": 900
+      },
+      "height": "170px",
+      "list": false,
+      "marginTop": "42px",
+      "model": [
+        84,
+        84
+      ],
+      "nameFs": 15.0,
+      "named": "Model",
+      "under": true,
+      "w": 357
     },
-    "W": 325,
-    "bh": 85,
-    "model": [84, 84],
-    "under": true,
-    "nameFs": 15.0,
-    "named": "Model",
-    "height": "170px",
-    "marginTop": "42px",
-    "list": false,
-    "brk": "152px"
-  },
-  {
-    "a": "/learn",
-    "w": 394,
-    "env": {
+    {
       "W": 362,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": true,
-      "figs": 60,
-      "barH": 52,
-      "foot": 0,
-      "room": 22
+      "a": "/learn",
+      "bh": 94,
+      "brk": null,
+      "env": {
+        "R": 16,
+        "W": 362,
+        "barH": 52,
+        "figs": 60,
+        "foot": 0,
+        "one": true,
+        "phone": true,
+        "room": 22,
+        "vh": 900
+      },
+      "height": "176px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        99,
+        84
+      ],
+      "nameFs": 15.0,
+      "named": "Model",
+      "under": true,
+      "w": 394
     },
-    "W": 362,
-    "bh": 94,
-    "model": [99, 84],
-    "under": true,
-    "nameFs": 15.0,
-    "named": "Model",
-    "height": "176px",
-    "marginTop": "",
-    "list": false,
-    "brk": null
-  },
-  {
-    "a": "/learn/proving?prover=flashprove",
-    "w": 468,
-    "env": {
+    {
       "W": 436,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": true,
-      "figs": 60,
-      "barH": 52,
-      "foot": 137,
-      "room": 24
+      "a": "/learn/proving?prover=flashprove",
+      "bh": 113,
+      "bottom": 67,
+      "brk": "173px",
+      "env": {
+        "R": 16,
+        "W": 436,
+        "barH": 52,
+        "figs": 60,
+        "foot": 137,
+        "one": true,
+        "phone": true,
+        "room": 24,
+        "vh": 900
+      },
+      "foot": 161,
+      "height": "276px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        151,
+        84
+      ],
+      "nameFs": 15.0,
+      "named": "Model",
+      "under": true,
+      "w": 468
     },
-    "W": 436,
-    "bh": 113,
-    "model": [151, 84],
-    "under": true,
-    "nameFs": 15.0,
-    "named": "Model",
-    "height": "276px",
-    "marginTop": "",
-    "list": false,
-    "brk": "173px",
-    "bottom": 67,
-    "foot": 161
-  },
-  {
-    "a": "/learn/standing?prover=flashprove",
-    "w": 616,
-    "env": {
+    {
       "W": 584,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": true,
-      "figs": 60,
-      "barH": 52,
-      "foot": 137,
-      "room": 24
+      "a": "/learn/standing?prover=flashprove",
+      "bh": 152,
+      "brk": null,
+      "env": {
+        "R": 16,
+        "W": 584,
+        "barH": 52,
+        "figs": 60,
+        "foot": 137,
+        "one": true,
+        "phone": true,
+        "room": 24,
+        "vh": 900
+      },
+      "height": "178px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        207,
+        110
+      ],
+      "nameFs": 17.0,
+      "named": "Model",
+      "under": true,
+      "w": 616
     },
-    "W": 584,
-    "bh": 152,
-    "model": [207, 110],
-    "under": true,
-    "nameFs": 17.0,
-    "named": "Model",
-    "height": "178px",
-    "marginTop": "",
-    "list": false,
-    "brk": null
-  },
-  {
-    "a": "/learn/writing?prover=sash",
-    "w": 764,
-    "env": {
+    {
       "W": 668,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": false,
-      "figs": 88,
-      "barH": 56,
-      "foot": 137,
-      "room": 46
+      "a": "/learn/writing?prover=sash",
+      "bh": 174,
+      "bottom": 51,
+      "brk": "234px",
+      "env": {
+        "R": 16,
+        "W": 668,
+        "barH": 56,
+        "figs": 88,
+        "foot": 137,
+        "one": true,
+        "phone": false,
+        "room": 46,
+        "vh": 900
+      },
+      "foot": 222,
+      "height": "321px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        237,
+        126
+      ],
+      "nameFs": 19.0,
+      "named": "Model",
+      "under": false,
+      "w": 764
     },
-    "W": 668,
-    "bh": 174,
-    "model": [237, 126],
-    "under": false,
-    "nameFs": 19.0,
-    "named": "Model",
-    "height": "321px",
-    "marginTop": "",
-    "list": false,
-    "brk": "234px",
-    "bottom": 51,
-    "foot": 222
-  },
-  {
-    "a": "/learn/reply-check?prover=sash",
-    "w": 838,
-    "env": {
+    {
       "W": 720,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": false,
-      "figs": 88,
-      "barH": 56,
-      "foot": 137,
-      "room": 46
+      "a": "/learn/reply-check?prover=sash",
+      "bh": 187,
+      "brk": "247px",
+      "env": {
+        "R": 16,
+        "W": 720,
+        "barH": 56,
+        "figs": 88,
+        "foot": 137,
+        "one": true,
+        "phone": false,
+        "room": 46,
+        "vh": 900
+      },
+      "height": "271px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        255,
+        136
+      ],
+      "nameFs": 21.0,
+      "named": "Llama 3.1 8B",
+      "under": false,
+      "w": 838
     },
-    "W": 720,
-    "bh": 187,
-    "model": [255, 136],
-    "under": false,
-    "nameFs": 21.0,
-    "named": "Llama 3.1 8B",
-    "height": "271px",
-    "marginTop": "",
-    "list": false,
-    "brk": "247px"
-  },
-  {
-    "a": "/learn/verify-check?prover=flashprove",
-    "w": 1023,
-    "env": {
+    {
       "W": 720,
-      "vh": 900,
-      "R": 16,
-      "one": true,
-      "phone": false,
-      "figs": 88,
-      "barH": 56,
-      "foot": 137,
-      "room": 46
+      "a": "/learn/verify-check?prover=flashprove",
+      "bh": 187,
+      "brk": "247px",
+      "env": {
+        "R": 16,
+        "W": 720,
+        "barH": 56,
+        "figs": 88,
+        "foot": 137,
+        "one": true,
+        "phone": false,
+        "room": 46,
+        "vh": 900
+      },
+      "height": "271px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        255,
+        136
+      ],
+      "nameFs": 21.0,
+      "named": "Llama 4 Maverick",
+      "under": false,
+      "w": 1023
     },
-    "W": 720,
-    "bh": 187,
-    "model": [255, 136],
-    "under": false,
-    "nameFs": 21.0,
-    "named": "Llama 4 Maverick",
-    "height": "271px",
-    "marginTop": "",
-    "list": false,
-    "brk": "247px"
-  },
-  {
-    "a": "/learn",
-    "w": 1430,
-    "env": {
+    {
       "W": 886,
-      "vh": 900,
-      "R": 16,
-      "one": false,
-      "phone": false,
-      "figs": 112,
-      "barH": 56,
-      "foot": 0,
-      "room": 22
+      "a": "/learn",
+      "bh": 177,
+      "brk": null,
+      "env": {
+        "R": 16,
+        "W": 886,
+        "barH": 56,
+        "figs": 112,
+        "foot": 0,
+        "one": false,
+        "phone": false,
+        "room": 22,
+        "vh": 900
+      },
+      "height": "233px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        314,
+        168
+      ],
+      "nameFs": 25.0,
+      "named": "Model",
+      "under": false,
+      "w": 1430
     },
-    "W": 886,
-    "bh": 177,
-    "model": [314, 168],
-    "under": false,
-    "nameFs": 25.0,
-    "named": "Model",
-    "height": "233px",
-    "marginTop": "",
-    "list": false,
-    "brk": null
-  },
-  {
-    "a": "/learn/proving?prover=flashprove",
-    "w": 1430,
-    "env": {
+    {
       "W": 886,
-      "vh": 900,
-      "R": 16,
-      "one": false,
-      "phone": false,
-      "figs": 112,
-      "barH": 56,
-      "foot": 0,
-      "room": 46
-    },
-    "W": 886,
-    "bh": 189,
-    "model": [314, 168],
-    "under": false,
-    "nameFs": 25.0,
-    "named": "Model",
-    "height": "356px",
-    "marginTop": "",
-    "list": false,
-    "brk": "249px",
-    "bottom": 71,
-    "foot": 237
-  }
-]
+      "a": "/learn/proving?prover=flashprove",
+      "bh": 189,
+      "bottom": 71,
+      "brk": "249px",
+      "env": {
+        "R": 16,
+        "W": 886,
+        "barH": 56,
+        "figs": 112,
+        "foot": 0,
+        "one": false,
+        "phone": false,
+        "room": 46,
+        "vh": 900
+      },
+      "foot": 237,
+      "height": "356px",
+      "list": false,
+      "marginTop": "",
+      "model": [
+        314,
+        168
+      ],
+      "nameFs": 25.0,
+      "named": "Model",
+      "under": false,
+      "w": 1430
+    }
+  ]
+}

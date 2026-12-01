@@ -1,18 +1,4 @@
 {
-  "name": "inference-proofs-site",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "site": "rm -rf public && mkdir -p public/og public/fonts && cp *.html search.json robots.txt sitemap.xml llms.txt public/ && cp og/*.png og/*.svg public/og/ && cp fonts/*.woff2 public/fonts/ && node assets.mjs",
-    "assets": "node assets.mjs",
-    "styles": "node styles.mjs",
-    "cards:dev": "vite --config app/vite.config.ts",
-    "cards:build": "vite build --config app/vite.config.ts",
-    "cards:types": "tsc --noEmit -p app",
-    "cards:lint": "biome check app",
-    "cards:unit": "vitest run --config app/vite.config.ts",
-    "cards:e2e": "playwright test --config app/playwright.config.ts"
-  },
   "dependencies": {
     "@tanstack/react-router": "1.170.46",
     "motion": "14.14.0",
@@ -36,5 +22,19 @@
     "typescript": "5.9.3",
     "vite": "8.4.0",
     "vitest": "5.1.2"
-  }
+  },
+  "name": "inference-proofs-site",
+  "private": true,
+  "scripts": {
+    "assets": "node assets.mjs",
+    "cards:build": "vite build --config app/vite.config.ts",
+    "cards:dev": "vite --config app/vite.config.ts",
+    "cards:e2e": "playwright test --config app/playwright.config.ts",
+    "cards:lint": "biome check app",
+    "cards:types": "tsc --noEmit -p app",
+    "cards:unit": "vitest run --config app/vite.config.ts",
+    "site": "rm -rf public && mkdir -p public/og public/fonts && cp *.html search.json robots.txt sitemap.xml llms.txt public/ && cp og/*.png og/*.svg public/og/ && cp fonts/*.woff2 public/fonts/ && node assets.mjs",
+    "styles": "node styles.mjs"
+  },
+  "type": "module"
 }
