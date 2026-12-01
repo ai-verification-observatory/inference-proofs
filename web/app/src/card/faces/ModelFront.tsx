@@ -1,13 +1,14 @@
 /* The front of a model's card, the inverse print (ink everywhere, the figure on bare stock): what serving one reply
    takes, its two sides when the board holds them, the provers run on it by standing, its standard copies. */
 import type { Rung } from '../../data/ip';
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { type ListGroup, modelFront, type ServingLead } from '../model/rung';
 import { Roll } from '../Roll';
 import { Figs } from './Figs';
 import { Foot } from './Foot';
 import { Name } from './Name';
-import { cx, type Print } from './Part';
+import type { Print } from './Part';
 
 function Lead({ lead }: { lead: ServingLead }) {
   if (lead.at === 'nil')

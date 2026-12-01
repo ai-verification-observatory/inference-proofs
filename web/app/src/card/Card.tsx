@@ -5,10 +5,11 @@
    prints again, the answer to the pointer and the part under it (`onPart`). */
 import { type ReactNode, useImperativeHandle, useRef } from 'react';
 import { assertNever } from '../lib/assert';
+import { cx } from '../lib/cx';
 import { vars } from '../lib/vars';
 import { useCardWorld } from './context';
 import { Face } from './faces/Face';
-import { cx, type Print } from './faces/Part';
+import type { Print } from './faces/Part';
 import { PileFront } from './faces/PileFront';
 import { SmallPrint } from './faces/Small';
 import { Key } from './Key';

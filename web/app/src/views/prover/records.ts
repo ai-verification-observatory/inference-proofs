@@ -1,9 +1,11 @@
 /* Cost, one fold down: how the figures were taken (the serving run, the proving sessions, the split, the verifier's
    host, the files of a proof, where it ran, the GPU's price), the two sides as a table, the replies served at once, and
    each figure's record with RFC-0004's labels. */
+
+import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import { type Ctx, figureOf } from './ctx';
-import { count, type Kind, num, plain, plural, short, sig, span, val, vfig, vunit } from './figures';
+import { count, type Kind, num, plain, plural, short, sig, span, vfig, vunit } from './figures';
 import { runName } from './names';
 
 const first = <V>(a: readonly V[] | null | undefined): V | undefined => (a ?? [])[0];

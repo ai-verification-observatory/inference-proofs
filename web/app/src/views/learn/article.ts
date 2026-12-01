@@ -1,10 +1,12 @@
 /* An article of Learn as a view model: its body read from the site's markup (paragraphs, lists, tables, quoted
    passages and the boxes :::kind opens), cut into the part before the first heading and one section a heading, and
    the step, or run of steps, that shows what a section is about. Pure. */
+
+import { cap } from '../../lib/text';
 import { retire } from './def';
 import type { Rich } from './marks';
 import type { Steps } from './steps';
-import { cap, sid, type Texts } from './text';
+import { sid, type Texts } from './text';
 
 export type Block =
   | { k: 'p'; key: string; r: Rich }

@@ -4,20 +4,11 @@ import { slug } from '../../app/addr';
 import { ASKS } from '../../card/model';
 import type { IP } from '../../data/ip';
 import type { Block, Entry, RuleRow, RulesWords, Section } from '../../data/rules';
+import { cap } from '../../lib/text';
 import type { Terms } from './terms';
-import { cap, esc, shown } from './text';
+import { esc, shown } from './text';
 
 export type SecId = 'checks' | 'figures' | 'order' | 'criteria' | 'not-run' | 'compare' | 'about' | 'glossary';
-export const SEC_IDS: readonly SecId[] = [
-  'checks',
-  'figures',
-  'order',
-  'criteria',
-  'not-run',
-  'compare',
-  'about',
-  'glossary',
-];
 
 /* what a rule rules: a check, a criterion (with the card's question, Met its yes), a reason a system is not run */
 export type Ruled =

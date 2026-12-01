@@ -2,9 +2,9 @@
    four a model, then how many more), and each model's serving baseline. */
 import { href } from '../../app/addr';
 import type { Board } from '../../app/board';
+import { shortModel } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import { fmt as F } from '../../lib/format';
-import { shortModel } from './text';
 
 export type BoardRow =
   | {

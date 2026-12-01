@@ -1,9 +1,11 @@
 /* Cost, the words and figures around its drawings: what the section covers, one-time work and one more proved reply,
    the notes under the parts of a reply, time to check, proof size, in USD, and the lines one fold down that say from
    which reply the one-time work is a set share of the total and why the two sides have no figure. */
+
+import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import { type Ctx, figureOf } from './ctx';
-import { count, type Kind, nilWord, num, plain, plural, sig, span, val } from './figures';
+import { count, type Kind, nilWord, num, plain, plural, sig, span } from './figures';
 import { fill } from './grading';
 
 /* a line of In USD: its figure, or why there is none */

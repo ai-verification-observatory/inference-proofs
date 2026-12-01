@@ -3,8 +3,9 @@
    fold, beside the records it speaks of; without a record to fold, it stays in the row. */
 import { slug } from '../../app/addr';
 import type { Check } from '../../data/ip';
+import { cap } from '../../lib/text';
 import type { Ctx } from './ctx';
-import { CAUSE, cap, count, plural } from './figures';
+import { CAUSE, count, plural } from './figures';
 import { checkName, evName, noteOf, runDir, runName, spell, TRIAL } from './names';
 
 export type CheckRow = {

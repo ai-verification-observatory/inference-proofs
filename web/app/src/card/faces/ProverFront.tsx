@@ -1,5 +1,7 @@
 /* The front of a prover's card: its name and standing, the cost of proving one reply against serving it, three figures,
    the five criteria with their grades, the imprint. */
+
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { criterion, type Sys } from '../model';
 import type { Place, ProverFrontView } from '../model/prover';
@@ -10,7 +12,7 @@ import { Field } from './Field';
 import { Figs } from './Figs';
 import { Foot } from './Foot';
 import { Name } from './Name';
-import { cx, Part, type Print } from './Part';
+import { Part, type Print } from './Part';
 
 function Rank({ p, place }: { p: Print; place: Place }) {
   return (

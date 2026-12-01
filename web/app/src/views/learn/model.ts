@@ -4,11 +4,13 @@
 import { href, model as modelAddr, rule } from '../../app/addr';
 import type { Board } from '../../app/board';
 import { standing as cardStanding, type World } from '../../card';
+import { shortModel } from '../../card/model';
 import type { LearnWords } from '../../data/learn';
 import { fmt } from '../../lib/format';
+import { cap } from '../../lib/text';
 import { costBodies, serveOf, type Words } from './cost';
 import { checkBody, critBody, critFive, deepProver, type Judge } from './judge';
-import { type Ctx, type Step, shortModel } from './kinds';
+import type { Ctx, Step } from './kinds';
 import {
   type Body,
   type Draft,
@@ -25,7 +27,7 @@ import {
 } from './lines';
 import { plain, type Rich, textOf } from './marks';
 import type { Steps } from './steps';
-import { cap, type Texts } from './text';
+import type { Texts } from './text';
 
 export type Model = {
   T: Texts;

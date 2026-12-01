@@ -4,10 +4,9 @@
 import { href, notRun, prover, rule, slug, term as termAddr } from '../../app/addr';
 import type { Board } from '../../app/board';
 import type { View } from '../../data/view';
+import { cap } from '../../lib/text';
 import { retire } from './def';
 import { type Rich, rich, textOf } from './marks';
-
-export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 export type Page = View['learn']['tracks'][number]['pages'][number] & { track: string };
 export type Gloss = { name: string; text: string };

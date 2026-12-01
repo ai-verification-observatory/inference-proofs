@@ -7,14 +7,16 @@ import {
   checkName,
   checkWords,
   val as cval,
+  val,
 } from '../../card/model';
 import type { LearnWords } from '../../data/learn';
 import { fmt, splitFig } from '../../lib/format';
+import { cap } from '../../lib/text';
 import { retire } from './def';
-import { type Ctx, has, val } from './kinds';
+import { type Ctx, has } from './kinds';
 import type { Rich } from './marks';
 import { textOf } from './marks';
-import { cap, type Texts } from './text';
+import type { Texts } from './text';
 
 export type Source = { part: string; label: string; r: Rich; step: string };
 

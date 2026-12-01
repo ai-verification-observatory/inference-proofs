@@ -1,9 +1,11 @@
 /* Cost's three drawings, as places and words: GPU time to scale (the one-time work, one tick a reply, one reply
    enlarged in its parts), proving vs serving on a log scale (reading the prompt, writing the reply, the whole reply),
    and tokens per second, proved and served. A place is a share of the drawing's width (0 to 1). */
+
+import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import type { Ctx } from './ctx';
-import { count, nilWord, num, sig, span, val } from './figures';
+import { count, nilWord, num, sig, span } from './figures';
 import { fill } from './grading';
 import { logScale, logTicks, type Tick } from './scale';
 

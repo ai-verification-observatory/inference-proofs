@@ -9,16 +9,16 @@ import { createContext, type ReactNode, useContext } from 'react';
 import { rule as ruleAddr, term as termAddr } from '../../app/addr';
 import { url } from '../../app/nav';
 import { retireHtml, words } from '../../app/words';
+import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import type { View } from '../../data/view';
 import { Html } from '../../frame/Html';
 import { A } from '../../frame/link';
+import { cx } from '../../lib/cx';
 import type { SafeHtml } from '../../lib/safe-html';
-import { type Kind, nilWord, num, UNIT, val } from './figures';
+import { type Kind, nilWord, num, UNIT } from './figures';
 import { blob } from './names';
 import { resolveHtml } from './resolve';
-
-export const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
 
 /* a text node, its words retired */
 export const T = (t: string): string => words(t);

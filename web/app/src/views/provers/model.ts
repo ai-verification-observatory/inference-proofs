@@ -18,8 +18,6 @@ export function famOf(from: string | null): Fam | null {
   return FAMS.find((f) => f === p) ?? null;
 }
 
-/* the first three words of a model's name: 'Llama 4 Maverick' */
-export const short = (m: string): string => String(m).split(' ').slice(0, 3).join(' ');
 export const clamp = (a: number, x: number, b: number): number => Math.max(a, Math.min(b, x));
 
 /* ---------- the site's own words (web/index.html, web/checks.html "Order" and "Systems not run") ---------- */

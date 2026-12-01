@@ -2,13 +2,13 @@
    beside it, flat ink with no light on it. */
 
 import { assertNever } from '../../lib/assert';
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { NIL, type SmallSize } from '../model';
 import { MINI_WIDE } from '../model/fit';
 import type { SmallBody, SmallView } from '../model/small';
 import { Chip } from './Chip';
 import { Lines } from './Lines';
-import { cx } from './Part';
 import { Ts } from './Ts';
 
 function SmallName({ s }: { s: SmallView }) {

@@ -2,7 +2,7 @@
    drawings draw themselves then: prover.css .is-in), and which part of the card is lit (pointing at a part of the card
    lights its rows on the page: .is-lit). */
 import { createContext, type ReactNode, useContext } from 'react';
-import { cx } from './bits';
+import { cx } from '../../lib/cx';
 import type { Section } from './def';
 
 const SeenContext = createContext<ReadonlySet<Section>>(new Set());

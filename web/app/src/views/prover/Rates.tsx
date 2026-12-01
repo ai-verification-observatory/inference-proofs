@@ -1,6 +1,8 @@
 /* Cost's two log-scale drawings (drawings.ts): proving vs serving, reading the prompt and writing the reply; and tokens
    per second, proved and served, the two figures on one decimal point. */
-import { cx, FigOf, Rule, Svg, T } from './bits';
+
+import { cx } from '../../lib/cx';
+import { FigOf, Rule, Svg, T } from './bits';
 import type { Ctx } from './ctx';
 import { type RateRow, type SideRow, sidesView, tokensView } from './drawings';
 import { Axis, Grid, MarkSq } from './Plot';

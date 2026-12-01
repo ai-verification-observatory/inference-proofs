@@ -2,6 +2,7 @@
    it, the figures a step needs, what a check alters in the drawing and the step each check and criterion has, the
    names other places give a step. Pure. */
 import type { BoardSystem } from '../../app/board';
+import { shortModel, val } from '../../card/model';
 import type { Figure, Rung } from '../../data/ip';
 
 export type It = 'once' | 'prompt' | 'model' | 'reply' | 'proof' | 'verifier';
@@ -20,7 +21,6 @@ export const CH: readonly (readonly [string, string])[] = [
 
 /* a prover on its model: what a step reads */
 export type Ctx = { s: BoardSystem; r: Rung; sv: Rung['serving']; name: string; model: string };
-export const shortModel = (m: string): string => String(m).split(' ').slice(0, 3).join(' ');
 export const ctx = (s: BoardSystem): Ctx => ({
   s,
   r: s.rungRef,
@@ -29,8 +29,6 @@ export const ctx = (s: BoardSystem): Ctx => ({
   model: shortModel(s.rungRef.model),
 });
 
-export const val = (o: Figure | number | null | undefined): number | null =>
-  o != null && typeof o === 'object' ? o.v : (o ?? null);
 export const has = (o: Figure | number | null | undefined): boolean => val(o) != null;
 
 /* the figures a step needs: by side, and of the whole */

@@ -1,10 +1,11 @@
 /* The head of a prover's page: the standing as the title, the card's own figure restated with what the card does not
    print (its n, its range, the replies a proof covers), the other multiple one size down, then the facts. */
 import type { BoardSystem } from '../../app/board';
+import { val } from '../../card/model';
 import type { Figure, Rung } from '../../data/ip';
 import { params as paramsWords } from '../../lib/format';
 import type { Ctx, VRow } from './ctx';
-import { num, plural, short, sig, span, val } from './figures';
+import { num, plural, short, sig, span } from './figures';
 
 /* one shape for every prover: how many of our checks passed, then how many did not and why */
 export function standingWords(s: Pick<BoardSystem, 'checks'>): string {

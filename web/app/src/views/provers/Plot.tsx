@@ -4,12 +4,13 @@ import { Fragment, useRef } from 'react';
 import { prover } from '../../app/addr';
 import { go } from '../../app/nav';
 import { Card, ink, useCardWorld } from '../../card';
+import { shortModel } from '../../card/model';
 import { ProverCard } from '../../frame/ProverCard';
 import { Fig } from '../../frame/pieces';
 import { vars } from '../../lib/vars';
 import { lowInWindow } from './measure';
 import type { Tick } from './measures';
-import { clamp, short } from './model';
+import { clamp } from './model';
 import { type Option, usePicker } from './Picker';
 import { inked } from './parts';
 import { place, type Sizes, type Spot } from './place';
@@ -58,7 +59,7 @@ export function Plot({
       : {};
   const cls = `provers-plot${c.void ? ' is-void' : ''}${c.none ? ' is-none' : ''} ${vars({ '--i': i })} ${inked(ink(w, c.r))}`;
   return (
-    <figure className={cls} aria-label={short(c.r.model)}>
+    <figure className={cls} aria-label={shortModel(c.r.model)}>
       <div className="provers-yax" aria-hidden="true">
         {ticks.map((t) => (
           <span key={t.t} className={vars({ '--provers-y': px(yAt(f, t.at)) })}>
@@ -214,7 +215,7 @@ function GroupMark({
     onPick: (id) => go(prover(id), { from: btn.current }),
     cards: true,
     up: () => lowInWindow(btn.current, m.py),
-    label: `${said} on ${short(model)}`,
+    label: `${said} on ${shortModel(model)}`,
   });
   const c = spotCls(spot);
   return (

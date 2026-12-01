@@ -1,13 +1,14 @@
 /* The back of the card of a system not run: why, how many share the reason, then the cited fact (when the site's view
    of the board is loaded) or the others not run for the same reason. */
 import type { NotRun } from '../../data/ip';
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { notRunBack } from '../model';
 import type { NotRunBackView } from '../model/notrun';
 import { Foot } from './Foot';
 import { Lines } from './Lines';
 import { Name } from './Name';
-import { cx, type Print } from './Part';
+import type { Print } from './Part';
 
 function Told({ told }: { told: NotRunBackView['told'] }) {
   if (told.at === 'cited') {

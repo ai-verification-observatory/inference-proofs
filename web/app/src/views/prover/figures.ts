@@ -1,16 +1,16 @@
 /* A prover's page prints a figure one way: four significant figures (lib/format.ts), a zero as 0, a count as a whole
    number, each quantity in the unit the card prints it in. Every figure is read from the board (ip.json) or the view
    (view.json); nothing here is a number of its own. */
+
+import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import { sig as sig4 } from '../../lib/format';
 
-export const val = (o: Figure | null | undefined): number | null => (o ? o.v : null);
 export const sig = (v: number, n?: number): string => (Number(v) === 0 ? '0' : sig4(v, n));
 export const count = (v: number): string => Math.round(Number(v)).toLocaleString('en-US');
 export const plain = (v: number): string => String(Number(Number(v).toPrecision(3)));
 export const short = (c: string | null | undefined, n = 7): string => String(c ?? '').slice(0, n);
 export const plural = (n: number, one: string, many = `${one}s`): string => `${count(n)} ${n === 1 ? one : many}`;
-export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* the state of a check, in the page's words, and its ink */
 const STATE: Readonly<Record<string, readonly [string, string]>> = {

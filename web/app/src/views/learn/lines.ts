@@ -1,9 +1,10 @@
 /* What a step of Learn says under its drawing, as a view model: the call (its lines, each of one kind), the terms it
    names, what the step means, a note, its rule and the ways deeper. StepText.tsx and Call.tsx map it to markup. A figure
    is a string of lib/format.ts; null where it is not measured. */
+
+import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import type { Place } from './draw';
-import { val } from './kinds';
 import type { Rich } from './marks';
 
 /* a figure, or null where the record has none ("not measured") */

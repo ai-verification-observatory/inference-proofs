@@ -6,9 +6,9 @@ import { prover } from '../../app/addr';
 import type { Board, BoardSystem } from '../../app/board';
 import { go } from '../../app/nav';
 import { Card, type CardHandle, type Side as CardSide } from '../../card';
+import { shortModel } from '../../card/model';
 import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
-import { short } from './model';
 import { type Option, usePicker } from './Picker';
 import { Chev } from './parts';
 import { type Forms, type Place, shownCard, unkeyHidden } from './sideMoves';
@@ -114,7 +114,7 @@ function Change({
         const list = r.systems.map((x) => B.system(x.id)).filter((x): x is BoardSystem => !!x && x.id !== s.id);
         if (!list.length) return [];
         return [
-          { kind: 'group', name: short(r.model) },
+          { kind: 'group', name: shortModel(r.model) },
           ...list.map(
             (x): Option => ({
               kind: 'item',
@@ -159,7 +159,7 @@ function Choose({ B, k, o, to }: { B: Board; k: Place; o: BoardSystem | null; to
             const l = r.systems.map((x) => B.system(x.id)).filter((x): x is BoardSystem => !!x && x.id !== o?.id);
             return l.length ? (
               <Fragment key={r.id}>
-                <div className="provers-lg label">{short(r.model)}</div>
+                <div className="provers-lg label">{shortModel(r.model)}</div>
                 {l.map((x) => (
                   <Card
                     key={x.id}

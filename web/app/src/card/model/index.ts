@@ -20,6 +20,7 @@ export {
   NIL,
   reading,
   rungOf,
+  shortModel,
   val,
   withAsks,
 } from './read';

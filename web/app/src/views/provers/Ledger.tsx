@@ -3,12 +3,13 @@
    is in the tab order, the arrows move along them. */
 import { type RefObject, useRef } from 'react';
 import { ink, useCardWorld } from '../../card';
+import { shortModel } from '../../card/model';
 import { A } from '../../frame/link';
 import { gradeInk, Standing } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
 import { splitFig } from '../../lib/format';
 import { vars } from '../../lib/vars';
-import { clamp, SITE, short } from './model';
+import { clamp, SITE } from './model';
 import { inked, NilFig } from './parts';
 import type { Row, Value } from './rows';
 
@@ -108,7 +109,7 @@ function WholeCells({ r }: { r: Extract<Row, { kind: 'whole' }> }) {
     <td colSpan={3}>
       <span className="label">{r.both ? 'Both on' : 'On'}</span>{' '}
       <A className={`provers-chip inkband ${inked(ink(w, r.rung))}`} href={`/m/${r.rung.id}`}>
-        {short(r.rung.model)}
+        {shortModel(r.rung.model)}
       </A>
     </td>
   );
@@ -169,7 +170,7 @@ function CellValue({ v, bar }: { v: Value; bar: number | null }) {
     case 'chip':
       return (
         <A className={`provers-chip inkband ${inked(ink(w, v.rung))}`} href={`/m/${v.rung.id}`}>
-          {short(v.rung.model)}
+          {shortModel(v.rung.model)}
         </A>
       );
     case 'standing':

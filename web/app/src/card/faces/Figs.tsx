@@ -1,10 +1,12 @@
 /* A row of figures, three or two: a value and its name each, at the one size of the row (--fs). A value that changes
    on a card already drawn rolls to its new numeral. */
+
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import type { Fig } from '../model/figure';
 import type { FigRow } from '../model/prover';
 import { Roll } from '../Roll';
-import { cx, Part, type Print } from './Part';
+import { Part, type Print } from './Part';
 
 function Figure({ p, fig }: { p: Print; fig: Fig }) {
   const v = fig.value;

@@ -1,6 +1,8 @@
 /* Cost, one fold down (records.ts): how the figures were taken (Conditions.tsx), the two sides as a table, the replies
    served at once, and each figure's record. */
-import { cx, Rec, Svg, T } from './bits';
+
+import { cx } from '../../lib/cx';
+import { Rec, Svg, T } from './bits';
 import { Bare, Conditions } from './Conditions';
 import type { Ctx } from './ctx';
 import { ladder, records, sidesTable } from './records';

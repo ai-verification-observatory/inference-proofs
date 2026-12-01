@@ -2,10 +2,11 @@
    missing, the chevron of a picker. */
 import { type ReactNode, useState } from 'react';
 import { frame } from '../../app/store';
+import { shortModel } from '../../card/model';
 import { A } from '../../frame/link';
 import { vars } from '../../lib/vars';
 import { axesCanon } from './def';
-import { famOf, short } from './model';
+import { famOf } from './model';
 
 /* ---------- the chevron of a picker (this place's); the turn, the arrows and the way out are the frame's ---------- */
 export function Chev() {
@@ -29,7 +30,7 @@ export function NilFig({ word }: { word: string }) {
 export function ModelBand({ id, model, keyed }: { id: string; model: string; keyed: boolean }) {
   return (
     <A className="provers-band inkband" href={`/m/${id}`} data-key={keyed ? `model:${id}` : undefined}>
-      {short(model)}
+      {shortModel(model)}
     </A>
   );
 }

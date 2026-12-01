@@ -1,6 +1,7 @@
 /* A part of the print of a full card (data-part): unprinted while the view shows other parts only (card.css keeps its
    place as bare stock), wiped in when it comes to be printed, bracketed when it is the part pointed at. */
 import { type ReactNode, useRef } from 'react';
+import { cx } from '../../lib/cx';
 import {
   type FullSize,
   type Keep,
@@ -15,8 +16,6 @@ import { useWipeIn } from '../motion/print';
 
 /* one side of a full card as it is printed: which parts are printed (keep), which one is pointed at (mark) */
 export type Print = { w: World; item: Sided; size: FullSize; side: Side; keep: Keep; mark: Mark };
-
-export const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
 
 export function Part(props: { p: Print; name: PartName; className?: string; k?: string; children?: ReactNode }) {
   const { p, name, className, k, children } = props;

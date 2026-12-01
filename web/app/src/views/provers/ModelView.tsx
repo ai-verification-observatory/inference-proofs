@@ -7,10 +7,10 @@ import { useKeys } from '../../app/keys';
 import { reveal } from '../../app/motion';
 import { go, url } from '../../app/nav';
 import { Card, ink, type Side, useCardWorld } from '../../card';
+import { shortModel } from '../../card/model';
 import type { Rung } from '../../data/ip';
 import { Arrow, Crumb, Lost, TurnIcon } from '../../frame/pieces';
 import { ModelFigures } from './ModelFigures';
-import { short } from './model';
 import { growBars, modelFocus, revealModel, useBefore } from './moves';
 import { inked } from './parts';
 
@@ -133,7 +133,7 @@ function ModelPage({ r }: { r: Rung }) {
 
 /* the larger model (-1) or the smaller one (1); hidden at the end of the board */
 function NearLink({ d, o, linkRef }: { d: Near; o: Rung | null; linkRef: (el: HTMLAnchorElement | null) => void }) {
-  const name = o ? short(o.model) : '';
+  const name = o ? shortModel(o.model) : '';
   return (
     <a
       ref={linkRef}

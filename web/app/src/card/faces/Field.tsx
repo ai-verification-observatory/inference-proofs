@@ -1,11 +1,13 @@
 /* The field of a prover's card: the lead figure in its sentence, on the model's ink (bare between two rules of it when
    the prover has not passed). With no figure the quantity is named, the words stand where the numeral would, then
    the cause. `note` travels with the figure, against the right margin of the last line. */
+
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import type { PartName } from '../model';
 import type { Sentence } from '../model/figure';
 import { Roll } from '../Roll';
-import { cx, Part, type Print } from './Part';
+import { Part, type Print } from './Part';
 
 type Props = { p: Print; part: PartName; k: string; back: boolean; passed: boolean; sentence: Sentence };
 

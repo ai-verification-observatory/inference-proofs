@@ -1,13 +1,14 @@
 /* The back of a model's card: how many tokens serving writes per GPU-second, on what, the rows of serving, then the
    standard copies not printed on the front, or the model's full name. */
 import type { Rung } from '../../data/ip';
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { COPIES } from '../model';
 import { modelBack, type ServingLead, type ServingRow } from '../model/rung';
 import { Roll } from '../Roll';
 import { Foot } from './Foot';
 import { Name } from './Name';
-import { cx, type Print } from './Part';
+import type { Print } from './Part';
 
 function Lead({ lead }: { lead: ServingLead }) {
   if (lead.at === 'nil')

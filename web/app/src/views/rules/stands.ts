@@ -2,13 +2,13 @@
    order. Pure: what a cell, a row of the band or a margin prints. */
 import { href } from '../../app/addr';
 import type { BoardSystem } from '../../app/board';
+import { shortModel, val } from '../../card/model';
 import type { Figure, Rung } from '../../data/ip';
 import type { View } from '../../data/view';
 import { gradeInk } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
 import { fmt as F, sig } from '../../lib/format';
 import type { Item } from './sections';
-import { shortModel } from './text';
 
 /* what stands in the cell: a state or a grade (with a note under it), a figure, a count, a word for what is not */
 export type How =
@@ -52,7 +52,6 @@ const FIG_PAGE: Readonly<Record<string, string>> = { 'fidelity-figure': 'fidelit
 
 type Val = Figure | number | null | undefined;
 type Spread = { n: number | null; min: number | null; max: number | null } | null;
-const val = (o: Val): number | null => (o == null || typeof o === 'number' ? (o ?? null) : o.v);
 const bareNum = (t: string): string => t.replace(/[^\d.,]+$/, '');
 const causeWords = (c: { cause: string | null }): string => (c.cause === 'not run' ? 'not run yet' : c.cause || '');
 const range = (o: Spread, f: (v: number) => string, num: (v: number) => string = (v) => bareNum(f(v))): string[] =>

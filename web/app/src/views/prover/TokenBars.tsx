@@ -1,6 +1,8 @@
 /* The drawing under Fidelity's criterion (grading.ts tokenBars): matched leading tokens, the prover among the copies
    and the two thresholds, longest first, on the reply's length. */
-import { cx, Svg, T, Term } from './bits';
+
+import { cx } from '../../lib/cx';
+import { Svg, T, Term } from './bits';
 import type { Ctx, VGlyph } from './ctx';
 import { count, sig } from './figures';
 import { tokenBars } from './grading';

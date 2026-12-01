@@ -1,17 +1,18 @@
 /* What the steps of the cost say (Draft, lines.ts): proving one reply, the two sides of the request, writing then
    proving, the one-time work. Pure; figures through lib/format.ts. */
 import { rule } from '../../app/addr';
+import { val } from '../../card/model';
 import type { LearnWords } from '../../data/learn';
 import type { ProverWords } from '../../data/prover';
 import type { RulesWords } from '../../data/rules';
 import { fmt } from '../../lib/format';
+import { cap } from '../../lib/text';
 import { retire } from './def';
 import { deepProver } from './judge';
-import { type Ctx, has, val } from './kinds';
+import { type Ctx, has } from './kinds';
 import { type Draft, empty, figure, hero, type Line, nil, post, pre, type Side, shown } from './lines';
 import { textOf } from './marks';
 import type { Steps } from './steps';
-import { cap } from './text';
 
 export type Words = { D: LearnWords; PW: ProverWords; rules: RulesWords };
 export type Env = { S: Steps; W: Words; NP: number; NR: number };

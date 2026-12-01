@@ -2,7 +2,7 @@
    (/p/<id>/<section>/<item>) and the page keeps it while the address moves on (state.ts FoldState); the reader's
    toggle goes to the page, which writes the address. A fold the page opened itself is drawn open and still. */
 import { createContext, type ReactNode, useContext } from 'react';
-import { cx } from './bits';
+import { cx } from '../../lib/cx';
 import type { FoldState } from './state';
 
 export type Folds = { state: FoldState; toggle: (at: string, open: boolean) => void };

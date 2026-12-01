@@ -3,7 +3,8 @@
    and one fold down, how the figures were taken. */
 import { Fragment, type ReactNode } from 'react';
 import type { Figure } from '../../data/ip';
-import { cx, Eq, FigOf, Rec, Rule, T, Term } from './bits';
+import { cx } from '../../lib/cx';
+import { Eq, FigOf, Rec, Rule, T, Term } from './bits';
 import { CostFold } from './CostFold';
 import { costView, type Usd } from './costing';
 import type { Ctx } from './ctx';

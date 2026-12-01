@@ -2,7 +2,7 @@
    check's evidence, a control spelled out, a copy of the model. Words only: the records' own ids go in, the site's
    words come out. */
 import type { View } from '../../data/view';
-import { cap } from './figures';
+import { cap } from '../../lib/text';
 
 /* "2026-11-11-flashprove-…-hosted-1" is printed "2026-11-11 · 1", as the site does */
 export function runName(id: string): string {

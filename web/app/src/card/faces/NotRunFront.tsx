@@ -1,10 +1,11 @@
 /* The front of the card of a system not run: the unprinted side faces up, the cobalt mark, the name, the imprint. */
 import type { NotRun } from '../../data/ip';
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { notRunFront } from '../model';
 import { Foot } from './Foot';
 import { Lines } from './Lines';
-import { cx, type Print } from './Part';
+import type { Print } from './Part';
 import { Tex } from './Tex';
 import { Ts } from './Ts';
 

@@ -3,10 +3,11 @@
    Pure. */
 import { href, prover as proverAddr } from '../../app/addr';
 import type { Board, BoardSystem } from '../../app/board';
+import { shortModel } from '../../card/model';
 import { checkInk } from '../../frame/pieces';
 import { stepHref } from './def';
 import { learnGradeInk } from './judge';
-import { CH, type Ctx, type Step, shortModel } from './kinds';
+import { CH, type Ctx, type Step } from './kinds';
 import type { Steps } from './steps';
 
 /* the screen: the hub, a step with its drawing, or the last step (the card whole) */

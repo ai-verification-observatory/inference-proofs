@@ -8,6 +8,7 @@
    sheet's transitions; an entrance plays through the classes `play` gives. A bracket the step does not use keeps its
    last place and fades there. */
 import { type ReactNode, type Ref, useId, useMemo, useState } from 'react';
+import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
 import { DrawFx } from './DrawFx';
 import { Arrow, Dashes, Sheet, Ticks, VMark } from './DrawParts';
@@ -36,7 +37,6 @@ type Props = {
   ref?: Ref<HTMLDivElement>;
 };
 
-const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
 type Brk = readonly [Span | null, Span | null];
 const BRACKETS: readonly ['b1', 'b2'] = ['b1', 'b2'];
 const sameSpan = (a: Span | null, b: Span | null): boolean => a === b || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);

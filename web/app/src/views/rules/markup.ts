@@ -6,9 +6,10 @@ import { href, slug } from '../../app/addr';
 import type { Board } from '../../app/board';
 import { url } from '../../app/nav';
 import { retireHtml, words } from '../../app/words';
+import { shortModel } from '../../card/model';
 import type { SafeHtml } from '../../lib/safe-html';
 import type { Reference } from './reference';
-import { esc, first, plain, plainHalf, shortModel } from './text';
+import { esc, first, plain, plainHalf } from './text';
 
 /* a small card a text names */
 export type CardRef = { kind: 'prover' | 'model' | 'notrun'; id: string };

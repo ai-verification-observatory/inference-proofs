@@ -4,10 +4,11 @@
    other are one mark that says how many it is. Positions are in px from a plot's top left corner, to 0.1 px. */
 import type { Board, BoardSystem } from '../../app/board';
 import { standing, type World } from '../../card';
+import { shortModel } from '../../card/model';
 import type { Rung } from '../../data/ip';
 import type { Measure, YMeasure } from './def';
 import { MEAS, type MeasureDef, type Scale, SIZE_NAME, scaleOf } from './measures';
-import { clamp, short } from './model';
+import { clamp } from './model';
 
 /* the room over the highest value of a plot */
 const PAD = 30;
@@ -212,7 +213,7 @@ export function column(b: Board, w: World, r: Rung, i: number, f: Frame, sc: Sca
     outs.set(k, [...(outs.get(k) ?? []), s]);
   }
   const crowd = on.length > 12;
-  const model = short(r.model);
+  const model = shortModel(r.model);
   const marks = groupsOf(on, crowd).map((g): Mark => {
     const m = g[0];
     if (g.length === 1 && m) {

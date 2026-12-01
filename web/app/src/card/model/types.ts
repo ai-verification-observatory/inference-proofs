@@ -8,7 +8,6 @@ export type Side = 'front' | 'back';
 export type FullSize = 'hand' | 'table';
 export type SmallSize = 'mini' | 'plate';
 export type Size = FullSize | SmallSize;
-export const SIZES = ['hand', 'table', 'mini', 'plate'] as const satisfies readonly Size[];
 export const isSmall = (size: Size): size is SmallSize => size === 'mini' || size === 'plate';
 
 /* a system as a view holds it: with its model (app/board.ts) or as stored */
