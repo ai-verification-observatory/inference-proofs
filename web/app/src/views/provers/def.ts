@@ -1,4 +1,4 @@
-/* The Provers views as the frame knows them (js/provers.js, the App.view calls at its end): what each reads of its
+/* The Provers views as the frame knows them: what each reads of its
    address, the address written one way, its title and its way back, its entries in the finder, and every address it
    writes (for the prerender).
 
@@ -32,7 +32,7 @@ export const YS = ['proving', 'proof', 'verify', 'fidelity'] as const;
 export const XS = ['size', 'proving', 'proof', 'verify', 'fidelity'] as const;
 export type Measure = (typeof XS)[number];
 export type YMeasure = (typeof YS)[number];
-/* a measure's name and its caption (MEAS of js/provers.js) */
+/* a measure's name and its caption */
 export const MEASURE_NAME: Record<Measure, string> = {
   size: 'Model size',
   proving: 'Proving vs serving',
@@ -40,7 +40,7 @@ export const MEASURE_NAME: Record<Measure, string> = {
   verify: 'Time to check',
   fidelity: 'Same tokens',
 };
-export const MEASURE_CAP: Record<YMeasure, string> = {
+const MEASURE_CAP: Record<YMeasure, string> = {
   proving: 'Proving one reply, times serving it',
   proof: 'Proof of one reply, MB',
   verify: 'Checking one reply, seconds',
@@ -77,7 +77,7 @@ export function sideParams(
   if (pa && pa === pb) pb = null;
   return { a: pa, b: pb, back: back === '1' };
 }
-export const sidePath = (a: string | null, b: string | null): string =>
+const sidePath = (a: string | null, b: string | null): string =>
   `side${a || b ? `/${a || '-'}` : ''}${b ? `/${b}` : ''}`;
 export const sideHref = (a: string | null, b: string | null, back: boolean): string =>
   href(sidePath(a, b), { back: back ? 1 : null });
@@ -97,10 +97,9 @@ export function sideMeta(b: Board, p: SideParams): Meta {
 export type NotRunParams = { reason: string | null; s: string | null };
 export function notRunParams(b: Board, r: string | undefined, s: string | undefined): NotRunParams {
   const n = s ? b.notRun.find((x) => x.id === s) : undefined;
-  return {
-    reason: n ? slug(n.reason) : r && b.notRun.some((x) => slug(x.reason) === r) ? r : null,
-    s: n ? n.id : null,
-  };
+  /* a system drawn is under its own reason, whatever the address says */
+  if (n) return { reason: slug(n.reason), s: n.id };
+  return { reason: r && b.notRun.some((x) => slug(x.reason) === r) ? r : null, s: null };
 }
 export const notRunHref = (reason: string | null, s: string | null = null): string =>
   href(`not-run${reason ? `/${reason}` : ''}`, { s });
