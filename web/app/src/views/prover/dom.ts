@@ -1,7 +1,7 @@
-/* The one module of a prover's page that reads the DOM, the page's measurement hooks and helpers: where the reader is
-   (the section read, the rail stuck), which sections have come into view, the height of the buttons under the card, the
-   line under the current tab, the place a section or an item lands at, the part of the card a pointer is on, the focus
-   a followed tab gives. Components take what these hooks return and render it; they never query or write the DOM. */
+/* The prover page's measurement hooks and helpers (with pointing.ts, the only modules of the page that read the DOM):
+   where the reader is (the section read, the rail stuck), which sections have come into view, the height of the
+   buttons under the card, the line under the current tab, the place a section or an item lands at, the focus a
+   followed tab gives. Components take what these hooks return and render it; they never query or write the DOM. */
 import { type RefObject, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLayout } from '../../app/layout';
 import { travel as glide } from '../../app/motion';
@@ -39,7 +39,7 @@ export function useLines(root: El, rail: El): Lines | null {
   return l;
 }
 const sectionsOf = (sheet: HTMLElement): HTMLElement[] => [...sheet.querySelectorAll<HTMLElement>('.prover-sec')];
-const secOf = (n: Element): Section | null => {
+export const secOf = (n: Element): Section | null => {
   const k = n.getAttribute('data-sec');
   return isSection(k) ? k : null;
 };
@@ -240,61 +240,11 @@ export function landing(root: HTMLElement, sheet: HTMLElement, rail: HTMLElement
   const { line } = linesOf(root, rail);
   return Math.max(0, n.getBoundingClientRect().top + scrollY - (line - 28) - (n === sec ? -1 : 20));
 }
-/* the part of the card a pointer or the focus is on, in the sheet: a row, a figure, a block, not a whole section */
-export function partAt(target: EventTarget | null, sheet: HTMLElement | null): string | null {
-  const n = target instanceof Element ? target.closest<HTMLElement>('[data-part]:not(.prover-sec)') : null;
-  return n && sheet?.contains(n) ? n.getAttribute('data-part') : null;
-}
-/* a part the card leads to: the first one drawn on the page, and the section it is (or is in) */
-export function partOn(
-  sheet: HTMLElement,
-  part: string,
-): { el: HTMLElement; section: Section | null; whole: boolean } | null {
-  const el = [...sheet.querySelectorAll<HTMLElement>(`[data-part="${part}"]`)].find(
-    (n) => n.offsetParent !== null && !n.closest('[hidden]'),
-  );
-  if (!el) return null;
-  const sec = el.closest<HTMLElement>('.prover-sec');
-  return { el, section: sec ? secOf(sec) : null, whole: sec === el };
-}
-/* the part of the card a click on it lands on (none for plain stock, or a click from the keyboard) */
-export function partClicked(e: { detail: number; target: EventTarget | null; currentTarget: Element }): string | null {
-  const n = e.detail && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-part]') : null;
-  return n && e.currentTarget.contains(n) ? n.getAttribute('data-part') : null;
-}
 /* the page is at its top: nothing has scrolled it (a place the page lands on is only taken from the top) */
 export const atTop = (): boolean => scrollY < 4;
-/* a focus the keyboard gave (a mark is shown for it, not for a click) */
-export const byKeyboard = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.matches(':focus-visible');
 /* a tab followed gives the focus to its section's name, without moving the page */
 export function focusHeading(k: Section | null): void {
   if (k) document.getElementById(`prover-h-${k}`)?.focus({ preventScroll: true });
-}
-/* a pointer that really moved: a scroll fires pointerover on what arrives under a pointer at rest */
-export function usePointerMoved(sheet: El, onMove: (target: EventTarget | null) => void): void {
-  const heard = useEffectEvent(onMove);
-  useEffect(() => {
-    let x = -1;
-    let y = -1;
-    const move = (e: PointerEvent): void => {
-      if (e.clientX === x && e.clientY === y) return;
-      x = e.clientX;
-      y = e.clientY;
-      if (e.target instanceof Node && sheet.current?.contains(e.target)) heard(e.target);
-    };
-    addEventListener('pointermove', move, { passive: true });
-    return () => removeEventListener('pointermove', move);
-  }, [sheet]);
-}
-/* the page scrolled, by anyone */
-export function useScrolled(onScroll: () => void): void {
-  const heard = useEffectEvent(onScroll);
-  useEffect(() => {
-    const f = (): void => heard();
-    addEventListener('scroll', f, { passive: true });
-    return () => removeEventListener('scroll', f);
-  }, []);
 }
 /* once the faces are in (a place is measured with them), at the next frame: fn runs then, unless cancelled first */
 export function whenFacesIn(fn: () => void): () => void {

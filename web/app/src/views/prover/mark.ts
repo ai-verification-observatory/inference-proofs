@@ -3,7 +3,7 @@
    moving under a pointer at rest never does. The mark follows the pointer after a short wait (110 ms on a part, 60 ms
    off it), on one owned timer; a scroll lets it go. */
 import { type FocusEvent, type PointerEvent, type RefObject, useCallback, useState } from 'react';
-import { byKeyboard, partAt, usePointerMoved, useScrolled } from './dom';
+import { byKeyboard, partAt, usePointerMoved, useScrolled } from './pointing';
 import { useTimeout } from './shared';
 
 export type MarkHandlers = {

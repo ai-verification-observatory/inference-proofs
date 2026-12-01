@@ -28,22 +28,11 @@ import { vars } from '../../lib/vars';
 import { cx, F, ViewData } from './bits';
 import { type Ctx, stepTo } from './ctx';
 import { isSection, type ProverParams, type Section } from './def';
-import {
-  atTop,
-  focusHeading,
-  landing,
-  partClicked,
-  partOn,
-  useHeight,
-  useLines,
-  useReading,
-  useSeen,
-  useStuck,
-  whenFacesIn,
-} from './dom';
+import { atTop, focusHeading, landing, useHeight, useLines, useReading, useSeen, useStuck, whenFacesIn } from './dom';
 import { FoldsData } from './Fold';
 import { Held } from './Held';
 import { useMark } from './mark';
+import { partClicked, partOn } from './pointing';
 import { RailData } from './Rail';
 import { LitData, SeenData } from './Sec';
 import { Sheet } from './Sheet';
