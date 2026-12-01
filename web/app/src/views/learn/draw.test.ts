@@ -13,6 +13,7 @@ import { type Env, fitName, fx, geometry, hubHeight, labFoot, lightOf, tokenLine
 import recorded from './draw.cases.json';
 
 const cases = recorded.cases;
+
 import { learnModel } from './model';
 import { CHECK_DRAW, ctx, steps } from './steps';
 import { texts } from './text';
