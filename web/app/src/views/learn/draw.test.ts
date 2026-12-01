@@ -1,95 +1,123 @@
-/* The drawing laid out without the DOM, against the old app: cases recorded from js/learn.js in Chrome (draw.cases.json:
-   the window, the width of the reading column, and what learn.js laid out there). The height of the times under the
-   parts is the browser's in both apps (measured after drawing): the cases give it as learn.js measured it. */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+/* The values the drawing's style sheet reads (draw.ts), against learn.js's own arithmetic: the style sheet lays the
+   drawing out (e2e/learn-draw.spec.ts holds it to the hand-written app at every size); these are what it cannot
+   compute. */
 import { describe, expect, it } from 'vitest';
-import { board } from '../../app/board';
-import { words } from '../../app/words';
-import { world } from '../../card';
-import { type DataName, parse } from '../../data/load';
-import { sig } from '../../lib/format';
-import { type Env, fitName, fx, geometry, hubHeight, labFoot, lightOf, tokenLines } from './draw';
-import recorded from './draw.cases.json';
+import { FS, measureOf, nameFit, rng, setLines, tiesDown, tokenLens } from './draw';
 
-const cases = recorded.cases;
-
-import { learnModel } from './model';
-import { CHECK_DRAW, ctx, steps } from './steps';
-import { texts } from './text';
-
-const dir = path.resolve(__dirname, '..', '..', '..', 'data');
-const read = <K extends DataName>(name: K) => parse(name, readFileSync(path.join(dir, `${name}.json`), 'utf8'));
-const B = board(read('ip'));
-const V = read('view');
-const S = steps(B.ip);
-const M = learnModel(
-  B,
-  V,
-  texts(B, V),
-  S,
-  read('learn'),
-  read('prover'),
-  read('rules'),
-  world({ ip: B.ip, view: V, words }),
-);
-
-describe('the drawing, as learn.js laid it out', () => {
-  for (const k of cases) {
-    it(`${k.a} in a column of ${k.env.W} px`, () => {
-      const u = new URL(`http://x${k.a}`);
-      const hub = u.pathname === '/learn';
-      const s = B.system(u.searchParams.get('prover') ?? 'flashprove');
-      if (!s) throw new Error('no prover');
-      const c = ctx(s);
-      const env: Env = { ...k.env, room: k.env.phone ? 24 : 46 };
-      const g = geometry(env, hub, c, M.NP, M.NR);
-      expect([g.W, g.bh]).toEqual([k.W, k.bh]);
-      expect([g.it.model.x, g.it.model.w]).toEqual(k.model);
-      expect(g.under).toBe(k.under);
-      expect(g.nameFs).toBe(k.nameFs);
-      if (hub) {
-        expect(`${hubHeight(g)}px`).toBe(k.height);
-        return;
+/* learn.js tokenLines, as it was */
+function tokenLines(n: number, W: number, H: number, seed: number) {
+  const rand = rng(seed);
+  const lens = [1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 7];
+  const toks: number[] = [];
+  for (let i = 0; i < n; i++) toks.push(lens[Math.floor(rand() * lens.length)] ?? 1);
+  const minPitch = H >= 250 ? 8 : H >= 190 ? 6 : H >= 150 ? 5 : H >= 118 ? 4 : H >= 90 ? 3 : 2;
+  let capU = 40;
+  let lay: { u: number; len: number; line: number }[] = [];
+  let count = 1;
+  for (; capU < 140; capU += 2) {
+    let line = 0;
+    let cur = 0;
+    lay = [];
+    toks.forEach((len, i) => {
+      if (cur + len > capU || (i > 0 && i % 97 === 0)) {
+        line++;
+        cur = 0;
       }
-      const st = S.list[S.index(u.pathname.split('/')[2])];
-      if (!st) throw new Error('no step');
-      expect(st.lit.includes('model') || !g.named ? 'Model' : c.model).toBe(k.named);
-      if (k.foot != null) expect(labFoot(g, lightOf(g, st))).toBe(k.foot);
-      const ck = st.check ? c.s.checks.find((x) => x.id === st.check) : undefined;
-      const dr = st.check ? CHECK_DRAW[st.check] : undefined;
-      const f = fx(
-        g,
-        env,
-        st,
-        c,
-        M.body(st, c).places ?? null,
-        {
-          verdict: (ck && dr?.verdict[ck.state]) || null,
-          check: st.check ?? null,
-          alt: dr?.alt ?? null,
-          strike: !!dr?.strike,
-          mlt: c.s.fidelity.matched_leading_tokens,
-          NP: M.NP,
-          NR: M.NR,
-          sig,
-        },
-        k.bottom != null && k.foot != null ? { foot: k.foot, list: k.list, bottom: k.bottom } : null,
-      );
-      expect(`${f.height}px`).toBe(k.height);
-      expect(f.marginTop == null ? '' : `${f.marginTop}px`).toBe(k.marginTop);
-      expect(!!f.list).toBe(k.list);
-      if (k.brk) expect(`${f.brk[0]?.top}px`).toBe(k.brk);
+      lay.push({ u: cur, len, line });
+      cur += len + 1;
     });
+    count = line + 1;
+    if ((line + 1) * minPitch <= H) break;
   }
+  const unit = W / capU;
+  return { capU, count, rects: lay.map((t) => ({ x: Math.round(t.u * unit), line: t.line })) };
+}
+
+/* learn.js fitName, set on the faces' tables (the box measured the name so) */
+function fitName(name: string, iw: number, ih: number, start: number, w: (t: string, fs: number) => number) {
+  const ws = name.toUpperCase().split(' ').filter(Boolean);
+  for (let fs = start; fs >= 13; fs--) {
+    let lines = 0;
+    let cur = '';
+    let widest = 0;
+    for (const x of ws) {
+      widest = Math.max(widest, w(x, fs));
+      const cand = cur ? `${cur} ${x}` : x;
+      if (!cur || w(cand, fs) <= iw + 0.01) cur = cand;
+      else {
+        lines++;
+        cur = x;
+      }
+    }
+    if (cur) lines++;
+    const h = Math.round(lines * 0.94 * fs);
+    if (Math.round(widest) <= Math.ceil(iw) && h <= Math.min(ih, fs * 2) + 1) return fs;
+  }
+  return null;
+}
+
+describe('a text of tokens', () => {
+  for (const seed of [11, 29])
+    it(`sets at each height as learn.js set it (seed ${seed})`, () => {
+      const lens = tokenLens(512, seed);
+      for (let H = 64; H <= 400; H++) {
+        const old = tokenLines(512, 150, H, seed);
+        const m = measureOf(lens, H);
+        expect([m.cap, m.lines]).toEqual([old.capU, old.count]);
+        const at = setLines(lens, m.cap).at;
+        expect(at.map((a) => a.line)).toEqual(old.rects.map((r) => r.line));
+      }
+    });
+  it('starts a column where learn.js put a token, a px off where its double rounded a half down', () => {
+    const wrong: string[] = [];
+    let most = 0;
+    for (let cap = 40; cap <= 138; cap += 2)
+      for (let w = 1; w <= 236; w++) {
+        const ties = tiesDown(w, cap);
+        most = Math.max(most, ties.length);
+        for (let k = 0; k <= cap + 1; k++) {
+          const exact = Math.floor((2 * k * w + cap) / (2 * cap));
+          if (exact - (ties.includes(k) ? 1 : 0) !== Math.round(k * (w / cap))) wrong.push(`${w}/${cap}/${k}`);
+        }
+      }
+    expect(wrong).toEqual([]);
+    expect(most).toBeLessThanOrEqual(5);
+  });
 });
 
-describe('the pieces', () => {
-  it('a text of n tokens draws n bars', () => {
-    expect(tokenLines(512, 170, 190, 11).rects).toHaveLength(512);
-  });
-  it("the model's name is set on two lines at most, or not at all", () => {
-    expect(fitName('Llama 4 Maverick', 146, 166, 26)).toBe(26);
-    expect(fitName('Llama 4 Maverick', 20, 100, 15)).toBeNull();
+describe("the model's name", () => {
+  /* the style sheet: the largest size not above round(width / 6.6) (15 to 30) that the box holds */
+  const sheet = (
+    fit: ReturnType<typeof nameFit>,
+    mw: number,
+    iw: number,
+    ih: number,
+    h: (l: number, fs: number) => number,
+  ) => {
+    let best = 0;
+    for (let fs = FS.min; fs <= FS.max; fs++) {
+      const f = fit[fs];
+      if (!f) continue;
+      const start = fs <= 15 || mw > 6.6 * fs - 3.3;
+      const fits = iw >= f.w && ((iw >= f.a && ih >= h(1, fs) - 1) || (iw >= f.b && ih >= h(2, fs) - 1));
+      if (start && fits) best = fs;
+    }
+    return best || null;
+  };
+  it('takes the size learn.js took, in every box', async () => {
+    const { width } = await import('../../lib/measure');
+    const w = (t: string, fs: number): number => width(t, 900, fs, 'disp') + 0.005 * fs * [...t].length;
+    const h = (l: number, fs: number): number => Math.round(l * 0.94 * fs);
+    for (const name of ['Llama 4 Maverick', 'Qwen3 30B A3B', 'GPT-2', 'Llama 3.1 8B']) {
+      const fit = nameFit(name);
+      for (let mw = 84; mw <= 240; mw++)
+        for (let bh = 64; bh <= 340; bh += 3) {
+          const pad = mw < 110 ? 5 : 12;
+          const start = Math.max(15, Math.min(30, Math.round(mw / 6.6)));
+          expect(sheet(fit, mw, mw - 2 * pad, bh - 2 * pad, h)).toBe(
+            fitName(name, mw - 2 * pad, bh - 2 * pad, start, w),
+          );
+        }
+    }
   });
 });

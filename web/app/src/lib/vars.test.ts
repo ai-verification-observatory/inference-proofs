@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vars, varsCss } from './vars';
+import { vars, varsCss, varsWhen } from './vars';
 
 describe('vars', () => {
   it('gives one class for the same values, in any order', () => {
@@ -23,5 +23,18 @@ describe('vars', () => {
     expect(varsCss()).not.toContain(`:root[data-engine="webkit"] .${c}`);
     /* the same for every engine: the class of the one value */
     expect(vars({ '--fs': { blink: 8.6, webkit: 8.6, gecko: 8.6 } })).toBe(vars({ '--fs': 8.6 }));
+  });
+  it('writes a rule under a container query once', () => {
+    varsWhen('.learn-on', 'ltk (height >= 64px) and (height < 66px)', { '--cap': 76 });
+    varsWhen('.learn-on', 'ltk (height >= 64px) and (height < 66px)', { '--cap': 76 });
+    varsWhen('.learn-tr', 'style(--tkw: 45) and style(--cap: 76)', { '--t1': 38 });
+    const css = varsCss();
+    expect(css.split('@container ltk (height >= 64px) and (height < 66px){.learn-on{--cap:76}}').length).toBe(2);
+    expect(css).toContain('@container style(--tkw: 45) and style(--cap: 76){.learn-tr{--t1:38}}');
+  });
+  it('refuses a query or a class that is not the code’s', () => {
+    expect(() => varsWhen('.a', 'x (height >= 1px){} body', { '--a': 1 })).toThrow();
+    expect(() => varsWhen('.a b', 'x (height >= 1px)', { '--a': 1 })).toThrow();
+    expect(() => varsWhen('.a', 'x (color: red)', { '--a': 1 })).toThrow();
   });
 });

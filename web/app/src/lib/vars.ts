@@ -74,6 +74,26 @@ export function vars(v: Vars): string {
   return cls;
 }
 
+/* Custom properties that hold under a container query, for the elements of one class of a view's own CSS:
+   varsWhen('.learn-on', 'ltk (height >= 64px) and (height < 66px)', {'--cap': 76}). What a value is that the drawing
+   of a size reads, where the size is the box's and not the window's (a step function of a box's height, read from the
+   data). The query and the class are the code's, never a reader's; the rules that hold together never overlap, so
+   their order in the sheet does not matter. */
+const CLASS = /^\.[a-z][\w-]*$/i;
+const TERM = String.raw`(?:\((?:width|height) (?:<|>|<=|>=) \d+(?:\.\d+)?px\)|style\(--[a-z][\w-]*: -?\d+(?:\.\d+)?\))`;
+const QUERY = new RegExp(String.raw`^(?:[a-z][\w-]* )?${TERM}(?: and ${TERM})*$`, 'i');
+export function varsWhen(cls: string, query: string, v: Readonly<Record<`--${string}`, Value>>): void {
+  const css = bodies(v).blink;
+  if (!css) return;
+  if (!CLASS.test(cls) || !QUERY.test(query)) throw new Error(`not a rule of the code: ${cls} ${query}`);
+  const rule = `@container ${query}{${cls}{${css}}}`;
+  const key = `w${hash(rule)}`;
+  if (!rules.has(key)) {
+    rules.set(key, [rule]);
+    insert([rule]);
+  }
+}
+
 /* every rule gathered so far, as a stylesheet (the server writes it to vars.css) */
 export function varsCss(): string {
   return [...rules.entries()]
