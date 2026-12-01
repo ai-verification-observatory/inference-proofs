@@ -396,67 +396,30 @@ export function turned(el: HTMLElement, side: string, quiet: boolean): void {
 }
 
 /* ---------- the mark ---------- */
-/* where a part is on its sheet, in px of the sheet as laid out (a card that is flying or leaning measures the same) */
-function boxIn(node: HTMLElement, root: HTMLElement): { x: number; y: number; w: number; h: number } | null {
-  let x = 0;
-  let y = 0;
-  let n: Element | null = node;
-  while (n instanceof HTMLElement && n !== root) {
-    x += n.offsetLeft;
-    y += n.offsetTop;
-    n = n.offsetParent;
-  }
-  return n === root ? { x, y, w: node.offsetWidth, h: node.offsetHeight } : null;
+/* The brackets around the marked part are laid by the style sheet (card.css, anchor positioning) from the first frame
+   and follow the part as the card is laid out again. Only their moves are the card's: where the key stands in its
+   print, in the card's unit (a card drawn at another width keeps the place of its mark)... */
+export type KeyAt = { x: number; y: number };
+export function keyAt(key: HTMLElement): KeyAt | null {
+  const u = (key.parentElement?.offsetWidth ?? 0) / 100;
+  return u ? { x: key.offsetLeft / u, y: key.offsetTop / u } : null;
 }
-/* Point at a part: corner brackets and a rule in the model's ink at its left (black where the part lies on the ink).
-   The key is drawn by the card in the print of the part; this lays it around the part. `fresh`: the key has just been
-   drawn (it fades in, it does not slide); `still`: a screen put back (no slide). */
-export function placeKey(
-  key: HTMLElement,
-  target: HTMLElement,
-  o: { fresh: boolean; still: boolean; model: boolean },
-): void {
-  const print = target.closest<HTMLElement>('.ipc-print');
-  if (!print) return;
-  const b = boxIn(target, print);
-  const u = print.offsetWidth / 100;
-  if (!b || !u || !b.w) return; /* not laid out yet: the mark is laid when the card is drawn again */
-  /* out into the margin by a little; a part that runs edge to edge (the band) is bracketed just inside its edges */
-  const bleed = b.w >= print.offsetWidth - 1;
-  const padX = bleed ? -1.5 * u : Math.min(2.2 * u, b.x - 1.2 * u);
-  const padY = bleed ? -1.5 * u : target.classList.contains('ipc-cr') ? 0 : 0.9 * u;
-  const x = (b.x - padX) / u;
-  const y = (b.y - padY) / u;
-  const w = (b.w + 2 * padX) / u;
-  const h = (b.h + 2 * padY) / u;
-  key.classList.toggle('is-on-ink', !!target.closest('.ipc-field:not(.is-open)') || o.model);
-  const calm = reduced();
-  const quiet = o.fresh || o.still;
-  if (quiet || calm) key.style.transition = 'none';
-  key.style.width = `calc(var(--u)*${w.toFixed(2)})`;
-  key.style.height = `calc(var(--u)*${h.toFixed(2)})`;
-  key.style.transform = `translate(calc(var(--u)*${x.toFixed(2)}),calc(var(--u)*${y.toFixed(2)}))`;
-  if (quiet) {
-    key.getBoundingClientRect();
-    if (!calm) key.style.transition = '';
+/* ...and, once it has been laid at its new part, its slide there from where it stood (`from`), or its fade in when it
+   has just been drawn (`from` null). Nothing moves on a screen put back (`still`). */
+export function moveKey(key: HTMLElement, from: KeyAt | null, still: boolean): void {
+  if (still) return;
+  if (!from) {
+    arrive(key, { o: 0 }, { feel: SWAP, slot: 'fade' });
+    return;
   }
-  if (o.fresh && !calm && !o.still) arrive(key, { o: 0 }, { feel: SWAP, slot: 'fade' });
-}
-/* the place of a mark is written in the card's unit, which follows the window at once: the mark goes with it, it does
-   not slide */
-if (typeof window !== 'undefined') {
-  let t = 0;
-  window.addEventListener('resize', () => {
-    const keys = document.querySelectorAll<HTMLElement>('.ipc-key');
-    if (!keys.length) return;
-    for (const k of keys) k.style.transition = 'none';
-    cancelAnimationFrame(t);
-    t = requestAnimationFrame(() => {
-      t = requestAnimationFrame(() => {
-        if (!reduced()) for (const k of document.querySelectorAll<HTMLElement>('.ipc-key')) k.style.transition = '';
-      });
-    });
-  });
+  const now = keyAt(key);
+  const u = (key.parentElement?.offsetWidth ?? 0) / 100;
+  if (!now || !u) return;
+  /* a slide taken over goes on from where it is drawn */
+  const was = release(key, 'pose');
+  const x = (from.x - now.x) * u + (was?.vals.x ?? 0);
+  const y = (from.y - now.y) * u + (was?.vals.y ?? 0);
+  if (Math.abs(x) >= 0.5 || Math.abs(y) >= 0.5) arrive(key, { x, y }, { feel: FADE });
 }
 
 /* ---------- the wipe of a part that arrives (Card.show) ---------- */

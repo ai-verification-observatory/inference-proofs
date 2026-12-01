@@ -1202,17 +1202,30 @@
   visibility: hidden;
 }
 /* pointing at a part (Card.mark): four corner brackets around it and a rule in the model's ink at its left. The print
-   around it keeps its full black. The brackets slide to the next part (transform only). */
+   around it keeps its full black. The brackets are laid around the part by the layout itself (anchor positioning): a
+   page drawn on the server shows them in place, and they follow the part as the card is laid out again (their slide
+   to another part is card/Key.tsx's). Out into the margin by 2.2u, never nearer than 1.2u to the sheet's edge, the
+   same on both sides; 0.9u above and below (--ky), none for a row of the criteria; a part that runs edge to edge (the
+   band) is bracketed 1.5u inside its edges. */
+.ipc-print {
+  anchor-scope: --ipc-marked;
+}
+.ipc .is-marked {
+  anchor-name: --ipc-marked;
+}
 .ipc-key {
   position: absolute;
-  left: 0;
-  top: 0;
+  position-anchor: --ipc-marked;
+  --ky: calc(var(--u) * 0.9);
+  left: max(calc(var(--u) * 1.2), calc(anchor(left) - var(--u) * 2.2));
+  right: calc(anchor(right) - min(calc(var(--u) * 2.2), calc(var(--u) * 98.8 - anchor(left))));
+  top: calc(anchor(top) - var(--ky));
+  bottom: calc(anchor(bottom) - var(--ky));
   z-index: 2;
   pointer-events: none;
   --kc: var(--ink);
   --kl: max(7px, calc(var(--u) * 2.4));
   --kt: max(2px, calc(var(--u) * 0.42));
-  transition: transform 0.16s cubic-bezier(0.22, 0.82, 0.24, 1);
   background:
     linear-gradient(var(--kc), var(--kc)) 100% 0 / var(--kl) var(--kt) no-repeat,
     linear-gradient(var(--kc), var(--kc)) 100% 0 / var(--kt) var(--kl) no-repeat,
@@ -1222,7 +1235,17 @@
     linear-gradient(var(--kc), var(--kc)) 0 100% / var(--kl) var(--kt) no-repeat,
     linear-gradient(var(--kr, var(--m)), var(--kr, var(--m))) 0 0 / max(2px, calc(var(--u) * 0.6)) 100% no-repeat;
 }
-.ipc-key.is-on-ink {
+.ipc-print:has(.ipc-cr.is-marked) > .ipc-key {
+  --ky: 0px;
+}
+.ipc-print:has(.ipc-field.is-marked) > .ipc-key {
+  --ky: calc(var(--u) * -1.5);
+  left: calc(anchor(left) + var(--u) * 1.5);
+  right: calc(anchor(right) + var(--u) * 1.5);
+}
+/* black where the part lies on the ink (the band of a prover that passed, a model's card) */
+.ipc-print:has(.ipc-field:not(.is-open) .is-marked, .ipc-field.is-marked:not(.is-open)) > .ipc-key,
+.ipc-model .ipc-key {
   --kr: var(--ink);
 }
 /* a part not printed yet (Card.show) is bare stock: out of sight and out of reach */
@@ -1245,7 +1268,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ipc-key,
   .ipc [data-part] {
     transition: none;
   }

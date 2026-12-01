@@ -18,24 +18,12 @@ import {
   useRef,
 } from 'react';
 import { arrive, FADE } from '../app/spring';
-import { frame, useFrame } from '../app/store';
+import { frame } from '../app/store';
 import { reduced } from '../lib/media';
 import { vars } from '../lib/vars';
 import { face, type Print, small } from './faces';
-import {
-  flag,
-  inkFrom,
-  type Listening,
-  listen,
-  paint,
-  placeKey,
-  pose,
-  poseIf,
-  reflag,
-  resized,
-  turned,
-  wipeIn,
-} from './live';
+import { Key } from './Key';
+import { flag, inkFrom, type Listening, listen, paint, pose, poseIf, reflag, resized, turned, wipeIn } from './live';
 import { type Item, ink, label, partSide, parts, printed, rungOf, type Side, type Size, type World } from './model';
 
 /* ---------- the world a card is printed in ---------- */
@@ -146,7 +134,6 @@ export function Card(props: CardProps) {
   const angle = lie && size === 'table' && it.kind !== 'pile' ? (LIES[seed % 6] ?? 0) : 0;
 
   const el = useRef<HTMLButtonElement>(null);
-  const keyRef = useRef<HTMLSpanElement>(null);
   const listening = useRef<Listening | null>(null);
   const flying = useRef(false);
   const onPartRef = useRef(onPart);
@@ -155,7 +142,6 @@ export function Card(props: CardProps) {
   /* ---------- the print ---------- */
   let ariaLabel: string;
   let inner: ReactNode;
-  const keyEl = <span ref={keyRef} key="ipc-key" className="ipc-key" aria-hidden="true" />;
   if (!full) {
     /* a small card is flat ink: no light layer on it */
     const s = small(w, it, size);
@@ -185,7 +171,7 @@ export function Card(props: CardProps) {
               <span className="ipc-face ipc-front" aria-hidden={side === 'back'}>
                 <span className="ipc-print">
                   {face(print('front'), 'front')}
-                  {markOn && side === 'front' ? keyEl : null}
+                  {markOn && side === 'front' ? <Key /> : null}
                 </span>
                 {LIGHTS}
               </span>
@@ -193,7 +179,7 @@ export function Card(props: CardProps) {
                 <span className="ipc-face ipc-back" aria-hidden={side !== 'back'}>
                   <span className="ipc-print">
                     {back}
-                    {markOn && side === 'back' ? keyEl : null}
+                    {markOn && side === 'back' ? <Key /> : null}
                   </span>
                   {LIGHTS}
                 </span>
@@ -272,25 +258,6 @@ export function Card(props: CardProps) {
     const node = el.current;
     if (node && from !== size) resized(node);
   }, [size]);
-
-  /* ---------- the mark: laid around its part once the print is laid out, and again when the layout changes ---------- */
-  const layout = useFrame((s) => s.layout.n);
-  const placed = useRef<HTMLElement | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: laid again when the print or the layout changes
-  useLayoutEffect(() => {
-    const k = keyRef.current;
-    const node = el.current;
-    if (!k || !node || !markOn) {
-      placed.current = null;
-      return;
-    }
-    const up = node.querySelector(side === 'back' ? '.ipc-back' : '.ipc-front');
-    const target = up?.querySelector<HTMLElement>(`[data-part="${markOn.replace(/"/g, '')}"]`);
-    if (!target) return;
-    const fresh = placed.current !== k;
-    placed.current = k;
-    placeKey(k, target, { fresh, still: frame().still, model: it.kind === 'model' });
-  }, [markOn, side, size, it, layout]);
 
   /* ---------- show: a part that arrives is wiped in ---------- */
   const kept = useRef(keep);
