@@ -1,4 +1,4 @@
-/* prover.css: a prover's page at full depth (js/prover.js). Tokens and shared pieces are base.css's; everything here is .prover-*.
+/* prover.css: a prover's page at full depth. Tokens and shared pieces are base.css's; everything here is .prover-*.
    Type: every size and line height is a token of base.css, in rem (the reader's text size is followed): display 56 (the
    card's own figure restated, two cost figures), 32 (the other multiple, the standing as the title, section heads, figures),
    22 (questions, check names, grades), 17 (small heads, the tabs); mono 13 on 20 (data), 12 on 20 (notes that run on) and
@@ -9,7 +9,11 @@
      Labels take 3 columns (a value starts at 3u) in Statement, Checks, Criteria and the lists of a fold;
      halves split at 6u (the two multiples, one-time work and one more proved reply);
      thirds stand at 0, 4u, 8u (served, proving, writing; time to check, proof size, in USD);
-     quarters at 0, 3u, 6u, 9u (the head's facts, the four cells of Fidelity). */
+     quarters at 0, 3u, 6u, 9u (the head's facts, the four cells of Fidelity).
+
+   WEIGHT. A rule weighs its class and the one it stands in; a state, a place among siblings or a wrapper that refines it
+   is a condition, not a weight (:where), so a refinement wins by coming after what it refines. The site's own words
+   (.prover-x) come first: their rules match only inside them. No !important. */
 
 /* --band-top: where the band of the card in hand starts, under its head, whose height card.css sets in the card's unit
    (--u, a hundredth of --card-hand) and two px floors: the padding, the name, the standing's chip (1.36 times --fd)
@@ -125,6 +129,259 @@
   box-shadow: -13px 0 0 -10px var(--m);
 }
 
+/* ================= the site's own words (extracted): its class names ride in data-c ================= */
+.prover-x {
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+} /* a long name of the publisher's code breaks before it leaves the page */
+.prover-x p {
+  margin: 0 0 10px;
+  max-width: 86ch;
+}
+.prover-x code {
+  font: inherit;
+  background: var(--color-lift2);
+  padding: 1px 5px;
+}
+.prover sup {
+  font-size: var(--text-m-s);
+  line-height: 0;
+  vertical-align: super;
+}
+.prover-x [data-c~="nw"],
+.prover [data-c~="nw"] {
+  white-space: nowrap;
+}
+.prover-x [data-c~="sep"] {
+  color: var(--color-rule);
+}
+.prover-x [data-c~="na"],
+.prover-x [data-c~="cid"],
+.prover-x [data-c~="qs"] {
+  color: var(--color-muted);
+}
+.prover-x [data-c~="fig"] [data-c~="n"] {
+  font-weight: 600;
+  color: var(--color-white);
+}
+.prover-x [data-c~="fig"] [data-c~="u"] {
+  margin-left: 0.35em;
+  color: var(--color-muted);
+}
+.prover-x [data-c~="fig"] [data-c~="u"][data-c~="x"] {
+  margin-left: 0.1em;
+  color: var(--color-white);
+}
+.prover-x [data-c~="cav"] {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--text-m-s);
+  line-height: var(--leading-m);
+  color: var(--color-muted);
+  max-width: 64ch;
+}
+.prover-x [data-c~="sub"] {
+  display: block;
+  font-size: var(--text-m-s);
+  line-height: var(--leading-m);
+  color: var(--color-muted);
+}
+.prover-x [data-c~="k"],
+.prover-x h5,
+.prover-x h3,
+.prover-x dt,
+.prover-x [data-c~="pel"][data-c~="pfm"],
+.prover-x [data-c~="pvg"],
+.prover-x [data-c~="pvh"],
+.prover-x summary,
+.prover-x th,
+.prover-x [data-c~="cln"],
+.prover-x [data-c~="cpl"] {
+  font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.prover-x h5 {
+  margin: var(--spacing-s5) 0 8px;
+  color: var(--color-white);
+}
+.prover-x h3 {
+  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  margin: var(--spacing-s6) 0 var(--spacing-s3);
+  color: var(--color-white);
+}
+/* a quote of the publisher: its words, set apart, leading to the line it is read from */
+.prover-x a[data-c~="qt"] {
+  display: block;
+  margin: 0 0 8px;
+  padding: 7px 0 7px 14px;
+  border-left: 2px solid var(--color-rule);
+  color: var(--color-white);
+  max-width: 86ch;
+  transition: border-color var(--duration-d1);
+}
+@media (hover: hover) {
+  .prover-x a[data-c~="qt"]:hover {
+    border-left-color: var(--color-white);
+  }
+}
+.prover-x p a[data-c~="qt"],
+.prover-x span a[data-c~="qt"],
+.prover-x dd a[data-c~="qt"] {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.prover-x [data-c~="cn"] {
+  color: var(--color-soft);
+}
+.prover-x [data-c~="pwy"] {
+  font-size: var(--text-m-l);
+  line-height: var(--leading-l);
+  color: var(--color-white);
+}
+.prover-x [data-c~="prd"] {
+  padding-left: 14px;
+  border-left: 2px solid var(--color-blue);
+}
+.prover-x ol,
+.prover-x ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.prover-x ol {
+  list-style: decimal;
+  padding-left: 26px;
+}
+.prover-x :where(ul) li {
+  position: relative;
+  padding-left: 16px;
+}
+.prover-x ul li:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--color-rule);
+}
+.prover-x :where(ul li a) + a {
+  margin-left: 8px;
+}
+.prover-x [data-c~="vt"] {
+  margin-left: 10px;
+  color: var(--color-muted);
+}
+.prover-x details {
+  border-top: 1px solid var(--color-hair);
+}
+.prover-x :where(details) > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--duration-d1);
+}
+.prover-x details > summary::-webkit-details-marker {
+  display: none;
+}
+.prover-x details > summary:after {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% var(--stroke) no-repeat,
+    linear-gradient(currentColor, currentColor) center / var(--stroke) 100% no-repeat;
+}
+.prover-x details[open] > summary:after {
+  background: linear-gradient(currentColor, currentColor) center / 100% var(--stroke) no-repeat;
+}
+.prover-x :where(details[open]) > summary {
+  color: var(--color-white);
+}
+@media (hover: hover) {
+  .prover-x :where(details) > summary:hover {
+    color: var(--color-white);
+  }
+}
+.prover-x details > :not(summary):last-child {
+  margin-bottom: var(--spacing-s4);
+}
+.prover-x [data-c~="evs"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--spacing-s4);
+}
+/* its tables and key-value lists: a name on three columns */
+.prover-x table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--spacing-s2) 0 var(--spacing-s4);
+}
+.prover-x th {
+  text-align: left;
+  padding: 10px var(--gg) 9px 0;
+  border-bottom: 1px solid var(--color-rule);
+  vertical-align: bottom;
+}
+.prover-x :where(tbody) th {
+  border-bottom-color: var(--color-hair);
+  color: var(--color-white);
+  vertical-align: top;
+  width: calc(3 * var(--u));
+}
+.prover-x td {
+  padding: 10px var(--gg) 9px 0;
+  border-bottom: 1px solid var(--color-hair);
+  vertical-align: top;
+}
+.prover-x tr > :last-child {
+  padding-right: 0;
+}
+.prover-x :where(td) p {
+  margin-bottom: 8px;
+}
+.prover-x :where(td) p:where(:last-child) {
+  margin-bottom: 0;
+}
+.prover-x dl {
+  display: grid;
+  margin: 0 0 var(--spacing-s3);
+}
+.prover-x :where(dl) > div {
+  display: grid;
+  grid-template-columns: calc(3 * var(--u) - var(--gg)) minmax(0, 1fr);
+  gap: var(--gg);
+  padding: 10px 0 9px;
+  border-bottom: 1px solid var(--color-hair);
+}
+.prover-x dd {
+  margin: 0;
+}
+.prover-x [data-c~="scard"] td[data-c~="not_stated"],
+.prover-x [data-c~="scard"] td[data-c~="does_not_apply"] {
+  color: var(--color-muted);
+}
+.prover-x [data-c~="trk"] {
+  display: none;
+}
+
 /* ================= the head ================= */
 /* one grouping at every width: the card's own figure restated at 56 px with its n, its range and the replies a proof
    covers; then the other multiple, one size down; then the facts. No sentence between the figures and the facts. */
@@ -190,7 +447,7 @@
   min-height: calc(2 * var(--leading-s));
   max-width: 34ch;
 }
-.prover-claim .label .term {
+.prover-claim :where(.label) .term {
   border-bottom-color: var(--color-rule);
 }
 .prover-claim-fig {
@@ -212,11 +469,6 @@
   font-stretch: 87.5%;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
-}
-.prover-claim .fig.is-nil b {
-  font-size: var(--text-d-m);
-  font-weight: 800;
-  letter-spacing: 0.006em;
 }
 .prover-claim.is-lead:has(.fig.is-nil) + .prover-claim.is-total .prover-claim-fig {
   padding-top: 0;
@@ -251,14 +503,14 @@
   padding-top: var(--spacing-s4);
   border-top: 1px solid var(--color-hair);
 }
-.prover-facts .is-wide dt {
+.prover-facts :where(.is-wide) dt {
   grid-column: span 3;
 }
-.prover-facts .is-wide dd {
+.prover-facts :where(.is-wide) dd {
   grid-column: 4 / -1;
   margin-top: 0;
 }
-.prover-facts .is-wide .prover-sub {
+.prover-facts :where(.is-wide) .prover-sub {
   font-size: var(--text-m-m);
   line-height: var(--leading-m);
 }
@@ -356,7 +608,7 @@
   transition: color var(--duration-d1);
 }
 .prover-tabs a[aria-current],
-.prover-tabs a:active {
+.prover-tabs a:where(:active) {
   color: var(--color-white);
 }
 @media (hover: hover) {
@@ -364,7 +616,7 @@
     color: var(--color-white);
   }
 }
-.prover-tabs a:focus-visible {
+.prover-tabs a:where(:focus-visible) {
   outline-offset: -4px;
 }
 /* a tab of the sticky rail is in sight wherever the page is: taking the focus never moves the page (the frame's
@@ -452,6 +704,10 @@
   background: var(--color-lift2);
   padding: 1px 5px;
 }
+/* on an opened criterion's ground */
+.prover-crb code {
+  background: var(--color-night);
+}
 .prover-sh-to {
   display: flex;
   gap: var(--spacing-s5);
@@ -493,7 +749,7 @@
   gap: 8px;
   min-height: var(--leading-s);
 }
-.prover-cell .label .term {
+.prover-cell :where(.label) .term {
   padding-bottom: 0;
 }
 .prover-cell-fig {
@@ -542,7 +798,7 @@
   grid-row: span 2;
   grid-template-rows: subgrid;
 }
-.prover-four .prover-cell .label {
+.prover-four :where(.prover-cell) .label {
   align-items: flex-start;
 }
 /* the hairline between two cells stands in the middle of the gutter; lit, it is the model's ink on that same line */
@@ -641,7 +897,7 @@
     color: var(--color-white);
   }
 }
-.prover-fold > summary .prover-sub {
+.prover-fold > :where(summary) .prover-sub {
   text-transform: none;
   letter-spacing: 0;
   margin-top: 2px;
@@ -657,22 +913,22 @@
     transform: translateY(8px);
   }
 }
-details.prover-fold[open] > .prover-fold-b > * {
+:where(details.prover-fold[open]) > .prover-fold-b > * {
   animation: prover-fold-in var(--duration-d2) var(--ease-arrive) both;
 }
-details.prover-fold[open] > .prover-fold-b > :nth-child(2) {
+:where(details.prover-fold[open]) > .prover-fold-b > :nth-child(2) {
   animation-delay: 24ms;
 }
-details.prover-fold[open] > .prover-fold-b > :nth-child(3) {
+:where(details.prover-fold[open]) > .prover-fold-b > :nth-child(3) {
   animation-delay: 48ms;
 }
-details.prover-fold[open] > .prover-fold-b > :nth-child(4) {
+:where(details.prover-fold[open]) > .prover-fold-b > :nth-child(4) {
   animation-delay: 72ms;
 }
-details.prover-fold[open] > .prover-fold-b > :nth-child(n + 5) {
+:where(details.prover-fold[open]) > .prover-fold-b > :nth-child(n + 5) {
   animation-delay: 96ms;
 }
-details.prover-fold.is-still > .prover-fold-b > * {
+:where(details.prover-fold.is-still) > .prover-fold-b > * {
   animation: none;
 }
 /* a list of a fold: a name on three columns, what the record says beside it */
@@ -700,10 +956,10 @@ details.prover-fold.is-still > .prover-fold-b > * {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.prover-said dd p + p {
+.prover-said :where(dd p) + p {
   margin-top: 8px;
 }
-.prover-said dd .label {
+.prover-said :where(dd) .label {
   margin-right: 8px;
 }
 .prover-said b {
@@ -801,7 +1057,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-tk .label {
   white-space: nowrap;
 }
-.prover-tk.is-has .label {
+.prover-tk:where(.is-has) .label {
   color: var(--color-white);
 }
 .prover-tk-b {
@@ -817,8 +1073,8 @@ details.prover-fold.is-still > .prover-fold-b > * {
   height: 8px;
   border: var(--stroke) solid var(--color-white);
 }
-.prover-tk.is-has > .prover-tk-b,
-.prover-step.is-has > .prover-tk-b {
+.prover-tk:where(.is-has) > .prover-tk-b,
+.prover-step:where(.is-has) > .prover-tk-b {
   background: var(--color-amber);
   border-color: var(--color-amber);
 }
@@ -938,7 +1194,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-step .label {
   color: var(--color-muted);
 }
-.prover-step.is-has .label {
+.prover-step:where(.is-has) .label {
   color: var(--color-white);
 }
 .prover-step .prover-tk-b {
@@ -960,7 +1216,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
   font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
   font-stretch: 87.5%;
 }
-.prover-step li b {
+.prover-step :where(li) b {
   display: grid;
   place-items: center;
   width: var(--leading-m);
@@ -990,11 +1246,11 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-who .label {
   margin-right: 10px;
 }
-.prover-crb .prover-fold:first-of-type {
+.prover-crb .prover-fold:where(:first-of-type) {
   border-top: 1px solid var(--color-hair);
   margin-top: var(--spacing-s5);
 }
-.prover-crb .prover-fold:last-of-type {
+.prover-crb .prover-fold:where(:last-of-type) {
   border-bottom: 0;
 }
 .prover-cr-foot {
@@ -1056,19 +1312,19 @@ details.prover-fold.is-still > .prover-fold-b > * {
   font-weight: 500;
   vertical-align: bottom;
 }
-.prover-table thead th {
+.prover-table :where(thead) th {
   padding: 14px var(--gg) 10px 0;
   border-bottom: 1px solid var(--color-rule);
   white-space: nowrap;
 }
-.prover-table thead th span {
+.prover-table :where(thead th) span {
   display: block;
   color: var(--color-muted);
   letter-spacing: 0.02em;
   text-transform: none;
 }
 .prover-table td,
-.prover-table tbody th {
+.prover-table :where(tbody) th {
   padding: 13px var(--gg) 12px 0;
   border-bottom: 1px solid var(--color-hair);
   vertical-align: top;
@@ -1085,13 +1341,19 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-table b {
   font-weight: 600;
 }
+/* a figure not measured in the head's claims, set at the size of the figure it stands for */
+.prover-claim :where(.fig).is-nil b {
+  font-size: var(--text-d-m);
+  font-weight: 800;
+  letter-spacing: 0.006em;
+}
 .prover-st,
 .prover-ck,
 .prover-ses,
 .prover-ladder {
   table-layout: fixed;
 }
-.prover-st tbody th {
+.prover-st :where(tbody) th {
   width: calc(3 * var(--u));
   padding-top: 15px;
 }
@@ -1106,10 +1368,10 @@ details.prover-fold.is-still > .prover-fold-b > * {
   color: var(--color-white);
   margin-left: 3px;
 }
-.prover-st-s a:first-child {
+.prover-st-s a:where(:first-child) {
   margin-left: 0;
 }
-.prover-ck thead th:not(:last-child) {
+.prover-ck :where(thead) th:where(:not(:last-child)) {
   width: calc(3 * var(--u));
 }
 .prover-ck tbody th .h3 {
@@ -1130,16 +1392,16 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-c-n {
   width: calc(1.5 * var(--u));
 }
-.prover-ses thead th {
+.prover-ses :where(thead) th {
   white-space: normal;
   vertical-align: bottom;
   text-wrap: balance;
 }
-.prover-ses .prover-ses-g th {
+.prover-ses :where(thead .prover-ses-g) th {
   padding: 12px 0 0;
   border-bottom: 0;
 }
-.prover-ses .prover-ses-g th span {
+.prover-ses :where(thead .prover-ses-g th) span {
   display: block;
   padding-bottom: 5px;
   border-bottom: 1px solid var(--color-hair);
@@ -1148,13 +1410,13 @@ details.prover-fold.is-still > .prover-fold-b > * {
   letter-spacing: 0.02em;
   text-transform: none;
 }
-.prover-ses .prover-ses-g th.n:not([colspan]) {
+.prover-ses :where(thead .prover-ses-g) th:where(.n:not([colspan])) {
   color: var(--color-muted);
   letter-spacing: 0.02em;
   text-transform: none;
   padding-bottom: 6px;
 }
-.prover-ses thead tr:last-child th {
+.prover-ses :where(thead tr:last-child) th {
   padding-top: 6px;
 }
 .prover-ses td.n {
@@ -1175,37 +1437,35 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-run a + a {
   margin-left: 12px;
 }
-.prover-ladder th:first-child,
-.prover-ladder td:first-child {
+.prover-ladder :where(th:first-child, td:first-child) {
   width: calc(3 * var(--u));
 }
-.prover-ladder th:nth-child(2),
-.prover-ladder td:nth-child(2) {
+.prover-ladder :where(th:nth-child(2), td:nth-child(2)) {
   width: calc(3 * var(--u));
 }
-.prover-ladder td:last-child {
+.prover-ladder td:where(:last-child) {
   vertical-align: middle;
 }
-.prover-sdt tbody th {
+.prover-sdt :where(tbody) th {
   white-space: nowrap;
 }
-.prover-sdt thead th,
-.prover-cps thead th {
+.prover-sdt :where(thead) th,
+.prover-cps :where(thead) th {
   white-space: normal;
 }
-.prover-sdt thead th span,
-.prover-cps thead th span {
+.prover-sdt :where(thead th) span,
+.prover-cps :where(thead th) span {
   white-space: nowrap;
 }
-.prover-ladder .is-full td {
+.prover-ladder :where(.is-full) td {
   color: var(--color-white);
 }
-.prover-ladder td .prover-sub {
+.prover-ladder :where(td) .prover-sub {
   display: inline;
   margin-left: 8px;
 }
 .prover-rec td,
-.prover-rec tbody th {
+.prover-rec :where(tbody) th {
   padding-top: 8px;
   padding-bottom: 7px;
   white-space: nowrap;
@@ -1245,19 +1505,19 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-cps.is-six .prover-c-kl {
   width: 15%;
 }
-.prover-cps tr.is-me > * {
+.prover-cps tr:where(.is-me) > * {
   box-shadow: inset 0 1px 0 var(--m);
 }
-.prover-cps tr.is-note > td {
+.prover-cps :where(tr.is-note) > td {
   box-shadow: none;
   color: var(--color-muted);
   padding-top: 0;
 }
-.prover-cps tr.is-note p {
+.prover-cps :where(tr.is-note) p {
   max-width: 86ch;
   margin-bottom: 6px;
 }
-.prover-cps tr.is-note .label {
+.prover-cps :where(tr.is-note) .label {
   margin-right: 8px;
 }
 /* the stated bounds (the site's own table): the same columns in every engine */
@@ -1270,7 +1530,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-x [data-c~="scard"] thead > tr > :nth-child(2) {
   width: 27%;
 }
-.prover-cps tr.is-me:not(.is-note) > * {
+.prover-cps tr:where(.is-me:not(.is-note)) > * {
   border-bottom: 0;
 }
 .prover-scroll {
@@ -1483,7 +1743,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
 .prover-side + .prover-side:not(.is-axis) {
   border-top: 1px solid var(--color-hair);
 }
-.prover-side.is-all .prover-side-n .d {
+:where(.prover-side.is-all) .prover-side-n .d {
   color: var(--color-white);
 }
 .prover-side-n .d {
@@ -1595,273 +1855,6 @@ details.prover-fold.is-still > .prover-fold-b > * {
   font-stretch: 87.5%;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-}
-
-/* ================= the site's own words (extracted): its class names ride in data-c ================= */
-.prover-x {
-  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
-  font-stretch: 87.5%;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-} /* a long name of the publisher's code breaks before it leaves the page */
-.prover-x.is-line {
-  display: inline;
-}
-.prover-meta .prover-x,
-.prover-note .prover-x {
-  font-size: var(--text-m-s);
-  line-height: var(--leading-m);
-}
-.prover-x p {
-  margin: 0 0 10px;
-  max-width: 86ch;
-}
-.prover-x code {
-  font: inherit;
-  background: var(--color-lift2);
-  padding: 1px 5px;
-}
-.prover-crb code {
-  background: var(--color-night);
-}
-.prover sup {
-  font-size: var(--text-m-s);
-  line-height: 0;
-  vertical-align: super;
-}
-.prover-x [data-c~="nw"],
-.prover [data-c~="nw"] {
-  white-space: nowrap;
-}
-.prover-x [data-c~="sep"] {
-  color: var(--color-rule);
-}
-.prover-x [data-c~="na"],
-.prover-x [data-c~="cid"],
-.prover-x [data-c~="qs"] {
-  color: var(--color-muted);
-}
-.prover-x [data-c~="fig"] [data-c~="n"] {
-  font-weight: 600;
-  color: var(--color-white);
-}
-.prover-x [data-c~="fig"] [data-c~="u"] {
-  margin-left: 0.35em;
-  color: var(--color-muted);
-}
-.prover-x [data-c~="fig"] [data-c~="u"][data-c~="x"] {
-  margin-left: 0.1em;
-  color: var(--color-white);
-}
-.prover-x [data-c~="cav"] {
-  display: block;
-  margin-top: 6px;
-  font-size: var(--text-m-s);
-  line-height: var(--leading-m);
-  color: var(--color-muted);
-  max-width: 64ch;
-}
-.prover-x [data-c~="sub"] {
-  display: block;
-  font-size: var(--text-m-s);
-  line-height: var(--leading-m);
-  color: var(--color-muted);
-}
-.prover-x.is-line [data-c~="sub"] {
-  display: inline;
-}
-.prover-x [data-c~="k"],
-.prover-x h5,
-.prover-x h3,
-.prover-x dt,
-.prover-x [data-c~="pel"][data-c~="pfm"],
-.prover-x [data-c~="pvg"],
-.prover-x [data-c~="pvh"],
-.prover-x summary,
-.prover-x th,
-.prover-x [data-c~="cln"],
-.prover-x [data-c~="cpl"] {
-  font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
-  font-stretch: 87.5%;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-.prover-x h5 {
-  margin: var(--spacing-s5) 0 8px;
-  color: var(--color-white);
-}
-.prover-x h3 {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
-  font-stretch: 100%;
-  letter-spacing: 0.04em;
-  margin: var(--spacing-s6) 0 var(--spacing-s3);
-  color: var(--color-white);
-}
-/* a quote of the publisher: its words, set apart, leading to the line it is read from */
-.prover-x a[data-c~="qt"] {
-  display: block;
-  margin: 0 0 8px;
-  padding: 7px 0 7px 14px;
-  border-left: 2px solid var(--color-rule);
-  color: var(--color-white);
-  max-width: 86ch;
-  transition: border-color var(--duration-d1);
-}
-@media (hover: hover) {
-  .prover-x a[data-c~="qt"]:hover {
-    border-left-color: var(--color-white);
-  }
-}
-.prover-x p a[data-c~="qt"],
-.prover-x span a[data-c~="qt"],
-.prover-x dd a[data-c~="qt"] {
-  display: inline;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  text-decoration: underline;
-  text-decoration-color: var(--color-rule);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
-.prover-x [data-c~="cn"] {
-  color: var(--color-soft);
-}
-.prover-x [data-c~="pwy"] {
-  font-size: var(--text-m-l);
-  line-height: var(--leading-l);
-  color: var(--color-white);
-}
-.prover-x [data-c~="prd"] {
-  padding-left: 14px;
-  border-left: 2px solid var(--color-blue);
-}
-.prover-x ol,
-.prover-x ul {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 10px;
-}
-.prover-x ol {
-  list-style: decimal;
-  padding-left: 26px;
-}
-.prover-x ul li {
-  position: relative;
-  padding-left: 16px;
-}
-.prover-x ul li:before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--color-rule);
-}
-.prover-x ul li a + a {
-  margin-left: 8px;
-}
-.prover-x [data-c~="vt"] {
-  margin-left: 10px;
-  color: var(--color-muted);
-}
-.prover-x details {
-  border-top: 1px solid var(--color-hair);
-}
-.prover-x details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  cursor: pointer;
-  list-style: none;
-  transition: color var(--duration-d1);
-}
-.prover-x details > summary::-webkit-details-marker {
-  display: none;
-}
-.prover-x details > summary:after {
-  content: "";
-  flex: none;
-  width: 12px;
-  height: 12px;
-  background:
-    linear-gradient(currentColor, currentColor) center / 100% var(--stroke) no-repeat,
-    linear-gradient(currentColor, currentColor) center / var(--stroke) 100% no-repeat;
-}
-.prover-x details[open] > summary:after {
-  background: linear-gradient(currentColor, currentColor) center / 100% var(--stroke) no-repeat;
-}
-.prover-x details[open] > summary {
-  color: var(--color-white);
-}
-@media (hover: hover) {
-  .prover-x details > summary:hover {
-    color: var(--color-white);
-  }
-}
-.prover-x details > :not(summary):last-child {
-  margin-bottom: var(--spacing-s4);
-}
-.prover-x [data-c~="evs"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px var(--spacing-s4);
-}
-/* its tables and key-value lists: a name on three columns */
-.prover-x table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: var(--spacing-s2) 0 var(--spacing-s4);
-}
-.prover-x th {
-  text-align: left;
-  padding: 10px var(--gg) 9px 0;
-  border-bottom: 1px solid var(--color-rule);
-  vertical-align: bottom;
-}
-.prover-x tbody th {
-  border-bottom-color: var(--color-hair);
-  color: var(--color-white);
-  vertical-align: top;
-  width: calc(3 * var(--u));
-}
-.prover-x td {
-  padding: 10px var(--gg) 9px 0;
-  border-bottom: 1px solid var(--color-hair);
-  vertical-align: top;
-}
-.prover-x tr > :last-child {
-  padding-right: 0;
-}
-.prover-x td p {
-  margin-bottom: 8px;
-}
-.prover-x td p:last-child {
-  margin-bottom: 0;
-}
-.prover-x dl {
-  display: grid;
-  margin: 0 0 var(--spacing-s3);
-}
-.prover-x dl > div {
-  display: grid;
-  grid-template-columns: calc(3 * var(--u) - var(--gg)) minmax(0, 1fr);
-  gap: var(--gg);
-  padding: 10px 0 9px;
-  border-bottom: 1px solid var(--color-hair);
-}
-.prover-x dd {
-  margin: 0;
-}
-.prover-x [data-c~="scard"] td[data-c~="not_stated"],
-.prover-x [data-c~="scard"] td[data-c~="does_not_apply"] {
-  color: var(--color-muted);
-}
-.prover-x [data-c~="trk"] {
-  display: none;
 }
 
 /* a narrow sheet (a low window beside the card, a tablet) or a large text size: the grade takes four columns, the sentence
@@ -2072,7 +2065,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
     padding: 8px 10px;
     margin: -8px -4px;
   }
-  .prover-st-s a:first-child {
+  .prover-st-s a:where(:first-child) {
     margin-left: -10px;
   }
   .prover-cr {
@@ -2227,7 +2220,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
     display: block;
     width: auto;
   }
-  .prover-st tbody th {
+  .prover-st :where(tbody) th {
     border: 0;
     padding: 12px 0 0;
     width: auto;
@@ -2254,7 +2247,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
     padding: 12px 0;
     border-bottom: 1px solid var(--color-hair);
   }
-  .prover-ck tbody th,
+  .prover-ck :where(tbody) th,
   .prover-ck td {
     display: block;
     width: auto;
@@ -2265,7 +2258,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
   .prover-ck-r {
     grid-column: 1 / -1;
   }
-  .prover-x dl > div {
+  .prover-x :where(dl) > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
@@ -2273,7 +2266,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
   .prover-x tbody,
   .prover-x tr,
   .prover-x td,
-  .prover-x tbody th {
+  .prover-x :where(tbody) th {
     display: block;
     width: auto;
   }
@@ -2285,7 +2278,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
     border-bottom: 1px solid var(--color-hair);
   }
   .prover-x td,
-  .prover-x tbody th {
+  .prover-x :where(tbody) th {
     border: 0;
     padding: 3px 0;
   }
@@ -2299,24 +2292,22 @@ details.prover-fold.is-still > .prover-fold-b > * {
     text-transform: uppercase;
     color: var(--color-muted);
   }
-  .prover-x td:empty {
+  .prover-x td:where(:empty) {
     display: none;
   }
-  .prover-ladder thead th {
+  .prover-ladder :where(thead) th {
     white-space: normal;
   }
-  .prover-ladder th:first-child,
-  .prover-ladder td:first-child {
+  .prover-ladder :where(th:first-child, td:first-child) {
     width: 38%;
   }
-  .prover-ladder th:nth-child(2),
-  .prover-ladder td:nth-child(2) {
+  .prover-ladder :where(th:nth-child(2), td:nth-child(2)) {
     width: 34%;
   }
-  .prover-ladder td:last-child {
+  .prover-ladder td:where(:last-child) {
     padding-left: var(--spacing-s3);
   }
-  .prover-ladder td .prover-sub {
+  .prover-ladder :where(td) .prover-sub {
     display: block;
     margin-left: 0;
   }
@@ -2363,7 +2354,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
   }
   .prover-stack td,
   .prover-stack td.n,
-  .prover-stack tbody th {
+  .prover-stack :where(tbody) th {
     display: block;
     width: auto;
     border: 0;
@@ -2396,7 +2387,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
   .prover-table.prover-stack td[data-l="Run"]:before {
     display: none;
   }
-  .prover-stack tbody th,
+  .prover-stack :where(tbody) th,
   .prover-stack .prover-run,
   .prover-stack td[colspan] {
     grid-column: 1 / -1;
@@ -2433,7 +2424,7 @@ details.prover-fold.is-still > .prover-fold-b > * {
   .prover-grow {
     transition: none;
   }
-  details.prover-fold[open] > .prover-fold-b > * {
+  :where(details.prover-fold[open]) > .prover-fold-b > * {
     animation: none;
   }
 }
