@@ -1,0 +1,183 @@
+/* learn/hub.css: the hub, and the last step. */
+
+/* ---------- the hub ---------- */
+.learn-kick {
+  margin-top: 14px;
+}
+.learn-lead {
+  font: 700 var(--text-d-m) / 1.1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.008em;
+  max-width: 28em;
+  margin-top: 10px;
+  text-wrap: balance;
+}
+.learn-head > .learn-mean {
+  margin-top: 14px;
+}
+.learn-walkhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-s5);
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 2px solid var(--m);
+}
+.learn-walkhead .h1 {
+  min-width: 0;
+}
+.learn-start {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 18px;
+  flex: none;
+  background: var(--color-white);
+  color: var(--color-night);
+  white-space: nowrap;
+  transition: background var(--duration-d1);
+}
+.learn-start:active {
+  transform: translateY(1px);
+}
+.learn-start b {
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding-top: 1px;
+}
+.learn-start span {
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-rule);
+}
+.learn[data-mode="hub"] .learn-draw {
+  --dw-room: 22px;
+}
+/* six chapters in three columns at every width of the reading column (it is 980 px at most: six columns would be
+   143 px each, narrower than the names they hold); two on a phone */
+.learn-chapters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-s5) var(--spacing-s5);
+  margin-top: 20px;
+}
+.learn-chapters > li {
+  border-top: 1px solid var(--color-rule);
+  padding-top: 10px;
+  min-width: 0;
+}
+.learn-chap {
+  display: grid;
+  gap: 7px;
+}
+.learn-chap b {
+  justify-self: start;
+  padding-bottom: 2px;
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.learn-chapters ul {
+  margin-top: var(--spacing-s2);
+}
+.learn-chapters ul a {
+  display: block;
+  min-width: 0;
+  padding: 2px 0 1px 0.8em;
+  text-indent: -0.8em;
+  font: 600 var(--text-d-xs) / var(--leading-m) var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+  white-space: normal;
+  transition: color var(--duration-d1);
+}
+.learn-walkhead .h1 a {
+  transition: box-shadow var(--duration-d1);
+}
+.learn-chapters ul a:active {
+  color: var(--color-white);
+}
+.learn-index {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--spacing-s6);
+  margin-top: var(--spacing-s8);
+}
+.learn-index h2 {
+  border-top: 1px solid var(--color-rule);
+  padding: 12px 0 2px;
+}
+.learn-entry {
+  display: block;
+  padding: 12px 0 6px;
+}
+.learn-entry b {
+  display: inline;
+  font: 800 var(--text-d-s) / 1.05 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transition: box-shadow var(--duration-d1);
+}
+.learn-entry span {
+  display: block;
+  margin-top: var(--spacing-s2);
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+
+/* ---------- the last step: the finished card, and one row a thing printed on it, each saying where it comes from.
+   A row pointed at: its rule thickens in the model's ink and the card marks that part. Nothing else changes. ---------- */
+.learn-finalp {
+  margin-top: 36px;
+}
+.learn-srcs {
+  margin-top: 18px;
+  border-top: 1px solid var(--color-rule);
+}
+.learn-src {
+  display: grid;
+  grid-template-columns: minmax(140px, 230px) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--spacing-s5);
+  min-height: 44px;
+  padding: 11px 0 10px;
+  border-bottom: 1px solid var(--color-hair);
+}
+.learn-src b {
+  font: 800 var(--text-d-xs) / 1.1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.learn-src span {
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-soft);
+  text-wrap: pretty;
+}
+.learn-src .arw {
+  align-self: center;
+  color: var(--color-rule);
+}
+.learn-src.is-on {
+  border-bottom-color: var(--m);
+  box-shadow: inset 0 -1px 0 var(--m);
+}
+.learn-src.is-on .arw,
+.learn-src:active .arw {
+  color: var(--color-white);
+}
+.learn-src:focus-visible {
+  outline-offset: -2px;
+}

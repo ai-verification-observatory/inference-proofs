@@ -212,6 +212,11 @@ function untie(g: Geo): Geo {
 /* two drawings alike: the same parts, each box within a pixel, in an order that does not depend on fractions (a token
    keeps its place in the text; anything else is sorted by its place) */
 const PX = 1;
+/* a token of a text, and the mark on it, stands on its column of the text's grid: the columns are a unit of the line
+   each, where the hand-written app rounded each column's start to a whole pixel: a token is compared in reading order,
+   its box within 2 px */
+const PX_TOKEN = 2;
+const near = (k: string): number => (k.endsWith('/tok') || k.startsWith('.learn-alt') ? PX_TOKEN : PX);
 type Entry = { nums: number[]; tag: string };
 const entry = (v: string): Entry => {
   const [box = '', ...rest] = v.split(' ');
@@ -244,7 +249,7 @@ function apart(a: Geo, b: Geo): string[] {
         !!f &&
         e.tag === f.tag &&
         e.nums.length === f.nums.length &&
-        e.nums.every((n, j) => Math.abs(n - (f.nums[j] ?? Number.NaN)) <= PX);
+        e.nums.every((n, j) => Math.abs(n - (f.nums[j] ?? Number.NaN)) <= near(k));
       const say = (z: Entry | undefined): string => (z ? `${z.nums.join(',')} ${z.tag}`.trim() : 'none');
       if (!same) out.push(`${k}: ${say(e)} against ${say(f)}`);
     });

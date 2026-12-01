@@ -1,12 +1,11 @@
-/* The drawing of one request (js/learn.js buildDraw, applyDraw, layHub) is laid out by the style sheet (css/learn.css,
-   "the drawing's arithmetic"): every place and size is computed there from the width of the reading column (a
-   container query) and the height of the window, with the arithmetic learn.js used, so the page drawn on the server is
-   the page at every size, before and after hydration. What the style sheet cannot know is given here, once, as values:
+/* The drawing of one request is laid out by the style sheet (styles/learn/arith.css): every place and size is
+   computed there from the width of the reading column (a container query) and the height of the window, so the page
+   drawn on the server is the page at every size, before and after hydration. What the style sheet cannot know is given here, once, as values:
    the widths of the labels and figures (read from the faces' tables, lib/measure.ts), the text's tokens and how they set
    at each height of their box (a step function of the height, written as rules under a container query), the sizes
    at which the model's name fits its box.
 
-   learn.js measured with the reader's rem; the tables are read at 16 px a rem, the prerender's. */
+   The tables are read at 16 px a rem, the prerender's. */
 import { width } from '../../lib/measure';
 import { vars, varsWhen } from '../../lib/vars';
 import type { It } from './kinds';
@@ -54,7 +53,7 @@ export function tokenLens(n: number, seed: number): number[] {
 }
 /* a token that starts a line whatever the width: every 97th */
 export const breaks = (i: number): boolean => i > 0 && i % 97 === 0;
-/* the lines of n tokens at `cap` units a line, and the place of each (learn.js tokenLines) */
+/* the lines of n tokens at `cap` units a line, and the place of each */
 export function setLines(lens: readonly number[], cap: number): { lines: number; at: { u: number; line: number }[] } {
   let line = 0;
   let cur = 0;
@@ -104,7 +103,7 @@ export type TextId = keyof typeof TEXTS;
 
 /* the measures of a text, as rules on its box's height (.learn-tg-<id>, under the container ltk: the box is as high as
    the drawing). A token's place is then the grid's: the box is a grid of cap + 1 columns, a token spans its length and
-   one space, and the grid places it where learn.js did (a line holds a token whose end is within cap units) */
+   one space, and the grid places it on a line that holds it whole (its end within cap units) */
 function measureRules(id: TextId, lens: readonly number[]): void {
   /* the lines at each measure, set once */
   const at = new Map<number, number>();
@@ -140,7 +139,7 @@ function measureRules(id: TextId, lens: readonly number[]): void {
 
 /* ---------------- the model's name, set to its box: two lines at most, never broken inside a word ---------------- */
 const nameW = (t: string, fs: number): number => width(t, 900, fs, 'disp') + 0.005 * fs * [...t].length;
-/* the lines the name takes in a box `iw` px wide at a size (learn.js set it in the box and counted) */
+/* the lines the name takes in a box `iw` px wide at a size, each line as full as it can be */
 function nameLines(ws: readonly string[], iw: number, fs: number): number {
   let lines = 0;
   let cur = '';
@@ -156,8 +155,8 @@ function nameLines(ws: readonly string[], iw: number, fs: number): number {
 }
 export const FS = { min: 13, max: 30 } as const;
 /* For each size, from what inner width the name stands on one line (a) and on two (b), and how wide its widest word
-   is (w). learn.js tried the sizes from round(width / 6.6) (15 to 30) down to 13 and kept the first at which the name
-   was as narrow as the box and no higher than the box, nor than two lines: the style sheet does the same with these. */
+   is (w). The style sheet tries the sizes from width / 6.6 (15 to 30) down to 13 and keeps the first at which the name
+   is as narrow as the box and no higher than the box, nor than two lines. */
 export function nameFit(name: string): Record<number, { w: number; a: number; b: number }> {
   const ws = name.toUpperCase().split(' ').filter(Boolean);
   const out: Record<number, { w: number; a: number; b: number }> = {};
@@ -181,8 +180,7 @@ export function nameFit(name: string): Record<number, { w: number; a: number; b:
   }
   return out;
 }
-/* the height the name takes on one line and on two, at each size, as learn.js rounded it (the box must be as high, less
-   a px) */
+/* the height the name takes on one line and on two, at each size (the box must be as high, less a px) */
 const nameH = (lines: number, fs: number): number => Math.round(lines * 0.94 * fs);
 
 /* ---------------- the values, as classes ---------------- */

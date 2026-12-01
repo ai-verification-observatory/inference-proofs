@@ -1,4 +1,4 @@
-/* Learn as the frame knows it (js/learn.js, App.view('learn')): what it reads of its address, the address written one
+/* Learn as the frame knows it: what it reads of its address, the address written one
    way, its title, the place it lights and its way back, its entries in the finder, every address it writes.
 
    Addresses   /learn[?prover=<id>][&side=back]                              the hub
@@ -95,7 +95,7 @@ function up(d: Shared, p: LearnParams, q: LearnSearch): string {
   return p.at === 'read' && f && st ? stepHref(st.id, q.prover ? { prover: q.prover } : undefined) : '/learn';
 }
 
-/* a retired word of the site's text changed at display (the article titles are the site's): learn.js `retire` */
+/* a retired word of the site's text changed at display (the article titles are the site's) */
 export const RETIRED: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bThe petals are\b/g, 'The criteria are'],
   [/\bthe glyph never changes\b/g, 'they never change'],

@@ -29,7 +29,7 @@ const setStyle = (el: HTMLElement | SVGElement, k: string, v: string): void => {
 export type Press = {
   /* takes away what flies and what waits for it, and the heads */
   settle(): void;
-  /* card.js wipes in a part that arrives: the steps lay their own, and a screen put back shows it at once */
+  /* the card wipes in a part that arrives: the steps lay their own, and a screen put back shows it at once */
   noWipe(card: HTMLElement | null): void;
   /* one step forward: the part is laid, its figure flies to it (or to the small card on a phone); the time until the
      part is pointed at */
