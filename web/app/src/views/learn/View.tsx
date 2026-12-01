@@ -18,6 +18,7 @@ import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
 import { reveal, roll, scrollTo } from '../../app/motion';
 import { addressOf, go, up } from '../../app/nav';
+import { arrive, FADE, type Feel, MOVE, release, SWAP, spring, wipe as wipeOpen } from '../../app/spring';
 import { frame } from '../../app/store';
 import { Card, type CardHandle, ink, partSide, parts, useCardWorld } from '../../card';
 import {
@@ -49,22 +50,9 @@ const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boo
    fixed foot */
 const ONE_Q = '(max-width:1099px),(max-height:649px)';
 const ONE = (): boolean => typeof matchMedia !== 'undefined' && matchMedia(ONE_Q).matches;
-/* the value of a cubic-bezier easing at a share of its time: where a thing in flight is, before it is drawn */
-const bez = (x1: number, y1: number, x2: number, y2: number) => (x: number) => {
-  let lo = 0;
-  let hi = 1;
-  let t = x;
-  for (let i = 0; i < 18; i++) {
-    t = (lo + hi) / 2;
-    if (3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t < x) lo = t;
-    else hi = t;
-  }
-  return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t;
-};
-const FLY_X = [0.3, 0.55, 0.25, 1] as const;
-const FLY_Y = [0.55, 0, 0.35, 1] as const;
-const flyX = bez(...FLY_X);
-const flyY = bez(...FLY_Y);
+/* a figure on its way to the card runs along its baseline first, then rises: its rise is a softer spring than its run,
+   and leaves 50 ms later */
+const RISE: Feel = { frequency: 0.2, damping: 1 };
 
 function useLearn() {
   const { board, view } = rootApi.useLoaderData();
@@ -278,7 +266,12 @@ function Walk() {
   function settle(): void {
     for (const t of pending.current) clearTimeout(t);
     pending.current = [];
-    for (const g0 of ghosts.current) g0.remove();
+    for (const g0 of ghosts.current) {
+      release(g0, 'x');
+      release(g0, 'fade');
+      if (g0.firstElementChild) release(g0.firstElementChild, 'y');
+      g0.remove();
+    }
     ghosts.current = [];
     for (const n of root.current?.querySelectorAll('.learn-head-pass') ?? []) n.remove();
     for (const n of root.current?.querySelectorAll('.learn-await') ?? []) n.classList.remove('learn-await');
@@ -287,11 +280,7 @@ function Walk() {
   const pointAt = (name: string | null | undefined, sv = sideRef.current): void => setMark(markOf(name, sv));
   /* card.js wipes in a part that arrives: the steps lay their own, and a screen put back shows it at once */
   const noWipe = (): void => {
-    for (const n of cardEl()?.querySelectorAll('[data-part]') ?? [])
-      for (const a of n.getAnimations()) {
-        const e = a.effect;
-        if (e instanceof KeyframeEffect && e.getKeyframes().some((k) => 'clipPath' in k)) a.cancel();
-      }
+    for (const n of cardEl()?.querySelectorAll('[data-part]') ?? []) release(n, 'wipe');
   };
   /* where a node of the card stands once the card is at rest, whatever the turn is doing: from the layout */
   function restRect(n: HTMLElement): { left: number; top: number; width: number; height: number } {
@@ -305,43 +294,61 @@ function Walk() {
     }
     return { left: r.left + x, top: r.top + y, width: n.offsetWidth, height: n.offsetHeight };
   }
-  /* a part is laid: a wipe of 200 ms with the press's head on its edge */
-  function wipe(node: HTMLElement | null, ms: number): void {
+  /* a part is laid: a wipe with the press's head on its edge, both drawn from one spring */
+  function wipe(node: HTMLElement | null): void {
     if (!node) return;
-    node.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], {
-      duration: ms,
-      easing: 'cubic-bezier(.3,.6,.3,1)',
-    });
+    release(node, 'wipe');
+    if (reduced()) return;
     const face = node.closest<HTMLElement>('.ipc-face');
     const wd = node.offsetWidth;
-    if (!face || !wd) return;
-    const a = restRect(face);
-    const b = restRect(node);
-    const h = document.createElement('span');
-    h.className = 'learn-head-pass';
-    h.setAttribute('aria-hidden', 'true');
-    h.style.cssText = `left:${b.left - a.left}px;top:${b.top - a.top}px;height:${b.height}px`;
-    face.append(h);
-    const an = h.animate(
-      [
-        { transform: 'translateX(0)', opacity: 1 },
-        { transform: `translateX(${wd * 0.96}px)`, opacity: 1, offset: 0.9 },
-        { transform: `translateX(${wd}px)`, opacity: 0 },
-      ],
-      { duration: ms, easing: 'cubic-bezier(.3,.6,.3,1)' },
-    );
-    an.onfinish = () => h.remove();
-    an.oncancel = () => h.remove();
+    let h: HTMLElement | null = null;
+    if (face && wd) {
+      const a = restRect(face);
+      const b = restRect(node);
+      h = document.createElement('span');
+      h.className = 'learn-head-pass';
+      h.setAttribute('aria-hidden', 'true');
+      h.style.cssText = `left:${b.left - a.left}px;top:${b.top - a.top}px;height:${b.height}px`;
+      face.append(h);
+    }
+    const head = h;
+    const was = node.style.clipPath;
+    const run = spring(node, 'wipe', {
+      from: { w: 100 },
+      to: { w: 0 },
+      feel: FADE,
+      precision: { w: 0.1 },
+      write: (v) => {
+        const w = v.w ?? 0;
+        node.style.clipPath = `inset(0 ${w.toFixed(2)}% 0 0)`;
+        if (!head) return;
+        /* the head rides the edge, and is gone as the edge reaches the end */
+        const p = 1 - w / 100;
+        head.style.transform = `translateX(${(wd * p).toFixed(2)}px)`;
+        head.style.opacity = Math.min(1, Math.max(0, (1 - p) * 10)).toFixed(3);
+      },
+      end: () => {
+        node.style.clipPath = was;
+        if (!node.getAttribute('style')) node.removeAttribute('style');
+        head?.remove();
+      },
+    });
+    if (!run) head?.remove();
   }
   /* the thing of this step leaves its sentence and lands on its place on the card, at that place's size: it runs
-     along its own baseline first, then rises. `dst` is a rect */
-  function fly(fl: FlightSrc, dst: { left: number; top: number; width: number; height: number }, ms: number): number {
+     along its own baseline first, then rises. `dst` is a rect; `landed` is called as it is all but there (the copy and
+     its place then change over). False: no flight (the part is printed in place) */
+  function fly(
+    fl: FlightSrc,
+    dst: { left: number; top: number; width: number; height: number },
+    landed: () => void,
+  ): boolean {
     const r = root.current;
-    if (reduced() || frame().still || !fl.src.isConnected || !r) return 0;
+    if (reduced() || frame().still || !fl.src.isConnected || !r) return false;
     const box = fl.box;
     const a = box.getBoundingClientRect();
     const A0 = fl.src.getBoundingClientRect();
-    if (!A0.width || !dst.width) return 0;
+    if (!A0.width || !dst.width) return false;
     /* both ends are in sight, under the bar: else there is no flight and the part is printed in place */
     const bar = document.getElementById('bar');
     const lo = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
@@ -353,7 +360,7 @@ function Walk() {
         : innerHeight;
     const seen = (q0: { top: number; height: number; left: number; width: number }, floor: number): boolean =>
       q0.top >= lo - 1 && q0.top + q0.height <= floor + 1 && q0.left >= -1 && q0.left + q0.width <= innerWidth + 1;
-    if (!seen(A0, hi) || !seen(dst, innerHeight)) return 0;
+    if (!seen(A0, hi) || !seen(dst, innerHeight)) return false;
     const gh = document.createElement('span');
     gh.className = 'learn-ghost';
     gh.setAttribute('aria-hidden', 'true');
@@ -383,47 +390,83 @@ function Walk() {
     const oy = A0.top - a.top;
     const dx = dst.left + (dst.width - sx * A0.width) / 2 - a.left - sx * ox;
     const dy = dst.top + (dst.height - sy * A0.height) / 2 - a.top - sy * oy;
-    gh.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${dx}px)` }], {
-      duration: ms,
-      easing: `cubic-bezier(${FLY_X.join(',')})`,
-      fill: 'forwards',
-    });
-    inn.animate([{ transform: 'translateY(0) scale(1)' }, { transform: `translateY(${dy}px) scale(${sx},${sy})` }], {
-      duration: ms,
-      easing: `cubic-bezier(${FLY_Y.join(',')})`,
-      fill: 'forwards',
-    });
-    /* the copy is not seen while it lies on the figure it copies: it shows once its path has taken it clear of it */
+    /* the copy is not seen while it lies on the figure it copies: it shows once its path has taken it clear of it (or
+       half way up); white as it leaves, the card's black as it lands (g1 gives way to g2 as it rises) */
     const own = (fl.src.closest('.fig') ?? fl.src).getBoundingClientRect();
-    let clear = 0.5;
-    for (let f = 0.04; f < 0.5; f += 0.02)
-      if (Math.abs(flyX(f) * dx) > own.width || Math.abs(flyY(f) * dy) > own.height) {
-        clear = f;
-        break;
+    const far = Math.max(Math.abs(dx), Math.abs(dy));
+    let x = 0;
+    let y = 0;
+    let up = 0;
+    let shown = false;
+    let there = false;
+    gh.style.opacity = '0';
+    if (g2) g2.style.opacity = '0';
+    const fade = (from: number, to: number, end?: () => void): void => {
+      spring(gh, 'fade', {
+        from: { o: from },
+        to: { o: to },
+        feel: SWAP,
+        write: (v) => {
+          gh.style.opacity = (v.o ?? to).toFixed(4);
+        },
+        end: () => end?.(),
+      });
+    };
+    const gone = (): void => {
+      gh.remove();
+      ghosts.current = ghosts.current.filter((n) => n !== gh);
+    };
+    const step = (): void => {
+      if (!shown && (Math.abs(x) > own.width || Math.abs(y) > own.height || up >= 0.5)) {
+        shown = true;
+        fade(0, 1);
       }
-    gh.animate([{ opacity: 0 }, { opacity: 0, offset: clear }, { opacity: 1, offset: clear + 0.1 }, { opacity: 1 }], {
-      duration: ms,
+      if (g1 && g2) {
+        const k = Math.min(1, Math.max(0, (up - 0.35) / 0.5));
+        g1.style.opacity = (1 - k).toFixed(3);
+        g2.style.opacity = k.toFixed(3);
+      }
+      if (!there && Math.max(Math.abs(dx - x), Math.abs(dy - y)) <= Math.max(1, 0.03 * far) && up >= 0.97) {
+        there = true;
+        fade(Number.parseFloat(gh.style.opacity) || 0, 0, gone);
+        landed();
+      }
+    };
+    const run = spring(gh, 'x', {
+      from: { x: 0 },
+      to: { x: dx },
+      feel: MOVE,
+      write: (v) => {
+        x = v.x ?? dx;
+        gh.style.transform = `translateX(${x.toFixed(3)}px)`;
+        step();
+      },
     });
-    if (g1 && g2) {
-      g1.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], {
-        duration: ms,
-        fill: 'forwards',
-      });
-      g2.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.85 }, { opacity: 1 }], {
-        duration: ms,
-        fill: 'forwards',
-      });
+    spring(inn, 'y', {
+      from: { y: 0, sx: 1, sy: 1 },
+      to: { y: dy, sx, sy },
+      feel: RISE,
+      delay: 50,
+      write: (v) => {
+        y = v.y ?? dy;
+        /* how far up it has risen: by its height, or by its size where it does not rise */
+        up = Math.abs(dy) >= 1 ? y / dy : Math.abs(sx - 1) > 0.001 ? Math.abs((v.sx ?? sx) - 1) / Math.abs(sx - 1) : 1;
+        inn.style.transform = `translateY(${y.toFixed(3)}px) scale(${(v.sx ?? sx).toFixed(5)},${(v.sy ?? sy).toFixed(5)})`;
+        step();
+      },
+      end: (rest) => {
+        if (!rest) return;
+        up = 1;
+        x = dx;
+        y = dy;
+        step();
+      },
+    });
+    if (!run) {
+      gone();
+      return false;
     }
-    later(() => {
-      const an = gh.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, fill: 'forwards' });
-      const gone = (): void => {
-        gh.remove();
-        ghosts.current = ghosts.current.filter((x) => x !== gh);
-      };
-      an.onfinish = gone;
-      an.oncancel = gone;
-    }, ms);
-    return ms;
+    return true;
   }
   /* what leaves the sentence, and where it lands on the card: a numeral on its numeral, a state's cell on the row's cell */
   function flight(node: HTMLElement | null): FlightSrc | null {
@@ -486,18 +529,25 @@ function Walk() {
           ? mini?.querySelector('.ipc-chip')
           : null;
     if (st.part === 'proving') {
-      mini?.querySelector('.ipc-mf')?.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], {
-        duration: 200,
-        easing: 'cubic-bezier(.3,.6,.3,1)',
+      const mf = mini?.querySelector('.ipc-mf');
+      if (mf instanceof HTMLElement) wipeOpen(mf);
+    } else if (!self && slot instanceof HTMLElement && slot.firstChild && root.current && !reduced()) {
+      /* the slot lit in the model's ink, which fades from it */
+      const lit = getComputedStyle(root.current).getPropertyValue('--m') || '#fff';
+      const was = slot.style.backgroundColor;
+      spring(slot, 'lit', {
+        from: { p: 1 },
+        to: { p: 0 },
+        feel: FADE,
+        write: (v) => {
+          slot.style.backgroundColor = `color-mix(in srgb, ${lit} ${((v.p ?? 0) * 100).toFixed(2)}%, transparent)`;
+        },
+        end: () => {
+          slot.style.backgroundColor = was;
+          if (!slot.getAttribute('style')) slot.removeAttribute('style');
+        },
       });
-    } else if (!self && slot?.firstChild && root.current)
-      slot.animate(
-        [
-          { backgroundColor: getComputedStyle(root.current).getPropertyValue('--m') || '#fff' },
-          { backgroundColor: 'transparent' },
-        ],
-        { duration: 300, easing: 'ease-out' },
-      );
+    }
     return self ?? slot?.querySelector('b') ?? null;
   }
 
@@ -535,26 +585,21 @@ function Walk() {
       const node = el?.querySelector<HTMLElement>(`.ipc-${want} [data-part="${part}"]`) ?? null;
       const fl = flight(node);
       const ms = turned ? 420 : fl?.rect ? 220 : 320;
-      wipe(node, 200);
+      wipe(node);
       for (const pp of s0.also ?? []) {
         const n = el?.querySelector<HTMLElement>(`.ipc-${want} [data-part="${pp}"]`);
-        if (n && !node?.contains(n)) wipe(n, 200);
+        if (n && !node?.contains(n)) wipe(n);
       }
       const slot = stripPrint();
       /* one thing travels: its place waits for it, hidden, and the two change over where it lands */
-      const land = (
-        wait: Element,
-        to: { left: number; top: number; width: number; height: number },
-        t: number,
-      ): void => {
-        if (!fl) return;
-        const dd = fly(fl, to, t);
-        if (!dd) return;
+      const land = (wait: Element, to: { left: number; top: number; width: number; height: number }): void => {
+        if (!fl || !(wait instanceof HTMLElement || wait instanceof SVGElement)) return;
         wait.classList.add('learn-await');
-        later(() => {
+        const flown = fly(fl, to, () => {
           wait.classList.remove('learn-await');
-          wait.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 80 });
-        }, dd);
+          arrive(wait, { o: 0 }, { feel: SWAP });
+        });
+        if (!flown) wait.classList.remove('learn-await');
       };
       if (ONE()) {
         const to =
@@ -562,8 +607,8 @@ function Walk() {
             ? ((slot.parentNode instanceof Element ? slot.parentNode.querySelector('.cell') : null) ?? slot)
             : slot;
         const r = to?.getBoundingClientRect();
-        if (fl && slot && r?.width) land(slot, r, 320);
-      } else if (fl && fl.dst instanceof HTMLElement) land(fl.wait, restRect(fl.dst), ms);
+        if (fl && slot && r?.width) land(slot, r);
+      } else if (fl && fl.dst instanceof HTMLElement) land(fl.wait, restRect(fl.dst));
       later(() => pointAt(part, want), ms);
     };
     setTick((t) => t + 1);
@@ -857,14 +902,7 @@ function Walk() {
         ? Math.min(foot.top, !sEl || sEl.hidden ? foot.top : sEl.getBoundingClientRect().top)
         : innerHeight;
     if (list.getBoundingClientRect().bottom > floor - 8) scrollTo(box, true);
-    if (!reduced())
-      list.animate(
-        [
-          { opacity: 0, transform: 'translateY(-6px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 140, easing: 'cubic-bezier(.22,.82,.24,1)' },
-      );
+    arrive(list, { o: 0, y: -6 }, { feel: SWAP });
   }, [pickOpen]);
   useEffect(() => {
     const outside = (e: PointerEvent): void => {

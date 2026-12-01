@@ -1,7 +1,8 @@
 /* A numeral of the card. At rest it is one run of text, so the face keeps its own spacing; when its value changes on a
-   card already drawn (Card.update) it rolls to the new one, column by column, the short way round, then is one run of
-   text again. Quiet under reduced motion. */
+   card already drawn (Card.update) it rolls to the new one, column by column, the short way round (a spring of the
+   app's engine, ROLL), then is one run of text again. Quiet under reduced motion. */
 import { useLayoutEffect, useRef, useState } from 'react';
+import { arrive, ROLL } from '../app/spring';
 import { reduced } from '../lib/media';
 
 /* the columns of a roll from `from` to `to`: each character of `to`, with the strip it rolls through when it changes */
@@ -50,6 +51,8 @@ export function Roll({ k, t }: { k: string; t: string }) {
     if (!roll || !node) return;
     const strips = [...node.querySelectorAll<HTMLElement>(':scope > .ipc-c.is-roll > .ipc-cs')];
     const n = roll.plan.length;
+    /* the columns leave from the right, 20 ms apart: the last is at rest within 500 ms */
+    const gap = Math.min(20, 140 / Math.max(1, n - 1));
     let pending = 0;
     let i = 0;
     const done = (): void => {
@@ -60,14 +63,13 @@ export function Roll({ k, t }: { k: string; t: string }) {
       const strip = strips[i++];
       if (!strip) return;
       pending++;
-      const an = strip.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${c.seq.length - 1}em)` }], {
-        duration: 300 + c.seq.length * 24,
-        delay: (n - 1 - col) * 28,
-        easing: 'cubic-bezier(.2,.85,.25,1.06)',
-        fill: 'both',
-      });
-      an.onfinish = done;
-      an.oncancel = done;
+      /* a strip keeps the place it rolled to: the numeral is drawn again as text once every column is at rest */
+      const r = arrive(
+        strip,
+        { y: 0 },
+        { to: { y: -(c.seq.length - 1) }, unit: 'em', feel: ROLL, delay: (n - 1 - col) * gap, keep: true, end: done },
+      );
+      if (!r) pending--;
     });
     if (!pending) setRoll(null);
   }, [roll]);

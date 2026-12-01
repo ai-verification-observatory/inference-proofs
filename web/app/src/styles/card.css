@@ -17,8 +17,7 @@
    custom property and the rules below read it: --m on the card, --ns --ls --fs --as on the print, --z on a slab,
    --ux --uy --ua on a card under a pile, --nf (a small card's name, in px) and --mw (a small card's figure, in px).
    :root stands where the old app put .ipc-turns on the root once --turn was registered: src/card/live.ts registers
-   --m and --turn by script, as js/card.js did (no @property here: WebKit then draws a transition of --turn at its end
-   value while it runs). */
+   --m and --turn by script, as js/card.js did. */
 
 .ipc {
   --w: var(--card-w, 280px);
@@ -106,20 +105,17 @@
 .ipc.is-lit .ipc-tilt {
   will-change: transform;
 }
-.ipc-turn {
-  transition: transform 0.42s cubic-bezier(0.42, 0.02, 0.18, 1.16);
-}
 .ipc[data-side="back"] .ipc-turn {
   transform: rotateY(-180deg);
 }
-/* the turn is one number, --turn, registered (src/card/live.ts), from 0 (the
-   front) to 1 (the back): the card turns by it and each face dims by it, so a turn sent back half way dims as far as it went */
+/* the side a card shows is one number, --turn, from 0 (the front) to 1 (the back): the card is turned by it and each face
+   dimmed by it. The turn itself is a spring (src/card/live.ts) that turns, dims and lifts the card from one number while
+   it runs, and leaves the card to these rules at rest */
 :root .ipc[data-side="back"] {
   --turn: 1;
 }
 :root .ipc .ipc-turn {
   transform: rotateY(calc(var(--turn, 0) * -180deg));
-  transition: --turn 0.42s cubic-bezier(0.42, 0.02, 0.18, 1.16);
 }
 .ipc-slab {
   position: absolute;
@@ -1249,8 +1245,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ipc-turn,
-  :root .ipc .ipc-turn,
   .ipc-key,
   .ipc [data-part] {
     transition: none;

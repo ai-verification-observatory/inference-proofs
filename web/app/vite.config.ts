@@ -33,14 +33,17 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2022',
     /* what every page needs (the libraries, the frame, the card, the data's schemas) is one chunk, which compresses
-       better than the many the splitting would make of it; each view and the finder's list stay apart */
+       better than the many the splitting would make of it; each view, the finder's list and the engine of the moves
+       (app/engine.ts and react-spring, loaded once the page has loaded) stay apart */
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
             {
               name: (id: string) =>
-                /node_modules|\/src\/(app|lib|data|card)\/|\/src\/frame\/(?!FinderList|LostView)/.test(id)
+                /node_modules\/(?!@react-spring\/)|\/src\/(app\/(?!engine)|lib\/|data\/|card\/)|\/src\/frame\/(?!FinderList|LostView)/.test(
+                  id,
+                )
                   ? 'core'
                   : null,
             },

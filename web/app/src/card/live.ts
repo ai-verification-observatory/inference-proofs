@@ -1,7 +1,7 @@
 /* What a card does under the pointer, after it is drawn (all of it imperative, in effects: nothing here is rendered).
 
-   The answer to a pointer: one loop for every card that is being answered. A card on the table leans 2 degrees at most
-   and comes up 6 px; a card in hand does not lean (it is being read): it comes up 4 px. No shadow: the hard cut edge of
+   The answer to a pointer: a spring of the card's pose (app/spring.ts, POINT) that follows the pointer. A card on the
+   table leans 2 degrees at most and comes up 6 px; a card in hand does not lean (it is being read): it comes up 4 px. No shadow: the hard cut edge of
    the stock grounds the card. Everything settles in under 300 ms. The light is half what the lamp gives on a turn, and
    it falls on stock and ink only: black type stays black (card.css).
 
@@ -10,11 +10,12 @@
 
    The classes a card takes while it is off the table (is-lit, is-raised, is-turning, is-flying) are its flags: set
    here, and set again after every render of the card (React writes the class attribute it renders). */
+import { arrive, FADE, POINT, release, SWAP, spring, TURN, type Vals, wipe } from '../app/spring';
 import { reduced } from '../lib/media';
 
-/* ---------- the two numbers a card moves by, registered so that they can be moved: the model's ink (--m) and the turn
-   (--turn). By script, as js/card.js did: an @property rule makes WebKit draw a running transition of --turn at its
-   end value. Where it fails (registered already) the CSS still reads them; nothing is drawn differently at rest. ---------- */
+/* ---------- the two numbers a card is drawn by, registered as js/card.js registered them: the model's ink (--m) and the
+   side it shows (--turn). By script, as js/card.js did. Where it fails (registered already) the CSS still reads them;
+   nothing is drawn differently at rest. ---------- */
 if (typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function')
   for (const p of [
     { name: '--m', syntax: '<color>', inherits: true, initialValue: '#9a7bff' },
@@ -59,8 +60,6 @@ type Pose = { rx: number; ry: number; z: number; gx: number; gy: number; gl: num
 const KEYS = ['rx', 'ry', 'z', 'gx', 'gy', 'gl', 'lie'] as const;
 type State = { el: HTMLElement; hot: boolean; c: Pose; t: Pose; lie: number };
 const states = new WeakMap<HTMLElement, State>();
-const moving = new Set<State>();
-let raf = 0;
 const LEAN: Partial<Record<string, number>> = { table: 2 };
 const LIFT: Partial<Record<string, number>> = { hand: 4, table: 6, mini: 4, plate: 4 };
 const GLOSS = 0.5;
@@ -134,25 +133,30 @@ export function paint(st: State): void {
     }
   }
 }
-function tick(): void {
-  for (const st of [...moving]) {
-    let still = true;
-    for (const k of KEYS) {
-      const d = st.t[k] - st.c[k];
-      if (Math.abs(d) > 0.004) {
-        st.c[k] += d * 0.3;
-        still = false;
-      } else st.c[k] = st.t[k];
-    }
-    paint(st);
-    if (still && !st.hot) moving.delete(st);
+/* the pose goes to its target (st.t) from where it is, at the speed it has: the spring of the card's answer */
+const AT = { rx: 0.004, ry: 0.004, z: 0.004, gx: 0.004, gy: 0.004, gl: 0.004, lie: 0.004 };
+const aims = new WeakMap<State, { aim(to: Vals): void }>();
+const valsOf = (p: Pose): Vals => ({ ...p });
+function wake(st: State): void {
+  const run = aims.get(st);
+  if (run) {
+    run.aim(valsOf(st.t));
+    return;
   }
-  raf = moving.size ? requestAnimationFrame(tick) : 0;
+  const r = spring(st.el, 'point', {
+    from: valsOf(st.c),
+    to: valsOf(st.t),
+    feel: POINT,
+    precision: AT,
+    prompt: true,
+    write: (v) => {
+      for (const k of KEYS) st.c[k] = v[k] ?? st.c[k];
+      paint(st);
+    },
+    end: () => aims.delete(st),
+  });
+  if (r) aims.set(st, r);
 }
-const wake = (st: State): void => {
-  moving.add(st);
-  if (!raf) raf = requestAnimationFrame(tick);
-};
 function rest(st: State): void {
   st.hot = false;
   Object.assign(st.t, { rx: 0, ry: 0, z: 0, gl: 0, lie: st.lie });
@@ -306,88 +310,89 @@ export function listen(
     unmoved,
     stop: () => {
       ac.abort();
-      const st = states.get(el);
-      if (st) moving.delete(st);
+      release(el, 'point');
     },
   };
 }
 
-/* ---------- the turn ---------- */
-/* The turn, in 420 ms: the card comes off the table, and each side is as bright as it faces the lamp. The turn is one
-   number, --turn (0 the front, 1 the back), registered (card.css): card.css turns the card by it and dims each face by
-   the same number, so a turn stopped half way and sent back dims exactly as far as it went. A second gesture during a
-   turn turns the card round from where it is; nothing starts again from zero. `turned` is called once the card's
-   data-side has changed. */
-const heaves = new WeakMap<HTMLElement, Animation>();
-const ends = new WeakMap<HTMLElement, (e: TransitionEvent) => void>();
-export function turned(el: HTMLElement, side: string, quiet: boolean): void {
-  const turn = el.querySelector<HTMLElement>('.ipc-turn');
-  const heave = el.querySelector<HTMLElement>('.ipc-heave');
-  if (!turn || !heave || !el.querySelector('.ipc-back')) return;
-  const st = states.get(el);
-  if (st) paint(st);
-  if (reduced()) return;
-  if (quiet) {
-    /* a screen put back as it was: the card is on its side at once */
-    turn.style.transition = 'none';
-    getComputedStyle(turn).getPropertyValue('--turn');
-    turn.style.transition = '';
+/* ---------- the heave: how far the card is off the table, for its flight and its turn at once ---------- */
+type Lift = { fly: number; turn: number; rx: number };
+const lifts = new WeakMap<HTMLElement, Lift>();
+export const heaved = (el: HTMLElement, part: 'fly' | 'turn'): number => lifts.get(el)?.[part] ?? 0;
+export function heave(el: HTMLElement, part: 'fly' | 'turn', z: number, rx = 0): void {
+  const h = el.querySelector<HTMLElement>('.ipc-heave');
+  if (!h) return;
+  const l = lifts.get(el) ?? { fly: 0, turn: 0, rx: 0 };
+  l[part] = z;
+  if (part === 'turn') l.rx = rx;
+  if (Math.abs(l.fly) < 0.005 && Math.abs(l.turn) < 0.005 && Math.abs(l.rx) < 0.0005) {
+    lifts.delete(el);
+    h.style.removeProperty('transform');
+    if (!h.getAttribute('style')) h.removeAttribute('style');
     return;
   }
-  const u = el.offsetWidth / 100;
-  const D = 420;
-  const ease = 'cubic-bezier(.3,.6,.3,1)';
-  const lift = (): Animation =>
-    heave.animate(
-      [
-        { transform: 'translateZ(0) rotateX(0)' },
-        { transform: `translateZ(${11 * u}px) rotateX(${side === 'back' ? 5 : -5}deg)`, offset: 0.4 },
-        { transform: `translateZ(${-0.4 * u}px) rotateX(0)`, offset: 0.88 },
-        { transform: 'translateZ(0) rotateX(0)' },
-      ],
-      { duration: D, easing: ease },
-    );
-  flag(el, 'is-turning', true);
-  /* the side turned away is back in sight for the turn (card.css .is-turning) and leaves when the turn and its lift are
-     over; a turn sent back while it runs takes the lift back down the way it came */
-  const running = (): boolean =>
-    turn
-      .getAnimations()
-      .some((a) => a instanceof CSSTransition && a.transitionProperty === '--turn' && a.playState === 'running');
-  const settle = (): void => {
-    if (!running() && !heaves.has(el)) flag(el, 'is-turning', false);
-  };
-  const up = heaves.get(el);
-  if (up && up.playState === 'running') up.reverse();
-  else {
-    const an = lift();
-    heaves.set(el, an);
-    const end = (): void => {
-      if (heaves.get(el) === an) {
-        heaves.delete(el);
-        settle();
-      }
-    };
-    an.onfinish = end;
-    an.oncancel = end;
-  }
-  const old = ends.get(el);
-  if (old) {
-    turn.removeEventListener('transitionend', old);
-    turn.removeEventListener('transitioncancel', old);
-  }
-  const onEnd = (e: TransitionEvent): void => {
-    if (e.target === turn && e.propertyName === '--turn') settle();
-  };
-  ends.set(el, onEnd);
-  turn.addEventListener('transitionend', onEnd);
-  turn.addEventListener('transitioncancel', onEnd);
-  /* a card that is not drawn (out of the page, display:none) does not turn: nothing will end, so nothing is waited for */
-  getComputedStyle(turn).getPropertyValue('--turn');
-  if (!running()) {
-    heaves.get(el)?.cancel();
+  lifts.set(el, l);
+  h.style.transform = `translateZ(${(l.fly + l.turn).toFixed(2)}px) rotateX(${l.rx.toFixed(3)}deg)`;
+}
+
+/* ---------- the turn ---------- */
+/* The turn is one number, t (0 the front, 1 the back), on a spring (TURN, at rest within 400 ms): the card turns by it,
+   each face dims as it turns from the lamp (the most when the card is edge on), and the card comes off the table by it
+   (11 % of its width, leaning 5 degrees, edge on), all from the same number. A second gesture during a turn sends it
+   back from where it is, at the speed it has: it comes back the way it went, as dimmed and as high as it got. At rest
+   the card is drawn by card.css from its data-side (--turn) and nothing of the turn is left on it. `turned` is called
+   once the card's data-side has changed. */
+const leans = new WeakMap<HTMLElement, number>();
+const bare = (n: HTMLElement): void => {
+  if (!n.getAttribute('style')) n.removeAttribute('style');
+};
+export function turned(el: HTMLElement, side: string, quiet: boolean): void {
+  const turn = el.querySelector<HTMLElement>('.ipc-turn');
+  if (!turn || !el.querySelector('.ipc-back')) return;
+  const st = states.get(el);
+  if (st) paint(st);
+  const to = side === 'back' ? 1 : 0;
+  const was = release(el, 'turn');
+  /* a screen put back as it was, reduced motion, or a card not drawn (out of the page, display:none): the card is on
+     its side at once */
+  if (reduced() || quiet || !el.getClientRects().length) {
     flag(el, 'is-turning', false);
+    leans.delete(el);
+    return;
   }
+  /* the lean of the lift is the first turn's: a turn sent back comes down the way it went up */
+  const lean = was ? (leans.get(el) ?? 1) : to === 1 ? 1 : -1;
+  leans.set(el, lean);
+  const u = el.offsetWidth / 100;
+  const dims = [...el.querySelectorAll<HTMLElement>('.ipc-dim')];
+  flag(el, 'is-turning', true);
+  spring(el, 'turn', {
+    from: { t: was?.vals.t ?? 1 - to },
+    to: { t: to },
+    feel: TURN,
+    velocity: was?.vel,
+    write: (v) => {
+      const t = v.t ?? to;
+      const a = Math.sin(Math.PI * t);
+      turn.style.transform = `rotateY(${(-180 * t).toFixed(3)}deg)`;
+      const dim = Math.min(0.64, Math.max(0, 0.64 * (1 - Math.abs(Math.cos(Math.PI * t)))));
+      for (const d of dims) d.style.opacity = dim.toFixed(4);
+      heave(el, 'turn', 11 * u * a, lean * 5 * a);
+    },
+    end: (rest) => {
+      turn.style.removeProperty('transform');
+      bare(turn);
+      for (const d of dims) {
+        d.style.removeProperty('opacity');
+        bare(d);
+      }
+      heave(el, 'turn', 0, 0);
+      if (rest) {
+        flag(el, 'is-turning', false);
+        leans.delete(el);
+      }
+    },
+  });
 }
 
 /* ---------- the mark ---------- */
@@ -435,8 +440,7 @@ export function placeKey(
     key.getBoundingClientRect();
     if (!calm) key.style.transition = '';
   }
-  if (o.fresh && !calm && !o.still)
-    key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  if (o.fresh && !calm && !o.still) arrive(key, { o: 0 }, { feel: SWAP, slot: 'fade' });
 }
 /* the place of a mark is written in the card's unit, which follows the window at once: the mark goes with it, it does
    not slide */
@@ -456,13 +460,23 @@ if (typeof window !== 'undefined') {
 }
 
 /* ---------- the wipe of a part that arrives (Card.show) ---------- */
-export function wipeIn(n: Element): void {
-  if (reduced()) return;
-  n.animate(
-    [
-      { clipPath: 'inset(0 100% 0 0)', opacity: 1 },
-      { clipPath: 'inset(0 0 0 0)', opacity: 1 },
-    ],
-    { duration: 300, easing: 'cubic-bezier(.3,.6,.3,1)' },
-  );
+export function wipeIn(n: HTMLElement): void {
+  wipe(n, { opaque: true });
+}
+
+/* ---------- another record on the same card: the ink changes through the old one (--m, mixed in sRGB) ---------- */
+export function inkFrom(el: HTMLElement, from: string, to: string): void {
+  release(el, 'ink');
+  spring(el, 'ink', {
+    from: { p: 0 },
+    to: { p: 1 },
+    feel: FADE,
+    write: (v) => {
+      el.style.setProperty('--m', `color-mix(in srgb, ${from}, ${to} ${((v.p ?? 1) * 100).toFixed(2)}%)`);
+    },
+    end: () => {
+      el.style.removeProperty('--m');
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+    },
+  });
 }

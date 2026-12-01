@@ -14,6 +14,7 @@ import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
 import { reveal, roll } from '../../app/motion';
 import { back, go } from '../../app/nav';
+import { arrive, FADE } from '../../app/spring';
 import { frame } from '../../app/store';
 import {
   Card,
@@ -166,13 +167,7 @@ export function Side() {
           n.textContent = was;
           roll(n, now);
         } else if (b.texts.has(k) && b.texts.get(k) !== c.textContent && c.firstElementChild)
-          c.animate(
-            [
-              { opacity: 0, transform: 'translateY(5px)' },
-              { opacity: 1, transform: 'none' },
-            ],
-            { duration: 240, easing: 'cubic-bezier(.22,.82,.24,1)' },
-          );
+          arrive(c, { o: 0, y: 5 }, { feel: FADE });
       }
     const focus = (sel: string): void => {
       const n = r.querySelector<HTMLElement>(sel);

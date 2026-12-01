@@ -16,6 +16,7 @@ import { useKeys } from '../../app/keys';
 import { useLayout } from '../../app/layout';
 import { land, reveal, type Snapshot, scrollTo, snapshot } from '../../app/motion';
 import { addressOf, back, go, here } from '../../app/nav';
+import { arrive, FADE, MOVE, type Run, release, SWAP, spring } from '../../app/spring';
 import { frame, type How, useFrame } from '../../app/store';
 import { Card } from '../../card';
 import type { RulesWords } from '../../data/rules';
@@ -349,16 +350,28 @@ function elOf(h: string): HTMLElement | null {
   const e = t.content.firstElementChild;
   return e instanceof HTMLElement ? e : null;
 }
-/* a definition arrives once, in 140 ms; it leaves at once */
+/* a definition arrives once, in 100 ms; it leaves at once */
 function defIn(d: Element): void {
-  if (!reduced() && !frame().still)
-    d.animate(
-      [
-        { opacity: 0, transform: 'translateY(4px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { duration: 140, easing: 'cubic-bezier(.22,.82,.24,1)' },
-    );
+  if (!frame().still && (d instanceof HTMLElement || d instanceof SVGElement))
+    arrive(d, { o: 0, y: 4 }, { feel: SWAP });
+}
+/* a row opened: what it adds is uncovered downward, from its height closed (a clip that opens; nothing moves) */
+function uncover(n: HTMLElement, by: number): Run | null {
+  release(n, 'clip');
+  const was = n.style.clipPath;
+  return spring(n, 'clip', {
+    from: { b: by },
+    to: { b: -2 },
+    feel: MOVE,
+    precision: { b: 0.2 },
+    write: (v) => {
+      n.style.clipPath = `inset(-2px -14px ${(v.b ?? -2).toFixed(2)}px -14px)`;
+    },
+    end: () => {
+      n.style.clipPath = was;
+      if (!n.getAttribute('style')) n.removeAttribute('style');
+    },
+  });
 }
 const $ = (s: string, r: ParentNode | null | undefined): HTMLElement | null => {
   const n = r?.querySelector(s);
@@ -386,7 +399,7 @@ type Kept = {
   actedAt: number;
   arrived: Params | null;
   touched: boolean;
-  moving: Animation[];
+  moving: Run[];
   cold: boolean;
   fromTerm: Element | null;
   p: Params;
@@ -468,13 +481,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   const settle = (): void => {
     const a = v.moving;
     v.moving = [];
-    for (const x of a) {
-      try {
-        x.cancel();
-      } catch {
-        /* done */
-      }
-    }
+    for (const x of a) x.stop();
   };
   /* the line under the chapter */
   function mark(): void {
@@ -681,44 +688,31 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     if (!reduced() && !frame().still && before) {
       const movers = [$('.rules-head', mn), ...$$('.rules-item', mn)].filter((n): n is HTMLElement => !!n);
       const last = new Map(movers.map((n) => [idOf(n), n.getBoundingClientRect()]));
-      let far = 0;
-      last.forEach((b, id) => {
-        const a = first.get(id);
-        if (a) far = Math.max(far, Math.abs(a.top - b.top), Math.abs(a.height - b.height));
-      });
-      const T: KeyframeAnimationOptions = {
-        duration: Math.round(Math.min(300, 200 + far * 0.1)),
-        easing: 'cubic-bezier(.3,.72,.2,1)',
-      };
-      const run = (n: Element, kf: Keyframe[], o?: KeyframeAnimationOptions): Animation => {
-        const a = n.animate(kf, { ...T, ...o });
-        v.moving.push(a);
-        return a;
+      const run = (r: Run | null): void => {
+        if (r) v.moving.push(r);
       };
       for (const n of movers) {
         const a = first.get(idOf(n));
         const b = last.get(idOf(n));
         const dy = a && b ? a.top - b.top : 0;
-        if (Math.abs(dy) >= 1) run(n, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }]);
+        if (Math.abs(dy) >= 1) run(arrive(n, { y: dy }));
       }
       const f1 = next ? first.get(next.id) : undefined;
       const l1 = next ? last.get(next.id) : undefined;
       if (nN && f1 && l1) {
         const h0 = f1.height;
         const h1 = l1.height;
-        if (h1 > h0 + 1)
-          run(nN, [{ clipPath: `inset(-2px -14px ${h1 - h0}px -14px)` }, { clipPath: 'inset(-2px -14px -2px -14px)' }]);
+        if (h1 > h0 + 1) run(uncover(nN, h1 - h0));
         /* where the list of provers stands in for the closed row's two states (the narrow layouts), it is there at once */
         const c = $('.rules-cells', nN);
         const swap = !(c && getComputedStyle(c).display !== 'none');
         for (const n of $$('.rules-r, .rules-hb, .rules-onward', nN))
-          if (!(swap && n.classList.contains('rules-hb')))
-            run(n, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease-out' });
+          if (!(swap && n.classList.contains('rules-hb'))) run(arrive(n, { o: 0 }, { feel: FADE }));
       }
-      /* the closed row: what it adds to the opened one (its states) arrives in 120 ms */
+      /* the closed row: what it adds to the opened one (its states) arrives in 100 ms */
       if (nW && was && first.has(was.id) && !before.hadCells) {
         const c = $('.rules-cells', nW);
-        if (c) run(c, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+        if (c) run(arrive(c, { o: 0 }, { feel: SWAP }));
       }
     }
     const acting = !!before?.acting;

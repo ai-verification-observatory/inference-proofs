@@ -8,6 +8,7 @@ import { slug } from '../../app/addr';
 import { useKeys } from '../../app/keys';
 import { reveal, scrollTo } from '../../app/motion';
 import { back, go, prev, up } from '../../app/nav';
+import { arrive, DEAL, SWAP } from '../../app/spring';
 import { frame } from '../../app/store';
 import { words } from '../../app/words';
 import { Card, type CardHandle, flight, type Side } from '../../card';
@@ -20,10 +21,7 @@ import { notRunLede, reasons } from './model';
 
 const route = getRouteApi('/not-run/{-$reason}');
 const rootApi = getRouteApi('__root__');
-/* the time of the flight from a small card to the deck */
-const T = 340;
-
-type Held = { n: NotRun; side: Side; quick: boolean; key: number };
+type Held = { n: NotRun; side: Side; key: number };
 
 export function NotRunView() {
   const { p } = route.useLoaderData();
@@ -39,9 +37,7 @@ export function NotRunView() {
 
   /* the card drawn: drawn on the first frame turned to its back (nothing plays); a draw plays its flight and its turn */
   const keyN = useRef(0);
-  const [held, setHeld] = useState<Held | null>(() =>
-    drawn ? { n: drawn, side: 'back', quick: false, key: 0 } : null,
-  );
+  const [held, setHeld] = useState<Held | null>(() => (drawn ? { n: drawn, side: 'back', key: 0 } : null));
   /* a card put back, on its way to its small card */
   const [leaving, setLeaving] = useState<Held | null>(null);
   const leavingRef = useRef<HTMLElement | null>(null);
@@ -72,13 +68,13 @@ export function NotRunView() {
             from: minis.current.get(drawn.id)?.el?.getBoundingClientRect() ?? null,
             animate: !quiet,
           };
-          setHeld({ n: drawn, side: quiet ? 'back' : 'front', quick: !quiet, key: keyN.current });
+          setHeld({ n: drawn, side: quiet ? 'back' : 'front', key: keyN.current });
         } else setHeld(null);
       }
     }
   }
 
-  /* the card put back: from the deck to its small card, in 260 ms */
+  /* the card put back: from the deck to its small card, fading as it goes */
   useLayoutEffect(() => {
     if (!leaving) return;
     const el = leavingRef.current;
@@ -88,18 +84,11 @@ export function NotRunView() {
     const gone = (): void => setLeaving(null);
     if (!el || !a || !b || !a.width) return gone();
     el.inert = true;
-    const an = el.animate(
-      [
-        { transform: 'none', opacity: 1 },
-        {
-          transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width})`,
-          opacity: 0,
-        },
-      ],
-      { duration: 260, easing: 'cubic-bezier(.5,0,.2,1)' },
-    );
-    an.onfinish = gone;
-    an.oncancel = gone;
+    const x = b.left + b.width / 2 - a.left - a.width / 2;
+    const y = b.top + b.height / 2 - a.top - a.height / 2;
+    /* the card keeps its last pose until it is taken off the page */
+    if (!arrive(el, { x: 0, y: 0, s: 1, o: 1 }, { to: { x, y, s: b.width / a.width, o: 0 }, keep: true, end: gone }))
+      gone();
   }, [leaving]);
 
   /* drawing a system is one move: the card leaves its small card and turns on the way, and lands on its reason */
@@ -110,24 +99,12 @@ export function NotRunView() {
     if (!f || !held) return;
     const h = heldRef.current;
     if (f.animate && h) {
-      flight(h, f.from, { duration: T - 20 });
+      flight(h, f.from);
       setHeld((x) => (x ? { ...x, side: 'back' } : x));
       /* the buttons come when the card has landed: none is drawn under a card in flight */
-      decka.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 340, fill: 'backwards' });
+      if (decka.current) arrive(decka.current, { o: 0 }, { feel: SWAP, delay: 240 });
     }
   }, [held?.key]);
-  /* the turn is the card's own, played in the time of the flight */
-  useLayoutEffect(() => {
-    if (!held?.quick || held.side !== 'back') return;
-    const el = heldRef.current?.el;
-    for (const an of el?.getAnimations({ subtree: true }) ?? []) {
-      const end = an.effect?.getComputedTiming().endTime;
-      const e = typeof end === 'number' ? end : 0;
-      if (e > T) an.updatePlaybackRate(e / T);
-    }
-    const t = window.setTimeout(() => setHeld((x) => (x ? { ...x, quick: false } : x)), T + 40);
-    return () => clearTimeout(t);
-  }, [held?.quick, held?.side]);
 
   /* the keys follow the eye: the card drawn, or, once it is put back, its small card */
   useLayoutEffect(() => {
@@ -154,7 +131,7 @@ export function NotRunView() {
     const pr = pileRef.current?.el?.getBoundingClientRect();
     const dealt = !!pr && pr.width > 0 && !p.s;
     if (dealt && pr && !reduced()) {
-      const step = Math.min(14, 220 / Math.max(1, minis.current.size));
+      const step = Math.min(14, 120 / Math.max(1, minis.current.size));
       let i = 0;
       for (const c of minis.current.values()) {
         const b = c.el?.getBoundingClientRect();
@@ -162,7 +139,7 @@ export function NotRunView() {
         flight(
           c,
           new DOMRect(pr.left + pr.width / 2 - b.width / 2, pr.top + pr.height * 0.3 - b.height / 2, b.width, b.height),
-          { delay: i++ * step, duration: 260, entrance: true },
+          { delay: i++ * step, feel: DEAL, entrance: true },
         );
       }
     }
@@ -308,7 +285,7 @@ export function NotRunView() {
                 data={held.n}
                 size="hand"
                 side={held.side}
-                className={held.quick ? 'provers-drawn is-quick' : 'provers-drawn'}
+                className="provers-drawn"
                 onClick={flip}
                 ref={(h) => {
                   heldRef.current = h;

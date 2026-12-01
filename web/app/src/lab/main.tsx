@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { board } from '../app/board';
+import { warm } from '../app/spring';
 import { words } from '../app/words';
 import { Card, CardWorld, type Item, type Side, type Size, world } from '../card';
 import { IP } from '../data/ip';
@@ -116,7 +117,8 @@ const lab: Lab = {
       onReady = resolve;
     });
     root = hydrateRoot(host, el(it, c, c.side), { onRecoverableError: (e) => errors.push(String(e)) });
-    await Promise.all([ready, fonts()]);
+    /* the engine of the moves is in before a test moves the card, as it is on a page once loaded */
+    await Promise.all([ready, fonts(), warm()]);
     return { styles, errors };
   },
   turn(side) {

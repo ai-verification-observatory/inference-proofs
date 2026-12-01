@@ -21,6 +21,7 @@ import {
   up,
 } from '../app/nav';
 import { preloadDefs } from '../app/router';
+import { warm } from '../app/spring';
 import { frame, useFrame } from '../app/store';
 import { words } from '../app/words';
 import { Card, CardWorld, world } from '../card';
@@ -72,15 +73,27 @@ export function Frame() {
   /* the frame's listeners, once */
   useEffect(() => {
     const detach = attach(router);
-    /* the finder's list, every view and what each reads, once the page is drawn: ready before they are first asked
-       for, so that the first move to another screen draws it at once (a card flies from the frame it was clicked in) */
-    const idle = window.setTimeout(() => {
+    /* the engine of the moves, every view and what each reads, the finder's list: read once the page is drawn, when the
+       reader first stirs (the pointer, a key, a touch, the wheel) or 400 ms after, whichever comes first. They are in
+       before a gesture needs them: a pointer press comes before its click, and the first move to another screen is
+       drawn at once, a card flying from the frame it was clicked in. A move asked for before the engine is in holds
+       its first frame until it lands (app/spring.ts). */
+    const STIRS = ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'] as const;
+    let read = false;
+    const ready = (): void => {
+      if (read) return;
+      read = true;
+      clearTimeout(idle);
+      for (const e of STIRS) removeEventListener(e, ready, true);
+      void warm().catch(() => {});
       preloadFinder();
       preloadAll();
       const source = router.options.context.source;
       for (const n of NAMES) source.get(n).catch(() => {});
       preloadDefs();
-    }, 400);
+    };
+    const idle = window.setTimeout(ready, 400);
+    for (const e of STIRS) addEventListener(e, ready, { capture: true, passive: true });
     const stopLayout = startLayout();
     setFinderClose(() => closeFinder());
     /* a second click never lands elsewhere */
@@ -150,6 +163,7 @@ export function Frame() {
     document.addEventListener('keydown', keys);
     return () => {
       clearTimeout(idle);
+      for (const e of STIRS) removeEventListener(e, ready, true);
       detach();
       stopLayout();
       document.removeEventListener('click', dbl, true);

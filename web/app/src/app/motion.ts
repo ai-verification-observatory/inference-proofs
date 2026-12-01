@@ -1,19 +1,21 @@
-/* The frame's moves inside one screen (js/core.js: App.scrollTo, App.reveal, App.roll, App.move). Every one is quiet
-   under prefers-reduced-motion, transform and opacity only, and plays nothing while frame().still (a screen put back
-   as it was). The moves between screens (a card that travels to its page) are the frame's own (frame/flight.ts). */
+/* The frame's moves inside one screen (js/core.js: App.scrollTo, App.reveal, App.roll, App.move), on the app's one
+   engine (./spring.ts). Every one is quiet under prefers-reduced-motion, writes transform and opacity only, takes over
+   from where the element is when it is asked again, and plays nothing while frame().still (a screen put back as it
+   was). The moves between screens (a card that travels to its page) are the frame's own (frame/screens.ts). */
 import { flight } from '../card/flight';
 import { reduced } from '../lib/media';
+import { arrive, FADE, MOVE, ROLL, type Run, release, settles, spring } from './spring';
 import { frame } from './store';
 
-/* ---------------- the page scrolled to a place in a time the frame chooses ----------------
+/* ---------------- the page scrolled to a place, on a spring ----------------
    scrollTo(y | element [, smooth [, {block: 'start' | 'center' | 'nearest', pad}]]). Returns the time it takes, in ms.
    The reader's wheel, touch or key takes over at once. An element is brought under the sticky line (--stick). */
-let scrollRaf = 0;
 let scrollOff: (() => void) | null = null;
 export type ScrollOptions = { block?: 'start' | 'center' | 'nearest'; pad?: number };
+const page = (): HTMLElement => document.documentElement;
 export function scrollTo(to: number | Element, smooth = false, o: ScrollOptions = {}): number {
-  cancelAnimationFrame(scrollRaf);
   scrollOff?.();
+  release(page(), 'scroll');
   let y = typeof to === 'number' ? to : 0;
   if (to instanceof Element) {
     const r = to.getBoundingClientRect();
@@ -33,50 +35,42 @@ export function scrollTo(to: number | Element, smooth = false, o: ScrollOptions 
     window.scrollTo(0, y);
     return 0;
   }
-  const D = Math.round(Math.min(420, 200 + dist * 0.1));
-  const t0 = performance.now();
   const evs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const stop = (): void => {
-    cancelAnimationFrame(scrollRaf);
-    scrollOff?.();
+    release(page(), 'scroll');
   };
+  for (const e of evs) addEventListener(e, stop, { capture: true, passive: true });
   scrollOff = () => {
     for (const e of evs) removeEventListener(e, stop, true);
     scrollOff = null;
   };
-  for (const e of evs) addEventListener(e, stop, { capture: true, passive: true });
-  const step = (now: number): void => {
-    const t = Math.min(1, (now - t0) / D);
-    const k = 1 - (1 - t) ** 3;
-    window.scrollTo(0, y0 + (y - y0) * k);
-    if (t < 1) scrollRaf = requestAnimationFrame(step);
-    else scrollOff?.();
-  };
-  scrollRaf = requestAnimationFrame(step);
-  return D;
+  const off = scrollOff;
+  spring(page(), 'scroll', {
+    from: { y: y0 },
+    to: { y },
+    feel: MOVE,
+    precision: { y: 1 },
+    velocity: { y: 0 },
+    write: (v) => window.scrollTo(0, v.y ?? y),
+    end: () => {
+      if (scrollOff === off) off();
+    },
+  });
+  return settles(MOVE, dist, 1);
 }
 
-/* ---------------- staggered arrival: 240 ms each, the last piece ends within 480 ms of the gesture ---------------- */
+/* ---------------- staggered arrival: each piece comes up in place, the last at rest within 500 ms ----------------
+   (the last leaves at most 200 ms after the first: spring.test.ts) */
 export function reveal(
   list: Element | Iterable<Element> | null | undefined,
   o: { stagger?: number; y?: number } = {},
 ): void {
   const els = list instanceof Element ? [list] : [...(list ?? [])];
   if (reduced() || frame().still) return;
-  const step = Math.min(o.stagger ?? 24, 240 / Math.max(1, els.length));
+  const step = Math.min(o.stagger ?? 24, 200 / Math.max(1, els.length));
   els.forEach((n, i) => {
-    n.animate(
-      [
-        { opacity: 0, transform: `translateY(${o.y ?? 10}px)` },
-        { opacity: 1, transform: 'none' },
-      ],
-      {
-        duration: 240,
-        delay: i * step,
-        easing: 'cubic-bezier(.22,.82,.24,1)',
-        fill: 'backwards',
-      },
-    );
+    if (n instanceof HTMLElement || n instanceof SVGElement)
+      arrive(n, { o: 0, y: o.y ?? 10 }, { feel: FADE, delay: i * step });
   });
 }
 
@@ -85,7 +79,7 @@ export function reveal(
    <span class="roll-d">, never <i> (an <i> inside .fig is a unit). Call it from an effect, after React has drawn
    the old text; React must not own the element's children (render it with no children, set its text here). */
 type Rolling = HTMLElement & { _roll?: number };
-const escText = (c: string): string => (c === ' ' ? ' ' : c);
+const escText = (c: string): string => (c === ' ' ? ' ' : c);
 export function roll(node: Rolling, text: string): void {
   const from = node.dataset.t ?? node.textContent ?? '';
   node.dataset.t = text;
@@ -126,6 +120,8 @@ export function roll(node: Rolling, text: string): void {
       node.textContent = text;
     }
   };
+  /* the columns leave from the right, 20 ms apart: the last is at rest within 500 ms */
+  const gap = Math.min(20, 140 / Math.max(1, cols.length - 1));
   cols.forEach((col, i) => {
     const a = src[src.length - text.length + i] ?? ' ';
     const b = text[i] ?? ' ';
@@ -156,17 +152,13 @@ export function roll(node: Rolling, text: string): void {
     }
     col.replaceChildren(z, strip);
     pending++;
-    const an = strip.animate(
-      [{ transform: 'translateY(0)' }, { transform: `translateY(-${(seq.length - 1) * step}px)` }],
-      {
-        duration: 280 + seq.length * 22,
-        delay: (cols.length - 1 - i) * 26,
-        easing: 'cubic-bezier(.2,.85,.25,1.06)',
-        fill: 'both',
-      },
+    /* the strip is drawn anew (text) once every column is at rest: it keeps the place it rolled to */
+    const r = arrive(
+      strip,
+      { y: 0 },
+      { to: { y: -(seq.length - 1) * step }, feel: ROLL, delay: (cols.length - 1 - i) * gap, keep: true, end: done },
     );
-    an.onfinish = done;
-    an.oncancel = done;
+    if (!r) pending--;
   });
   if (!pending) {
     node.classList.remove('roll');
@@ -176,7 +168,7 @@ export function roll(node: Rolling, text: string): void {
 
 /* ---------------- a change on the same screen: what keeps its key travels from where it was ----------------
    const snap = snapshot(); setState(...); then, once React has drawn it (a layout effect), land(snap). An element
-   that keeps its data-key, or is passed, moves from its old place to its new one (FLIP, 200 to 360 ms). */
+   that keeps its data-key, or is passed, moves from its old place to its new one (FLIP, on the MOVE spring). */
 export type Snapshot = Map<Element | string, DOMRect>;
 const near = (r: DOMRect): boolean =>
   r.width > 0 && r.bottom > -200 && r.top < innerHeight + 200 && r.right > -200 && r.left < innerWidth + 200;
@@ -190,23 +182,24 @@ export function snapshot(root: ParentNode = document, also: Iterable<Element> = 
   for (const n of also) m.set(n, n.getBoundingClientRect());
   return m;
 }
-export function travel(node: Element, from: DOMRect): Animation | null {
+export function travel(node: Element, from: DOMRect): Run | null {
   if (reduced() || !node.isConnected) return null;
   /* a card flies (its own flight: it comes up and goes down square) */
   if (node instanceof HTMLElement && node.classList.contains('ipc')) return flight(node, from);
-  const to = node.getBoundingClientRect();
-  if (!to.width || !near(to)) return null;
-  const dx = from.left - to.left;
-  const dy = from.top - to.top;
-  const sx = from.width / to.width;
-  const sy = from.height / to.height;
-  if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return null;
-  return node.animate(
-    [
-      { transformOrigin: '0 0', transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` },
-      { transformOrigin: '0 0', transform: 'none' },
-    ],
-    { duration: Math.round(Math.min(360, 200 + Math.hypot(dx, dy) * 0.16)), easing: 'cubic-bezier(.22,.82,.24,1)' },
+  if (!(node instanceof HTMLElement || node instanceof SVGElement)) return null;
+  return arrive(
+    node,
+    (n) => {
+      const to = n.getBoundingClientRect();
+      if (!to.width || !near(to)) return null;
+      const dx = from.left - to.left;
+      const dy = from.top - to.top;
+      const sx = from.width / to.width;
+      const sy = from.height / to.height;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return null;
+      return { x: dx, y: dy, sx, sy };
+    },
+    { origin: '0 0' },
   );
 }
 export function land(snap: Snapshot, root: ParentNode = document): void {
