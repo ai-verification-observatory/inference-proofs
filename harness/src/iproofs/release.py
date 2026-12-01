@@ -188,6 +188,19 @@ def _check_cost_bases(reference: ReferenceFile, name: str) -> None:
             raise _fail(f"{name} has no price or no date (RFC-0006 C6)")
 
 
+def _listed_run(root: Path, listed: str, registry: SchemaRegistry) -> RunView:
+    """Step 1 for one listed run: run.json and manifest.json valid, and its run_id the name of
+    its directory."""
+    run = RunView.read(root / listed)
+    for doc in ("run", "manifest"):
+        errors = registry.errors(f"{doc}/1", getattr(run, doc))
+        if errors:
+            raise _fail(f"{listed}/{doc}.json: {errors[0]}")
+    if run.run_id != Path(listed).name:
+        raise _fail(f"{listed}: run_id {run.run_id!r} is not its directory name")
+    return run
+
+
 def freeze(
     release_id: str,
     root: Path,
@@ -210,11 +223,9 @@ def freeze(
     read += [path, root / release.reference_file]
     runs = {}
     for listed in release.runs:
-        run = RunView.read(root / listed)
-        for doc in ("run", "manifest"):
-            errors = registry.errors(f"{doc}/1", getattr(run, doc))
-            if errors:
-                raise _fail(f"{listed}/{doc}.json: {errors[0]}")
+        run = _listed_run(root, listed, registry)
+        if run.run_id in runs:
+            raise _fail(f"{listed}: run_id {run.run_id} is listed twice")
         runs[run.run_id] = run
         read += [
             p
@@ -228,7 +239,8 @@ def freeze(
         if not (root / card.path).is_file() or file_digest(root / card.path) != card.digest:
             raise _fail(f"claim card {card.path} does not match its listed digest")
         read.append(root / card.path)
-    failing = gates([*release.runs, path.relative_to(root).as_posix()])  # step 2
+    # step 2: the listed runs, release.yaml and the reference file the figures are priced from
+    failing = gates([*release.runs, path.relative_to(root).as_posix(), release.reference_file])
     if failing:
         raise _fail(f"gates failed: {failing[0]}")
     if level is not None:  # RFC-0018 GL-9 (G1): computed from the sources, not a stored board
@@ -435,6 +447,8 @@ def _configurations(
 ) -> tuple[list[dict[str, object]], list[dict[str, object]], list["_Context"]]:
     groups: dict[tuple[object, ...], list[RunView]] = {}
     for run in runs.values():
+        if run.run.get("control") is not False or run.manifest.get("control") is not False:
+            continue  # RFC-0013 POL-2: a control job is in no release table but the controls one
         key = (run.run.get("system"), run.get("manifest", "claim", "configuration"),
                run.get("manifest", "workload", "id"), run.get("manifest", "workload", "version"),
                run.get("manifest", "profile", "prover"),

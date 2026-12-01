@@ -72,6 +72,7 @@ from .words import (
     e,
     petal_step,
     quoted,
+    safe_href,
     sig,
     step_key,
 )
@@ -133,7 +134,7 @@ def in_quotes(text):
 
 
 def quote_links(quotes):
-    return "".join(f'<a class="qt" href="{e(q["url"])}">{in_quotes(q["text"])}</a>'
+    return "".join(f'<a class="qt" href="{e(safe_href(q["url"]))}">{in_quotes(q["text"])}</a>'
                    for q in quotes)  # fmt: skip
 
 
@@ -145,7 +146,7 @@ def forms_html(forms):
     to its quote (amended 2026-11-15). They set no step."""
     if not forms:
         return ""
-    items = "".join(f'<li><a href="{e(f["quotes"][0]["url"])}">{quoted(f["item"])}</a></li>'
+    items = "".join(f'<li><a href="{e(safe_href(f["quotes"][0]["url"]))}">{quoted(f["item"])}</a></li>'
                     for f in forms)  # fmt: skip
     return f'<p class="pvh">Zero knowledge, as stated</p><ul class="pvis">{items}</ul>'
 
@@ -160,7 +161,7 @@ def visible_html(visible, at_least=False):
         return ""
 
     def items(vs, tagged):
-        return "".join(f'<li><a href="{e(v["quotes"][0]["url"])}">{e(v["item"])}</a>'
+        return "".join(f'<li><a href="{e(safe_href(v["quotes"][0]["url"]))}">{e(v["item"])}</a>'
                        + (f' <span class="vt">{e(VISIBLE_TAG_WORD[v["tag"]])}</span>' if tagged
                           else "") + "</li>" for v in vs)  # fmt: skip
 
@@ -222,7 +223,7 @@ def hours(x):
 def q_html(q, words=None):
     """One quote of the publisher's, inline, its marks of syntax left out, linked at the pin."""
     text = e(words) if words is not None else in_quotes(q["text"])
-    return f'<a class="iq" href="{e(q["url"])}">{text}</a>'
+    return f'<a class="iq" href="{e(safe_href(q["url"]))}">{text}</a>'
 
 
 def p_(html, cls=""):
@@ -1292,7 +1293,7 @@ def evidence_short(p, row, petals):  # noqa: PLR0912 (one line per kind of evide
         out.append(details_list(EVIDENCE["quotes"].format(pin=pin7(row), n=f"{len(p['quotes']):,}"),
                                 quote_links(p["quotes"])))  # fmt: skip
     if p["sources"] and p["cause"] == "not_stated":
-        docs = "".join(f'<p class="pel"><a href="{e(d["url"])}">{e(d["path"])}</a></p>'
+        docs = "".join(f'<p class="pel"><a href="{e(safe_href(d["url"]))}">{e(d["path"])}</a></p>'
                        for d in p["sources"])  # fmt: skip
         out.append(details_list(EVIDENCE["docs"].format(n=len(p["sources"])), docs))
     if pid == "weights_hidden" and p.get("forms"):
@@ -1352,7 +1353,7 @@ def records_full(p, row):
             if build:
                 thm = formal.get("theorem")
                 thm_html = (
-                    f'<a href="{e(formal["theorem_url"])}"><code>{e(thm)}</code> ↗</a>'
+                    f'<a href="{e(safe_href(formal["theorem_url"]))}"><code>{e(thm)}</code> ↗</a>'
                     if thm and formal.get("theorem_url")
                     else e(thm or "")
                 )
@@ -1517,7 +1518,7 @@ def terms_html(p, row, petals):  # noqa: PLR0912, PLR0915 (one sentence per fact
             thm = formal.get("theorem")
             if thm:
                 th = (
-                    f'<a href="{e(formal["theorem_url"])}"><code>{e(thm)}</code> ↗</a>'
+                    f'<a href="{e(safe_href(formal["theorem_url"]))}"><code>{e(thm)}</code> ↗</a>'
                     if formal.get("theorem_url")
                     else f"<code>{e(thm)}</code>"
                 )

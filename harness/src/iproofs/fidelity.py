@@ -599,7 +599,7 @@ def read_kl_base(path: Path) -> KlBase:
         if len(head) != 20 or head[:8] != KL_BASE_MAGIC:
             raise ValueError(f"{path.name} is not a llama.cpp KL base file")
         n_ctx, n_vocab, n_chunk = struct.unpack("<Iii", head[8:20])
-        if n_ctx < 2 or n_vocab < 1 or n_chunk < 1:
+        if n_ctx < 3 or n_vocab < 1 or n_chunk < 1:  # n_ctx 3 is the least with a scored token
             raise ValueError(f"{path.name}: n_ctx {n_ctx}, n_vocab {n_vocab}, n_chunk {n_chunk}")
         raw = f.read(4 * n_ctx * n_chunk)
     if len(raw) != 4 * n_ctx * n_chunk:
@@ -623,8 +623,8 @@ def scored_texts(base: KlBase, bos: int | None) -> list[list[int]]:
 def _log_softmax_f16(blob: bytes, n_vocab: int) -> list[float]:
     values = struct.unpack(f"<{n_vocab}e", blob)
     top = max(values)
-    if not math.isfinite(top):
-        raise ValueError("a log-probability row has no finite value")
+    if not math.isfinite(top) or any(math.isnan(v) for v in values):
+        raise ValueError("a log-probability row has no finite value or holds a NaN")
     lse = top + math.log(math.fsum(math.exp(v - top) for v in values if v != -math.inf))
     return [v - lse for v in values]
 

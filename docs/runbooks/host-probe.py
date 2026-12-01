@@ -473,6 +473,18 @@ def _gpu(report: dict[str, Any], p: dict[str, Any]) -> dict[str, Any] | None:
                                     -per_node.get(str(d["numa_node"]), 0), d["index"]))  # fmt: skip
 
 
+def _bound_gpus(report: dict[str, Any], p: dict[str, Any]) -> list[dict[str, Any]]:
+    """The GPUs a job of this profile binds: `_gpu`'s one, or for a profile of several GPUs the
+    first `gpu_count` H200 by index, as hf-job.sh binds them (RFC-0006 R6), the first of them
+    the one whose NUMA node the runner checks."""
+    if p["gpu_count"] == 1:
+        one = _gpu(report, p)
+        return [] if one is None else [one]
+    devices = _section(report, "gpus").get("devices", [])
+    fits = sorted((d for d in devices if d["name"] == p["gpu_model"]), key=lambda d: d["index"])
+    return fits[: p["gpu_count"]]
+
+
 def requirements(report: dict[str, Any], p: dict[str, Any]) -> list[dict[str, Any]]:  # noqa: PLR0915
     """One row per requirement: what the profile (scope `profile`) or FlashProve (scope
     `flashprove`) needs, what was found, and the verdict."""
@@ -488,16 +500,18 @@ def requirements(report: dict[str, Any], p: dict[str, Any]) -> list[dict[str, An
         row(rid, why, None, None, "n/a")
 
     g = _section(report, "gpus")
-    bound = _gpu(report, p)
+    every = _bound_gpus(report, p)
+    bound = every[0] if every else None
     names = sorted({d["name"] for d in g.get("devices", [])})
-    row("gpu_model", p["gpu_model"], names, bound is not None)
+    row("gpu_model", p["gpu_model"], names, len(every) == p["gpu_count"])
     row(
         "gpu_count", f">= {p['gpu_count']}", g.get("count"), (g.get("count") or 0) >= p["gpu_count"]
     )
-    row("gpu_memory_mib", f">= {p['gpu_memory_mib_min']}", bound and bound["memory_total_mib"],
-        bound and bound["memory_total_mib"] >= p["gpu_memory_mib_min"])  # fmt: skip
-    busy = None if not bound else bound["compute_processes"]
-    row("gpu_idle", "no compute process on the bound GPU", busy,
+    least = min((d["memory_total_mib"] for d in every), default=None)
+    row("gpu_memory_mib", f">= {p['gpu_memory_mib_min']}", least,
+        None if least is None else least >= p["gpu_memory_mib_min"])  # fmt: skip
+    busy = None if not every else sum(d["compute_processes"] for d in every)
+    row("gpu_idle", "no compute process on the bound GPU(s)", busy,
         None if busy is None else not busy)  # fmt: skip
     row("suggested_gpu_index", "an idle H200 with the most usable CPUs on its NUMA node",
         bound and bound["index"], None, "info")  # fmt: skip
@@ -613,12 +627,22 @@ MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
 
 
 def scrub(text: str, hostname: str) -> str:
-    """Drop the hostname, IP and MAC addresses from the output (AGENTS.md rule 7)."""
+    """Drop the hostname, IP and MAC addresses from the output (AGENTS.md rule 7). The hostname
+    only as a whole name: a short one (`gpu`, `run`) inside another word stays."""
     if len(hostname) >= 3:
-        text = text.replace(hostname, "<redacted>")
+        text = re.sub(rf"(?<![\w-]){re.escape(hostname)}(?![\w-])", "<redacted>", text)
     for pattern in (MAC, IPV6, IPV4):
         text = pattern.sub("<redacted>", text)
     return text
+
+
+def scrub_values(doc: Any, hostname: str) -> Any:
+    """`scrub` on every string value of a JSON document; its keys are the probe's own names."""
+    if isinstance(doc, dict):
+        return {k: scrub_values(v, hostname) for k, v in doc.items()}
+    if isinstance(doc, list):
+        return [scrub_values(v, hostname) for v in doc]
+    return scrub(doc, hostname) if isinstance(doc, str) else doc
 
 
 def probe(root: Path = Path("/"), runner: Runner = run, opener: Opener | None = None,
@@ -671,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
         scope = "" if r["scope"] == "profile" else f" [{r['scope']}]"
         line = f"{r['status'].upper():8} {r['id']:30} need {r['need']}; found {r['found']}{scope}"
         print(scrub(line, hostname), file=sys.stderr)
-    sys.stdout.write(scrub(json.dumps(report, indent=2, sort_keys=True), hostname) + "\n")
+    sys.stdout.write(json.dumps(scrub_values(report, hostname), indent=2, sort_keys=True) + "\n")
     return 1 if report["failed"] else 0
 
 

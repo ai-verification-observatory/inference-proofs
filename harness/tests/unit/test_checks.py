@@ -155,7 +155,9 @@ def test_accepted_trial_needs_a_reproduction(tree: Tree) -> None:
     assert states(tree)["model"] == ("undecided", "not reproduced")
     record = tree.root / "results" / RELEASE / SYSTEM / "reproductions" / "model.json"
     record.parent.mkdir(parents=True)
-    record.write_text(json.dumps({"accepted": True}))
+    record.write_text(
+        json.dumps({"accepted": True, "rung": RUNG, "upstream": {"commit": "a" * 40}})
+    )
     found = checks(tree)["model"]
     assert (found.state, found.cause) == ("failed", None)
     assert f"results/{RELEASE}/{SYSTEM}/reproductions/model.json" in found.evidence

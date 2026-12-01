@@ -43,7 +43,7 @@ import struct
 from array import array
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from math import exp, fsum, log
+from math import exp, fsum, inf, isnan, log
 from pathlib import Path
 from typing import Any, Literal
 
@@ -212,6 +212,8 @@ def position_kl(
     qs: list[float] = []
     for token, a in zip(ref_ids, ref_lp, strict=True):
         b = theirs.get(token)
+        if any(isnan(x) or x == inf for x in (a, b) if x is not None):
+            raise ValueError(f"token {token}: log-probability {a} against {b}")
         # a token of probability 0 on either side is not common: it joins the rest on both
         # (FI-12), so the KL stays finite
         if b is None or NO_MASS in (a, b):

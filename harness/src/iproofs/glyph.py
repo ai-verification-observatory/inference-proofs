@@ -1375,11 +1375,16 @@ def _tie_step_tests(
     scores: Sequence[int],
     totals: Mapping[str, Sequence[int]],
     system: str,
+    test: Mapping[str, object] | None = None,
 ) -> None:
     """F5: each stored step test is the test of the row's scores over its stored threshold: its
-    threshold name, value and n match, and an exact test's p is counted again. A mismatch
-    stops the board (rule 3)."""
+    threshold name, value and n match, its method is the one n calls for under the stored
+    `test.exact_up_to` (exact up to it, Monte Carlo above), and its p is computed again: an
+    exact test's by counting, a Monte Carlo test's from its stored seed and the stored
+    `test.resamples`. A mismatch stops the board (rule 3)."""
     n = len(scores)
+    rule = _m(test)
+    exact_up_to, resamples = rule.get("exact_up_to"), rule.get("resamples")
     for key, name in _THRESHOLD_NAMES:
         found = tests.get(key)
         if found is None:
@@ -1392,12 +1397,24 @@ def _tie_step_tests(
             raise IProofsError(ErrorKind.CONFIG, f"{where} is for {stored.get('threshold')} = "
                                f"{stored.get('value')} over n = {stored.get('n')}, the stored "
                                f"step is {name} = {value} over n = {n}")  # fmt: skip
-        if stored.get("method") == "exact" and key in totals:
+        method = stored.get("method")
+        if isinstance(exact_up_to, int) and method != ("exact" if n <= exact_up_to else
+                                                       "monte-carlo"):  # fmt: skip
+            raise IProofsError(ErrorKind.CONFIG, f"{where} is {method} over n = {n}, the "
+                               f"stored test is exact up to n = {exact_up_to}")  # fmt: skip
+        p: float | None = None
+        if method == "exact" and key in totals:
             diffs = step_diffs(scores, totals[key])  # FM-5: paired by prompt
             p = sign_flip_p(diffs, exact_up_to=n, resamples=1, seed=0)
-            if p != stored.get("p"):
-                raise IProofsError(ErrorKind.CONFIG, f"{where} has p = {stored.get('p')}, the "
-                                   f"scores give {p}")  # fmt: skip
+        seed = stored.get("seed")
+        seeded = isinstance(seed, str) and re.fullmatch(r"0x[0-9a-f]+", seed) is not None
+        if (method == "monte-carlo" and key in totals and isinstance(resamples, int)
+                and resamples >= 1 and seeded):  # fmt: skip
+            diffs = step_diffs(scores, totals[key])
+            p = sign_flip_p(diffs, exact_up_to=0, resamples=resamples, seed=int(str(seed), 16))
+        if p is not None and p != stored.get("p"):
+            raise IProofsError(ErrorKind.CONFIG, f"{where} has p = {stored.get('p')}, the "
+                               f"scores give {p}")  # fmt: skip
 
 
 def _alpha(doc: Mapping[str, object], level_alpha: float | None) -> float:
@@ -1462,7 +1479,7 @@ def faithful_model(  # noqa: PLR0911, PLR0912, PLR0915 (one return per line of t
     stored: Need = ("the step tests of the fidelity run stored", US)
     if not isinstance(steps, Mapping) or not isinstance(tests, Mapping):  # FM-4
         return petal(AMBER_LOWER, "no step tests stored for the rung", None, stored)
-    _tie_step_tests(steps, tests, scores, totals, system)
+    _tie_step_tests(steps, tests, scores, totals, system, _m(doc.get("test")))
     # FM (amended 2026-11-16): the verdict on each halfway point first, each point with its two
     # controls' means, in FI-3's unit, then the row's own mean; p, alpha and n stay in the record
     means = control_means(doc)
@@ -1645,7 +1662,8 @@ def properties_problems(  # noqa: PLR0912, PLR0915 (one branch per offline rule 
     if doc.get("system") != system_dir.name:
         problems.append(f"system {doc.get('system')!r} is not the directory {system_dir.name!r}")
     prefix = f"https://github.com/{repo}/blob/{pin}/"
-    for q in _all_quotes([doc.get("petals"), doc.get("number_format")]):
+    quoted = ("petals", "number_format", "level_statement", "verifiers", "notion")
+    for q in _all_quotes([doc.get(k) for k in quoted]):
         if not str(q.get("url")).startswith(prefix):
             problems.append(f"quote url {q.get('url')} is not under {prefix}")
     petals = _m(doc.get("petals"))

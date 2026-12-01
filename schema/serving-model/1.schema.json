@@ -22,7 +22,7 @@
                 "type": "integer"
               },
               "path": {
-                "pattern": "^[^/][^\\s]*$",
+                "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\s]+$",
                 "type": "string"
               },
               "publisher_blob": {

@@ -250,6 +250,7 @@ from .words import (
     number,
     quoted,
     range_words,
+    safe_href,
     sig,
     step_key,
 )
@@ -390,7 +391,7 @@ def scope_card_html(formal):
     def cell(c, col):
         word = e(SCOPE_VALUE_WORD[c["value"]])
         if c["quotes"]:
-            word = f'<a class="sv" href="{e(c["quotes"][0]["url"])}">{word}</a>'
+            word = f'<a class="sv" href="{e(safe_href(c["quotes"][0]["url"]))}">{word}</a>'
         return f'<td class="{e(c["value"])}" data-h="{e(SCOPE_COL_WORD[col])}">{word}</td>'
 
     def bound(r):
@@ -400,7 +401,7 @@ def scope_card_html(formal):
             return f'<td class="not_stated"{h}>{e(SCOPE_VALUE_WORD["not_stated"])}</td>'
         text = quoted(b["text"])
         if b["quotes"]:
-            text = f'<a class="sv" href="{e(b["quotes"][0]["url"])}">{text}</a>'
+            text = f'<a class="sv" href="{e(safe_href(b["quotes"][0]["url"]))}">{text}</a>'
         return f'<td class="sb"{h}>{text}</td>'
 
     card = formal["scope_card"]
@@ -444,7 +445,7 @@ def scope_head_html(row):
         url = S.V["systems"][row["system"]].get("sources", {}).get(key) or (
             src if src.startswith("https://") else None)  # fmt: skip
         words = quoted(sec["words"])
-        words = f'<a href="{e(url)}">{words}</a>' if url else words
+        words = f'<a href="{e(safe_href(url))}">{words}</a>' if url else words
         notion = (row.get("statement") or {}).get("notion") or []
         if notion:  # the publisher's own name for the notion, verbatim (SI-3)
             words += f" {e(NOTION_HEAD)}: " + quote_links(notion)
@@ -524,14 +525,14 @@ def statement_html(row):
     ls = row.get("level_statement")
     if ls is not None:  # SI-4a: what an accept says, the publisher's words beside it
         key = "read" if ls["reading"] else "stated" if ls["stated"] else "not"
-        quotes = "".join(f'<p class="stc">{e(q["text"])} <a href="{e(q["url"])}">source</a></p>'
+        quotes = "".join(f'<p class="stc">{e(q["text"])} <a href="{e(safe_href(q["url"]))}">source</a></p>'
                          for q in ls["quotes"])  # fmt: skip
         rows.append(
             [e(ACCEPT_HEAD), e(STATEMENT_WORD[key]), quotes or e(SCOPE_VALUE_WORD["not_stated"])]
         )
     for r in st["rows"]:
         said = (f'<span class="na">{e(SCOPE_VALUE_WORD["not_stated"])}</span>' if r["said"] is None
-                else "".join(f'<p class="stc">{e(q["text"])} <a href="{e(q["url"])}" '
+                else "".join(f'<p class="stc">{e(q["text"])} <a href="{e(safe_href(q["url"]))}" '
                              f'title="{e(q["field"])}">source</a></p>' for q in r["said"]))  # fmt: skip
         rows.append([e(STATEMENT_HEAD[r["id"]]), statement_given(row, st, r["id"]), said])
     fix = st.get("erratum")
@@ -540,7 +541,7 @@ def statement_html(row):
         fields = " and ".join(f"<code>{e(f)}</code>" for f in fix["fields"])
         q = fix["level_1"]
         erratum = (f'<p class="cn">{CARD_ERRATUM.format(fields=fields, says=e(fix["says"]))} '
-                   f'<a class="qt" href="{e(q["url"])}">\u201c{e(q["quote"])}\u201d</a></p>')  # fmt: skip
+                   f'<a class="qt" href="{e(safe_href(q["url"]))}">\u201c{e(q["quote"])}\u201d</a></p>')  # fmt: skip
     return erratum + stacked(["What", "Given", "Claim card"], rows)
 
 
@@ -969,9 +970,9 @@ def proved_html(row):
             + (f" ({e(p['proved_words'])})" if p["proved_words"] else ""))  # fmt: skip
     if isinstance(p["bits"], int | float):
         n = f"{p['bits']:,}" if float(p["bits"]).is_integer() else sig(p["bits"], 3)
-        how = BASIS_BITS.get(p["bits_basis"], p["bits_basis"] or "")
+        how = e(BASIS_BITS.get(p["bits_basis"], p["bits_basis"] or ""))
         if p["bits_source"]:
-            how = f'<a href="{e(p["bits_source"])}">{e(how)}</a>'
+            how = f'<a href="{e(safe_href(p["bits_source"]))}">{how}</a>'
         part = " for part of the weights" if p["bits_covers"] == "part" else ""
         said += f", {e(n)} bits per weight{e(part)}, {how}"
     if fmt := format_html(p):  # a sentence of its own (escaped words open it)
@@ -987,7 +988,7 @@ def generation_html(row):
     f = row["figures"].get("generation_gpu_seconds_per_reply_token")
     if not gen or not has(f):
         return ""
-    quote = f'<a class="qt" href="{e(gen["url"])}">\u201c{e(gen["quote"])}\u201d</a>'
+    quote = f'<a class="qt" href="{e(safe_href(gen["url"]))}">\u201c{e(gen["quote"])}\u201d</a>'
     sub = SEP.join(w for w in (range_words(f), f"n\u00a0=\u00a0{f['n']}" if f["n"] else "") if w)
     return (f'<p class="rb"><span class="k">Generation</span> <span>{e(gen["words"])} '
             f"{quote}{e(SEP)}{fig_html(f, sub=sub)}</span></p>")  # fmt: skip
@@ -1698,7 +1699,7 @@ def sources_html(quotes):
     number; "not stated" where the publisher is silent."""
     if not quotes:
         return f'<span class="na">{e(SCOPE_VALUE_WORD["not_stated"])}</span>'
-    links = [f'<a href="{e(q["url"])}" title="{e(q.get("text") or "")}">{e(str(i + 1))}</a>'
+    links = [f'<a href="{e(safe_href(q["url"]))}" title="{e(q.get("text") or "")}">{e(str(i + 1))}</a>'
              for i, q in enumerate(quotes)]  # fmt: skip
     if len(links) == 1:
         return links[0].replace(">1</a>", ">source</a>")
@@ -2352,7 +2353,7 @@ def pin_html(pin, name):
     who = '<a href="/mandate#ties">by this project\'s owner</a>' if pin["by_owner"] else ""
     record = (f' (<a href="{e(link(pin["record"]))}" title="{e(pin["record"])}">record</a>)'
               if pin.get("record") else "")  # fmt: skip
-    facts = [f'<a href="{e(pin["url"])}">PR #{pin["pull"]:,}</a>', e(merged), who,
+    facts = [f'<a href="{e(safe_href(pin["url"]))}">PR #{pin["pull"]:,}</a>', e(merged), who,
              f"upstream <code>{e(pin['upstream_commit'][:7])}</code>: "
              f"{e(pin['upstream_outcome'])}{record}"]  # fmt: skip
     return sep.join(f'<span class="nw">{f}</span>' if i < 3 else f
@@ -2375,7 +2376,7 @@ def system_page(row):
     source = ""
     pin = sysd.get("pin")
     if pin:  # a change to the publisher's code: the source is its pull request (SI-3)
-        source = (f'<a href="{e(pin["url"])}">{nobreak(sysd["repo"] or name)} '
+        source = (f'<a href="{e(safe_href(pin["url"]))}">{nobreak(sysd["repo"] or name)} '
                   f'<span class="nw">#{pin["pull"]:,}</span></a>')  # fmt: skip
         facts.append(("f-src", "Source", source))
     elif sysd["repo"]:  # the publisher's repository, at the commit the row runs
@@ -2385,7 +2386,7 @@ def system_page(row):
         facts.append(("f-src", "Source", source))
     paper = ""
     if sysd.get("paper"):  # D5: the publisher's paper, at the row's commit, where it has one
-        paper = f'<a href="{e(sysd["paper"])}">{e(PAPER_WORD)}</a>'
+        paper = f'<a href="{e(safe_href(sysd["paper"]))}">{e(PAPER_WORD)}</a>'
         facts.append(("f-pap", "Paper", paper))
     if pin:  # SI-3 (amended 2026-11-15): the version the row runs, at depth 2
         facts.append(("f-pin", "Version", pin_html(pin, name)))
@@ -2576,7 +2577,7 @@ def know_html():
 def source_html(src):
     """The fact that sets a not-run reason, linked to where it is read; nothing for `not yet
     run`, which needs none (SI-4b)."""
-    return f'<a href="{e(src["url"])}">{e(curly(src["words"]))}</a>' if src else ""
+    return f'<a href="{e(safe_href(src["url"]))}">{e(curly(src["words"]))}</a>' if src else ""
 
 
 def not_run_rules():
@@ -2722,7 +2723,7 @@ def build_mandate():
         return f'{e(text)}<span class="rl">{e(doc)}, {ids}</span>'
 
     credit = S.V["credit"]
-    names = {k: f'<a href="{e(credit[k]["url"])}">{e(credit[k]["name"])}</a>'
+    names = {k: f'<a href="{e(safe_href(credit[k]["url"]))}">{e(credit[k]["name"])}</a>'
              for k in ("lead", "builder")}  # fmt: skip
 
     # SE-3a and SE-3b in words, from the board's rows (a count typed here would go stale)
@@ -2745,7 +2746,7 @@ def build_mandate():
     # the partners' names in display type, a ruled row (the home page's Partners heading leads
     # here); nothing while none has agreed
     row = (f'<div class="mbr" id="{PARTNERS_ID}"><dt>Partners</dt><dd><ul class="mbl">' + "".join(
-        f'<li><a href="{e(m["url"])}">{e(m["name"])}</a></li>' for m in members)
+        f'<li><a href="{e(safe_href(m["url"]))}">{e(m["name"])}</a></li>' for m in members)
         + "</ul></dd></div>") if members else ""  # fmt: skip
     lv = S.V["level"]
     # the level, its file's path under it as the link, as a bound line's rule is (its digest in

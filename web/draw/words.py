@@ -15,6 +15,26 @@ def e(s):
     return html.escape(str(s), quote=True)
 
 
+SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):")
+
+
+def safe_href(url):
+    """A link's address from the records: an http(s) URL, a relative path or a fragment. Any
+    other scheme (javascript:, data:) stops the build. Browsers drop tabs, newlines and leading
+    blanks before they read the scheme, so they are dropped here too before it is read."""
+    url = str(url)
+    m = SCHEME.match(re.sub(r"[\x00-\x20]", "", url))
+    if m and m[1].lower() not in {"http", "https"}:
+        raise ValueError(f"the address {url!r} is not http(s), relative or a fragment")
+    return url
+
+
+def css_url(s):
+    """A value set in an unquoted CSS url() inside <style>: each character outside a plain path's
+    set as a CSS hex escape, so it can neither close the url() nor the style element."""
+    return re.sub(r"[^A-Za-z0-9/._?=&-]", lambda m: f"\\{ord(m[0]):x} ", str(s))
+
+
 def curly(text):
     """Straight double quotes curly: opening at the start or after a space or bracket, closing
     elsewhere."""

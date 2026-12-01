@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from fixtures.board import RELEASE, RUNG, Tree, fidelity, fidelity_row, three_sessions
+from fixtures.serving_baseline import serving_baseline_run
 from iproofs.baseline import FullLoad, full_load
 from iproofs.board import FURTHER_REPLY, build_board
 from iproofs.derive import (
@@ -161,14 +162,9 @@ def serving(tree: Tree, monkeypatch: pytest.MonkeyPatch, s_b: float = 0.5,
         # started first: the rung's baseline must still be the request's own run (CO-10)
         runs.append(("2026-12-03-ref-serve-l1-l31-8b-p512-o1-serving-1", A))
     for run_id, workload in runs:
-        d = tree.run_dir("ref-serve", run_id)
-        d.mkdir(parents=True)
-        (d / "run.json").write_text(json.dumps({"run_id": run_id, "system": "ref-serve"}))
-        manifest: dict[str, Any] = {"serving_model": {"id": SERVING},
-                                    "level": {"digest": tree.digest}}  # fmt: skip
-        if workload:
-            manifest["workload"] = {"id": workload, "load_point": "ladder"}
-        (d / "manifest.json").write_text(json.dumps(manifest))
+        extra = {"workload": {"id": workload, "load_point": "ladder"}} if workload else {}
+        serving_baseline_run(tree.root, tree.run_dir("ref-serve", run_id), SERVING, tree.digest,
+                             **extra)  # fmt: skip
     import iproofs.baseline  # noqa: PLC0415
 
     def stub(run_dir: Path, level: object, workloads: object = None) -> object:

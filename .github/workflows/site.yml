@@ -25,6 +25,7 @@ on:
       - "harness/tests/quarantine_plugin.py"
       - "pyproject.toml"
       - "uv.lock"
+      - ".python-version"
       - ".github/workflows/site.yml"
   push:
     branches: [main]
@@ -45,6 +46,7 @@ on:
       - "harness/tests/quarantine_plugin.py"
       - "pyproject.toml"
       - "uv.lock"
+      - ".python-version"
       - ".github/workflows/site.yml"
 
 permissions:
@@ -57,6 +59,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      # esbuild, so the tests that rebuild the CSS sections and the production assets run
+      # rather than skip (web/test_styles.py, web/test_discovery.py)
+      - run: npm ci --include=dev --ignore-scripts
+        working-directory: web
       - run: uv sync --frozen
       - name: the build (from the frozen release)
         run: uv run iproofs site build

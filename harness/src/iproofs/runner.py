@@ -6,6 +6,7 @@ reaches `written`; a failed job is written with its failure record, never droppe
 """
 
 import errno
+import hashlib
 import json
 import math
 import os
@@ -23,12 +24,16 @@ from typing import Any, Literal, Protocol, TextIO
 from iproofs import __version__, selftest
 from iproofs.adapter import (
     TRACE_FILE,
+    TRACE_MOUNT,
     ContainerRunner,
     DockerRunner,
     IoDirs,
     StepResult,
     check_proofs,
     check_requests,
+    check_tree,
+    read_untrusted,
+    real_dir,
 )
 from iproofs.controls import (
     EXPECTED,
@@ -85,7 +90,7 @@ from iproofs.measure import (
     Sampler,
     StepResources,
     cap_text,
-    files_bytes,
+    check_gpu_free,
     proof_size,
     reduce_strace,
     select_readers,
@@ -119,6 +124,7 @@ from iproofs.provenance import (
     file_digest,
     file_records,
     git_state,
+    gpu_identifiers,
     idle_use,
     machine_drift,
     machine_record,
@@ -458,6 +464,11 @@ class VerifierEnvironment:
 
 
 STATE_AFTER_COMMIT = "state-after-commit.json"  # what io held once commit ended
+# Caps on adapter-written files the harness reads (docs/spec/06-security.md: untrusted input).
+MAX_REPORT_BYTES = 16 * 1024 * 1024  # a binding report
+MAX_COMMANDS_BYTES = 64 * 1024 * 1024  # /io/commands.jsonl
+MAX_FAILURE_BYTES = 1024 * 1024  # /io/failure.json
+MAX_TRACE_BYTES = 256 * 1024 * 1024  # a verify call's strace output
 _NOT_SETUP = frozenset({"state", "proofs"})  # io directories that are not setup's or commit's
 
 
@@ -475,24 +486,37 @@ def copy_state_after_commit(src_io: Path, dst_io: Path) -> list[Path]:
     names = doc.get("state", []) if isinstance(doc, dict) else doc
     made: list[Path] = []
     for name in doc.get("dirs", []) if isinstance(doc, dict) else []:
-        if name not in _NOT_SETUP and (src_io / name).is_dir():
+        _one_component(name)
+        if name not in _NOT_SETUP and real_dir(src_io / name):
             shutil.copytree(src_io / name, dst_io / name, symlinks=True)
             made.append(dst_io / name)
     state = src_io / "state"
-    if not state.is_dir():
+    if not real_dir(state):
         return made
     made.append(dst_io / "state")
     if names is None:
-        shutil.copytree(state, dst_io / "state")
+        shutil.copytree(state, dst_io / "state", symlinks=True)
         return made
     (dst_io / "state").mkdir(parents=True)
     for name in names:
+        _one_component(name)
         entry = state / name
         if entry.is_dir() and not entry.is_symlink():
             shutil.copytree(entry, dst_io / "state" / name, symlinks=True)
         elif entry.exists() or entry.is_symlink():
             shutil.copy2(entry, dst_io / "state" / name, follow_symlinks=False)
     return made
+
+
+def _one_component(name: object) -> None:
+    """A name from state-after-commit.json, which a prove can rewrite: one path component, so
+    the copy stays inside both io dirs (a linked directory is never followed)."""
+    if not isinstance(name, str) or name in {"", ".", ".."} or "/" in name or "\0" in name:
+        raise IProofsError(ErrorKind.ADAPTER, f"{STATE_AFTER_COMMIT} names {name!r}, not a "
+                           "file or directory of io", step="controls")  # fmt: skip
+
+
+CONTROL_LOG_TAIL_BYTES = 64 * 1024  # the end of a control prove's log, for its last lines
 
 
 def log_tail(io: Path, lines: int = 3) -> tuple[str, ...]:
@@ -503,7 +527,9 @@ def log_tail(io: Path, lines: int = 3) -> tuple[str, ...]:
     if not logs:
         return ()
     newest = max(logs, key=lambda p: p.stat().st_mtime)
-    text = newest.read_text(errors="replace").splitlines()
+    with newest.open("rb") as f:
+        f.seek(max(newest.stat().st_size - CONTROL_LOG_TAIL_BYTES, 0))
+        text = f.read(CONTROL_LOG_TAIL_BYTES).decode(errors="replace").splitlines()
     tail = [ln.strip()[:500] for ln in text if ln.strip()][-lines:]
     return tuple(f"[log] {ln}" for ln in tail)
 
@@ -605,6 +631,11 @@ class Job:
     single_thread_seconds: float | None = None
     warnings: list[str] = field(default_factory=list)
     commands: list[dict[str, object]] = field(default_factory=list)
+    # RFC-0005 §Command log: the adapters' /io/commands.jsonl lines, redacted, for
+    # logs/commands.jsonl; the digest of the lines as written; the lines taken from each io
+    command_log: list[str] = field(default_factory=list)
+    command_hash: Any = field(default_factory=hashlib.sha256)
+    command_seen: dict[Path, int] = field(default_factory=dict)
     prompt_set_digest: str = ""
     image_inputs: list[dict[str, object]] = field(default_factory=list)
     adapter_build: tuple[str | None, bool | None] = (None, None)  # (commit, dirty) from info
@@ -679,7 +710,8 @@ class Runner:
         self.repetitions = 1
         self.nonconforming: list[ConformanceFailure] = []
         self.controls_done = False
-        self.redact = Redactor.from_host()
+        serials = gpu_identifiers() if self.env.gpu() is not None else []
+        self.redact = Redactor.from_host(gpu_serials=serials)
         self.hosted = hosted  # RFC-0006 §Hosted execution
         self.load = load  # RFC-0015 SRV-1: a production-serving job's load point
         self.source_prompt_digest = source_prompt_digest  # the --prompts-from run's (SRV-8)
@@ -688,6 +720,7 @@ class Runner:
         self.level = level  # RFC-0018: one run is one session of this slot
         self.control_run = control_run  # CH-1b: one request of the slot, never a session
         self.setup = setup  # --setup: commit restores and checks this setup, makes nothing
+        self._log: JsonlLogger | None = None  # the running job's harness log
 
     # ---------------------------------------------------------------- public
 
@@ -724,7 +757,8 @@ class Runner:
             "spec": asdict(spec),
             "seed": f"0x{job.seed:016x}",
         }
-        (staging / "job.lock").write_text(json.dumps(lock))
+        write_text(staging / "job.lock.tmp", json.dumps(lock))
+        os.replace(staging / "job.lock.tmp", staging / "job.lock")  # whole or absent (RFC-0010)
         with (staging / "logs/harness.jsonl").open("w") as stream:
             progress = (
                 Progress(self.progress, spec.repetition, self.repetitions, self.redact)
@@ -739,6 +773,7 @@ class Runner:
                 on_record=progress,
             )
             log.log(Event.RUNNER_START, job=run_id, harness_version=__version__)
+            self._log = log
             actions: dict[str, Callable[[Job], object]] = {
                 "resolved": lambda j: self._resolve(j, log),
                 "image_ready": self._image,
@@ -756,6 +791,7 @@ class Runner:
                 if not self._attempt(job, state, actions[state], log):
                     break
             self._machine_drift(job, log)
+            self._log = None
             final = self._write(job, log)
             log.log(
                 Event.JOB_WRITTEN,
@@ -780,18 +816,17 @@ class Runner:
             action(job)
         except IProofsError as e:
             job.failure = self.redact.failure(Failure.from_error(e, step=state))
-        except OSError as e:
-            if e.errno != errno.ENOSPC:
-                raise
-            job.failure = Failure.build(ErrorKind.RESOURCE, state, "disk full (ENOSPC)")
-        except Exception:  # a harness bug is still recorded (INV-RUN-4)
-            text = self.redact(traceback.format_exc())
-            job.failure = Failure.build(
-                ErrorKind.INTERNAL,
-                state,
-                text.splitlines()[-1],
-                last_lines=text.splitlines(),
-            )
+        except Exception as e:  # a harness bug, or any other OSError, is still recorded (INV-RUN-4)
+            if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+                job.failure = Failure.build(ErrorKind.RESOURCE, state, "disk full (ENOSPC)")
+            else:
+                text = self.redact(traceback.format_exc())
+                job.failure = Failure.build(
+                    ErrorKind.INTERNAL,
+                    state,
+                    text.splitlines()[-1],
+                    last_lines=text.splitlines(),
+                )
         if job.failure is None:
             return True
         if job.failure.kind is ErrorKind.TIMEOUT:
@@ -1081,7 +1116,10 @@ class Runner:
         recovered = []
         for staging in sorted(results_root.glob("*/*/.staging-*")):
             lock_file = staging / "job.lock"
-            lock = json.loads(lock_file.read_text()) if lock_file.is_file() else {}
+            try:
+                lock = json.loads(lock_file.read_text()) if lock_file.is_file() else {}
+            except ValueError:  # cut short by the crash: nothing to recover from
+                lock = {}
             if lock.get("boot_id") == _boot_id() and _alive(int(lock.get("pid", 0))):
                 raise IProofsError(
                     ErrorKind.ENVIRONMENT,
@@ -1099,9 +1137,7 @@ class Runner:
         run_id = str(lock["run_id"])
         job = Job(spec, run_id, staging, seed=int(str(lock["seed"]), 16))
         log_path = staging / "logs/harness.jsonl"
-        states = (
-            [json.loads(line).get("to") for line in log_path.open()] if log_path.exists() else []
-        )
+        states = [_state_to(line) for line in log_path.open()] if log_path.exists() else []
         last = next((st for st in reversed(states) if st), "pending")
         try:  # inputs for the manifest; nothing is run again
             self._resolve_inputs(job)
@@ -1502,7 +1538,7 @@ class Runner:
         # null readers only without a GPU; never a fallback
         self.readers = select_readers(gpu_profile=gpu, hosted=self.hosted)
 
-    def _call(
+    def _call(  # noqa: PLR0913 (keyword-only options of one call)
         self,
         job: Job,
         sub: str,
@@ -1513,6 +1549,7 @@ class Runner:
         hide_control: bool = False,
         ro_mounts: Sequence[tuple[Path, str]] = (),
         trace_dir: Path | None = None,
+        on_exit: Callable[[], None] | None = None,
     ) -> tuple[AdapterOut, StepResult]:
         assert job.system is not None
         assert job.workload is not None
@@ -1556,22 +1593,35 @@ class Runner:
         bound = bound_gpus(self.env) if sub not in NO_GPU_CALLS else ()
         sampler = Sampler(bound or None, self.readers)  # every bound GPU (RFC-0011)
         idle = IdleWatch(self._unbound(job), self.env.host().gpu_usage)  # PC-GPU-IDLE
+        if sub == "info" and sampler.gpu is not None:  # S-7, PC-GPU-BUSY: before the job
+            check_gpu_free(sampler.gpu)
         cpu0, oom0 = self.readers.cpu_usage_usec(), self.readers.oom_kills()
         sampler.start()
         idle.start()
         try:
-            result = self._run_container(job, sub, io, cpuset, mems, ro_mounts, trace_dir)
+            result = self._run_container(job, sub, io, cpuset, mems, ro_mounts, trace_dir,
+                                         on_exit)  # fmt: skip
         except BaseException:
-            sampler.stop(0, 0)  # the call failed before it ended; nothing is recorded
-            idle.stop()
+            try:  # the call failed before it ended; nothing is recorded, nothing hides its error
+                sampler.halt()
+            finally:
+                idle.stop()
             raise
         summary = sampler.stop(result.started_mono_ns, result.ended_mono_ns)
         for line in idle_use(idle.stop(), job.machine):  # PC-GPU-IDLE: recorded, never refused
             if line not in job.warnings:
                 job.warnings.append(line)
         cpu1, oom1 = self.readers.cpu_usage_usec(), self.readers.oom_kills()
+        gpu_read = sampler.gpu is not None
+        # S-5; RFC-0011 §Failure modes: a call that ended before its first sample is degraded too
+        degraded = gpu_read and (summary.degraded or summary.samples == 0)
+        if gpu_read and (summary.gaps_over_150ms or degraded) and self._log is not None:
+            self._log.log(Event.SAMPLER_GAP, job=job.run_id, step=sub, kind="gpu",
+                          gap_ms=summary.max_gap_ms, gaps=summary.gaps_over_150ms,
+                          gap_fraction=summary.gap_fraction, degraded=degraded,
+                          read_errors_stopped=sampler.failed)  # fmt: skip
         if not control:
-            job.resources[sub] = StepResources(
+            resources: StepResources | None = StepResources(
                 gpu_memory_peak_mib=summary.memory_peak_mib,
                 gpu_util_mean_pct=summary.util_mean_pct,
                 gpu_util_p95_pct=summary.util_p95_pct,
@@ -1579,7 +1629,14 @@ class Runner:
                 host_memory_peak_kernel=self.readers.memory_peak(),
                 host_memory_peak_anon=summary.anon_peak_bytes,
                 cpu_seconds=None if cpu0 is None or cpu1 is None else (cpu1 - cpu0) / 1e6,
+                degraded=degraded,
             )
+            if sub == "verify":  # the peak over the verifier-profile calls, never the 1-CPU one
+                before = job.resources.get("verify")
+                assert resources is not None
+                resources = None if extra.get("_single") else _max_anon(before, resources)
+            if resources is not None:
+                job.resources[sub] = resources
         if oom0 is not None and oom1 is not None and oom1 > oom0:  # G-6, whatever the exit code
             raise IProofsError(ErrorKind.RESOURCE, f"{oom1 - oom0} OOM kill(s) in {sub}", step=sub)
         gpu = self._gpu_arg(sub)
@@ -1606,21 +1663,22 @@ class Runner:
         mems: str,
         ro_mounts: Sequence[tuple[Path, str]],
         trace_dir: Path | None = None,
+        on_exit: Callable[[], None] | None = None,
     ) -> StepResult:
         assert job.system is not None
         sinks = [job.logs.setdefault(f"{job.log_prefix}{sub}.{s}", Capture())
                  for s in ("stdout", "stderr")]  # fmt: skip
         models = job.models if sub not in NO_GPU_CALLS else None
         timeout = job.system.timeout(sub)
-        if trace_dir is None:  # the call of every run before RFC-0018
-            return self.containers.run(job.image, sub, io, models_dir=models,
-                                       gpu=self._gpu_arg(sub), cpuset=cpuset, mems=mems,
-                                       memory=None, timeout_s=timeout, ro_mounts=ro_mounts,
-                                       log_sinks=sinks)  # fmt: skip
+        # passed only when set: the call of every run before RFC-0018 has neither
+        optional: dict[str, Any] = {}
+        if trace_dir is not None:
+            optional["trace_dir"] = trace_dir
+        if on_exit is not None:
+            optional["on_exit"] = on_exit
         return self.containers.run(job.image, sub, io, models_dir=models, gpu=self._gpu_arg(sub),
                                    cpuset=cpuset, mems=mems, memory=None, timeout_s=timeout,
-                                   ro_mounts=ro_mounts, log_sinks=sinks,
-                                   trace_dir=trace_dir)  # fmt: skip
+                                   ro_mounts=ro_mounts, log_sinks=sinks, **optional)  # fmt: skip
 
     def _gpu_arg(self, sub: str) -> int | str | None:
         """The container runner's GPU: the one bound index, or a serving job's list
@@ -1641,23 +1699,57 @@ class Runner:
             name = f"{job.log_prefix}{sub}.{stream}"
             if job.logs[name].total:
                 (job.staging / "logs" / name).write_text(self.redact(job.logs[name].text()))
+        if not control:
+            self._command_log(job, sub, io)
         if sub in {"commit", "prove"} and result.exit_code == 0:
             shutil.copyfile(io / "out.json", io / f"{sub}.out.json")
         if result.exit_code != 0 or result.out is None:
+            tail = tuple(self.redact(x) for x in result.stderr_tail)  # a control trial keeps it
             declared = _declared_failure(io, job) if result.exit_code != 0 else None
             if declared is not None:  # RFC-0005 amendment of 2026-11-09, reference adapters
                 kind, message, evidence = declared
-                raise IProofsError(kind, f"{sub}: {message}", step=sub,
+                raise IProofsError(kind, self.redact(f"{sub}: {message}"), step=sub,
                                    exit_code=result.exit_code,
-                                   last_lines=(*result.stderr_tail, *evidence))  # fmt: skip
+                                   last_lines=(*tail, *map(self.redact, evidence)))  # fmt: skip
             raise IProofsError(
                 ErrorKind.ADAPTER,
                 f"{sub} exited {result.exit_code}",
                 step=sub,
                 exit_code=result.exit_code,
-                last_lines=result.stderr_tail,
+                last_lines=tail,
             )
         return result.out, result
+
+    def _command_log(self, job: Job, sub: str, io: Path) -> None:
+        """RFC-0005 §Command log: the lines this call appended to its io's commands.jsonl, kept
+        redacted for logs/commands.jsonl. Outside a control job, an upstream command with a
+        forbidden flag fails the run (POL-1, by gate G6's own matcher)."""
+        from iproofs.validate.tree import argv_tokens, forbidden_match  # noqa: PLC0415
+
+        assert job.system is not None
+        lines = _command_lines(io, sub)
+        new, job.command_seen[io] = lines[job.command_seen.get(io, 0) :], len(lines)
+        flags = () if self.control_run else job.system.forbidden_flags
+        used: list[str] = []
+        for line in new:
+            job.command_hash.update(line.encode() + b"\n")
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                doc = None
+            if not isinstance(doc, dict):  # gate G6 reports a line that is not a JSON object
+                job.command_log.append(self.redact(line))
+                continue
+            job.command_log.append(
+                json.dumps(self.redact.value(doc), ensure_ascii=False, separators=(",", ":"))
+            )
+            argv = doc.get("argv")
+            tokens = argv_tokens(argv if isinstance(argv, list) else [])
+            used += [t for t in tokens if any(forbidden_match(t, f) for f in flags)]
+        if used:
+            raise IProofsError(ErrorKind.POLICY, f"{sub} ran an upstream command with forbidden "
+                               f"flag(s) {sorted(set(map(self.redact, used)))} outside a control "
+                               "job (POL-1)", step=sub)  # fmt: skip
 
     def _info(self, job: Job) -> None:
         assert job.system is not None
@@ -1742,6 +1834,7 @@ class Runner:
             name, digest = str(entry["name"]), str(entry["digest"])
             dst = into / name
             dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.unlink(missing_ok=True)  # a read-only copy an earlier call was given
             shutil.copyfile(store / STORE_SIDES[kind] / name, dst)
             dst.chmod(0o444)
             if file_digest(dst) != digest:
@@ -1752,6 +1845,14 @@ class Runner:
                 )
             copies.append(dst)
         return copies
+
+    @staticmethod
+    def _commitment_id(job: Job) -> str:
+        """The commitment a verify is told: the harness record's (AGENTS.md rule 6)."""
+        if job.commitment_record is not None:
+            return str(job.commitment_record["commitment_id"])
+        assert job.commit is not None
+        return str(job.commit.commitment_id)
 
     def _commitment_echo(self, job: Job) -> list[str]:
         """RFC-0014 rule 5: prove output that echoes the commitment is noted, never used."""
@@ -1764,7 +1865,7 @@ class Runner:
         assert isinstance(entries, list)
         recorded = {str(e["digest"]): str(e["name"]) for e in entries}
         report = job.proofs.binding_report if job.proofs else None
-        if report and file_digest(IoDirs(job.staging / "io").host(report, "prove")) in recorded:
+        if report and _report_digest(job.staging / "io", report) in recorded:
             found.append(f"policy: binding report {report} equals a recorded verifier file")
         for proof in job.proof_records:
             for part in proof["parts"]:  # type: ignore[attr-defined]
@@ -1792,6 +1893,13 @@ class Runner:
         watcher.start()
         marks = ReleaseWatcher(job.staging / "io/marks", clock=self.clock, names=MARKS)
         marks.start()
+
+        def halt() -> None:  # M-14: both, once the call is over, before its out.json is read
+            try:
+                marks.halt()
+            finally:
+                watcher.halt()
+
         fields: dict[str, object] = {"claims_file": "/io/claimed.jsonl"} if _recompute(job) else {}
         try:
             out, _ = self._call(
@@ -1808,6 +1916,7 @@ class Runner:
                 }
                 | _serving_fields(job),
                 ro_mounts=ro,
+                on_exit=halt,
             )
         except IProofsError as failure:
             # a failed step under another configuration is that configuration's failure
@@ -1816,9 +1925,12 @@ class Runner:
                 raise IProofsError(ErrorKind.CONFIG, problem, step="prove") from failure
             raise
         finally:
-            end = job.steps["prove"].ended_mono_ns if "prove" in job.steps else None
-            job.marks = [(m.proof_id, m.mono_ns) for m in marks.stop(call_end_ns=end)]
-            releases = watcher.stop(call_end_ns=end)
+            halt()  # a no-op when the call ran it; W-5 is checked only once the call succeeded
+        end = job.steps["prove"].ended_mono_ns
+        marked, releases = marks.halt(), watcher.halt()
+        marks.check_late(marked, end)
+        watcher.check_late(releases, end)
+        job.marks = [(m.proof_id, m.mono_ns) for m in marked]
         problem = engine_command_problem(job.staging / "io", _engine_args(job), required=True)
         if reference and problem is not None:
             raise IProofsError(ErrorKind.CONFIG, problem, step="prove")
@@ -1828,7 +1940,7 @@ class Runner:
             message = "a production-serving run needs the inotify release watcher; it polled"
             raise IProofsError(ErrorKind.ENVIRONMENT, message, step="prove")
         job.warnings += check_proofs(IoDirs(job.staging / "io"), out, job.system)
-        job.warnings += [f"prove: {w}" for w in out.warnings]  # the adapter's, e.g. a ladder's
+        job.warnings += [self.redact(f"prove: {w}") for w in out.warnings]  # the adapter's
         # RFC-0017 INV-REQ-2; under a level, every request claims the level's reply (AD-1). A
         # serving ladder serves each ladder prompt once per concurrency (CO-4), so there each
         # served reply, not each prompt, holds the level's reply length.
@@ -1841,8 +1953,13 @@ class Runner:
                 raise IProofsError(ErrorKind.ADAPTER, f"ladder replies of another length than "
                                    f"{tokens}: {short[:5]}", step="prove")  # fmt: skip
         else:
-            check_requests(out, tokens)
-        watcher.check_unchanged()
+            check_requests(out, tokens, len(job.prompts))
+        io_root = job.staging / "io"
+        sizes = {e.proof_id: proof_size(io_root / "proofs" / e.proof_id, io_root)  # Z-1 to Z-3
+                 for e in out.proofs or ()}  # fmt: skip
+        # W-3: each part's bytes and sha256 as at its release (RFC-0014 §Proof digests)
+        watcher.check_unchanged({pid: {n: (b, d) for n, b, d in size.parts}
+                                 for pid, size in sizes.items()})  # fmt: skip
         job.proofs, job.observable = out, watcher.observable
         if _recompute(job):
             assert self.claims is not None
@@ -1850,9 +1967,8 @@ class Runner:
                 e.proof_id: agreement(e.claimed_output, self.claims[e.request_index], e.proof_id)
                 for e in out.proofs or ()
             }
-        io_root = job.staging / "io"
         for entry in out.proofs or ():
-            size = proof_size(io_root / "proofs" / entry.proof_id, io_root)  # Z-1 to Z-3
+            size = sizes[entry.proof_id]
             job.proof_records.append(
                 {
                     "proof_id": entry.proof_id,
@@ -1906,9 +2022,13 @@ class Runner:
                     of=len(job.releases),
                 )
             if i == 0:
-                job.single_thread_seconds, _ = self._verify_one(
+                job.single_thread_seconds, single = self._verify_one(
                     job, proof_id, entries[proof_id], single=True
                 )
+                if single != "accept":  # the 1-CPU call verifies the same honest proof
+                    raise IProofsError(ErrorKind.ADAPTER, f"INV-TOK-2: honest proof {proof_id} "
+                                       f"not accepted on one CPU: {single}",
+                                       step="verify")  # fmt: skip
         failure = honest_verdict_failure(job.verdicts)
         if failure is not None:
             raise failure
@@ -1935,7 +2055,9 @@ class Runner:
         shutil.rmtree(job.models)
         job.models_removed = True
 
-    def _verify_trace(self, job: Job, proof_id: str, trace_dir: Path, result: StepResult) -> None:
+    def _verify_trace(
+        self, job: Job, proof_id: str, trace_dir: Path, result: StepResult, io: Path
+    ) -> None:
         """RFC-0018 CH-4: `verify-trace/<proof_id>.json`, the reduction of the verify call's
         file-open trace, whether a GPU was visible to it and whether the workload's model
         files were on its filesystem. No trace file means no trace tool ran: `tool` null."""
@@ -1943,13 +2065,22 @@ class Runner:
         paths, mode = job.model_paths, self._mode()
         docker = mode == DockerRunner.MODE
         raw = trace_dir / TRACE_FILE
-        text = raw.read_text("utf-8", errors="replace") if raw.is_file() else None
+        # under docker the verify process can write /trace: a link, fifo or huge file is refused
+        data = (read_untrusted(raw, trace_dir, f"{TRACE_MOUNT}/{TRACE_FILE}", "verify",
+                               MAX_TRACE_BYTES) if os.path.lexists(raw) else None)  # fmt: skip
+        text = None if data is None else data.decode("utf-8", errors="replace")
         realpath: Callable[[str], str] = (lambda p: p) if docker else os.path.realpath
         reduced = reduce_strace(text or "", paths.files, paths.dirs, realpath)
+        if reduced.unresolved:
+            line = f"verify-trace {proof_id}: {len(reduced.unresolved)} relative open(s) unresolved"
+            job.warnings.append(line)
+        inside = io.resolve()
 
         def size(path: str) -> int | None:
             if docker or not os.path.isabs(path):  # a container path, or relative to its cwd
                 return None
+            if mode == "hosted" and not Path(os.path.realpath(path)).is_relative_to(inside):
+                return None  # a host file the trace names: its size is not recorded
             try:
                 return os.stat(path).st_size if os.path.isfile(path) else None
             except OSError:
@@ -1968,11 +2099,13 @@ class Runner:
             "mode": mode,
             "tool": "strace" if text is not None else None,
             "trace": None
-            if text is None
-            else {"digest": file_digest(raw), "bytes": raw.stat().st_size},
-            "opened": [{"path": p, "bytes": size(p)} for p in reduced.opened],
+            if data is None
+            else {"digest": "sha256:" + hashlib.sha256(data).hexdigest(), "bytes": len(data)},
+            "opened": [{"path": self.redact(p), "bytes": size(p)} for p in reduced.opened],
             "failed_opens": reduced.failed,
-            "model_files_opened": [{"path": c.path, "ok": c.ok} for c in reduced.model_files],
+            "model_files_opened": [
+                {"path": self.redact(c.path), "ok": c.ok} for c in reduced.model_files
+            ],
             "gpu_devices_opened": list(reduced.gpu_devices),
             "gpu_visible": given_gpu or bool(reduced.gpu_devices),
             "model_files_present": present,
@@ -2061,7 +2194,7 @@ class Runner:
             job,
             "verify",
             {
-                "commitment_id": job.commit.commitment_id,
+                "commitment_id": self._commitment_id(job),
                 "verifier_files": files,
                 "request": job.prompts[request_index],
                 "claimed_output": list(entry.claimed_output),
@@ -2073,14 +2206,16 @@ class Runner:
             trace_dir=trace_dir,
         )
         if trace_dir is not None:
-            self._verify_trace(job, proof_id, trace_dir, result)
+            self._verify_trace(job, proof_id, trace_dir, result, io)
         result_path = job.staging / "verifier" / f"{proof_id}{'-1cpu' if single else ''}.json"
         write_json(
             result_path,
             {
                 "verdict": out.verdict,
                 "raw_exit_code": out.raw_exit_code,
-                "raw_last_line": out.raw_last_line,
+                "raw_last_line": None
+                if out.raw_last_line is None
+                else self.redact(out.raw_last_line),
                 "seconds": out.seconds,
             },
         )
@@ -2124,7 +2259,7 @@ class Runner:
         honest = self.honest_proofs(job)[0]
         honest_dir = job.staging / "io/proofs" / honest.proof_id
         parts = tuple(p.name for p in sorted(honest_dir.iterdir()))
-        return VerifyCall("twin", 0, str(job.commit.commitment_id), honest.request,
+        return VerifyCall("twin", 0, self._commitment_id(job), honest.request,
                           honest.claimed_output, honest_dir, parts, {})  # fmt: skip
 
     def _control_prove(  # noqa: PLR0913 (keyword-only options of one control prove)
@@ -2146,11 +2281,11 @@ class Runner:
         binding report."""
         assert job.commit is not None
         assert job.workload is not None
-        commitment = str(job.commit.commitment_id)
+        commitment = self._commitment_id(job)
         shape = job.workload.shape
         io = work / (f"prove-{control_id}" + (f"-{trial}" if trial else ""))
         io.mkdir(parents=True)
-        shutil.copyfile(job.staging / "io/prompts.jsonl", io / "prompts.jsonl")
+        write_jsonl(io / "prompts.jsonl", job.prompts)  # the harness's, not io's: prove writes io
         copies = copy_state_after_commit(job.staging / "io", io)
         if models is None and job.models_removed:  # hosted level run: fetched again (CH-4)
             job.models = self._models(job.workload, log)
@@ -2174,7 +2309,7 @@ class Runner:
                 control=control or True,
             )
         except IProofsError as e:  # the prover's own reason goes into the trial's line
-            tail = log_tail(io)
+            tail = tuple(map(self.redact, log_tail(io)))
             for copy in copies:
                 shutil.rmtree(copy, ignore_errors=True)
             raise IProofsError(e.kind, e.message, step=e.step, exit_code=e.exit_code,
@@ -2190,7 +2325,9 @@ class Runner:
             check_proofs(IoDirs(io), out, job.system)  # type: ignore[arg-type]
             report = None
             if out.binding_report:
-                report = json.loads(IoDirs(io).host(out.binding_report, "prove").read_text())
+                host = IoDirs(io).host(out.binding_report, "prove")
+                report = json.loads(read_untrusted(host, io, out.binding_report, "prove",
+                                                   MAX_REPORT_BYTES))  # fmt: skip
         finally:
             for copy in copies:
                 shutil.rmtree(copy, ignore_errors=True)
@@ -2244,7 +2381,10 @@ class Runner:
             self._log_call(log, job, "C1", k, "mutate_reply", result)
             shutil.rmtree(io / "proof")
             mutated = io / "mutated"
-            files = sorted(mutated.iterdir()) if mutated.is_dir() else []
+            if mutated.is_symlink():
+                raise IProofsError(ErrorKind.ADAPTER, "mutate_reply: /io/mutated is a link",
+                                   step="controls")  # fmt: skip
+            files = sorted(mutated.iterdir()) if real_dir(mutated) else []
             if (
                 out.mutated is None
                 or not files
@@ -2269,9 +2409,10 @@ class Runner:
                                      "out_dir": "/io/perturbed"}  # fmt: skip
         out, _ = self._call(job, "perturb", fields, io=io, control=True)
         made = io / "perturbed"
-        if out.perturbation is None or not made.is_dir() or not any(made.iterdir()):
+        if out.perturbation is None or not real_dir(made) or not any(made.iterdir()):
             raise IProofsError(ErrorKind.ADAPTER, "perturb wrote no model to /io/perturbed",
                                step="perturb")  # fmt: skip
+        check_tree(made, io, "/io/perturbed", "perturb")  # before it moves or is mounted
         weights.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(made, weights)
         return dict(out.perturbation)
@@ -2417,7 +2558,7 @@ class Runner:
             return VerifyResult(
                 str(out.verdict),
                 int(out.raw_exit_code or 0),
-                str(out.raw_last_line or ""),
+                self.redact(str(out.raw_last_line or "")),
                 span_seconds(result.started_mono_ns, result.ended_mono_ns),
             )
 
@@ -2427,7 +2568,7 @@ class Runner:
         records = run_shared_controls(
             proofs,
             dirs,
-            str(job.commit.commitment_id),
+            self._commitment_id(job),
             None if isinstance(perturbed, str) else perturbed.commitment["commitment_id"],  # type: ignore[arg-type]
             workload=job.workload,
             seed=seed,
@@ -2578,7 +2719,8 @@ class Runner:
             kept = job.staging / "logs/invalid"
             kept.mkdir(parents=True, exist_ok=True)
             for name in bad:
-                (kept / name).write_text(json.dumps(invalid[name][0], indent=2, default=str))
+                kept_doc = self.redact.value(json.loads(json.dumps(invalid[name][0], default=str)))
+                (kept / name).write_text(json.dumps(kept_doc, indent=2))
             message = "; ".join(f"{n} fails its schema: {e[0]}" for n, e in sorted(bad.items()))
             job.failure = Failure.build(ErrorKind.INTERNAL, "written", message)
             manifest = None if "manifest.json" in bad else manifest
@@ -2589,6 +2731,7 @@ class Runner:
         lines = [f"proofs/{p['proof_id']}\t{p['digest']}\n" for p in job.proof_records]
         if job.archive:
             lines.append(f"archive/{job.archive[0]}.tar\t{job.archive[1]}\n")
+        lines += self._write_command_log(job)
         for name, capture in sorted(job.logs.items()):
             if capture.total:  # the digest of the whole stream, before redaction and cuts
                 lines.append(f"logs/{name}\t{capture.digest}\n")
@@ -2609,6 +2752,15 @@ class Runner:
             shutil.rmtree(job.staging / scratch, ignore_errors=True)
         (job.staging / "job.lock").unlink()
         return final
+
+    def _write_command_log(self, job: Job) -> list[str]:
+        """logs/commands.jsonl (RFC-0005 §Command log) and its digests.txt line, the digest of
+        the lines as the adapters wrote them, before redaction."""
+        if not job.command_log:
+            return []
+        (job.staging / "logs").mkdir(exist_ok=True)
+        write_text(job.staging / "logs/commands.jsonl", "".join(f"{x}\n" for x in job.command_log))
+        return [f"logs/commands.jsonl\tsha256:{job.command_hash.hexdigest()}\n"]
 
     def _resource_metrics(self, job: Job, run_json: str) -> dict[str, QuantityTree]:
         """RFC-0004 resource metrics for the steps that ran; a field nothing read is null with
@@ -2634,6 +2786,8 @@ class Runner:
                     f"{run_json}#/raw/{step}",
                     None if value is not None else self._null_resource(metric),
                 )
+                if r.degraded and metric.startswith("gpu_") and value is not None:  # S-5
+                    m[f"{step}_{metric}"]["quality"] = {"degraded": True}
         if job.verify_seconds:
             anon = job.resources.get("verify", StepResources()).host_memory_peak_anon
             m["verify_host_memory_peak_anon"] = measured(
@@ -2682,8 +2836,11 @@ class Runner:
             if not (capture and capture.elided and path.parent == logs):  # cut once at capture
                 cut(path, LOG_HEAD_BYTES, LOG_TAIL_BYTES)
 
-        def size() -> int:
-            return sum(p.stat().st_size for p in job.staging.rglob("*") if p.is_file())
+        kept = [job.staging / d for d in ("io", *SCRATCH)] if self.keep_io else []
+
+        def size() -> int:  # what --keep-io keeps beside the record does not count (RFC-0010)
+            return sum(p.stat().st_size for p in job.staging.rglob("*")
+                       if p.is_file() and not any(p.is_relative_to(k) for k in kept))  # fmt: skip
 
         adapter = [p for p in files if p.suffix in (".stdout", ".stderr")]
         for path in [*sorted(adapter, key=lambda p: -p.stat().st_size), logs / "harness.jsonl"]:
@@ -3077,14 +3234,15 @@ class Runner:
             if sizes:
                 m["proof_bytes"] = _statistic(sizes, Unit.B, None, bref)
             m["proof_bytes_total"] = measured(sum(sizes), Unit.B, None, bref, None)
-        if job.commit is not None:
-            io_root = job.staging / "io"
-            for metric, files in (
-                ("verifier_download_bytes", job.commit.verifier_files),
-                ("prover_keep_bytes", job.commit.prover_files),
+        if job.commitment_record is not None:  # Z-2: commit's files as recorded, not io/ now
+            for metric, kind in (
+                ("verifier_download_bytes", "verifier_files"),
+                ("prover_keep_bytes", "prover_files"),
             ):
+                recorded = job.commitment_record[kind]
+                assert isinstance(recorded, list)
                 m[metric] = measured(
-                    files_bytes(list(files or ()), io_root),
+                    sum(int(e["bytes"]) for e in recorded),
                     Unit.B,
                     None,
                     f"{run_json}#/proofs",
@@ -3231,10 +3389,12 @@ def control_suite(root: Path, registry: SchemaRegistry, system: str) -> list[tup
 def perturbed_weights(record: PerturbedCommitmentRecord) -> Path | None:
     """The perturbed weights of a stored perturbed commitment in this host's cache, or None
     when they are absent or have another digest (RFC-0008 P1)."""
-    weights = default_cache() / "perturbed" / record.source_model_digest.removeprefix("sha256:")
-    if not weights.is_dir() or model_digest(weights) != record.model_digest:
-        return None
-    return weights
+    source = record.source_model_digest.removeprefix("sha256:")
+    cache = default_cache() / "perturbed"
+    for weights in (cache / record.system / source, cache / source):  # then before M-19
+        if weights.is_dir() and model_digest(weights) == record.model_digest:
+            return weights
+    return None
 
 
 def _completed_run(run_dir: Path) -> dict[str, Any]:
@@ -3425,11 +3585,7 @@ def controls_for_run(  # noqa: PLR0915 (one check per refusal)
             )
         host = _part_host(runner, job, manifest.get("machine") or {}, bool(prover))
         part = {"seed_record_digest": seed_digest, "host": host}
-    job.prompts = [json.loads(line) for line in (io / "prompts.jsonl").read_text().splitlines()]
-    for name, attr in (("commit", "commit"), ("prove", "proofs")):
-        out = load(io / f"{name}.out.json", runner.registry)
-        assert isinstance(out, AdapterOut)
-        setattr(job, attr, out)
+    _kept_io(runner, job, io, manifest)
     job.releases = [(p["proof_id"], p["release_mono_ns"]) for p in doc["proofs"]]
     job.verdicts = {p["proof_id"]: p["verdict"] for p in doc["proofs"]}
     progress = None if runner.progress is None else Progress(runner.progress, 1, 1, runner.redact)
@@ -3439,6 +3595,27 @@ def controls_for_run(  # noqa: PLR0915 (one check per refusal)
             return runner._controls(job, log, seed=seed, only=ids, part=part)
     finally:
         shutil.rmtree(run_dir / "controls-io", ignore_errors=True)
+
+
+def _kept_io(runner: Runner, job: Job, io: Path, manifest: Mapping[str, Any]) -> None:
+    """A kept run's prompts and its commit and prove outputs, read back from io/, which its
+    prove could write: the prompts must have the manifest's digest, and the commitment is the
+    manifest's, never one io/commit.out.json names (AGENTS.md rule 6)."""
+    prompts = io / "prompts.jsonl"
+    digest = manifest["workload"].get("prompt_set_digest")
+    if prompts.is_symlink() or not prompts.is_file() or file_digest(prompts) != digest:
+        raise IProofsError(ErrorKind.INTEGRITY, f"{prompts} does not have the manifest's prompt "
+                           f"set digest {digest}")  # fmt: skip
+    job.prompts = [json.loads(line) for line in prompts.read_text().splitlines()]
+    for name, attr in (("commit", "commit"), ("prove", "proofs")):
+        out = load(io / f"{name}.out.json", runner.registry)
+        assert isinstance(out, AdapterOut)
+        setattr(job, attr, out)
+    recorded = (manifest.get("commitment") or {}).get("commitment_id")
+    if job.commit is not None and job.commit.commitment_id != recorded:
+        found = job.commit.commitment_id
+        raise IProofsError(ErrorKind.INTEGRITY, f"io/commit.out.json names commitment {found}; "
+                           f"the manifest records {recorded}")  # fmt: skip
 
 
 REVERIFY_DIR = "reverify"  # RFC-0018 CH-4a: <run-dir>/reverify/, added once
@@ -3462,11 +3639,7 @@ def _reverify_job(
     job.optional_subcommands = tuple(manifest["system"].get("optional_subcommands", ()))
     job.commitment_record = manifest["commitment"]  # digests rechecked before every verify
     job.proof_records = manifest["proofs"]  # proof digests rechecked before every verify
-    job.prompts = [json.loads(line) for line in (io / "prompts.jsonl").read_text().splitlines()]
-    for name, attr in (("commit", "commit"), ("prove", "proofs")):
-        out = load(io / f"{name}.out.json", runner.registry)
-        assert isinstance(out, AdapterOut)
-        setattr(job, attr, out)
+    _kept_io(runner, job, io, manifest)
     # CH-4 (b): the weights were never fetched here; the trace is matched against the paths
     # they would have, and their absence is recorded
     job.models = default_cache() / "models" / job.workload.model.digest.removeprefix("sha256:")
@@ -3655,7 +3828,7 @@ def prepare_perturbed(
     runner: Runner, spec: JobSpec, cache: Path, change: str | None = None
 ) -> Path:
     """`iproofs controls --prepare-perturbed WORKLOAD` (RFC-0008 C3 and P1): perturb one
-    element of the workload's weights into `<cache>/perturbed/<model digest>/`, commit that
+    element of the workload's weights into `<cache>/perturbed/<system>/<model digest>/`, commit that
     copy through the adapter, and store the commit record and its files under
     `results/<release>/<system>/_controls/<workload>/`. Once per workload per release; the
     perturbed weights stay in the cache on this host.
@@ -3678,7 +3851,8 @@ def prepare_perturbed(
         assert job.models is not None
         assert job.workload is not None
         source = model_digest(job.models)
-        weights = cache / "perturbed" / source.removeprefix("sha256:")
+        # one system's W' never replaces another's made from the same weights
+        weights = cache / "perturbed" / spec.system / source.removeprefix("sha256:")
         shutil.rmtree(weights, ignore_errors=True)
         control: dict[str, object] | None = None
         if change is not None:
@@ -3689,6 +3863,7 @@ def prepare_perturbed(
                 perturbation = asdict(perturb_model(job.models, weights))
             except NotApplicable as e:
                 raise IProofsError(ErrorKind.CONFIG, f"cannot perturb {spec.workload}: {e}") from e
+        made = model_digest(weights)  # W' as made, before any container is given it
         job.models = weights
         if control is not None:
             runner._setup(job, control)
@@ -3699,7 +3874,7 @@ def prepare_perturbed(
             "system": spec.system,
             "workload": {"id": job.workload.id, "version": job.workload.version},
             "source_model_digest": source,
-            "model_digest": model_digest(weights),
+            "model_digest": made,
             "perturbation": perturbation,
             "commitment": job.commitment_record,
             "image": job.image,
@@ -3724,11 +3899,11 @@ def _declared_failure(io: Path, job: Job) -> tuple[ErrorKind, str, list[str]] | 
     SRV-3) or `resource` (the engine's KV cache below the matched load, with the engine's own
     line as evidence, SRV-6). Anything else, or a proving system, stays an `adapter` failure."""
     path = io / "failure.json"
-    if not _reference(job) or not path.is_file():
+    if not _reference(job) or not os.path.lexists(path):
         return None
     try:
-        doc = json.loads(path.read_text())
-    except ValueError:
+        doc = json.loads(read_untrusted(path, io, "/io/failure.json", "", MAX_FAILURE_BYTES))
+    except (IProofsError, ValueError):  # a link, fifo or oversized file declares nothing
         return None
     kind = DECLARABLE.get(str(doc.get("kind"))) if isinstance(doc, dict) else None
     if kind is None:
@@ -3806,11 +3981,26 @@ def _engine_args(job: Job) -> tuple[str, ...]:
     )  # fmt: skip
 
 
+def _command_lines(io: Path, step: str = "prove") -> list[str]:
+    """The lines of /io/commands.jsonl (RFC-0005 §Command log), none when it is absent; a link,
+    fifo or file over the cap is the adapter's error."""
+    path = io / "commands.jsonl"
+    if not os.path.lexists(path):
+        return []
+    data = read_untrusted(path, io, "/io/commands.jsonl", step, MAX_COMMANDS_BYTES)
+    return data.decode(errors="replace").splitlines()
+
+
+def _report_digest(io: Path, report: str) -> str:
+    """The digest of a prove's binding report, read once under the report cap."""
+    data = read_untrusted(IoDirs(io).host(report, "prove"), io, report, "prove", MAX_REPORT_BYTES)
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
 def engine_interface(io: Path) -> str | None:
     """RFC-0015 Q8: the interface the adapter built the engine in, from its recorded command:
     `vllm serve` for the OpenAI-compatible server, `LLM class` for the Python class."""
-    path = io / "commands.jsonl"
-    for line in path.read_text(errors="replace").splitlines() if path.is_file() else []:
+    for line in _command_lines(io):
         try:
             argv = json.loads(line).get("argv")
         except (ValueError, AttributeError):
@@ -3829,8 +4019,7 @@ def engine_observed(io: Path) -> dict[str, object] | None:
     """RFC-0004 INV-DERIVE-2 (e): the engine the adapter saw run, from its recorded command
     (`engine_observed`: installed version, the image ENV's build commit, and the batched-token
     limit the engine logged); None when the adapter recorded none."""
-    path = io / "commands.jsonl"
-    for line in path.read_text(errors="replace").splitlines() if path.is_file() else []:
+    for line in _command_lines(io):
         try:
             seen = json.loads(line).get("engine_observed")
         except (ValueError, AttributeError):
@@ -3853,9 +4042,8 @@ def engine_command_problem(io: Path, args: Sequence[str], *, required: bool) -> 
     engine started). Ported from branch ref-serve-gguf, commit 4cdc33f."""
     if not args:
         return None
-    path = io / "commands.jsonl"
     recorded: list[list[str]] = []
-    for line in path.read_text(errors="replace").splitlines() if path.is_file() else []:
+    for line in _command_lines(io):
         try:
             doc = json.loads(line)
         except ValueError:
@@ -3926,6 +4114,28 @@ def _has_key(doc: object, key: str) -> bool:
     if isinstance(doc, dict):
         return key in doc or any(_has_key(v, key) for v in doc.values())
     return isinstance(doc, list) and any(_has_key(v, key) for v in doc)
+
+
+def _max_anon(before: StepResources | None, now: StepResources) -> StepResources:
+    """The verify readings with the largest anon peak of the calls so far (RFC-0011)."""
+    if before is None or before.host_memory_peak_anon is None:
+        return now
+    if (
+        now.host_memory_peak_anon is None
+        or now.host_memory_peak_anon < before.host_memory_peak_anon
+    ):
+        return before
+    return now
+
+
+def _state_to(line: str) -> str | None:
+    """The `to` state of one harness.jsonl line; None for a line the crash cut short."""
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    to = record.get("to") if isinstance(record, dict) else None
+    return to if isinstance(to, str) else None
 
 
 def _fsync_dir(path: Path) -> None:

@@ -49,7 +49,7 @@ The harness treats all files written by an adapter as untrusted input:
 - Proof part counts and sizes are bounded by `max_proof_parts` and `max_proof_bytes` in `system.yaml`. Exceeding either limit records `ErrorKind.adapter` rather than silently truncating.
 - These checks are verified in `harness/tests/unit/test_path_safety.py` (`test_path_escape_rejected`, `test_unlisted_proof_is_adapter_failure`, `test_listed_but_unreleased_is_adapter_failure`, along with part count, byte size, `out.json` cap, symlink, and non-regular file tests). Error messages report only container paths (`/io/...`), never host paths.
 - Adapter stdout and stderr pass through bounded capture pipes, are truncated to RFC-0009 caps before touching disk, and are redacted before writing.
-- Any adapter string rendered on the website is HTML-escaped automatically by the template engine (autoescape enabled).
+- The site has no template engine and no autoescape: the draw code in `web/draw/` writes HTML with Python f-strings and escapes every record string itself with `html.escape` (`e` in `web/draw/words.py`). A link's address from a record passes `safe_href`, which stops the build on any scheme other than http(s); a relative path or a fragment passes. A value set in a `url()` inside `<style>` is CSS-escaped (`css_url`).
 
 ### Commitment provenance (A3)
 

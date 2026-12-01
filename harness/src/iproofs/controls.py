@@ -490,6 +490,10 @@ def control_record(
     except NotApplicable as e:
         record["note"] = str(e)
         return record
+    except IProofsError as e:  # RFC-0008 §Outcomes: a harness failure is recorded, not raised
+        if e.kind is ErrorKind.INTEGRITY:  # RFC-0014: a proof changed on disk fails the run
+            raise
+        return {**record, "outcome": "error", "note": f"{e.kind}: {e.message}"[:4096]}
     try:
         twin_results = [verify(c) for c in twins()]
     except IProofsError as e:
@@ -526,9 +530,15 @@ def control_record(
                 "seconds": result.seconds,
             }
         )
+    if not trials:  # a control prove that released no proof, as in _level_trial
+        outcome = "prover_failed" if side == "prover" else "error"
+        passed = None if outcome in NEUTRAL else outcome in expected
+        return {**record, "outcome": outcome, "passed": passed, "note": "no proof to verify"}
     outcomes = [str(t["outcome"]) for t in trials]
     misses = [o for o in outcomes if o not in expected]
-    outcome = misses[0] if misses else outcomes[0]  # C6: every trial must be expected
+    decided = [o for o in misses if o not in NEUTRAL]
+    # C6: every trial must be expected; an accepted trial wins, then any miss that decided
+    outcome = "accepted" if "accepted" in misses else (decided or misses or outcomes)[0]
     record.update(trials=trials, outcome=outcome, passed=None if outcome in NEUTRAL else not misses)
     return record
 
@@ -561,10 +571,14 @@ _FRAME = re.compile(r'File "([^"]+)"')
 
 def prove_failure(e: IProofsError) -> tuple[str, str]:
     """(outcome, last line) of a control prove that failed (RFC-0008 §Outcomes, RFC-0018 CH-1).
-    `error` when the adapter itself raised: its stderr holds a Python traceback through the
-    adapter's entrypoint (the raising frame may be a library the adapter called, pathlib in
+    `error` unless the adapter's prove step exited nonzero: a timeout, an OOM kill, a failure
+    the adapter declared or a harness check after exit 0 decides nothing. `error` also when
+    the adapter itself raised: its stderr holds a Python traceback through the adapter's
+    entrypoint (the raising frame may be a library the adapter called, pathlib in
     FlashProve's P1 of 2026-11-13), our code and not the prover. Else `prover_failed`, with
     the prover's last line, so a stored trial names the reason the prover gave."""
+    if e.kind is not ErrorKind.ADAPTER or e.exit_code in (None, 0):
+        return "error", f"{e.kind}: {e.message}"[:4096]  # a timeout, OOM or harness failure
     every = [line for line in e.last_lines if line.strip()]
     logged = [line.removeprefix("[log] ").strip() for line in every if line.startswith("[log] ")]
     lines = [line for line in every if not line.startswith("[log] ")]
@@ -699,7 +713,7 @@ def level_control_record(  # noqa: PLR0913 (keyword-only inputs of one control)
     misses = [str(t["outcome"]) for t in done
               if t["outcome"] not in UNCOUNTED and t["outcome"] not in expected]  # fmt: skip
     if misses:
-        outcome: str = misses[0]
+        outcome: str = "accepted" if "accepted" in misses else misses[0]
     elif short:
         rank = ("error", "void", "not_applicable")
         outcome = min((o for o, _ in short), key=rank.index)
@@ -719,9 +733,18 @@ def summary(records: Sequence[Mapping[str, object]]) -> dict[str, int]:
 
 
 def disclosure_pending(records: Sequence[Mapping[str, object]]) -> bool:
-    """An accepted control whose expected set excludes acceptance (RFC-0008 §Disclosure)."""
+    """An accepted control or trial whose expected set excludes acceptance (RFC-0008
+    §Disclosure)."""
+
+    def accepted(r: Mapping[str, object]) -> bool:
+        trials = r.get("trials")
+        rows = trials if isinstance(trials, list) else []
+        return r["outcome"] == "accepted" or any(
+            isinstance(t, Mapping) and t.get("outcome") == "accepted" for t in rows
+        )
+
     return any(
-        r["outcome"] == "accepted" and "accepted" not in r["expected"]  # type: ignore[operator]
+        accepted(r) and "accepted" not in r["expected"]  # type: ignore[operator]
         for r in records
     )
 

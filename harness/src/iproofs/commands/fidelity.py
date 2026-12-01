@@ -588,6 +588,7 @@ def _collect(io: Path, out: Path, suffix: str = "") -> None:
     """The image's outputs into the results tree: replies, KL logs and command logs (host paths
     redacted, AGENTS.md rule 7), the status, and the reference's replies as reference.jsonl. A
     part's status and command log take its suffix (`status-controls.json`)."""
+    from iproofs.adapter import read_untrusted  # noqa: PLC0415
     from iproofs.log.redact import Redactor  # noqa: PLC0415
 
     redact = Redactor.from_host()
@@ -603,8 +604,9 @@ def _collect(io: Path, out: Path, suffix: str = "") -> None:
                 (target / f.name).write_text(redact(f.read_text(errors="replace")))
     if (src / "status.json").is_file():
         shutil.copyfile(src / "status.json", out / f"status{suffix}.json")
-    if (io / "commands.jsonl").is_file():
-        (out / f"commands{suffix}.jsonl").write_text(redact((io / "commands.jsonl").read_text()))
+    if os.path.lexists(io / "commands.jsonl"):  # a link or fifo is refused, the size capped
+        data = read_untrusted(io / "commands.jsonl", io, "/io/commands.jsonl", "prove", 64 << 20)
+        (out / f"commands{suffix}.jsonl").write_text(redact(data.decode(errors="replace")))
     reference = src / "replies" / "reference.jsonl"
     if reference.is_file():
         shutil.copyfile(reference, out / "reference.jsonl")

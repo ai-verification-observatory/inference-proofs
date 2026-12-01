@@ -7,6 +7,8 @@
   const say = (t) => { if (live) { live.textContent = ''; requestAnimationFrame(() => { live.textContent = t; }); } };
   const mouse = (ev) => ev.pointerType === 'mouse';
   const typing = (t) => t && t.closest && t.closest('input, textarea, select, [contenteditable]');
+  // an address's fragment decoded; a malformed one ('#%') is kept as written rather than stopping the script
+  const unhash = (s) => { try { return decodeURIComponent(s); } catch (_) { return s; } };
   // a figure carrying labels (the probe, below), and the press under way: what it was made with and on what figure,
   // and whether that figure's labels were already shown. A tap's focus and its click are left to the probe's click
   const FIG = '.fig[title], .fig[data-t], .rts[title], .rts[data-t], .na[title], .na[data-t], .part[title], .part[data-t]';
@@ -193,12 +195,12 @@
       const here = location.pathname === path;
       input.value = '';  // the next search starts afresh
       if (here) input.blur();  // the page's scroll padding is back before the jump (words.css drops it while the field has focus)
-      if (here && frag) ahead(document.getElementById(decodeURIComponent(frag)));
+      if (here && frag) ahead(document.getElementById(unhash(frag)));
       location.href = x.url;
       if (here) {
         setPhone(false);
         // the page stays: focus moves to what the result names, not to the page's start
-        const at = frag ? document.getElementById(decodeURIComponent(frag)) : null;
+        const at = frag ? document.getElementById(unhash(frag)) : null;
         if (at) { if (!at.hasAttribute('tabindex')) at.setAttribute('tabindex', '-1'); at.focus({ preventScroll: true }); }
       }
     };
@@ -345,11 +347,11 @@
   // the arrows from a row that has focus
   const pnav = $('.pnav');
   const links = pnav ? $$('.ps a', pnav) : [];
-  const secs = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const secs = links.map((a) => document.getElementById(unhash(a.hash.slice(1))));
   // The keys act once focus is in the ladder, never from the page as a whole; at the first or last row an arrow is
   // left to the browser, which scrolls
   addEventListener('keydown', (ev) => {
-    if (!rows.length || ev.metaKey || ev.ctrlKey || ev.altKey || $('.top.s-on') || !(ev.target.closest && ev.target.closest('.ladder'))) return;
+    if (!rows.length || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || $('.top.s-on') || !(ev.target.closest && ev.target.closest('.ladder'))) return;
     const k = ev.key;
     const inRow = ev.target.closest('.lad .row');
     const step = k === 'j' || (inRow && k === 'ArrowDown') ? 1 : k === 'k' || (inRow && k === 'ArrowUp') ? -1 : 0;
@@ -481,7 +483,9 @@
     const val = (n) => { const r = $(`input[name="${n}"]:checked`, ovw); return r ? r.value : null; };
     const set = (n, v) => { const r = $(`input[name="${n}"][value="${CSS.escape(v)}"]`, ovw); if (r) r.checked = true; return !!r; };
     const asked = new URLSearchParams(location.hash.slice(1));
-    if (asked.get('x') && asked.get('y') && asked.get('x') !== asked.get('y')) { set('ox', asked.get('x')); set('oy', asked.get('y')); }
+    const ax = asked.get('x'), ay = asked.get('y');
+    const has = (n, v) => !!$(`input[name="${n}"][value="${CSS.escape(v)}"]`, ovw);
+    if (ax && ay && ax !== ay && has('ox', ax) && has('oy', ay)) { set('ox', ax); set('oy', ay); }
     let last = { ox: val('ox'), oy: val('oy') };
     $$('input[name="ox"], input[name="oy"]', ovw).forEach((r) => r.addEventListener('change', () => {
       const other = r.name === 'ox' ? 'oy' : 'ox';
@@ -521,12 +525,12 @@
   }
   document.addEventListener('click', (ev) => {
     const a = !ev.defaultPrevented && ev.target.closest && ev.target.closest('a[href^="#"]');
-    if (a) ahead(document.getElementById(decodeURIComponent((a.getAttribute('href') || '').slice(1))));
+    if (a) ahead(document.getElementById(unhash((a.getAttribute('href') || '').slice(1))));
   });
   // and a page opened at an anchor lands it the same way (not on a return, which keeps the reader's place)
   const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
   if (location.hash && narrow.matches && bar && (!nav || nav.type === 'navigate')) {
-    const t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const t = document.getElementById(unhash(location.hash.slice(1)));
     if (t) {
       body.classList.add('tophide');
       t.scrollIntoView({ block: 'start' });
@@ -595,7 +599,7 @@
   // changes; without script it lands on the row closed
   const crit = () => {
     let t = null;
-    try { t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) { t = null; }
+    try { t = location.hash && document.getElementById(unhash(location.hash.slice(1))); } catch (_) { t = null; }
     const d = t && t.matches('.crr') ? $(':scope > details.crd', t) : null;
     if (d && !d.open) d.open = true;
   };
@@ -856,7 +860,8 @@
     // and the Overview page's rows as everywhere
     $$('.fig[title], .na[title], .part[title]', main).forEach((el) => { if (!el.closest('a')) el.tabIndex = 0; });
     // Escape puts the labels away. Labels shown by the keyboard and cut by a short window scroll with the arrows while
-    // their figure has focus; at either end the arrow is left to the browser, which scrolls the page
+    // their figure has focus; at either end the arrow is left to the browser, which scrolls the page. It listens in
+    // the capture phase, so it acts before the ladder's arrows step to another row
     addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') { clearPetal(); hide(); return; }
       if (!at || !byKey || !focused() || probe.scrollHeight <= probe.clientHeight + 1) return;
@@ -865,7 +870,7 @@
       const before = probe.scrollTop;
       probe.scrollBy(0, d * 24);
       if (probe.scrollTop !== before) ev.preventDefault();
-    });
+    }, true);
   }
 
   // ------------------------------------------------------------ on paper every disclosure is open, so what its summary

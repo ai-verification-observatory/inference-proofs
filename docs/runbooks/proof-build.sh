@@ -28,14 +28,46 @@ ELAN_SHA256=42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
 MODE=${MODE:-targeted}
 BUILD_TIMEOUT_S=${BUILD_TIMEOUT_S:-25200}
 case "$MODE" in targeted|check) ;; *) echo "MODE must be targeted or check" >&2; exit 2 ;; esac
+case "$BUILD_TIMEOUT_S" in ''|*[!0-9]*) echo "BUILD_TIMEOUT_S must be whole seconds" >&2; exit 2 ;; esac
 mkdir -p "$OUT"
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" | tee -a "$OUT/job.log"; }
-meta() { printf '%s\n' "$1" >> "$OUT/meta.jsonl"; }  # one JSON object per line
+# One JSON object per line, written by json.dumps: KEY=VALUE a string, KEY:=VALUE a JSON value
+# (a number), KEY[]=VALUE one more string of a list.
+meta() {
+  python3 -c 'import json, sys
+doc = {}
+for arg in sys.argv[2:]:
+    key, _, value = arg.partition("=")
+    if key.endswith("[]"):
+        doc.setdefault(key[:-2], []).append(value)
+    elif key.endswith(":"):
+        doc[key[:-1]] = json.loads(value)
+    else:
+        doc[key] = value
+with open(sys.argv[1], "a") as f:
+    f.write(json.dumps(doc) + "\n")' "$OUT/meta.jsonl" "$@"
+}
 stop_setup() {  # a step before the build failed: the build never started (status stopped)
   log "setup failed: $1"
-  meta "{\"stopped\": \"setup\", \"step\": \"$1\"}"
+  if command -v python3 > /dev/null; then
+    meta stopped=setup "step=$1"
+  else  # before the packages: $1 is always one of this script's own step names
+    printf '{"stopped": "setup", "step": "%s"}\n' "$1" >> "$OUT/meta.jsonl"
+  fi
   exit 1
 }
+# Runs a command every SECONDS in the background until stop_copier, which waits for a copy in
+# flight to finish (TERM is acted on once the command returns), so it never races the last copy.
+every() {
+  local s=$1
+  shift
+  trap 'exit 0' TERM
+  while :; do
+    sleep "$s" & wait $!
+    "$@"
+  done
+}
+stop_copier() { kill "$copier" 2> /dev/null; wait "$copier" 2> /dev/null; }
 
 if [ "$(id -u)" = 0 ]; then  # once, as root: packages and an ordinary user (lean/CHECKING.md)
   sha256sum "$0" > "$OUT/script-sha256.txt"
@@ -58,13 +90,14 @@ if [ "$(id -u)" = 0 ]; then  # once, as root: packages and an ordinary user (lea
   cp "$0" "$bhome/proof-build.sh" && chmod 755 "$bhome/proof-build.sh"
   # The user writes below its home; root copies that folder into the bucket as it goes and at
   # the end (the mount need not be writable by the user's uid).
-  ( while sleep 120; do cp -r "$local_out"/. "$OUT"/; done ) &
+  every 120 cp -r "$local_out"/. "$OUT"/ &
   copier=$!
-  runuser -u builder -- env OUT="$local_out" IMAGE="$IMAGE" BUILD_TIMEOUT_S="$BUILD_TIMEOUT_S" \
-    MODE="$MODE" SCRATCH="$scratch" ${LEAN_NUM_THREADS:+LEAN_NUM_THREADS="$LEAN_NUM_THREADS"} \
-    WIDE_JOBS="${WIDE_JOBS:-}" SETUP_ONLY="${SETUP_ONLY:-}" HOME="$bhome" bash "$bhome/proof-build.sh"
+  user_env=(OUT="$local_out" IMAGE="$IMAGE" BUILD_TIMEOUT_S="$BUILD_TIMEOUT_S" MODE="$MODE"
+            SCRATCH="$scratch" WIDE_JOBS="${WIDE_JOBS:-}" SETUP_ONLY="${SETUP_ONLY:-}" HOME="$bhome")
+  [ -n "${LEAN_NUM_THREADS:-}" ] && user_env+=("LEAN_NUM_THREADS=$LEAN_NUM_THREADS")
+  runuser -u builder -- env "${user_env[@]}" bash "$bhome/proof-build.sh"
   echo "$?" > "$local_out/runner-exit.txt"
-  kill "$copier" 2> /dev/null
+  stop_copier
   cp -r "$local_out"/. "$OUT"/
   sync; sleep 60  # the bucket mount's flush (docs/runbooks/hf-jobs.md)
   exit 0
@@ -109,30 +142,32 @@ fi
 log "cache get: $(tail -n 1 "$OUT/cache-get.log")"
 
 started=$(date -u +%FT%TZ); t0=$(date +%s)
-common="\"started_at\": \"$started\", \"image\": \"$IMAGE\", \"repo\": \"$REPO\", \"commit\": \"$(git -C .. rev-parse HEAD)\", \"toolchain_file\": \"$TOOLCHAIN\", \"timeout_s\": $BUILD_TIMEOUT_S, \"mode\": \"$MODE\""
+common=("started_at=$started" "image=$IMAGE" "repo=$REPO" "commit=$(git -C .. rev-parse HEAD)"
+        "toolchain_file=$TOOLCHAIN" "timeout_s:=$BUILD_TIMEOUT_S" "mode=$MODE")
 if [ "$MODE" = targeted ]; then
   # The publisher's command (THEOREM.md L452-L454), under a time limit of our own so that a stop
   # is recorded with its cause before the job's own timeout.
-  meta "{$common, \"target\": \"$TARGET\"}"
+  meta "${common[@]}" "target=$TARGET"
   log "build $TARGET: start"
-  ( while sleep 300; do cp .lake/sound_of_verify_at.log "$OUT/build.log" 2> /dev/null; done ) &
+  every 300 cp .lake/sound_of_verify_at.log "$OUT/build.log" 2> /dev/null &
   copier=$!
   LEAN_ABORT_ON_PANIC=1 timeout -k 60 "$BUILD_TIMEOUT_S" lake build "$TARGET" \
     > .lake/sound_of_verify_at.log 2>&1
   code=$?
   seconds=$(( $(date +%s) - t0 ))
-  kill "$copier" 2> /dev/null
+  stop_copier
   cp .lake/sound_of_verify_at.log "$OUT/build.log"
   grep -A1 "sound_of_verify_at' depends" .lake/sound_of_verify_at.log > "$OUT/axioms.txt" 2>&1
-  meta "{\"exit_code\": $code, \"seconds\": $seconds}"
+  meta "exit_code:=$code" "seconds:=$seconds"
   log "build $TARGET: exit status $code in $seconds s; axioms: $(tr '\n' ' ' < "$OUT/axioms.txt")"
 else
   # The publisher's full check (CHECKING.md step 5), under a time limit of our own. Its scratch
   # copy holds its logs and its result file; they are copied into OUT as it goes and at the end.
   args=(python3 -B scripts/check.py)
   [ -n "${WIDE_JOBS:-}" ] && args+=(--wide-jobs "$WIDE_JOBS")
-  argv=$(printf '"%s", ' timeout -k 60 "$BUILD_TIMEOUT_S" "${args[@]}"); argv="[${argv%, }]"
-  meta "{$common, \"argv\": $argv, \"lean_num_threads\": \"${LEAN_NUM_THREADS:-}\"}"
+  argv=()
+  for a in timeout -k 60 "$BUILD_TIMEOUT_S" "${args[@]}"; do argv+=("argv[]=$a"); done
+  meta "${common[@]}" "${argv[@]}" "lean_num_threads=${LEAN_NUM_THREADS:-}"
   log "check.py: start (LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-unset}, wide jobs ${WIDE_JOBS:-default}, scratch $SCRATCH)"
   keep_logs() {  # check.py's own files: the scratch folder's top level, its logs, not its copy
     mkdir -p "$OUT/check"
@@ -141,15 +176,16 @@ else
   }
   # its output goes outside lean/: the script writes nothing there, and neither do we
   blog=$HOME/check.log
-  ( while sleep 300; do cp "$blog" "$OUT/build.log" 2> /dev/null; keep_logs; done ) &
+  copy_check() { cp "$blog" "$OUT/build.log" 2> /dev/null; keep_logs; }
+  every 300 copy_check &
   copier=$!
   CHECK_SCRATCH_DIR="$SCRATCH" timeout -k 60 "$BUILD_TIMEOUT_S" "${args[@]}" > "$blog" 2>&1
   code=$?
   seconds=$(( $(date +%s) - t0 ))
-  kill "$copier" 2> /dev/null
+  stop_copier
   cp "$blog" "$OUT/build.log"; keep_logs
   grep -rh "^VerifierAndGoals.AtTheName.sound_of_verify_at: " "$OUT/check" > "$OUT/axioms.txt" 2>&1
-  meta "{\"exit_code\": $code, \"seconds\": $seconds}"
+  meta "exit_code:=$code" "seconds:=$seconds"
   log "check.py: exit status $code in $seconds s; last line: $(tail -n 1 "$blog" | cut -c1-300)"
 fi
 log "done"

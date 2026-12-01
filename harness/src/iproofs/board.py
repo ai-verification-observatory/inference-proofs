@@ -578,6 +578,23 @@ def price_of(root: Path, level: object) -> tuple[dict[str, object], Input]:
 # ---------------------------------------------------------------- baseline (CO-4)
 
 
+def _baseline_ok(root: Path, run: RunView, serving: str) -> bool:
+    """A serving run fit to be a rung's baseline (RFC-0014 §Eligibility, RFC-0018 CO-4): not a
+    control, its self-test passed, harness and adapter clean, and the serving weights pinned by
+    `workloads/serving/<serving>.yaml`, by digest."""
+    path = root / "workloads" / "serving" / f"{serving}.yaml"
+    model = load_yaml(path).get("model") if path.is_file() else None
+    want = model.get("digest") if isinstance(model, dict) else None
+    return (
+        run.run.get("control") is False
+        and run.get("manifest", "self_test", "passed") is True
+        and run.get("manifest", "harness", "git_dirty") is False
+        and run.get("manifest", "system", "adapter_dirty") is False
+        and isinstance(want, str)
+        and run.get("manifest", "serving_model", "digest") == want
+    )
+
+
 def _baseline(
     root: Path, runs: Sequence[RunView], level: object, rung: object, digest: str, index: str,
     price: Input, tokens: int = 0,
@@ -595,7 +612,8 @@ def _baseline(
     mine = [r for r in runs
             if r.get("manifest", "serving_model", "id") == serving
             and r.get("manifest", "level", "digest") == digest
-            and (side is None or r.get("manifest", "workload", "id") != side)]  # fmt: skip
+            and (side is None or r.get("manifest", "workload", "id") != side)
+            and _baseline_ok(root, r, serving)]  # fmt: skip
     mine.sort(key=lambda r: (started_at(r), r.run_id))
     ref = f"{index}/baseline/gpu_seconds_per_reply"
     cause = "no baseline run stored"
@@ -675,7 +693,8 @@ def _sides_baseline(
     mine = [r for r in runs
             if wid is not None and r.get("manifest", "serving_model", "id") == serving
             and r.get("manifest", "level", "digest") == digest
-            and r.get("manifest", "workload", "id") == wid]  # fmt: skip
+            and r.get("manifest", "workload", "id") == wid
+            and _baseline_ok(root, r, serving)]  # fmt: skip
     if not mine:
         return None, None, []
     mine.sort(key=lambda r: (started_at(r), r.run_id))
@@ -1171,7 +1190,8 @@ def _split_block(figures: Sequence[SessionFigures]) -> dict[str, object]:
 
 
 def _further_fields(row: _Row, index: str, baseline: Input, price: Input, tokens: int,
-                    batch: int | None, workload: str) -> dict[str, object]:  # fmt: skip
+                    batch: int | None, workload: str,
+                    tokens_ref: str) -> dict[str, object]:  # fmt: skip
     """CO-9 (adopted 2026-11-26, Q55): the cost of a further reply and its two parts, both
     multiples, the one-time work apart with its 5 % mark, the proved rate over the further
     reply (CO-8 as Q55 amends it), the proving batch, and the prove step's diagnostics."""
@@ -1248,7 +1268,7 @@ def _further_fields(row: _Row, index: str, baseline: Input, price: Input, tokens
         "further_reply_multiple": _over_baseline(total_ref, total, baseline),
         "further_reply_proving_multiple": _over_baseline(proving_ref, proving, baseline),
         "further_reply_tokens_per_gpu_second": _further_tokens(
-            total, tokens, [total_ref, "levels/L1.yaml#/request/output_tokens"]
+            total, tokens, [total_ref, tokens_ref]
         ),
         "further_reply_usd_per_reply": _usd(Scope.PROVE_SESSION, (total_ref, total), price),
         "one_time_gpu_seconds": one_time,
@@ -1371,7 +1391,7 @@ def _sides_fields(row: _Row, index: str, base: SideBaseline, level: object) -> d
     return out
 
 
-def _row_tree(
+def _row_tree(  # noqa: PLR0913 (the token pointer is keyword-only)
     row: _Row,
     index: str,
     position: int | None,
@@ -1380,6 +1400,8 @@ def _row_tree(
     fidelity_rows: Mapping[str, object],
     n: int,
     tokens: int = 0,
+    *,
+    tokens_ref: str,
 ) -> dict[str, object]:
     figures = row.figures
     proofs = [f"{f.session.path}/run.json#/proofs" for f in figures]
@@ -1431,12 +1453,10 @@ def _row_tree(
     # tokens (the level's request.output_tokens)
     per_token = _stat([f.generation / tokens if f.generation is not None and tokens else None
                        for f in figures], Unit.GPU_S_PER_TOKEN, Scope.WHOLE_WALL,
-                      "D-L1-GENERATION-TOKEN", [*(marks or proofs), "levels/L1.yaml#/request/"
-                                                "output_tokens"], unsplit, no_phase)  # fmt: skip
+                      "D-L1-GENERATION-TOKEN", [*(marks or proofs), tokens_ref], unsplit,
+                      no_phase)  # fmt: skip
     # CO-8 (adopted 2026-11-16): the request's reply tokens over the whole sessions' GPU time
-    reply_tokens = _reply_tokens(
-        figures, tokens, [*events, *proofs, "levels/L1.yaml#/request/output_tokens"]
-    )
+    reply_tokens = _reply_tokens(figures, tokens, [*events, *proofs, tokens_ref])
     session_generation_in = (f"{index}/session_generation_gpu_seconds_per_reply",
                              session_generation)  # fmt: skip
     commit_proving_in = (f"{index}/session_commit_and_proving_gpu_seconds_per_reply",
@@ -1507,16 +1527,19 @@ def _row_tree(
     }
 
 
-def _by_rule(out: dict[str, object], row: _Row, index: str, rule: str, root: Path,
-             baseline: Input, price: Input, tokens: int) -> dict[str, object]:  # fmt: skip
+def _by_rule(  # noqa: PLR0913 (the token pointer is keyword-only)
+    out: dict[str, object], row: _Row, index: str, rule: str, root: Path, baseline: Input,
+    price: Input, tokens: int, *, tokens_ref: str,
+) -> dict[str, object]:  # fmt: skip
     """The row's tree under the release's cost rule: unchanged under the whole-session rule;
     under CO-9 (Q55) each session also gives its own further reply and one-time work, and the
     row its CO-9 figures."""
     if rule != FURTHER_REPLY:
         return out
     out["sessions"] = [f.tree(rule) for f in row.figures]
+    batch = _batch_size(root, row.workload)
     return out | _further_fields(
-        row, index, baseline, price, tokens, _batch_size(root, row.workload), row.workload
+        row, index, baseline, price, tokens, batch, row.workload, tokens_ref
     )
 
 
@@ -1557,6 +1580,7 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
     level_alpha = float(alpha) if isinstance(alpha, int | float) else None
     runs = [RunView.read(p) for p in release_run_dirs(root, release)]
     reply_tokens = int_of(field_of(level, "request"), "output_tokens", 0)
+    tokens_ref = f"levels/{level_id(level)}.yaml#/request/output_tokens"
     dates: set[str] = set()
     rungs_out, summaries = [], []
     rung_list: Sequence[object] = field_of(level, "rungs") or ()  # type: ignore[assignment]
@@ -1632,9 +1656,10 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
             "baseline": baseline_block,
             "fidelity": fidelity_block,
             "rows": [_by_rule(_row_tree(by_system[s.system], f"{base}/rows/{j}", p, baseline,
-                                        price, fidelity_rows, n, reply_tokens),
+                                        price, fidelity_rows, n, reply_tokens,
+                                        tokens_ref=tokens_ref),
                               by_system[s.system], f"{base}/rows/{j}", rule, root, baseline,
-                              price, reply_tokens)
+                              price, reply_tokens, tokens_ref=tokens_ref)
                      for j, (s, p) in enumerate(ordered)],
         })  # fmt: skip
         if sides is not None:  # CO-10: each row's sides, beside its CO-9 figures

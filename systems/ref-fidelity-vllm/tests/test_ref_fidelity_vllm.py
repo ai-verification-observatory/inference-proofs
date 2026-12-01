@@ -226,3 +226,24 @@ def test_fewer_listed_tokens_than_asked_fails_the_pass(adapter: ModuleType) -> N
     with pytest.raises(RuntimeError, match="lists 2 tokens"):
         adapter.ordered([4, 4, 9], [-0.5, -0.5, -2.0], 3)
     assert adapter.ordered([9, 4, 7, 4], [-0.5, -0.5, -2.0, -0.5], 2) == ([4, 9], [-0.5, -0.5])
+
+
+def test_replies_leave_end_tokens_unmasked(
+    adapter: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # min_tokens masks end tokens until the reply is that long; RFC-0018 wants a greedy end
+    # token emitted, so replies ask for ignore_eos and no min_tokens
+    asked: list[object] = []
+
+    class Recording(FakeLLM):
+        def generate(self, inputs: list[dict], params: object, use_tqdm: bool) -> list[object]:
+            asked.append(params)
+            return super().generate(inputs, params, use_tqdm)
+
+    monkeypatch.setattr(sys.modules["fake_vllm"], "LLM", Recording)
+    adapter.prove(job("reference", []))
+    assert asked
+    for params in asked:
+        assert params.ignore_eos is True  # type: ignore[attr-defined]
+        assert params.max_tokens == N  # type: ignore[attr-defined]
+        assert getattr(params, "min_tokens", None) is None

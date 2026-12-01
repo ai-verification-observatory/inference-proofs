@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from fixtures.board import RELEASE, RUNG, SYSTEM, Tree, fidelity, fidelity_row, three_sessions
+from fixtures.serving_baseline import serving_baseline_run
 from iproofs.board import FURTHER_REPLY, WHOLE_SESSION, build_board, cost_rule
 from iproofs.derive import (
     FORMULAS,
@@ -48,11 +49,7 @@ def baseline(tree: Tree, monkeypatch: pytest.MonkeyPatch, value: float = 0.5) ->
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serve.mkdir(parents=True)
-    (serve / "run.json").write_text(json.dumps({"run_id": serve.name, "system": "ref-serve"}))
-    (serve / "manifest.json").write_text(json.dumps({
-        "serving_model": {"id": "llama-3.1-8b-instruct-bf16"},
-        "level": {"digest": tree.digest}}))  # fmt: skip
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())

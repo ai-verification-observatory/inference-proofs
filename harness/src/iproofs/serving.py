@@ -32,6 +32,7 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.model import ServingModel, Workload, load
 from iproofs.provenance import checked_tree_digest, file_digest, hex_digests
 from iproofs.schema import SchemaRegistry
+from iproofs.workloads import inside
 
 SERVING_DIR = "workloads/serving"
 LFS_POINTER = "version https://git-lfs.github.com/spec/v1\noid sha256:{sha}\nsize {size}\n"
@@ -328,17 +329,24 @@ def ensure_serving_model(
     try:
         mirror = [f.path for f in record.model.files if f.source != "publisher"]
         publisher = [f.path for f in record.model.files if f.source == "publisher"]
-        src = record.model.source.repo, record.model.revision
-        retry(lambda: download(*src, mirror, tmp, None))
+        if mirror:
+            src = record.model.source.repo, record.model.revision
+            retry(lambda: download(*src, mirror, tmp, None))
         if publisher:
             pub = record.publisher.release.repo, record.publisher.release.revision
             retry(lambda: download(*pub, publisher, tmp, token))
         shutil.rmtree(tmp / ".cache", ignore_errors=True)
         check_files(record, tmp)
+        try:
+            tmp.rename(target)
+        except OSError:
+            if not target.is_dir():
+                raise
+            shutil.rmtree(tmp, ignore_errors=True)  # another process put it in place first
+            return ensure_serving_model(record, cache, download=download, retry=retry, token=token)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    tmp.rename(target)
     for p in [*target.rglob("*"), target]:
         p.chmod(p.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
     return target
@@ -368,7 +376,7 @@ def fetch_no_weights(
         retry(lambda: download(*pub, publisher, directory, token))
     shutil.rmtree(directory / ".cache", ignore_errors=True)
     for f in small:
-        got = directory / f.path
+        got = inside(directory, f.path)
         if (not got.is_file() or got.stat().st_size != f.bytes
                 or file_digest(got) != f"sha256:{f.sha256}"):  # fmt: skip
             raise IProofsError(

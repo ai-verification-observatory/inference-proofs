@@ -1,6 +1,7 @@
 """drop_blocks.py on a tiny synthetic GGUF (RFC-0018 FI-2), read back by the harness's own GGUF
 reader (iproofs.gguf, an independent implementation that checks the layout)."""
 
+import dataclasses
 import importlib.util
 import struct
 import sys
@@ -99,12 +100,38 @@ def test_every_fourth_block_removed_and_renumbered(tmp_path: Path) -> None:
 
 
 def test_interleaved_moe_model_drops_whole_groups(tmp_path: Path) -> None:
-    """Llama 4's step 2: a block's kind follows its index, so groups of 2 go together."""
+    """Llama 4's MoE step 2 and llama.cpp's fixed no-RoPE step 4: a block's kind follows its
+    index, so groups of lcm(2, 4) = 4 go together and every kept layer keeps its kind."""
     src, dst = tmp_path / "in.gguf", tmp_path / "out.gguf"
-    model(src, "llama4", 16, step=2)
+    model(src, "llama4", 32, step=2)
     summary = db.drop_blocks(src, dst, 4)
-    assert (summary["dropped"], summary["new_block_count"]) == ([6, 7, 14, 15], 12)
-    assert tensor_bytes(dst, "blk.6.attn_norm.weight") == f32(8, 8, 8, 8)
+    assert summary["group"] == 4
+    assert (summary["dropped"], summary["new_block_count"]) == (
+        [12, 13, 14, 15, 28, 29, 30, 31],
+        24,
+    )
+    assert tensor_bytes(dst, "blk.12.attn_norm.weight") == f32(16, 16, 16, 16)
+
+
+def test_llama4_with_rope_everywhere_keeps_the_moe_step(tmp_path: Path) -> None:
+    """A sliding window of 0 turns RoPE on in every llama4 layer: only the MoE step counts."""
+    src = tmp_path / "in.gguf"
+    model(src, "llama4", 16, step=2)
+    data = db.read(src)
+    window = db.KV("llama4.attention.sliding_window", db.UINT32, db.encode_value(db.UINT32, 0))
+    assert db.layer_period(data, "llama4") == 4
+    assert db.layer_period(dataclasses.replace(data, kvs=(*data.kvs, window)), "llama4") == 2
+
+
+def test_refuses_alignment_zero(tmp_path: Path) -> None:
+    src = tmp_path / "in.gguf"
+    model(src, "llama", 4)
+    data = bytearray(src.read_bytes())
+    at = data.index(b"general.alignment") + len(b"general.alignment") + 4
+    data[at : at + 4] = struct.pack("<I", 0)
+    src.write_bytes(bytes(data))
+    with pytest.raises(db.GgufError, match="power of two"):
+        db.read(src)
 
 
 def test_refuses_a_file_that_ends_inside_a_tensor(tmp_path: Path) -> None:

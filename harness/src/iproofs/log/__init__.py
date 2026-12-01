@@ -6,7 +6,7 @@ the redactor is `iproofs.log.redact.Redactor`, with patterns in `iproofs.log.pat
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TextIO
@@ -85,6 +85,19 @@ def _identity(line: str) -> str:
     return line
 
 
+def redact_value(redactor: Redactor, v: object) -> object:
+    """A JSON-like value with every string in it redacted and its keys kept. Redacting before
+    serialising leaves no escaped quote or newline for a literal to miss, and a short host name
+    never rewrites a key."""
+    if isinstance(v, str):
+        return redactor(v)
+    if isinstance(v, Mapping):
+        return {k: redact_value(redactor, x) for k, x in v.items()}
+    if isinstance(v, list | tuple):
+        return [redact_value(redactor, x) for x in v]
+    return v
+
+
 def _utc_ms() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -138,8 +151,9 @@ class JsonlLogger:
             "step": step,
             **fields,
         }
+        record = {k: redact_value(self.redactor, v) for k, v in record.items()}
         line = json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-        self.stream.write(self.redactor(line) + "\n")
+        self.stream.write(line + "\n")
         self.stream.flush()
         if self.on_record is not None:
             self.on_record(record)

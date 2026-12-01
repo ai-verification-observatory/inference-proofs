@@ -115,11 +115,11 @@ class Tensor:
                 f"tensor {self.name}: ggml type {self.ggml_type} is not in the {METHOD} table",
             )
         name, block, size = GGML_TYPES[self.ggml_type]
-        if not self.dims or self.dims[0] % block:
+        if not self.dims or 0 in self.dims or self.dims[0] % block:
             raise IProofsError(
                 ErrorKind.INTEGRITY,
-                f"tensor {self.name}: first dimension {self.dims} is not a multiple of the"
-                f" {name} block of {block}",
+                f"tensor {self.name}: dimensions {self.dims} are empty, or the first is not a"
+                f" multiple of the {name} block of {block}",
             )
         return name, block, size
 
@@ -225,6 +225,8 @@ def read_header(source: ByteSource, size: int) -> Header:
     metadata: dict[str, object] = {}
     for _ in range(n_kv):
         key, kind = cur.string(), cur.u32()
+        if key in metadata:
+            raise IProofsError(ErrorKind.INTEGRITY, f"metadata key {key!r} appears twice")
         if key == "general.alignment" and kind != _UINT32:
             raise IProofsError(
                 ErrorKind.INTEGRITY, f"general.alignment is GGUF type {kind}, not UINT32 (4)"
@@ -253,6 +255,10 @@ def check_layout(header: Header, size: int) -> None:
     end padded to the alignment, as llama.cpp's writer pads it (gguf.cpp L1609). Every
     tensor's size, the last one's included, is so checked against the file itself."""
     align = header.alignment
+    if header.data_offset > size:
+        raise IProofsError(
+            ErrorKind.INTEGRITY, f"tensor data starts at {header.data_offset} B, past {size} B"
+        )
     expected = 0
     for t in header.tensors:
         if t.offset != expected:

@@ -76,12 +76,14 @@ from .words import (
     WHOLE_SESSIONS,
     WHY_HEAD,
     WHY_TOP_TOKEN,
+    css_url,
     e,
     labels,
     number,
     params,
     petal_step,
     range_words,
+    safe_href,
     session_count,
     shown,
     sig,
@@ -840,7 +842,7 @@ def partners_html():
     if not members:
         return "", ""
     cells = "".join(
-        f'<li><a class="ptn-c" href="{e(m["url"])}">'
+        f'<li><a class="ptn-c" href="{e(safe_href(m["url"]))}">'
         f'<span class="ptn-m ptn-m{i}" role="img" aria-label="{e(m["name"])}"></span></a></li>'
         for i, m in enumerate(members, 1)
     )
@@ -851,7 +853,8 @@ def partners_html():
     # tall, so every mark covers --s²) and its file
     css = "".join(
         f".ptn-m{i}{{--k:{mark_shape(S.HERE / m['mark']) ** 0.5:.4f};"
-        f"-webkit-mask-image:url({version(m['mark'])});mask-image:url({version(m['mark'])})}}"
+        f"-webkit-mask-image:url({css_url(version(m['mark']))});"
+        f"mask-image:url({css_url(version(m['mark']))})}}"
         for i, m in enumerate(members, 1)
     )
     return html_, css

@@ -28,9 +28,11 @@ from .words import (
     SERVING_GPU,
     STATE_WORD,
     WHOLE_SESSIONS,
+    css_url,
     e,
     petal_step,
     release_tail,
+    safe_href,
     shown,
 )
 
@@ -81,7 +83,7 @@ def font_faces(base, site=False):
         display = "swap" if site else "block"
         out.append(
             f'@font-face{{font-family:"{f["fam"]}";font-style:normal;font-weight:{f["wt"]};{stretch}'
-            f'font-display:{display};src:url({base}{f["file"]}) format("woff2");unicode-range:{f["range"]}}}'
+            f'font-display:{display};src:url({css_url(base + f["file"])}) format("woff2");unicode-range:{f["range"]}}}'
         )
     return "\n".join(out)
 
@@ -225,7 +227,7 @@ def credit_words(linked=True):
     c = S.V["credit"]
 
     def org(o):
-        return f'<a href="{e(o["url"])}">{e(o["name"])}</a>' if linked else e(o["name"])
+        return f'<a href="{e(safe_href(o["url"]))}">{e(o["name"])}</a>' if linked else e(o["name"])
 
     return f"Built by the {org(c['builder'])}, convened by {org(c['lead'])}."
 
@@ -264,7 +266,7 @@ def footer():
         return f'<span class="fk fp">{e(FOOT_NAME[key])}</span>'
 
     def org(o):
-        return f'<a href="{e(o["url"])}">{e(o["name"])}</a>'
+        return f'<a href="{e(safe_href(o["url"]))}">{e(o["name"])}</a>'
 
     # the level's name under its term on every screen ("Rules", as "Release" names the release)
     level = f'<span class="fv">{e(S.V["level"]["name"])}</span>'

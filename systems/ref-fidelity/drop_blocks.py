@@ -5,15 +5,18 @@ transformer block removed.
 Usage: drop_blocks.py <in.gguf> <out.gguf> --every 4
 
 A block is the tensors named `blk.<i>.*`. Blocks are taken in groups of `g` consecutive blocks,
-`g` the model's `<arch>.interleave_moe_layer_step` (1 when absent): llama.cpp reads a layer as
-a mixture-of-experts layer when (i + 1) is a multiple of that step (src/models/llama4.cpp L62 at
-the pin), so removing one block of an interleaved model would shift every later layer's kind
-and the copy would not load. Group k is removed when k % every == every - 1: blocks 3, 7, 11,
-... of a dense model (Llama 3.1 8B: 8 of 32), the pairs (6, 7), (14, 15), ... of Llama 4
-Maverick (step 2: 12 of 48). Either way 1/every of the blocks goes. The kept blocks are
-renumbered from 0 in order, `<arch>.block_count` is set to their number, and every `<arch>.*`
-array with one entry per block loses the removed blocks' entries. Every other key and tensor is
-copied byte for byte.
+`g` the period of the layer kinds llama.cpp reads from a layer's index (1 when there is none):
+the model's `<arch>.interleave_moe_layer_step`, as llama.cpp reads a layer as a
+mixture-of-experts layer when (i + 1) is a multiple of that step (src/models/llama4.cpp L62 at
+the pin), and for `llama4` also the step 4 of its layers without RoPE and of its chunked
+attention pattern, fixed in llama.cpp unless `llama4.attention.sliding_window` is 0
+(llama4.cpp L8 to L19 and L143, llama-hparams.h L297); `g` is their least common multiple.
+Removing one block inside a period would shift every later layer's kind. Group k is removed
+when k % every == every - 1: blocks 3, 7, 11, ... of a dense model (Llama 3.1 8B: 8 of 32),
+the blocks 12 to 15, 28 to 31 and 44 to 47 of Llama 4 Maverick (period 4: 12 of 48). Either
+way 1/every of the blocks goes. The kept blocks are renumbered from 0 in order,
+`<arch>.block_count` is set to their number, and every `<arch>.*` array with one entry per
+block loses the removed blocks' entries. Every other key and tensor is copied byte for byte.
 
 Standard library only, so its CPU test needs no llama.cpp: the format is GGUF version 3 as
 llama.cpp writes it at the pin (ggml/src/gguf.cpp; `general.alignment` a UINT32, default 32;
@@ -25,6 +28,7 @@ with llama.cpp, which are the end checks.
 
 import argparse
 import json
+import math
 import os
 import re
 import struct
@@ -40,6 +44,8 @@ CHUNK = 64 << 20
 SCALARS = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q",
            11: "<q", 12: "<d"}  # fmt: skip
 STRING, ARRAY, UINT32 = 8, 9, 4
+# llama.cpp's fixed step of llama4 layers without RoPE (llama-hparams.h n_no_rope_layer_step)
+LLAMA4_NO_ROPE_STEP = 4
 BLOCK = re.compile(r"^blk\.(\d+)\.(.+)$")
 
 
@@ -207,7 +213,8 @@ def _parse(data: bytes, size: int) -> Gguf:
     alignment = DEFAULT_ALIGNMENT
     if align_kv is not None:
         value = align_kv.value()
-        if align_kv.vtype != UINT32 or not isinstance(value, int) or value & (value - 1):
+        if (align_kv.vtype != UINT32 or not isinstance(value, int) or value <= 0
+                or value & (value - 1)):  # fmt: skip
             raise GgufError("general.alignment is not a UINT32 power of two")
         alignment = value
     return Gguf(version, tuple(kvs), tuple(tensors), alignment, pad(r.pos, alignment), size)
@@ -219,6 +226,17 @@ def dropped_blocks(block_count: int, every: int, group: int = 1) -> list[int]:
     if every < 2 or group < 1:
         raise GgufError(f"every {every} and group {group}: every >= 2, group >= 1")
     return [i for i in range(block_count) if (i // group) % every == every - 1]
+
+
+def layer_period(model: Gguf, arch: str) -> int:
+    """The number of consecutive blocks after which llama.cpp's layer kinds repeat."""
+    step_kv = model.kv(f"{arch}.interleave_moe_layer_step")
+    period = max(1, int(str(step_kv.value()))) if step_kv is not None else 1
+    if arch == "llama4":
+        window = model.kv(f"{arch}.attention.sliding_window")
+        if window is None or window.value() != 0:  # 0 turns RoPE on in every layer
+            period = math.lcm(period, LLAMA4_NO_ROPE_STEP)
+    return period
 
 
 def drop_blocks(src: Path, dst: Path, every: int) -> dict[str, object]:
@@ -235,8 +253,7 @@ def drop_blocks(src: Path, dst: Path, every: int) -> dict[str, object]:
     if count_kv is None:
         raise GgufError(f"no {arch}.block_count")
     old = int(str(count_kv.value()))
-    step_kv = model.kv(f"{arch}.interleave_moe_layer_step")
-    group = max(1, int(str(step_kv.value()))) if step_kv is not None else 1
+    group = layer_period(model, arch)
     dropped = dropped_blocks(old, every, group)
     kept = [i for i in range(old) if i not in set(dropped)]
     renumber = {old_i: new_i for new_i, old_i in enumerate(kept)}

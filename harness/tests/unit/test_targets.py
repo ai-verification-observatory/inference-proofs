@@ -46,7 +46,15 @@ def test_scope_mismatch_not_evaluable() -> None:
     assert evaluate_target(TARGET, unit)[1] == "unit ms differs from the threshold's s"
 
 
-CARD = 'claim_class: "next-token/exact-match/committed-weights"\ncoverage: {phase: "prefill"}\n'
+CARD = (
+    (ROOT / "schema/claim/examples/valid/minimal-all-not-stated.yaml")
+    .read_text()
+    .replace(
+        'claim_class: "other/other/other"',
+        'claim_class: "next-token/exact-match/committed-weights"',
+    )
+    .replace('phase: "not_stated"', 'phase: "prefill"')
+)  # a claim/1 card the filters read
 
 
 def target(root: Path, name: str, **change: object) -> None:

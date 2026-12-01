@@ -86,7 +86,10 @@ def _names(listed: str) -> list[str]:
 
 def axioms_of(log: str, theorem: str) -> list[str] | None:
     """The axioms Lean's `#print axioms` reports for exactly `theorem` ("'NAME' depends on
-    axioms: [a, b]", which may wrap over lines), None when the log has no such line."""
+    axioms: [a, b]", which may wrap over lines; "'NAME' does not depend on any axioms" gives
+    []), None when the log has no such line."""
+    if f"'{theorem}' does not depend on any axioms" in log:
+        return []
     m = re.search(re.escape(f"'{theorem}' depends on axioms:") + r"\s*\[([^\]]*)\]", log)
     return None if m is None else _names(m.group(1))
 

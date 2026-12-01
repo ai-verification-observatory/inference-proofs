@@ -3,7 +3,7 @@
     {
       "card_version": 1,
       "configuration": "default",
-      "digest": "sha256:5b2cb0995da696bde767832c9452621febbea6dccc874d2aa83717fe2124b3b0",
+      "digest": "sha256:8372546409845210e525812a61f8335a0cf1f22a4c39fb187bb31593538be53b",
       "path": "systems/fake/claims/default.yaml",
       "system": "fake"
     }
@@ -1039,7 +1039,7 @@
       }
     }
   },
-  "inputs_digest": "sha256:6d264e33cf15e287db754f73a9f11fc85d58a654a28edb7d0b07107b34d4a1b5",
+  "inputs_digest": "sha256:fe7f65f539af0f8c11519445396605ccaf5d2c3ce5680b576e6c528d5fb993fb",
   "reference": {
     "digest": "sha256:5a6639f10a7db4536d7ef2d3eeca2cc6356302f0eb0ba02d2ea38ba450bed3f9",
     "file": "reference/v0.1.yaml"
