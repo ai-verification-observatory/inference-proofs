@@ -6,9 +6,8 @@
      one column    (max-width:1099px),(max-height:649px): the reading column, then the field and the card; Back and Next
                    in a fixed foot (two rows; one row of 64 px on a window 760 px high or less)
    The type sizes of a phone are apart, under (max-width:760px).
-   What learn.js wrote in a style attribute is a custom property set by a class of lib/vars.ts, read here: the drawing's
-   --dh (height) and --dmt (a margin over it that a caption asks for); a part's --x --y --w --h, --r (from the right),
-   --t (a bracket's top), --sx (its length), --fs (the model's name); --al-ml and --al-w (the prompt's side). */
+   Where learn.js laid the drawing out in script, from the window, this sheet lays it out (the drawing's arithmetic,
+   below): the page drawn on the server is the page at every size. */
 
 .learn {
   position: relative;
@@ -52,6 +51,10 @@
   align-self: start;
   margin-top: var(--learn-pad);
   margin-bottom: calc(var(--learn-sh) - var(--learn-pad) - 44px);
+}
+/* the field is drawn in both of its places; the form shows one (js/learn.js moved it) */
+.learn-side > .learn-pick {
+  display: none;
 }
 .learn-side {
   grid-column: 2;
@@ -453,17 +456,721 @@
 
 /* ---------- the drawing of one request. A part is lit (ink, white dashes, a white label) or unlit (a 1 px outline in the rule
    colour, a muted label): two states, and no ink at partial opacity. The bracket stands under what a figure measures.
-   Its box is the reading column; js/learn.js lays it out from that box's width, never from the window's. ---------- */
+   Its box is the reading column: the drawing is laid out from that box's width (a container query) and the window's
+   height, here, with js/learn.js's arithmetic (buildDraw, applyDraw, layHub). ---------- */
+
+/* ---- the drawing's arithmetic. Each value is learn.js's, computed the same way: Math.round(x) is
+   round(down, x + .5005px, 1px) (a half rounds up, and a value a float's error under a half still does: every value
+   rounded here is a multiple of 1/500 px or coarser), Math.floor(x) is round(down, x + .0005px, 1px). A test of
+   learn.js's (a < b) is a number, 1 or 0: max(0, sign(b - a)). What this sheet cannot know is a value of draw.ts: the
+   widths of the labels (--lw*), of the times (--tw*), of the model's name (--lwn, --nw* --na* --nb*), the lengths of
+   the captions (--nc-*), the texts' measures and ties (rules under container queries). ---- */
+@property --dw-W {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-s {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-sg {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-once {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-pf0 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-vf0 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-blk {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-eq {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-x0a {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-xpa {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-pa {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-two {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-pb {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-d {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-pf {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-vf {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-x0 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-xp {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-p {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-gap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-px {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-pw {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-mx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-mw {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-rx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-fx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-vx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-bh {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-oh {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-oy {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-fh {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-fy {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-vh {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-vy {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-u {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-nm {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-sub {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-lit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-foot {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-ty {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-y0 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --dw-tw {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-fs {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-sr {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-list {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-r1 {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-r2 {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-hi {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-fw {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-fr {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dw-ms {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.learn-main {
+  container: learn / inline-size;
+}
+.learn-draw,
+.learn-sides {
+  /* the width of the drawing: the reading column's (learn.js: main.clientWidth), 200 to 1240 px */
+  --dw-W: clamp(200px, round(down, 100cqw, 1px), 1240px);
+  --dw-k1: 0.095;
+  --dw-k2: 0.08;
+  --dw-k3: 0.08;
+  /* the labels' widths, as the phone tracks them or not */
+  --dw-Lo: var(--lwo);
+  --dw-Lp: var(--lwp);
+  --dw-Lr: var(--lwr);
+  --dw-Lf: var(--lwf);
+  --dw-Lv: var(--lwv);
+  --dw-Ln: var(--lwn);
+  /* 1. room for all: three equal blocks and five equal gaps, as far apart as the labels under them ask */
+  --dw-sg: max(5px, round(down, var(--dw-W) * 0.02 + 0.5005px, 1px));
+  --dw-once: round(down, var(--dw-W) * var(--dw-k1) + 0.5005px, 1px);
+  --dw-pf0: round(down, var(--dw-W) * var(--dw-k2) + 0.5005px, 1px);
+  --dw-vf0: round(down, var(--dw-W) * var(--dw-k3) + 0.5005px, 1px);
+  --dw-blk: round(
+    down,
+    min(
+      var(--dw-W) *
+      0.19,
+      (
+        var(--dw-W) -
+        var(--dw-once) -
+        var(--dw-pf0) -
+        var(--dw-vf0) -
+        5 *
+        max(
+          var(--dw-sg),
+          var(--dw-Lo) +
+          6px -
+          var(--dw-once),
+          var(--dw-Lv) +
+          6px +
+          var(--dw-Lf) -
+          var(--dw-vf0) -
+          var(--dw-pf0)
+        )
+      ) /
+      3
+    ) +
+    0.0005px,
+    1px
+  );
+  --dw-eq: calc((1 - var(--dw-s)) * max(0, sign(var(--dw-blk) - 83.5px)));
+  --dw-gap: calc((var(--dw-W) - var(--dw-once) - 3 * var(--dw-blk) - var(--dw-pf0) - var(--dw-vf0)) / 5);
+  /* 2. the model keeps 84 px and the two texts give up width; 3. where their labels would then meet, every other label
+     stands a line lower (two rows) */
+  --dw-x0a: max(var(--dw-once) + var(--dw-sg), var(--dw-Lo) + 6px);
+  --dw-xpa: min(
+    var(--dw-W) -
+    var(--dw-vf0) -
+    var(--dw-sg) -
+    var(--dw-pf0),
+    var(--dw-W) -
+    var(--dw-Lv) -
+    6px -
+    var(--dw-Lf)
+  );
+  --dw-pa: calc((var(--dw-xpa) - var(--dw-x0a) - 84px - 3 * var(--dw-sg)) / 2);
+  --dw-two: calc(
+    (1 - var(--dw-eq)) *
+    max(
+      max(0, sign(max(var(--dw-Lp), var(--dw-Lr)) + 6px - var(--dw-pa) - var(--dw-sg))),
+      max(0, sign(40px - var(--dw-pa)))
+    )
+  );
+  /* on two rows the model's label stands beside the first tile's, 12 px clear of it: on the narrowest drawing the proof
+     and the verifier give the two texts the width that asks */
+  --dw-pb: calc(
+    (var(--dw-W) - var(--dw-vf0) - 2 * var(--dw-sg) - var(--dw-pf0) - var(--dw-once) - 84px - 3 * var(--dw-sg)) /
+    2
+  );
+  --dw-d: calc(
+    var(--dw-two) *
+    max(
+      0px,
+      min(8px, round(up, var(--dw-Lo) + 12px - 2 * var(--dw-sg) - var(--dw-once) - var(--dw-pb) - 0.0005px, 1px))
+    )
+  );
+  --dw-pf: calc(var(--dw-pf0) - var(--dw-d));
+  --dw-vf: calc(var(--dw-vf0) - var(--dw-d));
+  --dw-x0: calc(var(--dw-x0a) + var(--dw-two) * (var(--dw-once) + var(--dw-sg) - var(--dw-x0a)));
+  --dw-xp: calc(
+    var(--dw-xpa) +
+    var(--dw-two) *
+    (var(--dw-W) - var(--dw-vf) - var(--dw-sg) - var(--dw-pf) - var(--dw-xpa))
+  );
+  --dw-p: calc((var(--dw-xp) - var(--dw-x0) - 84px - 3 * var(--dw-sg)) / 2);
+  /* the parts: the prompt, the model, the reply, the proof; the one-time work at 0 and the verifier at the right */
+  --dw-px: calc(
+    var(--dw-x0) +
+    var(--dw-eq) *
+    (round(down, var(--dw-once) + var(--dw-gap) + 0.5005px, 1px) - var(--dw-x0))
+  );
+  --dw-pw: calc(
+    max(1px, round(down, var(--dw-p) + 0.5005px, 1px)) +
+    var(--dw-eq) *
+    (var(--dw-blk) - max(1px, round(down, var(--dw-p) + 0.5005px, 1px)))
+  );
+  --dw-mx: calc(
+    round(down, var(--dw-x0) + var(--dw-p) + var(--dw-sg) + 0.5005px, 1px) +
+    var(--dw-eq) *
+    (
+      round(down, var(--dw-once) + var(--dw-blk) + 2 * var(--dw-gap) + 0.5005px, 1px) -
+      round(down, var(--dw-x0) + var(--dw-p) + var(--dw-sg) + 0.5005px, 1px)
+    )
+  );
+  --dw-mw: calc(84px + var(--dw-eq) * (var(--dw-blk) - 84px));
+  --dw-rx: calc(
+    round(down, var(--dw-x0) + var(--dw-p) + 84px + 2 * var(--dw-sg) + 0.5005px, 1px) +
+    var(--dw-eq) *
+    (
+      round(down, var(--dw-once) + 2 * var(--dw-blk) + 3 * var(--dw-gap) + 0.5005px, 1px) -
+      round(down, var(--dw-x0) + var(--dw-p) + 84px + 2 * var(--dw-sg) + 0.5005px, 1px)
+    )
+  );
+  --dw-fx: calc(
+    var(--dw-xp) +
+    var(--dw-eq) *
+    (round(down, var(--dw-once) + 3 * var(--dw-blk) + 4 * var(--dw-gap) + 0.5005px, 1px) - var(--dw-xp))
+  );
+  --dw-vx: calc(var(--dw-W) - var(--dw-vf));
+  /* the drawing's height: room for the figure and its sentence on the first screen, under the bar */
+  --dw-bh: max(
+    104px,
+    round(
+      down,
+      min(var(--dw-W) * 0.27, 100svh - var(--bar-h) - var(--learn-foot) - 120px - (var(--learn-fig) * 1.1 + 412px)) +
+      0.5005px,
+      1px
+    )
+  );
+  --dw-oh: min(var(--dw-bh), var(--dw-once));
+  --dw-oy: round(down, (var(--dw-bh) - var(--dw-oh)) / 2 + 0.5005px, 1px);
+  --dw-fh: round(down, min(var(--dw-bh), var(--dw-pf) * 1.25) + 0.5005px, 1px);
+  --dw-fy: round(down, (var(--dw-bh) - var(--dw-fh)) / 2 + 0.5005px, 1px);
+  --dw-vh: min(var(--dw-bh), var(--dw-vf));
+  --dw-vy: round(down, (var(--dw-bh) - var(--dw-vh)) / 2 + 0.5005px, 1px);
+  /* a count stands beside its label where the next label leaves it room, else under it */
+  --dw-u: max(
+    var(--dw-two),
+    max(0, sign(var(--dw-px) + var(--dw-Lp) + 14px + var(--lws) - var(--dw-mx))),
+    max(0, sign(var(--dw-rx) + var(--dw-Lr) + 14px + var(--lws) - var(--dw-fx)))
+  );
+}
+@container learn (width < 420px) {
+  .learn-draw,
+  .learn-sides {
+    --dw-s: 1;
+    --dw-k1: 0.078;
+    --dw-k2: 0.117;
+    --dw-k3: 0.162;
+  }
+}
+@media (max-width: 760px) {
+  .learn-draw,
+  .learn-sides {
+    --dw-Lo: var(--lwo-ph);
+    --dw-Lp: var(--lwp-ph);
+    --dw-Lr: var(--lwr-ph);
+    --dw-Lf: var(--lwf-ph);
+    --dw-Lv: var(--lwv-ph);
+    --dw-Ln: var(--lwn-ph);
+  }
+}
+.learn[data-mode="hub"] .learn-draw {
+  --dw-bh: max(
+    96px,
+    round(down, min(var(--dw-W) * 0.2, 100svh - var(--bar-h) - var(--learn-foot) - 640px) + 0.5005px, 1px)
+  );
+}
+@media (max-width: 1099px), (max-height: 649px) {
+  .learn-draw,
+  .learn-sides {
+    --dw-bh: max(
+      64px,
+      round(
+        down,
+        min(var(--dw-W) * 0.26, 100svh - var(--bar-h) - var(--learn-foot) - (var(--learn-fig) * 1.1 + 300px)) +
+        0.5005px,
+        1px
+      )
+    );
+  }
+  .learn[data-mode="hub"] .learn-draw {
+    --dw-bh: max(64px, round(down, min(var(--dw-W) * 0.26, 200px) + 0.5005px, 1px));
+  }
+}
 .learn-draw {
+  /* the unlit model is named under its outline, where there is room for the name */
+  --dw-nm: calc(
+    1 -
+    max(0, sign(var(--dw-Ln) - (var(--dw-rx) + var(--dw-two) * (var(--dw-fx) - var(--dw-rx)) - var(--dw-mx) - 6px)))
+  );
+  /* the counts under Prompt and Reply: on the hub, and on the step that names them where its labels stand on one row */
+  --dw-sub: 0;
+  /* a count is printed under a lit text */
+  --dw-lit: 0;
+  /* the foot of the labels: what stands under the drawing starts below their last line */
+  --dw-foot: calc(
+    var(--dw-bh) +
+    16px -
+    6px *
+    var(--dw-s) +
+    var(--leading-s) *
+    max(2 + var(--dw-two) * (1 + var(--dw-sub)), 1 + var(--dw-u) * var(--dw-sub) * var(--dw-lit))
+  );
+  --dw-ty: calc(var(--dw-foot) + 12px - 3px * var(--dw-s));
+  --dw-y0: calc(var(--dw-foot) + 4px);
+  --dw-room: 46px;
+  --dw-need: 0px;
   position: relative;
-  margin-top: var(--dmt, 46px);
-  height: var(--dh);
+  margin-top: max(var(--dw-room), var(--dw-need));
   min-width: 0;
   max-width: 100%;
 }
-.learn-draw svg {
+.learn-draw[data-subs] {
+  --dw-sub: calc(1 - var(--dw-two));
+}
+.learn[data-mode="hub"] .learn-draw {
+  --dw-sub: 1;
+}
+.learn-draw:is([data-lit~="prompt"], [data-lit~="reply"]) {
+  --dw-lit: 1;
+}
+.learn-draw[data-labels="off"] {
+  --dw-foot: var(--dw-bh);
+  --dw-y0: calc(var(--dw-bh) + 22px - 12px * var(--dw-s));
+}
+.learn-draw[data-brk] {
+  --dw-y0: calc(var(--dw-ty) + 20px - 6px * var(--dw-s));
+}
+.learn[data-mode="hub"] .learn-draw {
+  --dw-y0: var(--dw-foot);
+}
+
+/* ---- the parts ---- */
+.learn-draw > svg {
   display: block;
   overflow: visible;
+  width: var(--dw-W);
+  height: var(--dw-bh);
+}
+.learn-ob {
+  x: 0.5px;
+  y: calc(var(--dw-oy) + 0.5px);
+  width: calc(var(--dw-once) - 1px);
+  height: calc(var(--dw-oh) - 1px);
+}
+/* unlit text: an outlined sheet with five 1 px lines */
+.learn-it[data-it="prompt"] {
+  --dw-bx: var(--dw-px);
+  --dw-f0: var(--shp0);
+  --dw-f1: var(--shp1);
+  --dw-f2: var(--shp2);
+  --dw-f3: var(--shp3);
+}
+.learn-it[data-it="reply"] {
+  --dw-bx: var(--dw-rx);
+  --dw-f0: var(--shr0);
+  --dw-f1: var(--shr1);
+  --dw-f2: var(--shr2);
+  --dw-f3: var(--shr3);
+}
+.learn-sho {
+  x: calc(var(--dw-bx) + 0.5px);
+  y: 0.5px;
+  width: calc(var(--dw-pw) - 1px);
+  height: calc(var(--dw-bh) - 1px);
+}
+.learn-shl {
+  --dw-sp: max(5px, round(down, var(--dw-pw) * 0.09 + 0.5005px, 1px));
+  fill: var(--color-rule);
+  x: calc(var(--dw-bx) + var(--dw-sp));
+  y: round(down, var(--dw-bh) * var(--dw-i) / 6 + 0.5005px, 1px);
+  width: round(calc((var(--dw-pw) - 2 * var(--dw-sp)) * var(--dw-f)), 1px);
+  height: 1px;
+}
+.learn-shl0 {
+  --dw-i: 1;
+  --dw-f: var(--dw-f0);
+}
+.learn-shl1 {
+  --dw-i: 2;
+  --dw-f: var(--dw-f1);
+}
+.learn-shl2 {
+  --dw-i: 3;
+  --dw-f: var(--dw-f2);
+}
+.learn-shl3 {
+  --dw-i: 4;
+  --dw-f: var(--dw-f3);
+}
+.learn-shl4 {
+  --dw-i: 5;
+  --dw-f: 0.46;
+}
+.learn-mb {
+  x: var(--dw-mx);
+  y: 0;
+  width: var(--dw-mw);
+  height: var(--dw-bh);
+}
+.learn-mo {
+  x: calc(var(--dw-mx) + 0.5px);
+  y: 0.5px;
+  width: calc(var(--dw-mw) - 1px);
+  height: calc(var(--dw-bh) - 1px);
+}
+.learn-fb {
+  x: var(--dw-fx);
+  y: var(--dw-fy);
+  width: var(--dw-pf);
+  height: var(--dw-fh);
+}
+.learn-fo {
+  x: calc(var(--dw-fx) + 0.5px);
+  y: calc(var(--dw-fy) + 0.5px);
+  width: calc(var(--dw-pf) - 1px);
+  height: calc(var(--dw-fh) - 1px);
+}
+/* the proof: the model's ink, a few black dashes (far fewer than the reply's) */
+.learn-pdh {
+  --dw-pd: max(4px, round(down, var(--dw-pf) * 0.16 + 0.5005px, 1px));
+  x: calc(var(--dw-fx) + var(--dw-pd));
+  y: calc(var(--dw-fy) + var(--dw-fh) - var(--dw-pd) - 2px - var(--dw-i) * (7px - 2px * var(--dw-s)));
+  width: round(calc((var(--dw-pf) - 2 * var(--dw-pd)) * var(--dw-f)), 1px);
+  height: 2px;
+}
+.learn-pdh0 {
+  --dw-i: 0;
+  --dw-f: 0.5;
+}
+.learn-pdh1 {
+  --dw-i: 1;
+  --dw-f: var(--pd1);
+}
+.learn-pdh2 {
+  --dw-i: 2;
+  --dw-f: var(--pd2);
+}
+.learn-pdh3 {
+  --dw-i: 3;
+  --dw-f: var(--pd3);
+}
+/* the corners around the model, and around the verifier's mark */
+.learn-tks[data-k="m"] {
+  --dw-ta: calc(var(--dw-mx) - 5px);
+  --dw-tt: -5px;
+  --dw-te: calc(var(--dw-mx) + var(--dw-mw) + 5px);
+  --dw-th: calc(var(--dw-bh) + 5px);
+}
+.learn-tks[data-k="v"] {
+  --dw-ta: var(--dw-vx);
+  --dw-tt: var(--dw-vy);
+  --dw-te: calc(var(--dw-vx) + var(--dw-vf));
+  --dw-th: calc(var(--dw-vy) + var(--dw-vh));
+}
+.learn-tl9 {
+  opacity: calc(1 - var(--dw-s));
+}
+.learn-tl5 {
+  opacity: var(--dw-s);
+}
+.learn-c1 {
+  transform: translate(var(--dw-ta), var(--dw-tt));
+}
+.learn-c2 {
+  transform: translate(var(--dw-te), var(--dw-tt));
+}
+.learn-c3 {
+  transform: translate(var(--dw-te), var(--dw-th));
+}
+.learn-c4 {
+  transform: translate(var(--dw-ta), var(--dw-th));
+}
+/* the verifier: the bar and three squares of the lockup, between brackets */
+.learn-vg {
+  --dw-vt: calc(5px - 2px * var(--dw-s));
+  --dw-ms: round(tan(atan2(var(--dw-vf) - 2 * var(--dw-vt), 37.5px)), 0.001);
+  transform: translate(
+      round(
+        down,
+        var(--dw-vx) +
+        var(--dw-vt) +
+        (var(--dw-vf) - 2 * var(--dw-vt) - 30px * var(--dw-ms)) /
+        2 +
+        0.0505px,
+        0.1px
+      ),
+      round(
+        down,
+        var(--dw-vy) +
+        var(--dw-vt) +
+        (var(--dw-vh) - 2 * var(--dw-vt) - 20px * var(--dw-ms)) /
+        2 +
+        0.0505px,
+        0.1px
+      )
+    )
+    scale(var(--dw-ms));
+}
+/* an arrow fills the room between two parts, whatever that room is */
+.learn-arw[data-a="prompt"] {
+  --dw-aa: calc(var(--dw-px) + var(--dw-pw));
+  --dw-ab: var(--dw-mx);
+}
+.learn-arw[data-a="model"] {
+  --dw-aa: calc(var(--dw-mx) + var(--dw-mw));
+  --dw-ab: var(--dw-rx);
+}
+.learn-arw[data-a="reply"] {
+  --dw-aa: calc(var(--dw-rx) + var(--dw-pw));
+  --dw-ab: var(--dw-fx);
+}
+.learn-arw[data-a="proof"] {
+  --dw-aa: calc(var(--dw-fx) + var(--dw-pf));
+  --dw-ab: var(--dw-vx);
+}
+.learn-arw {
+  --dw-sr: max(0, sign(22px - (var(--dw-ab) - var(--dw-aa))));
+  --dw-am: calc(8px - 6px * var(--dw-sr));
+  --dw-mid: round(down, var(--dw-bh) / 2 + 0.5005px, 1px);
+}
+.learn-ars {
+  fill: var(--color-white);
+  x: calc(var(--dw-aa) + var(--dw-am));
+  y: var(--dw-mid);
+  width: calc(var(--dw-ab) - var(--dw-aa) - 2 * var(--dw-am));
+  height: 1px;
+}
+.learn-arw.is-dim .learn-ars {
+  fill: var(--color-rule);
+}
+.learn-ar {
+  transform: translate(calc(var(--dw-ab) - var(--dw-am)), calc(var(--dw-mid) + 0.5px));
+}
+.learn-ah5 {
+  opacity: calc(1 - var(--dw-sr));
+}
+.learn-ah2 {
+  opacity: var(--dw-sr);
 }
 .learn-ol {
   fill: none;
@@ -477,7 +1184,7 @@
   stroke: var(--color-white);
   stroke-width: 1;
 }
-.learn-ar.is-dim {
+.learn-arw.is-dim .learn-ar {
   stroke: var(--color-rule);
 }
 .learn-mbox {
@@ -506,23 +1213,340 @@
     opacity var(--duration-d1) linear,
     visibility 0s linear var(--duration-d1);
 }
-.learn-mname {
+
+/* ---- a text: a grid of its measure's cap + 1 columns (the measure, cap, is a rule of draw.ts on the box's height).
+   Column k starts where learn.js put a token k units into its line, Math.round(k * w / cap); a token spans its length
+   and a space and the grid places it in reading order, on the next line where its end would pass cap units, at the
+   start of a line every 97 tokens. Its bar is round(length * w / cap) wide, at the line's pitch ---- */
+.learn-txt {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: var(--w);
-  height: var(--h);
+  top: 0;
+  left: var(--dw-px);
+  width: var(--dw-pw);
+  height: var(--dw-bh);
+  container: ltk / size;
+  --dw-tw: round(tan(atan2(var(--dw-pw), 1px)), 1);
+}
+.learn-txt[data-it="reply"] {
+  left: var(--dw-rx);
+}
+.learn-tg {
+  --tkp: max(var(--mp) * 1px, round(down, var(--dw-bh) / var(--tl) + 0.0005px, 1px));
+  --tkh: calc(1px + clamp(0px, var(--tkp) - 4px, 1px) + clamp(0px, var(--tkp) - 7px, 1px));
+  display: grid;
+  justify-content: start;
+  align-content: start;
+  grid-template-columns: repeat(var(--cap1), auto);
+  grid-template-rows: 0px;
+  grid-auto-rows: var(--tkp);
+  isolation: isolate;
+}
+.learn-tr {
+  --kk: min(var(--k), var(--cap));
+  --k1: calc(var(--kk) + 1);
+  grid-row: 1;
+  grid-column: var(--k1);
+  height: 0;
+  width: calc(
+    round(down, var(--k1) * var(--dw-pw) / var(--cap) + 0.5005px, 1px) -
+    round(down, var(--kk) * var(--dw-pw) / var(--cap) + 0.5005px, 1px) -
+    1px *
+    (
+      1 -
+      abs(sign(var(--k1) - var(--t1, -1))) +
+      1 -
+      abs(sign(var(--k1) - var(--t2, -1))) +
+      1 -
+      abs(sign(var(--k1) - var(--t3, -1))) +
+      1 -
+      abs(sign(var(--k1) - var(--t4, -1))) +
+      1 -
+      abs(sign(var(--k1) - var(--t5, -1)))
+    ) +
+    1px *
+    (
+      1 -
+      abs(sign(var(--kk) - var(--t1, -1))) +
+      1 -
+      abs(sign(var(--kk) - var(--t2, -1))) +
+      1 -
+      abs(sign(var(--kk) - var(--t3, -1))) +
+      1 -
+      abs(sign(var(--kk) - var(--t4, -1))) +
+      1 -
+      abs(sign(var(--kk) - var(--t5, -1)))
+    )
+  );
+}
+.learn-tok {
+  --bw: max(1px, round(down, var(--len) * var(--dw-pw) / var(--cap) + 0.5005px, 1px));
+  position: relative;
+  width: 0;
+  height: 0;
+  grid-column-end: span var(--sp);
+}
+.learn-tok:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--bw);
+  height: var(--tkh);
+  background: #fff;
+}
+.learn-tok[data-l="1"] {
+  --len: 1;
+  --sp: 2;
+}
+.learn-tok[data-l="2"] {
+  --len: 2;
+  --sp: 3;
+}
+.learn-tok[data-l="3"] {
+  --len: 3;
+  --sp: 4;
+}
+.learn-tok[data-l="4"] {
+  --len: 4;
+  --sp: 5;
+}
+.learn-tok[data-l="5"] {
+  --len: 5;
+  --sp: 6;
+}
+.learn-tok[data-l="6"] {
+  --len: 6;
+  --sp: 7;
+}
+.learn-tok[data-l="7"] {
+  --len: 7;
+  --sp: 8;
+}
+.learn-tok[data-br] {
+  grid-column-start: 1;
+}
+.learn-draw.is-fid .learn-tok.is-miss:before,
+.learn-draw.is-leading .learn-txt[data-it="reply"] .learn-tok:not(.is-lead):before {
+  background: var(--color-rule);
+}
+
+/* ---- the model's name, lettering of the drawing fitted to its box: on two lines at most and never broken inside a
+   word, or it is not printed (the label Model stands under the box). learn.js tried the sizes from round(width / 6.6)
+   (15 to 30) down to 13 and kept the first the name fitted at; a size fits where the box is as wide as the widest word
+   (--nw), and as wide as the name on one line (--na) and as high as that line, or on two (--nb) and as high as those ---- */
+.learn-mname {
+  --dw-ti: max(0, sign(110px - var(--dw-mw)));
+  --dw-iw: calc(var(--dw-mw) - 24px + 14px * var(--dw-ti));
+  --dw-ih: calc(var(--dw-bh) - 24px + 14px * var(--dw-ti));
+  --nf13: calc(
+    max(0, sign(var(--dw-iw) - var(--nw13) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na13) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh13a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb13) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh13b) * 1px + 0.5px))
+    )
+  );
+  --nf14: calc(
+    max(0, sign(var(--dw-iw) - var(--nw14) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na14) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh14a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb14) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh14b) * 1px + 0.5px))
+    )
+  );
+  --nf15: calc(
+    max(0, sign(var(--dw-iw) - var(--nw15) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na15) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh15a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb15) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh15b) * 1px + 0.5px))
+    )
+  );
+  --nf16: calc(
+    max(0, sign(var(--dw-iw) - var(--nw16) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na16) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh16a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb16) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh16b) * 1px + 0.5px))
+    )
+  );
+  --ns16: max(0, sign(var(--dw-mw) - 102.3px));
+  --nf17: calc(
+    max(0, sign(var(--dw-iw) - var(--nw17) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na17) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh17a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb17) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh17b) * 1px + 0.5px))
+    )
+  );
+  --ns17: max(0, sign(var(--dw-mw) - 108.9px));
+  --nf18: calc(
+    max(0, sign(var(--dw-iw) - var(--nw18) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na18) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh18a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb18) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh18b) * 1px + 0.5px))
+    )
+  );
+  --ns18: max(0, sign(var(--dw-mw) - 115.5px));
+  --nf19: calc(
+    max(0, sign(var(--dw-iw) - var(--nw19) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na19) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh19a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb19) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh19b) * 1px + 0.5px))
+    )
+  );
+  --ns19: max(0, sign(var(--dw-mw) - 122.1px));
+  --nf20: calc(
+    max(0, sign(var(--dw-iw) - var(--nw20) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na20) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh20a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb20) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh20b) * 1px + 0.5px))
+    )
+  );
+  --ns20: max(0, sign(var(--dw-mw) - 128.7px));
+  --nf21: calc(
+    max(0, sign(var(--dw-iw) - var(--nw21) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na21) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh21a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb21) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh21b) * 1px + 0.5px))
+    )
+  );
+  --ns21: max(0, sign(var(--dw-mw) - 135.3px));
+  --nf22: calc(
+    max(0, sign(var(--dw-iw) - var(--nw22) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na22) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh22a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb22) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh22b) * 1px + 0.5px))
+    )
+  );
+  --ns22: max(0, sign(var(--dw-mw) - 141.9px));
+  --nf23: calc(
+    max(0, sign(var(--dw-iw) - var(--nw23) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na23) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh23a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb23) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh23b) * 1px + 0.5px))
+    )
+  );
+  --ns23: max(0, sign(var(--dw-mw) - 148.5px));
+  --nf24: calc(
+    max(0, sign(var(--dw-iw) - var(--nw24) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na24) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh24a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb24) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh24b) * 1px + 0.5px))
+    )
+  );
+  --ns24: max(0, sign(var(--dw-mw) - 155.1px));
+  --nf25: calc(
+    max(0, sign(var(--dw-iw) - var(--nw25) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na25) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh25a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb25) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh25b) * 1px + 0.5px))
+    )
+  );
+  --ns25: max(0, sign(var(--dw-mw) - 161.7px));
+  --nf26: calc(
+    max(0, sign(var(--dw-iw) - var(--nw26) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na26) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh26a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb26) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh26b) * 1px + 0.5px))
+    )
+  );
+  --ns26: max(0, sign(var(--dw-mw) - 168.3px));
+  --nf27: calc(
+    max(0, sign(var(--dw-iw) - var(--nw27) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na27) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh27a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb27) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh27b) * 1px + 0.5px))
+    )
+  );
+  --ns27: max(0, sign(var(--dw-mw) - 174.9px));
+  --nf28: calc(
+    max(0, sign(var(--dw-iw) - var(--nw28) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na28) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh28a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb28) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh28b) * 1px + 0.5px))
+    )
+  );
+  --ns28: max(0, sign(var(--dw-mw) - 181.5px));
+  --nf29: calc(
+    max(0, sign(var(--dw-iw) - var(--nw29) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na29) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh29a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb29) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh29b) * 1px + 0.5px))
+    )
+  );
+  --ns29: max(0, sign(var(--dw-mw) - 188.1px));
+  --nf30: calc(
+    max(0, sign(var(--dw-iw) - var(--nw30) + 0.5px)) *
+    max(
+      max(0, sign(var(--dw-iw) - var(--na30) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh30a) * 1px + 0.5px)),
+      max(0, sign(var(--dw-iw) - var(--nb30) + 0.5px)) *
+      max(0, sign(var(--dw-ih) - var(--nh30b) * 1px + 0.5px))
+    )
+  );
+  --ns30: max(0, sign(var(--dw-mw) - 194.7px));
+  --dw-fs: max(
+    calc(13 * var(--nf13)),
+    calc(14 * var(--nf14)),
+    calc(15 * var(--nf15)),
+    calc(16 * var(--nf16) * var(--ns16)),
+    calc(17 * var(--nf17) * var(--ns17)),
+    calc(18 * var(--nf18) * var(--ns18)),
+    calc(19 * var(--nf19) * var(--ns19)),
+    calc(20 * var(--nf20) * var(--ns20)),
+    calc(21 * var(--nf21) * var(--ns21)),
+    calc(22 * var(--nf22) * var(--ns22)),
+    calc(23 * var(--nf23) * var(--ns23)),
+    calc(24 * var(--nf24) * var(--ns24)),
+    calc(25 * var(--nf25) * var(--ns25)),
+    calc(26 * var(--nf26) * var(--ns26)),
+    calc(27 * var(--nf27) * var(--ns27)),
+    calc(28 * var(--nf28) * var(--ns28)),
+    calc(29 * var(--nf29) * var(--ns29)),
+    calc(30 * var(--nf30) * var(--ns30))
+  );
+  position: absolute;
+  left: var(--dw-mx);
+  top: 0;
+  width: var(--dw-mw);
+  height: var(--dw-bh);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 12px;
+  padding: calc(12px - 7px * var(--dw-ti));
   pointer-events: none;
   color: var(--color-night);
 }
-.learn-mname.is-tight {
-  padding: 5px;
-}
-/* the model's name is lettering of the drawing, fitted to its box (js): it never breaks inside a word */
 .learn-mname b {
   font: 900 1.25rem / 0.94 var(--font-disp);
   font-stretch: 100%;
@@ -531,20 +1555,18 @@
   overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
-  font-size: var(--fs, 1.25rem);
+  font-size: calc(var(--dw-fs) * 1px);
 }
-.learn-mname.is-none b {
-  display: none;
+@container style(--dw-fs: 0) {
+  .learn-mname b {
+    display: none;
+  }
 }
-.learn-draw.is-fid .learn-it .is-miss,
-.learn-draw.is-leading .learn-it[data-it="reply"] rect:not(.is-lead) {
-  fill: var(--color-rule);
-}
+
+/* ---- the labels ---- */
 .learn-lab {
   position: absolute;
-  left: var(--x, auto);
-  right: var(--r, auto);
-  top: var(--y);
+  top: calc(var(--dw-bh) + 16px - 6px * var(--dw-s));
   font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
   font-stretch: 87.5%;
   letter-spacing: 0.07em;
@@ -553,6 +1575,29 @@
   pointer-events: none;
   transition: color var(--duration-d1);
 }
+.learn-lab[data-it="once"] {
+  left: 0;
+}
+.learn-lab[data-it="prompt"] {
+  left: var(--dw-px);
+}
+.learn-lab[data-it="model"] {
+  left: var(--dw-mx);
+}
+.learn-lab[data-it="reply"] {
+  left: var(--dw-rx);
+}
+.learn-lab[data-it="proof"] {
+  left: var(--dw-fx);
+}
+.learn-lab[data-it="verifier"] {
+  right: calc(var(--dw-W) - var(--dw-vx) - var(--dw-vf));
+  text-align: right;
+}
+/* on a narrow drawing every other label stands a line lower (two, where the counts are printed) */
+.learn-lab:is([data-it="once"], [data-it="model"], [data-it="proof"]) {
+  margin-top: calc(var(--dw-two) * (1 + var(--dw-sub)) * var(--leading-s));
+}
 .learn-lab small {
   font-size: var(--text-m-s);
   letter-spacing: 0.02em;
@@ -560,41 +1605,83 @@
   color: var(--color-muted);
   margin-left: var(--spacing-s2);
 }
-.learn-lab[data-it="verifier"] {
-  text-align: right;
-}
 .learn-lab.is-dim {
   color: var(--color-muted);
 }
 .learn-lab.is-off {
   visibility: hidden;
 }
-.learn-draw:not(.has-subs) .learn-lab small,
+/* a count that does not fit beside its label stands under it */
+@container style(--dw-u: 1) {
+  .learn-lab small {
+    display: block;
+    margin-left: 0;
+  }
+}
+@container style(--dw-sub: 0) {
+  .learn-lab small {
+    display: none;
+  }
+}
 .learn-lab.is-dim small {
   display: none;
 }
-/* a count that does not fit beside its label stands under it; on a narrow drawing every other label stands a line lower */
-.learn-draw.is-under .learn-lab small {
-  display: block;
-  margin-left: 0;
-}
-.learn-draw.is-under:not(.has-subs) .learn-lab small,
-.learn-draw.is-under .learn-lab.is-dim small {
+.learn-labn {
   display: none;
 }
-.learn-lab.is-low {
-  margin-top: var(--leading-s);
+@container style(--dw-nm: 1) {
+  .learn-lab .learn-labm {
+    display: none;
+  }
+  .learn-lab .learn-labn {
+    display: inline;
+  }
 }
-.learn-draw.has-subs .learn-lab.is-low {
-  margin-top: calc(2 * var(--leading-s));
-}
+
+/* ---- the brackets under what a figure measures ---- */
 .learn-brk {
   position: absolute;
   left: 0;
-  top: var(--t);
+  top: var(--dw-ty);
   width: 0;
   height: 0;
   transition: opacity var(--duration-d2);
+}
+.learn-brk[data-a="once"] {
+  --dw-b0: 0px;
+}
+.learn-brk[data-a="prompt"] {
+  --dw-b0: var(--dw-px);
+}
+.learn-brk[data-a="model"] {
+  --dw-b0: var(--dw-mx);
+}
+.learn-brk[data-a="reply"] {
+  --dw-b0: var(--dw-rx);
+}
+.learn-brk[data-a="proof"] {
+  --dw-b0: var(--dw-fx);
+}
+.learn-brk[data-a="verifier"] {
+  --dw-b0: var(--dw-vx);
+}
+.learn-brk[data-b="once"] {
+  --dw-b1: var(--dw-once);
+}
+.learn-brk[data-b="prompt"] {
+  --dw-b1: calc(var(--dw-px) + var(--dw-pw));
+}
+.learn-brk[data-b="model"] {
+  --dw-b1: calc(var(--dw-mx) + var(--dw-mw));
+}
+.learn-brk[data-b="reply"] {
+  --dw-b1: calc(var(--dw-rx) + var(--dw-pw));
+}
+.learn-brk[data-b="proof"] {
+  --dw-b1: calc(var(--dw-fx) + var(--dw-pf));
+}
+.learn-brk[data-b="verifier"] {
+  --dw-b1: calc(var(--dw-vx) + var(--dw-vf));
 }
 .learn-brk i {
   position: absolute;
@@ -607,14 +1694,17 @@
   width: 100px;
   height: var(--stroke);
   transform-origin: 0 0;
-  transform: translateX(var(--x)) scaleX(var(--sx));
+  transform: translateX(var(--dw-b0)) scaleX(tan(atan2(var(--dw-b1) - var(--dw-b0), 100px)));
 }
 .learn-brk .a,
 .learn-brk .b {
   top: -5px;
   width: var(--stroke);
   height: 12px;
-  transform: translateX(var(--x));
+  transform: translateX(var(--dw-b0));
+}
+.learn-brk .b {
+  transform: translateX(calc(var(--dw-b1) - 2px));
 }
 .learn-brk.is-off {
   opacity: 0;
@@ -647,7 +1737,7 @@
   }
 }
 /* the lines of a text arrive in reading order: each 180 ms, the last one starting 300 ms after the gesture at the latest */
-.learn-it.is-play .learn-tl {
+.learn-it.is-play .learn-tok {
   animation: learn-show 0.18s both;
   animation-delay: calc(var(--pb, 0s) + var(--d) * var(--pd, 0.15s));
 }
@@ -660,14 +1750,142 @@
   animation: learn-scan 0.13s linear both;
   animation-delay: calc(var(--n) * 0.13s);
 }
+
+/* ---- under the drawing: the times under the parts they measure, or as a list where two of them would meet. The
+   times are in the flow, and the drawing ends 16 px under them at the whole px learn.js measured (offsetHeight): a
+   figure's line is 0.8 of its size, so a browser that sets the times a fraction high or low rounds them ---- */
+.learn-fx {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  height: calc-size(auto, round(size, 1px));
+  margin-top: calc(var(--dw-y0) - var(--dw-bh));
+  padding-bottom: 4px;
+}
+.learn-draw[data-np] .learn-fx {
+  padding-bottom: 16px;
+}
+.learn[data-mode="hub"] .learn-fx {
+  padding-bottom: 8px;
+}
+.learn-draw[data-p1="once"] {
+  --dw-a1: 0px;
+  --dw-a1w: var(--dw-once);
+}
+.learn-draw[data-p1="prompt"] {
+  --dw-a1: var(--dw-px);
+  --dw-a1w: var(--dw-pw);
+}
+.learn-draw[data-p1="model"] {
+  --dw-a1: var(--dw-mx);
+  --dw-a1w: var(--dw-mw);
+}
+.learn-draw[data-p1="reply"] {
+  --dw-a1: var(--dw-rx);
+  --dw-a1w: var(--dw-pw);
+}
+.learn-draw[data-p1="proof"] {
+  --dw-a1: var(--dw-fx);
+  --dw-a1w: var(--dw-pf);
+  /* a time under the proof stands against the drawing's right edge where it would pass it */
+  --dw-r1: max(0, sign(var(--dw-a1) + 170px - var(--dw-W)));
+}
+.learn-draw[data-p1="verifier"] {
+  --dw-a1: var(--dw-vx);
+  --dw-a1w: var(--dw-vf);
+}
+.learn-draw[data-p2="once"] {
+  --dw-a2: 0px;
+  --dw-a2w: var(--dw-once);
+}
+.learn-draw[data-p2="prompt"] {
+  --dw-a2: var(--dw-px);
+  --dw-a2w: var(--dw-pw);
+}
+.learn-draw[data-p2="model"] {
+  --dw-a2: var(--dw-mx);
+  --dw-a2w: var(--dw-mw);
+}
+.learn-draw[data-p2="reply"] {
+  --dw-a2: var(--dw-rx);
+  --dw-a2w: var(--dw-pw);
+}
+.learn-draw[data-p2="proof"] {
+  --dw-a2: var(--dw-fx);
+  --dw-a2w: var(--dw-pf);
+  /* a time under the proof stands against the drawing's right edge where it would pass it */
+  --dw-r2: max(0, sign(var(--dw-a2) + 170px - var(--dw-W)));
+}
+.learn-draw[data-p2="verifier"] {
+  --dw-a2: var(--dw-vx);
+  --dw-a2w: var(--dw-vf);
+}
+.learn-draw[data-np] {
+  --dw-t1: var(--tw1);
+  --dw-t2: var(--tw2, 0px);
+  --dw-l1: calc(var(--dw-a1) + var(--dw-r1) * (var(--dw-a1w) - var(--dw-t1)));
+  --dw-l2: calc(var(--dw-a2) + var(--dw-r2) * (var(--dw-a2w) - var(--dw-t2)));
+  /* where a time would pass the drawing's edge, or two would stand closer than 12 px, they are a list */
+  --dw-list: max(
+    var(--dw-s),
+    max(0, sign(-1px - var(--dw-l1))),
+    max(0, sign(var(--dw-l1) + var(--dw-t1) - var(--dw-W) - 1px))
+  );
+}
+@media (max-width: 760px) {
+  .learn-draw[data-np] {
+    --dw-t1: var(--tw1-ph);
+    --dw-t2: var(--tw2-ph, 0px);
+  }
+}
+.learn-draw[data-np="2"] {
+  --dw-list: max(
+    var(--dw-s),
+    max(0, sign(-1px - var(--dw-l1))),
+    max(0, sign(var(--dw-l1) + var(--dw-t1) - var(--dw-W) - 1px)),
+    max(0, sign(-1px - var(--dw-l2))),
+    max(0, sign(var(--dw-l2) + var(--dw-t2) - var(--dw-W) - 1px)),
+    min(
+      max(0, sign(var(--dw-l1) + var(--dw-t1) + 12px - var(--dw-l2))),
+      max(0, sign(var(--dw-l2) + var(--dw-t2) + 12px - var(--dw-l1)))
+    )
+  );
+}
 /* a time under the part it measures */
 .learn-pf {
-  position: absolute;
-  top: var(--y);
-  left: var(--x, auto);
-  right: var(--r, auto);
+  grid-area: 1 / 1;
+  justify-self: start;
+  align-self: start;
   white-space: nowrap;
   animation: learn-swap var(--duration-d3) var(--ease-arrive) both;
+}
+.learn-pf[data-s="1"] {
+  margin-left: var(--dw-a1);
+}
+.learn-pf[data-s="2"] {
+  margin-left: var(--dw-a2);
+}
+@container style(--dw-r1: 1) {
+  .learn-pf[data-s="1"] {
+    justify-self: end;
+    margin-left: 0;
+    margin-right: calc(var(--dw-W) - var(--dw-a1) - var(--dw-a1w));
+    text-align: right;
+  }
+  .learn-pf[data-s="1"] .fig {
+    justify-content: flex-end;
+  }
+}
+@container style(--dw-r2: 1) {
+  .learn-pf[data-s="2"] {
+    justify-self: end;
+    margin-left: 0;
+    margin-right: calc(var(--dw-W) - var(--dw-a2) - var(--dw-a2w));
+    text-align: right;
+  }
+  .learn-pf[data-s="2"] .fig {
+    justify-content: flex-end;
+  }
 }
 .learn-pf .fig {
   font-size: var(--text-d-m);
@@ -685,19 +1903,19 @@
   font-size: inherit;
   color: var(--color-muted);
 }
-.learn-pf.is-r {
-  text-align: right;
-}
-.learn-pf.is-r .fig {
-  justify-content: flex-end;
-}
 /* the same times as a list, where two of them would meet under the drawing */
 .learn-pfl {
-  position: absolute;
-  top: var(--y);
-  left: 0;
-  right: 0;
+  display: none;
+  grid-area: 1 / 1;
   animation: learn-swap var(--duration-d3) var(--ease-arrive) both;
+}
+@container style(--dw-list: 1) {
+  .learn-pf {
+    display: none;
+  }
+  .learn-pfl {
+    display: block;
+  }
 }
 .learn-pfl p {
   display: flex;
@@ -718,13 +1936,69 @@
   font-size: inherit;
   color: var(--color-muted);
 }
-/* what we alter in a check, and what the verifier answers: each mark appears once and stays */
+
+/* ---- over the drawing: the replies one proof covers, what a check alters, its caption, the verifier's answer. A
+   caption is 8.6 px a letter (learn.js counted so); what stands over the drawing keeps clear of the tabs: the drawing
+   starts lower when a caption asks for it ---- */
+.learn-draw {
+  --dw-ch: 0.5375rem;
+  --dw-ap: calc(5px - 2px * var(--dw-s));
+  --dw-up: calc(-28px + 8px * var(--dw-s));
+  --dw-vw: calc(var(--nc-vd, 0) * var(--dw-ch) + 30px * min(1, var(--nc-vd, 0)));
+  --dw-yp: 0px;
+  --dw-yl: 0px;
+  --dw-yf: 0px;
+  --dw-yv: 0px;
+}
+.learn-draw[data-fx] {
+  --dw-need: calc(6px - min(0px, var(--dw-yp), var(--dw-yl), var(--dw-yf), var(--dw-yv)));
+}
+/* learn.js read the top of each thing over the drawing: the cross drawn over the model is an svg, which has none, and
+   then no margin was set */
+.learn-draw[data-fx~="strike"] {
+  --dw-need: 0px;
+}
+.learn-draw[data-fx~="pt"] {
+  --dw-xp0: round(down, max(0px, min(var(--dw-fx), var(--dw-W) - var(--nc-pt) * var(--dw-ch))) + 0.5005px, 1px);
+  --dw-yp: calc(
+    var(--dw-fy) -
+    26px +
+    4px *
+    var(--dw-s) +
+    max(0, sign(var(--dw-rx) + var(--dw-pw) + 4px - var(--dw-xp0))) *
+    (var(--dw-up) - var(--dw-fy) + 26px - 4px * var(--dw-s))
+  );
+}
+.learn-draw[data-fx~="lb"] {
+  --dw-lw: calc(var(--nc-lb) * var(--dw-ch));
+  /* a caption too wide to stand beside the verifier's answer stands one line over it */
+  --dw-hi: max(0, sign(var(--dw-lw) - var(--dw-W) + var(--dw-vw)));
+  --dw-yl: calc(var(--dw-up) - var(--dw-hi) * (1rem + 6px));
+  --dw-lmax: calc(var(--dw-W) - (1 - var(--dw-hi)) * var(--dw-vw) - var(--dw-lw));
+}
+.learn-draw[data-fx~="alt-model"] {
+  --dw-qx: calc(var(--dw-mx) + round(down, var(--dw-mw) * 0.6 + 0.5005px, 1px));
+  --dw-qy: round(down, var(--dw-bh) * 0.3 + 0.5005px, 1px);
+  --dw-lx: calc(var(--dw-qx) + 11px);
+}
+.learn-draw[data-fx~="alt-reply"] {
+  --dw-lx: var(--dw-rx);
+}
+.learn-draw[data-fx~="strike"] {
+  --dw-lx: var(--dw-mx);
+}
+.learn-draw[data-fx~="fd"] {
+  --dw-flw: calc(var(--nc-fd) * var(--dw-ch));
+  /* wider than the drawing: on two lines, over it */
+  --dw-fw: max(0, sign(var(--dw-flw) - var(--dw-W)));
+  --dw-fr: calc((1 - var(--dw-fw)) * max(0, sign(var(--dw-rx) + var(--dw-flw) - var(--dw-W))));
+  --dw-yf: calc(var(--dw-up) - var(--dw-fw) * 1rem);
+}
+.learn-draw[data-fx~="vd"] {
+  --dw-yv: max(var(--dw-up) - 4px, var(--dw-vy) - 38px + 8px * var(--dw-s));
+}
 .learn-alt {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: var(--w);
-  height: var(--h);
   display: grid;
   place-items: center;
   border: var(--stroke) solid var(--color-white);
@@ -732,9 +2006,35 @@
 }
 .learn-alt u {
   display: block;
-  width: var(--w);
-  height: var(--h);
   background: var(--color-blue);
+}
+/* on a token of a text */
+.learn-tok > .learn-alt {
+  left: calc(-1 * var(--dw-ap));
+  top: calc(-1 * var(--dw-ap));
+  width: calc(var(--bw) + 2 * var(--dw-ap));
+  height: calc(max(2px, var(--tkh)) + 2 * var(--dw-ap));
+}
+.learn-tok > .learn-alt u {
+  width: var(--bw);
+  height: max(2px, var(--tkh));
+}
+.learn-tok.has-alt {
+  z-index: 1;
+}
+.learn-draw[data-fx~="alt-prompt"] .learn-tok > .learn-alt {
+  anchor-name: --learn-alt;
+}
+/* on the model: one weight */
+.learn-alt.is-m {
+  left: calc(var(--dw-qx) - var(--dw-ap));
+  top: calc(var(--dw-qy) - var(--dw-ap));
+  width: calc(6px + 2 * var(--dw-ap));
+  height: calc(6px + 2 * var(--dw-ap));
+}
+.learn-alt.is-m u {
+  width: 6px;
+  height: 6px;
 }
 .learn-alt.is-cyc {
   animation: learn-born var(--duration-d2) var(--ease-arrive) both;
@@ -742,40 +2042,68 @@
 }
 .learn-altln {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  height: var(--h);
+  left: calc(var(--dw-qx) + 3px);
+  top: calc(var(--dw-yl) + 1rem);
+  height: calc(var(--dw-qy) - var(--dw-ap) - var(--dw-yl) - 1rem);
   width: var(--stroke);
   background: var(--color-white);
+}
+.learn-draw[data-fx~="alt-prompt"] .learn-altln {
+  left: round(anchor(--learn-alt center), 1px);
+  height: auto;
+  bottom: anchor(--learn-alt top);
 }
 .learn-altlab,
 .learn-verdict {
   position: absolute;
-  top: var(--y);
   font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
   font-stretch: 87.5%;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.learn-altlab {
-  left: var(--x, auto);
-  right: var(--r, auto);
+.learn-altlab.is-pt {
+  left: var(--dw-xp0);
+  top: var(--dw-yp);
 }
-.learn-altlab.is-wrap {
-  white-space: normal;
-  width: var(--w);
+.learn-altlab.is-lb {
+  left: max(0px, min(var(--dw-lx), var(--dw-lmax)));
+  top: var(--dw-yl);
+}
+.learn-draw[data-fx~="alt-prompt"] .learn-altlab.is-lb {
+  left: max(0px, min(round(anchor(--learn-alt center), 1px) + 8px, var(--dw-lmax)));
+}
+.learn-altlab.is-fd {
+  left: var(--dw-rx);
+  top: var(--dw-yf);
+}
+@container style(--dw-fr: 1) {
+  .learn-altlab.is-fd {
+    left: auto;
+    right: 0;
+  }
+}
+@container style(--dw-fw: 1) {
+  .learn-altlab.is-fd {
+    left: 0;
+    width: var(--dw-W);
+    white-space: normal;
+  }
 }
 .learn-verdict {
   right: 0;
+  top: var(--dw-yv);
   border: var(--stroke) solid var(--color-white);
   padding: 3px 8px 2px;
   background: var(--color-night);
 }
 .learn-strike {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
+  left: var(--dw-mx);
+  top: 0;
+  width: var(--dw-mw);
+  height: var(--dw-bh);
+  overflow: visible;
   pointer-events: none;
 }
 /* a drawing put back as it was (Back, a reload, the window resized, the faces landed) is at rest from its first frame */
@@ -1018,9 +2346,15 @@
   flex: none;
   min-width: 0;
 }
-.learn-side-prompt {
-  margin-left: var(--al-ml, 0px);
-  width: var(--al-w, auto);
+/* the two sides stand under the parts of the drawing they measure (not on a drawing under 420 px) */
+@container learn (width >= 420px) {
+  .learn-sides {
+    --bar: calc(var(--dw-pw) - 24px);
+  }
+  .learn-side-prompt {
+    margin-left: var(--dw-px);
+    width: calc(var(--dw-rx) - var(--dw-px));
+  }
 }
 .learn-sides p {
   display: flex;
@@ -1209,7 +2543,7 @@
   color: var(--color-rule);
 }
 .learn[data-mode="hub"] .learn-draw {
-  margin-top: 22px;
+  --dw-room: 22px;
 }
 /* six chapters in three columns at every width of the reading column (it is 980 px at most: six columns would be
    143 px each, narrower than the names they hold); two on a phone */
@@ -1677,6 +3011,12 @@
     margin-top: var(--spacing-s3);
     margin-bottom: 0;
   }
+  .learn > .learn-pick {
+    display: none;
+  }
+  .learn-side > .learn-pick {
+    display: block;
+  }
   .learn-list {
     max-height: min(62vh, 540px, calc(100svh - var(--stick) - var(--learn-foot) - 82px));
   }
@@ -1868,7 +3208,7 @@
     --learn-fig: 3.75rem;
   }
   .learn-draw {
-    margin-top: var(--dmt, var(--spacing-s5));
+    --dw-room: var(--spacing-s5);
   }
 }
 
@@ -1904,11 +3244,19 @@
   .learn-tabs::-webkit-scrollbar {
     display: none;
   }
+  /* the current step's tab stands in the middle of the row from the first frame (learn.js scrolled the row to it): a
+     snap point the row holds until the app has taken the page over, then a row that scrolls freely */
+  .learn-tabs:not(.is-free) {
+    scroll-snap-type: x mandatory;
+  }
+  .learn-tabs:not(.is-free) .learn-tab[aria-current] {
+    scroll-snap-align: center;
+  }
   .learn-chapters ul a {
     padding-block: 7px 6px;
   }
   .learn-draw {
-    margin-top: var(--dmt, var(--spacing-s5));
+    --dw-room: var(--spacing-s5);
   }
   .learn-call {
     margin-top: var(--spacing-s2);
@@ -2026,7 +3374,7 @@
   .learn-strike,
   .learn-pf,
   .learn-pfl,
-  .learn-it.is-play .learn-tl,
+  .learn-it.is-play .learn-tok,
   .learn-it.is-born,
   .learn-mname.is-born,
   .learn-it.is-scan .learn-vs {

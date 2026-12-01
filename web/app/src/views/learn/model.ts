@@ -15,7 +15,7 @@ import { checkInk, gradeInk } from '../../frame/pieces';
 import { fmt, sig } from '../../lib/format';
 import { vars } from '../../lib/vars';
 import { retire, stepHref } from './def';
-import type { Place } from './draw';
+import { drawing, type Place } from './draw';
 import { CHECK_DRAW, type Ctx, has, perProof, type Step, type Steps, shortModel, val } from './steps';
 import { ah, cap, esc, type Texts } from './text';
 
@@ -51,7 +51,6 @@ const lCheckInk = (k: Pick<Check, 'state'>): string =>
 export { lCheckInk, lGradeInk };
 
 /* where the prompt's side stands under the drawing: its left, its width, the bar of the longest serving time */
-export type Align = { ml: number; w: number; bar: number };
 
 export type Body = {
   call: string;
@@ -73,7 +72,7 @@ export type Model = {
   NP: number;
   NR: number;
   body(st: Step, c: Ctx): Body;
-  sidesHTML(c: Ctx, al: Align | null): string;
+  sidesHTML(c: Ctx): string;
   reading(c: Ctx, k: string): boolean;
   standing(c: Ctx): Standing;
   /* the last step: one row a thing printed on the card, on one side */
@@ -148,7 +147,7 @@ export function learnModel(
     ).join('<i class="learn-ln"></i>')}</p>`;
   }
   /* each side as a division: its proving time over its own serving time */
-  function sidesHTML(c: Ctx, al: Align | null): string {
+  function sidesHTML(c: Ctx): string {
     const sd = c.s.sides;
     if (!sd) return '';
     const mx = Math.max(val(sd.prompt.serving_gpu_s) ?? 0, val(sd.reply.serving_gpu_s) ?? 0);
@@ -157,9 +156,9 @@ export function learnModel(
       const sv = val(o.serving_gpu_s) ?? 0;
       return `<div class="learn-side-${id}"><p><em></em>${has(o.proving_gpu_s) ? figHTML(F.gpus(val(o.proving_gpu_s) ?? 0)) : '<b>not measured</b>'}<span>to prove</span></p><p><em>÷</em>${figHTML(F.gpus(sv))}<span>to serve</span></p><i class="learn-len ${vars({ '--len': +(sv / mx).toFixed(4) })}"></i><p class="is-res"><em>=</em>${has(o.proving_x) ? figHTML(F.x(val(o.proving_x) ?? 0)) : '<b>not measured</b>'}</p></div>`;
     };
-    /* the two sides stand under the parts of the drawing they measure */
-    const pc = al ? ` ${vars({ '--al-ml': `${al.ml}px`, '--al-w': `${al.w}px` })}` : '';
-    return `<div class="learn-sides${al ? ` ${vars({ '--bar': `${al.bar}px` })}` : ''}">${one('prompt').replace('class="learn-side-prompt"', `class="learn-side-prompt${pc}"`)}${one('reply')}</div>`;
+    /* the two sides stand under the parts of the drawing they measure: the style sheet lays them out as it lays out the
+       drawing (the labels' widths are its values) */
+    return `<div class="learn-sides ${drawing(NP, NR).cls}">${one('prompt')}${one('reply')}</div>`;
   }
   /* how the split was taken, in the site's line (a prover's page, Cost); built from the record in the same words when
      the page holds none */

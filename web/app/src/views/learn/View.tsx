@@ -31,13 +31,12 @@ import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
 import { Arrow, Standing, TurnIcon } from '../../frame/pieces';
 import { fmt, sig } from '../../lib/format';
-import { is, reduced } from '../../lib/media';
+import { reduced } from '../../lib/media';
 import { vars } from '../../lib/vars';
 import { chosen } from './chosen';
-import { Drawing, type Play } from './Drawing';
+import { type Check, Drawing, type Play } from './Drawing';
 import { proverOf, retire, stepHref } from './def';
-import { type Env, fx as fxOf, geometry, hubHeight, lightOf, type Measured, SERVER_ENV } from './draw';
-import { type Align, articleBody, HEAD_STEP, lCheckInk, learnModel, lGradeInk } from './model';
+import { articleBody, HEAD_STEP, lCheckInk, learnModel, lGradeInk } from './model';
 import { CH, CHECK_DRAW, ctx, steps } from './steps';
 import { ah, esc, sid, texts } from './text';
 
@@ -136,12 +135,12 @@ function Walk() {
   const markOf = (name: string | null | undefined, sv: 'front' | 'back'): string | null =>
     name && partSide(w, item, name, sv, 'hand') === sv ? name : null;
   const [mark, setMark] = useState<string | null>(() => (st ? markOf(st.part ?? st.mark, sd) : null));
-  const [env, setEnv] = useState<Env>(SERVER_ENV);
-  const [one, setOne] = useState(false);
+  /* the form the prover field is drawn for: both on the server (the style sheet shows the one of the window's form),
+     then the browser's (js/learn.js placePick) */
+  const [form, setForm] = useState<'both' | 'one' | 'two'>('both');
   const [pickOpen, setPickOpen] = useState(false);
   const [play, setPlay] = useState<(Play & { key: string }) | null>(null);
   const [still, setStill] = useState(true);
-  const [meas, setMeas] = useState<{ key: string; m: Measured } | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -151,7 +150,10 @@ function Walk() {
   const below = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const pickBox = useRef<HTMLDivElement>(null);
+  const pickTwo = useRef<HTMLDivElement>(null);
+  const pickOne = useRef<HTMLDivElement>(null);
+  /* the prover field shown */
+  const pickEl = (): HTMLDivElement | null => (ONE() ? pickOne.current : pickTwo.current);
   const cardBox = useRef<HTMLDivElement>(null);
   const navEl = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -183,58 +185,40 @@ function Walk() {
     return href('learn', o);
   };
 
-  /* ---------- the drawing, laid out from the width of its own box ---------- */
+  /* ---------- the drawing: what it shows for this step (where it stands is the style sheet's) ---------- */
   const hub = mode === 'hub';
-  const g = useMemo(() => geometry(env, hub, c, M.NP, M.NR), [env, hub, c, M]);
-  const light = lightOf(g, hub ? null : st);
   const body = st ? M.body(st, c) : null;
   const ck = st?.check ? c.s.checks.find((k) => k.id === st.check) : undefined;
   const cdraw = st?.check ? CHECK_DRAW[st.check] : undefined;
-  const mkey = `${g.W}/${g.bh}/${i}/${sys.id}/${env.R}/${env.phone}`;
-  const fx =
-    st && body
-      ? fxOf(
-          g,
-          env,
-          st,
-          c,
-          body.places ?? null,
-          {
-            verdict: (ck && cdraw?.verdict[ck.state]) || null,
-            check: st.check ?? null,
-            alt: cdraw?.alt ?? null,
-            strike: !!cdraw?.strike,
-            mlt: c.s.fidelity.matched_leading_tokens,
-            NP: M.NP,
-            NR: M.NR,
-            sig: (x) => sig(x),
-          },
-          meas?.key === mkey ? meas.m : null,
-        )
+  const mlt = c.s.fidelity.matched_leading_tokens;
+  const check: Check | null =
+    st?.check && cdraw
+      ? {
+          alt: cdraw.alt ?? null,
+          strike: !!cdraw.strike,
+          verdict: (ck && cdraw.verdict[ck.state]) || null,
+          lead: st.check === 'fidelity' && mlt != null ? sig(mlt) : null,
+        }
       : null;
   const playNow = play && play.key === `${i}/${sys.id}` ? play : null;
-  /* the two sides stand under the parts of the drawing they measure */
-  const al: Align | null = g.small
-    ? null
-    : { ml: g.it.prompt.x, w: g.it.reply.x - g.it.prompt.x, bar: g.it.prompt.w - 24 };
 
   /* ---------- the text under the drawing: the rule opened at the moment the step was drawn ---------- */
   const openAt = useRef<{ key: string; open: boolean }>({ key: '', open });
   const bkey = `${mode}/${i}/${sys.id}`;
   if (openAt.current.key !== bkey) openAt.current = { key: bkey, open };
   const openBuilt = openAt.current.open;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn again for another step, prover or layout of the sides
+  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn again for another step or prover
   const belowHtml = useMemo(() => {
     if (!st || !body) return '';
     const terms = (body.terms ?? []).map((t) => T.term(t)).filter(Boolean);
     const mean = (body.mean ?? []).filter(Boolean);
-    return `<div class="learn-call" aria-live="polite">${body.call || ''}${body.sides ? M.sidesHTML(c, al) : ''}</div>
+    return `<div class="learn-call" aria-live="polite">${body.call || ''}${body.sides ? M.sidesHTML(c) : ''}</div>
         ${terms.length ? `<p class="learn-terms">${terms.join('')}</p>` : ''}
         ${mean.length ? `<div class="learn-means">${mean.map((m) => `<p class="learn-mean">${m}</p>`).join('')}</div>` : ''}
         ${body.note ? `<p class="learn-note label">${esc(body.note)}</p>` : ''}
         ${body.rule ? `<details class="disclosure learn-why"${openBuilt ? ' open' : ''}><summary><span>${esc(body.rule.label)}</span></summary><div class="learn-whyb">${openBuilt ? body.rule.html : ''}</div></details>` : ''}
         <p class="learn-deep">${(body.deep ?? []).map(([t, h]) => `<a class="lnk" href="${ah(h)}">${esc(t)}</a>`).join('')}</p>`;
-  }, [bkey, openBuilt, al?.ml, al?.w, al?.bar]);
+  }, [bkey, openBuilt]);
   const HERO_RE = /<p class="learn-hero" data-fly><span class="fig"><b>([^<]*)<\/b>/;
 
   /* ---------- the focus, as it was before this render ---------- */
@@ -598,62 +582,28 @@ function Walk() {
     );
   }
 
-  /* ---------- the layout: the column's width, the window's height, the form ---------- */
-  function measure(): void {
-    const r = root.current;
-    const m = main.current;
-    if (!r || !m) return;
-    const cs = getComputedStyle(r);
-    const R = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const len = (name: string): number => {
-      const v = cs.getPropertyValue(name).trim();
-      return (Number.parseFloat(v) || 0) * (/rem$/.test(v) ? R : 1);
-    };
-    const e: Env = {
-      W: m.clientWidth,
-      vh: innerHeight,
-      R,
-      one: ONE(),
-      phone: is('phone'),
-      figs: len('--learn-fig') || 112,
-      barH: len('--bar-h') || 56,
-      foot: len('--learn-foot'),
-      room: matchMedia('(max-width:760px),(max-height:560px)').matches ? 24 : 46,
-    };
-    setEnv((was) => (JSON.stringify(was) === JSON.stringify(e) ? was : e));
-    setOne(e.one);
+  /* ---------- the form: where the prover field stands (the style sheet lays out the rest) ---------- */
+  function placePick(): void {
+    const f = ONE() ? 'one' : 'two';
+    if (f === form) return;
+    /* the field keeps the focus where it moves */
+    const was = (form === 'one' ? pickOne : pickTwo).current;
+    const at = was?.contains(document.activeElement) ? document.activeElement : null;
+    moved.current = at instanceof HTMLElement ? (at.closest('[data-prover]') ? (at.dataset.prover ?? '') : '') : null;
+    setForm(f);
   }
-  /* what the browser measures of the drawing as drawn: the foot of its labels, the times under the parts (learn.js
-     set them as a list where two would stand closer than 12 px) */
+  const moved = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: after the field moved
   useLayoutEffect(() => {
-    const dr = draw.current;
-    if (!dr || mode !== 'step' || !fx) return;
-    const labs = [...dr.querySelectorAll<HTMLElement>('.learn-lab:not(.is-off)')];
-    const foot = Math.max(g.bh, ...labs.map((l) => l.offsetTop + l.offsetHeight));
-    const fxEl = dr.querySelector('.learn-fx');
-    const cols = [...(fxEl?.querySelectorAll<HTMLElement>('.learn-pf') ?? [])];
-    const listEl = fxEl?.querySelector<HTMLElement>('.learn-pfl');
-    let list = !!listEl;
-    if (cols.length && !g.small) {
-      const x0 = dr.getBoundingClientRect().left;
-      const rs = cols.map((n) => n.getBoundingClientRect());
-      list = rs.some(
-        (a, j) =>
-          a.left < x0 - 1 ||
-          a.right > x0 + g.W + 1 ||
-          rs.some((b, k) => k > j && a.right + 12 > b.left && b.right + 12 > a.left),
-      );
-    }
-    const placed = list ? (listEl ? [listEl] : []) : cols;
-    const topY = placed[0]?.offsetTop ?? 0;
-    const bottom = placed.length ? Math.max(...placed.map((n) => n.offsetTop + n.offsetHeight)) - topY : null;
-    const m: Measured = { foot, list, bottom: list && !listEl ? null : bottom };
-    setMeas((was) =>
-      was && was.key === mkey && was.m.foot === m.foot && was.m.list === m.list && was.m.bottom === m.bottom
-        ? was
-        : { key: mkey, m },
-    );
-  });
+    const m = moved.current;
+    moved.current = null;
+    if (m == null) return;
+    const box = pickEl();
+    const to = m
+      ? box?.querySelector<HTMLElement>(`[data-prover="${m}"]`)
+      : box?.querySelector<HTMLElement>('.learn-pickb');
+    to?.focus({ preventScroll: true });
+  }, [form]);
 
   /* ---------- one state: what a move to another screen of Learn does ---------- */
   const skey = `${mode}/${i}/${sys.id}`;
@@ -692,7 +642,7 @@ function Walk() {
        is then measured where it will be seen */
     if (moved && was && !(how.pop && how.y != null) && scrollY > 0) window.scrollTo(0, 0);
     if (was && swapped) setMark(null);
-    measure();
+    placePick();
     if (mode === 'hub') {
       setStill(true);
       setPlay(null);
@@ -807,7 +757,7 @@ function Walk() {
   useLayout(() => {
     setStill(true);
     setPlay(null);
-    measure();
+    placePick();
     tabInSight();
   });
   /* the row of tabs scrolls by itself where it is one line: the current one is brought in sight */
@@ -820,6 +770,9 @@ function Walk() {
   useLayoutEffect(() => {
     tabInSight();
   });
+  /* the row of tabs scrolls freely once the app has the page (its first frame held the current tab in the middle) */
+  const [free, setFree] = useState(false);
+  useEffect(() => setFree(true), []);
 
   /* ---------- a turn changes this screen, not the place: the address is replaced, with the side that is up ---------- */
   function turn(): void {
@@ -836,12 +789,13 @@ function Walk() {
   const groups = board.rungs.filter((r) => r.systems.length);
   function openPick(on: boolean, focus = true): void {
     setPickOpen(on);
-    if (!on && focus) pickBox.current?.querySelector<HTMLElement>('.learn-pickb')?.focus({ preventScroll: true });
+    if (!on && focus) pickEl()?.querySelector<HTMLElement>('.learn-pickb')?.focus({ preventScroll: true });
     if (on) pickFocus.current = focus;
   }
   const pickFocus = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when the field opens (pickEl reads refs)
   useLayoutEffect(() => {
-    const box = pickBox.current;
+    const box = pickEl();
     const list = box?.querySelector<HTMLElement>('.learn-list');
     if (!pickOpen || !box || !list) return;
     const cur = list.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -868,7 +822,8 @@ function Walk() {
   }, [pickOpen]);
   useEffect(() => {
     const outside = (e: PointerEvent): void => {
-      if (!(e.target instanceof Node) || !pickBox.current?.contains(e.target)) setPickOpen(false);
+      const t = e.target instanceof Node ? e.target : null;
+      if (!t || !(pickOne.current?.contains(t) || pickTwo.current?.contains(t))) setPickOpen(false);
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -885,11 +840,11 @@ function Walk() {
       openPick(false);
       const to = addressOf(a.getAttribute('href'));
       if (to) go(to, { replace: true });
-      pickBox.current?.querySelector<HTMLElement>('.learn-pickb')?.focus({ preventScroll: true });
+      pickEl()?.querySelector<HTMLElement>('.learn-pickb')?.focus({ preventScroll: true });
     }
   };
   const onPickKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
-    const list = pickBox.current?.querySelector('.learn-list');
+    const list = pickEl()?.querySelector('.learn-list');
     const opts = [...(list?.querySelectorAll<HTMLElement>('[role=option]') ?? [])];
     const at = document.activeElement instanceof HTMLElement ? opts.indexOf(document.activeElement) : -1;
     const t = e.target instanceof Element ? e.target : null;
@@ -916,10 +871,10 @@ function Walk() {
     } else if (e.key === 'Tab') openPick(false, false);
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'f' || e.key === 'F') e.stopPropagation();
   };
-  const pick = (
+  const pick = (where: 'one' | 'two') => (
     <div
       className={cx('learn-pick', pickOpen && 'is-open')}
-      ref={pickBox}
+      ref={where === 'one' ? pickOne : pickTwo}
       onClick={onPickClick}
       onKeyDown={onPickKey}
       key="pick"
@@ -1002,7 +957,7 @@ function Walk() {
             ))}
           </ol>
         </nav>
-        <nav className="learn-tabs" data-scroll="" aria-label={CH[cur]?.[0]}>
+        <nav className={cx('learn-tabs', free && 'is-free')} data-scroll="" aria-label={CH[cur]?.[0]}>
           {S.list.map((s0, k) =>
             s0.ch !== cur ? null : (
               <A
@@ -1271,10 +1226,9 @@ function Walk() {
   };
 
   const leading = !!st && st.check === 'fidelity' && c.s.fidelity.matched_leading_tokens != null;
-  const hubH = hub ? hubHeight(g) : null;
   const sideNode = (
     <aside className="learn-side" aria-label="The card">
-      {one ? pick : null}
+      {form === 'two' ? null : pick('one')}
       <div className="learn-cardbox" ref={cardBox}>
         <ProverCard
           ref={card}
@@ -1338,7 +1292,7 @@ function Walk() {
       ref={root}
       onClick={onRootClick}
     >
-      {one ? null : pick}
+      {form === 'one' ? null : pick('two')}
       <div className="learn-main" ref={main}>
         <div className="learn-top" ref={top}>
           {topNode}
@@ -1348,11 +1302,11 @@ function Walk() {
         </div>
         <Drawing
           ref={draw}
-          g={g}
           c={c}
-          light={light}
-          fx={fx}
-          hubH={hubH}
+          st={st}
+          places={body?.places ?? null}
+          ptag={st?.ptag?.(c) ?? ''}
+          check={check}
           fid={!!st?.fid}
           leading={leading}
           still={still || hub}
