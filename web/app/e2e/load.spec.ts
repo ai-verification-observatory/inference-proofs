@@ -27,9 +27,9 @@ test.describe('every address loads', () => {
         await visit(page, a.address, 400);
         const seen = await page.evaluate(() => {
           const stage = document.getElementById('stage');
-          const text = window.painted(document.body);
+          const text = document.body.innerText;
           return {
-            stage: (stage ? window.painted(stage) : '').trim().length,
+            stage: (stage?.innerText ?? '').trim().length,
             wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             bad: text.match(/[^\n]*(\bundefined\b|\bNaN\b|\[object Object\])[^\n]*/g) ?? [],
             title: document.title,

@@ -16,7 +16,7 @@ import type { Browser } from '@playwright/test';
 import { moved } from './png';
 import { expect, serve, settled, TARGET, test, url } from './site';
 
-/* a frame the browser painted while the page was drawn: whether it was still unseen, and the root's painted text */
+/* a frame the browser painted while the page was drawn: whether it was still unseen, and the root's text as shown */
 type Painted = { drawing: boolean; text: string | null };
 declare global {
   interface Window {
@@ -161,7 +161,7 @@ test.describe('nothing is painted before an address the prerender did not write 
             const root = document.getElementById('root');
             frames.push({
               drawing: document.documentElement.hasAttribute('data-drawing'),
-              text: root ? window.painted(root) : null,
+              text: root ? root.innerText : null,
             });
             if (frames.length < 2000 && !window.stopFrames) requestAnimationFrame(tick);
           };
@@ -174,7 +174,7 @@ test.describe('nothing is painted before an address the prerender did not write 
           window.stopFrames = true;
           const list = window.paintedFrames ?? [];
           const root = document.getElementById('root');
-          const final = root ? window.painted(root) : '';
+          const final = root?.innerText ?? '';
           const shown = list.filter((f) => !f.drawing && f.text !== null);
           const wrong = shown.findIndex((f) => f.text !== final);
           return {

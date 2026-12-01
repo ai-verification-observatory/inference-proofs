@@ -69,6 +69,12 @@
       // a tool's configuration file and Playwright's global setup are read through their default export
       "includes": ["app/*.config.ts", "app/e2e/global-setup.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+    },
+    {
+      // the suite asks what a reader sees: innerText (the text as laid out, hidden text left out) is that question,
+      // where textContent, which this rule prefers for speed, holds the markup's every word
+      "includes": ["app/e2e/**"],
+      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
     }
   ]
 }
