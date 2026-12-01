@@ -113,8 +113,13 @@ async function host(page: Page): Promise<void> {
   }, HOST);
 }
 
-async function openOld(page: Page): Promise<string[]> {
+/* `ip`: other data than the data's own, given to both apps in place of their file */
+async function openOld(page: Page, ip?: unknown): Promise<string[]> {
   const errors = await serve(page);
+  if (ip !== undefined)
+    await page.route(`${ORIGIN}/app/data/ip.js`, (r) =>
+      r.fulfill({ contentType: 'text/javascript', body: `window.IP = ${JSON.stringify(ip)};` }),
+    );
   await page.goto(`${ORIGIN}/app/index.html#/about`, { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.Card && !!window.IP);
   await page.evaluate(async () => {
@@ -126,8 +131,12 @@ async function openOld(page: Page): Promise<string[]> {
   await page.mouse.move(1199, 899);
   return errors;
 }
-async function openNew(page: Page): Promise<string[]> {
+async function openNew(page: Page, ip?: unknown): Promise<string[]> {
   const errors = await serve(page);
+  if (ip !== undefined)
+    await page.route(`${ORIGIN}/lab/data/ip.json`, (r) =>
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(ip) }),
+    );
   await page.goto(`${ORIGIN}/lab/index.html`, { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.lab);
   await host(page);
@@ -442,3 +451,126 @@ test('the part under the pointer', async ({ browser }) => {
   expect(now.length).toBeGreaterThan(4);
   await Promise.all([a.close(), b.close()]);
 });
+
+/* Every card the data holds, at every size: what the old card fitted in this browser (its own canvas measured the
+   type) is what the new card prints here. The type sizes of the print (every element whose size is not its parent's:
+   a name, a lead, the figures of a row, the questions, a small card's name), the width of a small card's figure
+   block, how each name is set (long, on two lines), and the words of the print with their line breaks. */
+type Fit = { sizes: string[]; text: string };
+async function fitOf(page: Page): Promise<Fit> {
+  return page.evaluate(() => {
+    const card = document.querySelector('#host .ipc');
+    if (!card) throw new Error('no card');
+    const sizes: string[] = [];
+    for (const el of card.querySelectorAll('*')) {
+      const parent = el.parentElement;
+      if (!parent) continue;
+      const own = getComputedStyle(el);
+      const cls = [...el.classList].filter((c) => !/^v[0-9a-z]+$/.test(c)).join('.');
+      if (own.fontSize !== getComputedStyle(parent).fontSize) sizes.push(`${cls} ${own.fontSize}`);
+      if (el.classList.contains('ipc-mf')) sizes.push(`${cls} width ${own.width}`);
+      if (el.classList.contains('ipc-name')) sizes.push(cls);
+    }
+    /* the old card's markup is a template: its indentation between elements is not words */
+    const text = (n: Node): string =>
+      n.nodeType === Node.TEXT_NODE
+        ? /^\s*\n\s*$/.test(n.nodeValue ?? '')
+          ? ''
+          : (n.nodeValue ?? '')
+        : n.nodeName === 'BR'
+          ? '\n'
+          : [...n.childNodes].map(text).join('');
+    return { sizes, text: text(card) };
+  });
+}
+/* every card of the data the two pages hold, at every size: the cards whose fit differs, and how */
+async function fitsApart(a: Page, b: Page): Promise<string[]> {
+  const ids = await a.evaluate(() => {
+    const IP = window.IP;
+    if (!IP) throw new Error('the old app is not drawn');
+    return {
+      prover: IP.rungs.flatMap((r) => r.systems.map((s) => s.id)),
+      model: IP.rungs.map((r) => r.id),
+      notrun: IP.not_run.map((n) => n.id),
+      pile: ['not-run'],
+    };
+  });
+  expect(ids.prover.length).toBeGreaterThan(0);
+  const off: string[] = [];
+  for (const kind of ['prover', 'model', 'notrun', 'pile'] as const)
+    for (const id of ids[kind])
+      for (const size of ['hand', 'table', 'mini', 'plate'] as const) {
+        const s: Spec = { kind, id, size, side: 'front' };
+        await drawOld(a, s);
+        await drawNew(b, s);
+        const [old, now] = await Promise.all([fitOf(a), fitOf(b)]);
+        const at = `${s.kind} ${s.id} ${s.size}`;
+        if (now.text !== old.text)
+          off.push(`${at}: the words\n  old ${JSON.stringify(old.text)}\n  new ${JSON.stringify(now.text)}`);
+        if (now.sizes.join('\n') !== old.sizes.join('\n'))
+          off.push(`${at}: the sizes\n  old ${old.sizes.join(', ')}\n  new ${now.sizes.join(', ')}`);
+      }
+  return off;
+}
+test('every card at every size: fitted as the old card fitted it in this browser', async ({ browser }) => {
+  const a = await browser.newPage();
+  const b = await browser.newPage();
+  await Promise.all([openOld(a), openNew(b)]);
+  expect(await fitsApart(a, b)).toEqual([]);
+  await Promise.all([a.close(), b.close()]);
+});
+
+/* The same cards with other words and figures, so that the fit meets more lines than the data's: every name, model,
+   question, reason and figure drawn at random (a seed a board), set by both cards in this browser. The letters are
+   the data's own; the ones that kern the most (A T V W Y f r t v y, and at a space) are drawn more often. */
+const LETTERS = 'AAATTVVWWYYLPKXfffrrtttvvyykxeaonsilmhdcugpbwzqj0123456789';
+const PUNCT = ['', '', '', '', '-', '.', ',', "'", ':', '*', '&', '(', ')', '/'];
+function random(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function wordsOf(r: () => number, key: string): string {
+  const pick = <T>(xs: readonly T[]): T => {
+    const x = xs[Math.floor(r() * xs.length)];
+    if (x === undefined) throw new Error('nothing to pick');
+    return x;
+  };
+  const n = key === 'reason' || key === 'ask' ? 1 + Math.floor(r() * 6) : 1 + Math.floor(r() * 3);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    let w = '';
+    for (let j = 0, m = 1 + Math.floor(r() * 9); j < m; j++) {
+      const c = pick([...LETTERS]);
+      w += key === 'reason' || r() < 0.5 ? c.toLowerCase() : c;
+    }
+    out.push(w + pick(PUNCT));
+  }
+  const t = out.join(' ');
+  return key === 'ask' ? `${t}?` : t;
+}
+function vary(x: unknown, r: () => number, key = ''): unknown {
+  if (Array.isArray(x)) return x.map((v) => vary(v, r, key));
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, vary(v, r, k)]));
+  if (typeof x === 'string' && ['name', 'model', 'reason', 'ask'].includes(key)) return wordsOf(r, key);
+  if (typeof x === 'number' && key === 'v') return x * 10 ** (r() * 6 - 3);
+  if (typeof x === 'number' && key === 'percent') return r() * 100;
+  return x;
+}
+const ownIp = (): unknown => JSON.parse(readFileSync(path.join(WEB, 'app', 'data', 'ip.json'), 'utf8'));
+for (let seed = 1; seed <= 8; seed++)
+  test(`every card at every size, other words and figures (board ${seed}): fitted as the old card fitted it`, async ({
+    browser,
+  }) => {
+    const ip = vary(ownIp(), random(seed));
+    const a = await browser.newPage();
+    const b = await browser.newPage();
+    await Promise.all([openOld(a, ip), openNew(b, ip)]);
+    expect(await fitsApart(a, b)).toEqual([]);
+    await Promise.all([a.close(), b.close()]);
+  });

@@ -2,8 +2,9 @@
    A value the old card wrote in a style attribute is a class of lib/vars.ts here (styles/card.css reads it). */
 import type { ReactNode } from 'react';
 import type { Figure, NotRun, Rung } from '../data/ip';
+import { ENGINES } from '../lib/engine';
 import { fmt, params, sig, times } from '../lib/format';
-import { em } from '../lib/measure';
+import { agreed, mapEngines, type PerEngine, perEngine } from '../lib/measure';
 import { vars } from '../lib/vars';
 import {
   ask,
@@ -87,10 +88,18 @@ const Commit = ({ s }: { s: Sys }) => (
 );
 
 function Name({ p, name, max, room, two }: { p: Print; name: string; max: number; room: number; two: number }) {
-  const f = nameSize(name, max, room, two);
+  const f = perEngine((em) => nameSize(em, name, max, room, two));
+  const long = agreed(
+    mapEngines(f, (x) => x.long),
+    `${name}: on one line or two`,
+  );
   const { className, ...rest } = pt(p, 'ipc-name', 'name');
   return (
-    <span className={cx(className, f.long && 'is-long', vars({ '--ns': f.ns }))} data-k="name" {...rest}>
+    <span
+      className={cx(className, long && 'is-long', vars({ '--ns': mapEngines(f, (x) => x.ns) }))}
+      data-k="name"
+      {...rest}
+    >
       {name}
     </span>
   );
@@ -142,7 +151,10 @@ function Sentence(props: {
     return (
       <>
         <span className="ipc-lab is-wrap">{noun || before}</span>
-        <span className={cx('ipc-lead is-nil', vars({ '--ls': nilSize(t, max * 0.54) }))} data-k={k}>
+        <span
+          className={cx('ipc-lead is-nil', vars({ '--ls': perEngine((em) => nilSize(em, t, max * 0.54)) }))}
+          data-k={k}
+        >
           {t}
         </span>
         <span className="ipc-lab is-wrap">{cause || ''}</span>
@@ -153,7 +165,7 @@ function Sentence(props: {
   return (
     <>
       <span className="ipc-lab is-wrap">{before}</span>
-      <span className={cx('ipc-lead', vars({ '--ls': leadSize(t, max) }))}>
+      <span className={cx('ipc-lead', vars({ '--ls': perEngine((em) => leadSize(em, t, max)) }))}>
         <Roll k={k} t={t} />
         <span className="ipc-x">×</span>
       </span>
@@ -174,8 +186,8 @@ function proverFront(p: Print, s: Sys): ReactNode {
   const r = rungOf(p.w, s);
   const st = standing(p.w, s);
   const fid = s.fidelity.percent;
-  const asks = +Math.min(3.3, 83 / Math.max(...s.criteria.map((c) => em(ask(c), 600) + ask(c).length * 0.02))).toFixed(
-    2,
+  const asks = perEngine(
+    (em) => +Math.min(3.3, 83 / Math.max(...s.criteria.map((c) => em(ask(c), 600) + ask(c).length * 0.02))).toFixed(2),
   );
   const pb = val(s.proof_bytes);
   const vs = val(s.verify_s);
@@ -219,7 +231,7 @@ function proverFront(p: Print, s: Sys): ReactNode {
           noun="Proving one reply, times serving it"
         />
       </span>
-      <span className={cx('ipc-figs', vars({ '--fs': figSize(figs, 24, 8.6, p.size) }))}>
+      <span className={cx('ipc-figs', vars({ '--fs': perEngine((em) => figSize(em, figs, 24, 8.6, p.size)) }))}>
         <Fig p={p} k="size" label="Proof size" text={figs[0]} missing={nil(s.proof_bytes)} part="proof-size" />
         <Fig p={p} k="verify" label="To check it" text={figs[1]} missing={nil(s.verify_s)} part="verify-time" />
         <Fig p={p} k="fid" label="Same tokens" text={figs[2]} missing="not measured" part="fidelity" />
@@ -277,7 +289,7 @@ function proverBack(p: Print, s: Sys): ReactNode {
           noun="Writing it, then proving it, times serving it"
         />
       </span>
-      <span className={cx('ipc-figs is-2', vars({ '--fs': figSize(figs, 38, 8.6, p.size) }))}>
+      <span className={cx('ipc-figs is-2', vars({ '--fs': perEngine((em) => figSize(em, figs, 38, 8.6, p.size)) }))}>
         <Fig
           p={p}
           k="rpp"
@@ -351,7 +363,10 @@ function modelFront(p: Print, r: Rung): ReactNode {
     lead = (
       <>
         <span className="ipc-lab">Serving one reply</span>
-        <span className={cx('ipc-lead is-nil', vars({ '--ls': nilSize(nil(sv.gpu_s), 15) }))} data-k="lead">
+        <span
+          className={cx('ipc-lead is-nil', vars({ '--ls': perEngine((em) => nilSize(em, nil(sv.gpu_s), 15)) }))}
+          data-k="lead"
+        >
           {nil(sv.gpu_s)}
         </span>
         <span className="ipc-lab is-wrap">{sv.cause || ''}</span>
@@ -362,7 +377,12 @@ function modelFront(p: Print, r: Rung): ReactNode {
     lead = (
       <>
         <span className="ipc-lab">Serving one reply takes</span>
-        <span className={cx('ipc-lead is-last', vars({ '--ls': leadSize(num, 28, 0.2 + em(u) * 0.44) }))}>
+        <span
+          className={cx(
+            'ipc-lead is-last',
+            vars({ '--ls': perEngine((em) => leadSize(em, num, 28, 0.2 + em(u) * 0.44)) }),
+          )}
+        >
           <Roll k="lead" t={num} />
           <small>{u}</small>
         </span>
@@ -389,7 +409,7 @@ function modelFront(p: Print, r: Rung): ReactNode {
       </span>
       <span className="ipc-field">{lead}</span>
       {sides.some((x) => x != null) ? (
-        <span className={cx('ipc-figs is-2', vars({ '--fs': figSize(sides, 38, 8.6, p.size) }))}>
+        <span className={cx('ipc-figs is-2', vars({ '--fs': perEngine((em) => figSize(em, sides, 38, 8.6, p.size)) }))}>
           <Fig p={p} k="ps" label="Reading the prompt" text={sides[0]} missing={nil(sv.prompt_gpu_s)} />
           <Fig p={p} k="rs" label="Writing the reply" text={sides[1]} missing={nil(sv.reply_gpu_s)} />
         </span>
@@ -451,7 +471,12 @@ function modelBack(p: Print, r: Rung): ReactNode {
     lead = (
       <>
         <span className="ipc-lab">Serving, tokens per GPU-second</span>
-        <span className={cx('ipc-lead is-nil', vars({ '--ls': nilSize(nil(sv.tokens_per_gpu_s), 9.2) }))}>
+        <span
+          className={cx(
+            'ipc-lead is-nil',
+            vars({ '--ls': perEngine((em) => nilSize(em, nil(sv.tokens_per_gpu_s), 9.2)) }),
+          )}
+        >
           {nil(sv.tokens_per_gpu_s)}
         </span>
         <span className="ipc-lab is-wrap">{sv.cause || ''}</span>
@@ -462,7 +487,7 @@ function modelBack(p: Print, r: Rung): ReactNode {
     lead = (
       <>
         <span className="ipc-lab">Serving writes</span>
-        <span className={cx('ipc-lead', vars({ '--ls': leadSize(t, 17, 0) }))}>
+        <span className={cx('ipc-lead', vars({ '--ls': perEngine((em) => leadSize(em, t, 17, 0)) }))}>
           <Roll k="tps" t={t} />
         </span>
         <span className="ipc-lab is-wrap">{`tokens per GPU-second${sv.gpus ? `, on ${sv.gpus} × ${sv.gpu_model}` : ''}`}</span>
@@ -501,7 +526,18 @@ function modelBack(p: Print, r: Rung): ReactNode {
 /* ---------- a system not run, a pile ---------- */
 /* the unprinted side of a card: flat dark stock, and the word that matters as its texture (card.css draws it) */
 const Tex = ({ word }: { word: string }) => <span className="ipc-tex" aria-hidden="true" data-t={texture(word)} />;
-const Lines = ({ f }: { f: Two }) =>
+/* large words fitted on one line or two (fitTwo): the size for each engine, the break chosen alike */
+function two(text: string, max: number, room: number, min: number): { size: PerEngine<number>; lines: Two['lines'] } {
+  const f = perEngine((em) => fitTwo(em, text, max, room, min));
+  return {
+    size: mapEngines(f, (x) => x.size),
+    lines: agreed(
+      mapEngines(f, (x) => x.lines),
+      `${text}: where it breaks`,
+    ),
+  };
+}
+const Lines = ({ f }: { f: Pick<Two, 'lines'> }) =>
   f.lines.length === 2 ? (
     <>
       {f.lines[0]}
@@ -513,7 +549,7 @@ const Lines = ({ f }: { f: Two }) =>
   );
 
 function notrunFront(p: Print, d: NotRun): ReactNode {
-  const f = fitTwo(d.name, 13, 88, 7);
+  const f = two(d.name, 13, 88, 7);
   return (
     <>
       <Tex word="Not run" />
@@ -537,7 +573,7 @@ function notrunBack(p: Print, d: NotRun): ReactNode {
   const same = all.filter((n) => n.reason === d.reason);
   const others = same.filter((n) => n !== d && n.id !== d.id);
   const shown = others.slice(0, others.length > 5 ? 4 : 5);
-  const why = fitTwo(d.reason, 13, 87, 7);
+  const why = two(d.reason, 13, 87, 7);
   /* the cited fact, in the site's words, when its view of the board is loaded; else the others not run for the same
      reason */
   const src = notRunSource(p.w, d);
@@ -619,7 +655,7 @@ export function small(w: World, it: Item, size: Size): { label: string; print: R
   let label: string;
   let block: ReactNode = null;
   let dark = false;
-  let wide = 62;
+  let wide: PerEngine<number> = { blink: 62, webkit: 62, gecko: 62 };
   switch (it.kind) {
     case 'prover': {
       const d = it.data;
@@ -633,7 +669,8 @@ export function small(w: World, it: Item, size: Size): { label: string; print: R
       if (px == null) block = <span className="ipc-mn is-nil">{nil(d.proving_x)}</span>;
       else {
         const t = sig(px);
-        wide = Math.max(wide, miniNeed(t));
+        const all = wide;
+        wide = perEngine((em, e) => Math.max(all[e], miniNeed(em, t)));
         block = (
           <span className="ipc-mn">
             {t}
@@ -659,24 +696,32 @@ export function small(w: World, it: Item, size: Size): { label: string; print: R
       dark = true;
       label = name;
   }
-  const room = plate ? 106 : it.kind === 'prover' ? 172 - wide - 16 : dark ? 116 : 150;
   const max = plate ? 17 : 19;
-  const f = smallName(name, room, max, plate || (!chip && !tag));
-  const nm = f.two ? (
-    <span className={cx('ipc-name is-two', vars({ '--nf': f.size }))}>
-      {f.lines.length === 2 ? (
+  const fits = perEngine((em, e) => {
+    const room = plate ? 106 : it.kind === 'prover' ? 172 - wide[e] - 16 : dark ? 116 : 150;
+    return smallName(em, name, room, max, plate || (!chip && !tag));
+  });
+  const lines = agreed(
+    mapEngines(fits, (f) => (f.two ? f.lines : null)),
+    `${name}: on one line or two`,
+  );
+  const nf = vars({ '--nf': mapEngines(fits, (f) => f.size) });
+  const nm = lines ? (
+    <span className={cx('ipc-name is-two', nf)}>
+      {lines.length === 2 ? (
         <>
-          {f.lines[0]}
+          {lines[0]}
           <br />
-          {f.lines[1]}
+          {lines[1]}
         </>
       ) : (
-        f.lines[0]
+        lines[0]
       )}
     </span>
   ) : (
-    <span className={cx('ipc-name', vars({ '--nf': f.size }))}>{name}</span>
+    <span className={cx('ipc-name', nf)}>{name}</span>
   );
+  const mw = ENGINES.some((e) => wide[e] !== 62) && vars({ '--mw': mapEngines(wide, (x) => `${x}px`) });
   if (plate)
     return {
       label,
@@ -696,9 +741,7 @@ export function small(w: World, it: Item, size: Size): { label: string; print: R
       label,
       print: (
         <>
-          <span className={cx(`ipc-mf${open ? ' is-open' : ''}`, wide !== 62 && vars({ '--mw': `${wide}px` }))}>
-            {block}
-          </span>
+          <span className={cx(`ipc-mf${open ? ' is-open' : ''}`, mw)}>{block}</span>
           <span className="ipc-mb">
             {nm}
             {chip}
