@@ -71,9 +71,27 @@ function answer(urlPath: string, target: Target): { file: string; status: number
   return null;
 }
 
+/* window.painted(node): the text of a node as a reader sees it, the text of every node shown in order (an element not
+   rendered or hidden gives none, a line break gives one). Installed in every page the suite serves. */
+declare global {
+  interface Window {
+    painted(n: Node): string;
+  }
+}
+function installPainted(): void {
+  const painted = (n: Node): string => {
+    if (n.nodeType === Node.TEXT_NODE) return n.nodeValue ?? '';
+    if (n instanceof Element && !n.checkVisibility({ visibilityProperty: true })) return '';
+    if (n instanceof HTMLBRElement) return '\n';
+    return [...n.childNodes].map(painted).join('');
+  };
+  Object.assign(window, { painted });
+}
+
 /* the site served to a page, the target of the run by default (a test that compares the two apps serves each its own) */
 export async function serve(page: Page, target: Target = TARGET): Promise<string[]> {
   const errors: string[] = [];
+  await page.addInitScript(installPainted);
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(`console error: ${m.text().slice(0, 300)}`);

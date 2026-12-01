@@ -2,7 +2,7 @@
 
    The list is derived from two sources:
      the data   the board's provers, models and systems not run (ip), the articles (view), the rules, the glossary
-                (rules), read from app/data/*.json (the rewrite's form) or app/data/*.js (window.X = {...};)
+                (rules), read from app/data/*.json through the app's schemas
      the views  what each view accepts, written once here: the sections of a prover's page and what opens in them, the
                 steps of Learn, the orders of the home, the measures of the axes (js/*.js App.view match and canon)
 
@@ -11,50 +11,21 @@
 
    TITLES (e2e/titles.ts) holds the document title of every address, read once from the current app
    (CARDS_TARGET=old CARDS_RECORD=1 npx playwright test --config app/playwright.config.ts record --project chromium). */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { oldTree, WEB } from './site';
+import { type Data, type DataName, parse } from '../src/data/load';
+import type { Section } from '../src/data/rules';
+import { WEB } from './site';
 import { TITLES } from './titles';
 
 /* ---------------- the data ---------------- */
 
-type Rec = Record<string, unknown>;
-const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
-const rec = (v: unknown, what: string): Rec => {
-  if (!isRec(v)) throw new Error(`data: ${what} is not an object`);
-  return v;
-};
-const arr = (v: unknown, what: string): unknown[] => {
-  if (!Array.isArray(v)) throw new Error(`data: ${what} is not a list`);
-  return v;
-};
-const str = (v: unknown, what: string): string => {
-  if (typeof v !== 'string') throw new Error(`data: ${what} is not a string`);
-  return v;
-};
-const opt = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-
-/* one data file, as the object it holds: data/<name>.json, else data/<name>.js (window.X = {...};), in the working tree,
-   else in the current app's tree */
-export function readData(name: string): Rec {
-  const dirs = [path.join(WEB, 'app', 'data'), path.join(WEB, 'app', 'dist', 'data')];
-  for (const dir of dirs) {
-    const json = path.join(dir, `${name}.json`);
-    if (existsSync(json)) return rec(JSON.parse(readFileSync(json, 'utf8')), name);
-  }
-  for (const dir of [...dirs, path.join(oldTree(), 'app', 'data')]) {
-    const js = path.join(dir, `${name}.js`);
-    if (existsSync(js)) {
-      const text = readFileSync(js, 'utf8')
-        .replace(/^\s*window\.\w+\s*=\s*/, '')
-        .replace(/;\s*$/, '');
-      return rec(JSON.parse(text), name);
-    }
-  }
-  throw new Error(`no data file for ${name}`);
+/* one data file of app/data, read through the app's own schema (src/data: the same types the app draws from) */
+function readData<K extends DataName>(name: K): Data[K] {
+  return parse(name, readFileSync(path.join(WEB, 'app', 'data', `${name}.json`), 'utf8'));
 }
 
-/* App.slug: 'Verify without weights' -> 'verify-without-weights' */
+/* 'Verify without weights' -> 'verify-without-weights' */
 export const slug = (t: string): string =>
   t
     .toLowerCase()
@@ -80,67 +51,51 @@ export interface Board {
 }
 
 function readBoard(): Board {
-  const ip = readData('ip'),
-    view = readData('view'),
-    rules = readData('rules');
-  const models: Board['models'] = [],
-    provers: Prover[] = [];
-  for (const r of arr(ip.rungs, 'ip.rungs').map((x) => rec(x, 'rung'))) {
-    const id = str(r.id, 'rung.id');
-    const list = arr(r.systems, 'rung.systems').map((x) => rec(x, 'system'));
-    models.push({ id, name: str(r.model, 'rung.model'), provers: list.map((s) => str(s.id, 'system.id')) });
-    for (const s of list)
-      provers.push({
-        id: str(s.id, 'system.id'),
-        name: str(s.name, 'system.name'),
-        model: id,
-        criteria: arr(s.criteria, 'system.criteria').map((c) => str(rec(c, 'criterion').name, 'criterion.name')),
-      });
-  }
-  const notRun = arr(ip.not_run, 'ip.not_run')
-    .map((x) => rec(x, 'not run'))
-    .map((n) => ({ id: str(n.id, 'id'), name: str(n.name, 'name'), reason: str(n.reason, 'reason') }));
-  const learn = rec(view.learn, 'view.learn');
-  const articles = arr(learn.tracks, 'tracks').flatMap((t) =>
-    arr(rec(t, 'track').pages, 'pages').map((p) => str(rec(p, 'page').slug, 'slug')),
+  const ip = readData('ip');
+  const view = readData('view');
+  const rules = readData('rules');
+  const models = ip.rungs.map((r) => ({ id: r.id, name: r.model, provers: r.systems.map((s) => s.id) }));
+  const provers: Prover[] = ip.rungs.flatMap((r) =>
+    r.systems.map((s) => ({ id: s.id, name: s.name, model: r.id, criteria: s.criteria.map((c) => c.name) })),
   );
+  const notRun = ip.not_run.map((n) => ({ id: n.id, name: n.name, reason: n.reason }));
+  const articles = view.learn.tracks.flatMap((t) => t.pages.map((p) => p.slug));
 
-  /* the chapters of the rules and their items, as js/rules.js names them (SECS) */
-  const checks = rec(rules.checks, 'rules.checks');
-  const sec = (id: string): Rec => {
-    const s = arr(checks.sections, 'sections')
-      .map((x) => rec(x, 'section'))
-      .find((x) => x.id === id);
+  /* the chapters of the rules and their items, as the rules view names them */
+  const sec = (id: string): Section => {
+    const s = rules.checks.sections.find((x) => x.id === id);
     if (!s) throw new Error(`rules: no section ${id}`);
     return s;
   };
-  const ids = (list: unknown, what: string): Rec[] =>
-    list === undefined ? [] : arr(list, what).map((x) => rec(x, what));
   const noGlyph = (t: string): string => t.replace(/glyph/g, 'criteria');
+  const need = (v: string | undefined, what: string): string => {
+    if (v === undefined) throw new Error(`rules: ${what} has no id`);
+    return v;
+  };
   const ck = sec('checks');
+  const table = ck.table;
+  if (!table) throw new Error('rules: the checks have no table');
+  const figures = sec('figures').entries.map((e) => need(e.id, 'a figure'));
+  for (const id of ['proving', 'multiple', 'one-time']) if (!figures.includes(id)) figures.push(id);
   const items: Record<string, string[]> = {
     checks: [
-      ...ids(ck.entries, 'entries').map((e) => str(e.id, 'entry.id')),
-      ...ids(ck.lead, 'lead')
-        .map((l) => opt(l.id))
-        .filter((x): x is string => x !== null && x !== 'passed'),
-      str(rec(ck.table, 'table').id, 'table.id'),
+      ...ck.entries.map((e) => need(e.id, 'a check')),
+      ...ck.lead.flatMap((l) => (l.id !== undefined && l.id !== 'passed' ? [l.id] : [])),
+      table.id,
     ],
-    figures: ids(sec('figures').entries, 'entries').map((e) => str(e.id, 'entry.id')),
-    order: ids(sec('order').rows, 'rows').map((r) => noGlyph(opt(r.id) ?? slug(str(r.k, 'row.k')))),
-    criteria: ids(sec('glyph').entries, 'entries').map((e) => opt(e.id) ?? 'why-low'),
-    'not-run': ids(sec('not-run').entries, 'entries').map((e) => str(e.id, 'entry.id').replace(/^nr-/, '')),
-    compare: ids(rec(rules.method, 'method').parts, 'parts').map((p) => noGlyph(str(p.id, 'part.id'))),
+    figures,
+    order: sec('order').rows.map((r) => noGlyph(r.id ?? slug(need(r.k, 'a row of the order')))),
+    criteria: sec('glyph').entries.map((e) => e.id ?? 'why-low'),
+    'not-run': sec('not-run').entries.map((e) => need(e.id, 'a system not run').replace(/^nr-/, '')),
+    compare: rules.method.parts.map((p) => noGlyph(p.id)),
   };
-  for (const id of ['proving', 'multiple', 'one-time']) if (!items.figures?.includes(id)) items.figures?.push(id);
-  const about = ids(rec(rules.mandate, 'mandate').sections, 'sections').map((s) => str(s.id, 'section.id'));
-  const glossary = ids(rec(rules.glossary, 'glossary').terms, 'terms');
-  const terms = glossary.map((t) => str(t.id, 'term.id'));
+  const about = rules.mandate.sections.map((s) => s.id);
+  const terms = rules.glossary.terms.map((t) => t.id);
   /* the letters of the glossary: the first letter of each term's name, without "The" */
   const letters = [
     ...new Set(
-      glossary.map((t) =>
-        str(t.name, 'term.name')
+      rules.glossary.terms.map((t) =>
+        t.name
           .replace(/<[^>]+>/g, '')
           .replace(/^The /, '')
           .charAt(0)
