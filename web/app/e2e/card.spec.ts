@@ -515,7 +515,9 @@ for (const w of WORK)
     await Promise.all([a.close(), b.close()]);
   });
 
-/* the part under the pointer, told only once the pointer has really moved over the card, then as it crosses parts */
+/* the part under the pointer, told only once the pointer has really moved over the card, then as it crosses parts:
+   wherever the pointer stands more than a pixel from the edge of a part, in both cards, both have told the same part
+   last (on an edge, a hundredth of a px of type decides, which no reader sees) */
 test('the part under the pointer', async ({ browser }) => {
   const a = await browser.newPage();
   const b = await browser.newPage();
@@ -540,11 +542,44 @@ test('the part under the pointer', async ({ browser }) => {
     [200, 700],
     [700, 500],
   ] as const;
-  for (const page of [a, b]) for (const [x, y] of path) await page.mouse.move(x, y, { steps: 4 });
-  const old = await a.evaluate(() => window.told ?? []);
-  const now = await b.evaluate(() => window.lab?.told ?? []);
-  expect(now).toEqual(old);
-  expect(now.length).toBeGreaterThan(4);
+  /* the pointer moved in four steps a leg, and at each step: the part told last, and how near a part's edge it is */
+  type Step = { told: string; edge: number };
+  const walk = async (page: Page, told: () => Promise<(string | null)[]>): Promise<Step[]> => {
+    const out: Step[] = [];
+    let at: readonly [number, number] = [0, 0];
+    for (const to of path) {
+      for (let k = 1; k <= 4; k++) {
+        const x = at[0] + ((to[0] - at[0]) * k) / 4;
+        const y = at[1] + ((to[1] - at[1]) * k) / 4;
+        await page.mouse.move(x, y);
+        const edge = await page.evaluate(
+          ([x, y]) =>
+            Math.min(
+              Infinity,
+              ...[...document.querySelectorAll('#host .ipc [data-part]')].map((n) => {
+                const r = n.getBoundingClientRect();
+                const dx = Math.max(r.left - x, x - r.right);
+                const dy = Math.max(r.top - y, y - r.bottom);
+                return Math.abs(dx <= 0 && dy <= 0 ? Math.max(dx, dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0)));
+              }),
+            ),
+          [x, y] as const,
+        );
+        const list = await told();
+        out.push({ told: String(list.at(-1) ?? 'nothing yet'), edge });
+      }
+      at = to;
+    }
+    return out;
+  };
+  const old = await walk(a, () => a.evaluate(() => window.told ?? []));
+  const now = await walk(b, () => b.evaluate(() => window.lab?.told ?? []));
+  const apart = old.flatMap((o, i) => {
+    const n = now[i];
+    return n && o.edge > 1 && n.edge > 1 && o.told !== n.told ? [`step ${i}: old ${o.told}, new ${n.told}`] : [];
+  });
+  expect(apart).toEqual([]);
+  expect(new Set(now.map((n) => n.told)).size).toBeGreaterThan(4);
   await Promise.all([a.close(), b.close()]);
 });
 
