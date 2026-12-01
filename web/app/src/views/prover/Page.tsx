@@ -93,7 +93,7 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
       return;
     }
     if (!railSt.glide || railSt.follow) setRail({ kind: 'reading', glide: true, follow: false });
-    if (!frame().finder.open && follows(st.params, now)) setSt(read(st, now));
+    if (!frame().finder.open) setSt((x) => (follows(x.params, now) ? read(x, now) : x));
   });
   const at = railAt(railSt, reading, st.params);
   const seen = useSeen(sheet, s.id);
@@ -120,9 +120,11 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
     arrival.start(() => setRail(ARRIVED), took + 40);
     return took;
   };
-  /* once a travel has ended, the address follows the section read */
+  /* once a travel has ended, the address follows the section read (from the state as it stands then: a reading heard
+     meanwhile is not undone) */
   const follow = useEffectEvent(() => {
-    if (reading !== undefined && !frame().finder.open && follows(st.params, reading)) setSt(read(st, reading));
+    if (reading !== undefined && !frame().finder.open)
+      setSt((x) => (follows(x.params, reading) ? read(x, reading) : x));
   });
   useEffect(() => {
     if (railSt.kind === 'reading' && railSt.follow) follow();

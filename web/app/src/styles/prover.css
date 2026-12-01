@@ -17,16 +17,20 @@
 
 /* --band-top: where the band of the card in hand starts, under its head, whose height card.css sets in the card's unit
    (--u, a hundredth of --card-hand) and two px floors: the padding, the name, the standing's chip (1.36 times --fd)
-   and the line of its model. --acts-h: the height of the buttons under the card (one row or two), measured. */
+   and the line of its model, on a whole pixel (the head, and everything under it, stays on whole pixels). --acts-h: the
+   height of the buttons under the card (one row or two), measured. */
 .prover {
   --m: #fff;
   --prover-rail-h: 44px;
-  --band-top: calc(
-    var(--card-hand) *
-    0.2262 +
-    1.36 *
-    max(14.5px, var(--card-hand) * 0.041) +
-    max(11.6px, var(--card-hand) * 0.0328)
+  --band-top: round(
+    calc(
+      var(--card-hand) *
+      0.2262 +
+      1.36 *
+      max(14.5px, var(--card-hand) * 0.041) +
+      max(11.6px, var(--card-hand) * 0.0328)
+    ),
+    1px
   );
 }
 .prover-grid {
