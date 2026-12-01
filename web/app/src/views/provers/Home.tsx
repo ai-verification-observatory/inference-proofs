@@ -3,10 +3,11 @@
    hands follow one order (?order=size|verify); the systems not run are a pile, in the last row when there is room, else
    one band under the table.
 
-   Layout: the width of a card is the table's (provers.css, from the width of the page: it is right in the first frame
-   at every width). What the old code measured after drawing (how many cards a row holds, whether the pile fits in the
-   last row, the strip of a filed card) is measured in a layout effect; the first drawing (the prerender) takes a window
-   of 1440 px, the common one. */
+   Layout: from the markup and provers.css alone, right in the first frame at every width. The width of a card and the
+   cards a row holds are the table's (--provers-cw, --provers-per); a hand is drawn in every form it takes at each count
+   a row can hold (the cards shown, its pile, its strips, its columns) and the browser shows the one of the row; the pile
+   of systems not run is a band when it has a row to itself (--provers-alone). What the view does differently by the
+   count (the strip the pointer draws out, the card that takes the focus, the moves) reads it back from the table. */
 import { getRouteApi } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useKeys } from '../../app/keys';
@@ -18,19 +19,21 @@ import { Card, type CardHandle, flight, ink, useCardWorld } from '../../card';
 import { ProverCard } from '../../frame/ProverCard';
 import { Fig } from '../../frame/pieces';
 import { fmt, params } from '../../lib/format';
-import { is, reduced } from '../../lib/media';
+import { reduced } from '../../lib/media';
 import { vars } from '../../lib/vars';
 import { homeHref, ORDERS, type Order } from './def';
-import { clamp, hand, ORDER, peekOf, perRow, SITE, val } from './model';
+import { clamp, hand, leadOf, ORDER, peekOf, perRow, SITE, sorted, val } from './model';
 import { fam, inked, ModelBand, NilFig, Top } from './parts';
 
 const route = getRouteApi('/');
 const rootApi = getRouteApi('__root__');
 const GAP = 16;
+/* the counts of cards a row of the table can hold: 256 px cards on the widest page column (1536 px) are five */
+const PERS = [1, 2, 3, 4, 5] as const;
 
-/* what is measured on the page: the width of the table and of a card, the cards a row holds */
+/* what the table's CSS laid out: the width of the table and of a card, the cards a row holds */
 type Measured = { W: number; cw: number; per: number };
-/* the first drawing: a window of 1440 px (the page column 1344 px, a card 296 px) */
+/* until it is read: a window of 1440 px (the page column 1344 px, a card 296 px) */
 const FIRST: Measured = { W: 1344, cw: 296, per: perRow(1344, 296) };
 
 export function Home() {
@@ -40,7 +43,6 @@ export function Home() {
   const [from] = useState(() => frame().from);
   const [m, setM] = useState<Measured>(FIRST);
   const [raised, setRaised] = useState<string | null>(null);
-  const [leadY, setLeadY] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const aside = useRef<HTMLElement>(null);
@@ -76,12 +78,15 @@ export function Home() {
   }
 
   /* ---------- measured: the table, a card, the pile ---------- */
+  /* what the table's CSS laid out (provers.css): the width of a card and the cards a row holds, read for what the view
+     does (the strips the pointer draws out, the card that takes the focus, the moves); the markup holds every form */
   const measure = (): void => {
     const t = table.current;
     if (!t) return;
+    const css = getComputedStyle(t);
     const W = t.clientWidth;
-    const cw = Number.parseFloat(getComputedStyle(t).getPropertyValue('--provers-cw')) || FIRST.cw;
-    const per = perRow(W, cw);
+    const cw = Number.parseFloat(css.getPropertyValue('--provers-cw')) || FIRST.cw;
+    const per = Number.parseFloat(css.getPropertyValue('--provers-per')) || perRow(W, cw);
     setM((o) => (o.W === W && o.cw === cw && o.per === per ? o : { W, cw, per }));
   };
   /* the pile of systems not run is in the last row or a band under the table, as the browser lays it (provers.css
@@ -145,8 +150,9 @@ export function Home() {
       const how = moved ? 'move' : 'open';
       const row = rows.current.get(r.id);
       if (!row) continue;
-      const els = [...row.querySelectorAll<HTMLElement>(':scope > .ipc:not(.ipc-pile)')];
-      const pile = row.querySelector<HTMLElement>(':scope > .ipc-pile');
+      const shownNow = (c: HTMLElement): boolean => c.getClientRects().length > 0;
+      const els = [...row.querySelectorAll<HTMLElement>(':scope > .ipc:not(.ipc-pile)')].filter(shownNow);
+      const pile = [...row.querySelectorAll<HTMLElement>(':scope > .ipc-pile')].find(shownNow) ?? null;
       /* the focus: kept where it was, else on the card in the place of the pile that opened */
       if (b.focus === r.id && h.open && els.length && !row.contains(document.activeElement))
         els[Math.min(els.length - 1, Math.max(1, m.per - 1))]?.focus({ preventScroll: true });
@@ -194,19 +200,6 @@ export function Home() {
       pile?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
     }
   }, [p]);
-
-  /* the strip of a filed card: the figure stands level with the standing of the first card */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured once the open hand is drawn
-  useLayoutEffect(() => {
-    const row = p.open ? table.current?.querySelector('.provers-hand.is-filed') : null;
-    const first = row?.querySelector<HTMLElement>(':scope > .ipc');
-    const st = first?.querySelector<HTMLElement>('.ipc-st');
-    const y =
-      first && st
-        ? Math.round(st.getBoundingClientRect().top - first.getBoundingClientRect().top + st.offsetHeight / 2)
-        : null;
-    if (y !== leadY) setLeadY(y);
-  }, [p.open, p.order, m]);
 
   /* ---------- the way back: a hand put away, else Provers ---------- */
   const closeHand = (): void => {
@@ -283,19 +276,22 @@ export function Home() {
           const g = val(r.serving.gpu_s);
           const peek = peekOf(m.cw);
           const ids = h.shown.map((s) => s.id);
+          /* the hand at each count of cards a row holds (1 to 5, model.ts PERS): the browser shows the one of the row
+             (provers.css --provers-per) */
+          const list = sorted(r, p.order);
+          const n = list.length;
+          const at = PERS.map((k) => hand(r, p.order, p.open, k));
           const rowVars: Record<`--${string}`, number | string> = {};
-          if (h.open) {
-            rowVars['--rows'] = h.rows;
-            rowVars['--cols'] = h.cols;
-            rowVars['--peek'] = `${peek}px`;
-            if (leadY != null) rowVars['--lead-y'] = `${leadY}px`;
-          }
-          if (h.across) rowVars['--provers-mw'] = `${h.across * (m.cw + GAP) - GAP}px`;
+          at.forEach((x, i) => {
+            rowVars[`--provers-rows${i + 1}`] = x.rows || 1;
+            rowVars[`--provers-cols${i + 1}`] = x.cols || 1;
+            if (x.across) rowVars[`--provers-a${i + 1}`] = x.across;
+          });
           const rowCls = vars(rowVars);
           return (
             <section
               key={r.id}
-              className={`provers-model${h.n > 1 ? ' is-wide' : ''} ${inked(ink(w, r))}`}
+              className={`provers-model${n > 1 ? ' is-wide' : ''}${p.open === r.id ? ' is-open' : ''} ${inked(ink(w, r))} ${vars({ '--provers-smax': `${Math.floor((n - 1) / 2)}px` })}`}
               aria-label={r.model}
             >
               <header className="provers-mh">
@@ -304,8 +300,7 @@ export function Home() {
                   <button
                     className="btn provers-all"
                     type="button"
-                    hidden={!h.stack}
-                    aria-pressed={h.open ? 'true' : 'false'}
+                    aria-pressed={p.open === r.id ? 'true' : 'false'}
                     onClick={(e) => {
                       if (p.open === r.id) closeHand();
                       else go(homeHref(p.order, r.id), { from: e.currentTarget });
@@ -332,22 +327,25 @@ export function Home() {
                 </dl>
               </header>
               <div
-                className={`provers-hand${h.open ? ' is-filed' : ''}${rowCls ? ` ${rowCls}` : ''}`}
-                ref={(n) => {
-                  if (n) rows.current.set(r.id, n);
+                className={`provers-hand${rowCls ? ` ${rowCls}` : ''}`}
+                ref={(el) => {
+                  if (el) rows.current.set(r.id, el);
                   else rows.current.delete(r.id);
                 }}
-                data-rows={h.open ? h.rows : undefined}
-                data-peek={h.open ? peek : undefined}
                 onPointerMove={h.open ? (e) => pointer(e, h.rows, peek, ids) : undefined}
                 onPointerLeave={() => {
                   if (raised) setRaised(null);
                 }}
               >
-                {h.shown.map((s) => {
+                {list.map((s, i) => {
                   const sys = B.system(s.id);
                   if (!sys) return null;
-                  const lead = h.lead.get(s.id);
+                  /* the figure its strip shows when the hand is filed, and the counts a row holds at which it shows
+                     its whole head instead (the last of a column) */
+                  const lead = s.passed ? leadOf(s, p.order) : null;
+                  const whole = at.flatMap((x, k) =>
+                    x.rows && (i % x.rows === x.rows - 1 || i === n - 1) ? [k + 1] : [],
+                  );
                   return (
                     <ProverCard
                       key={s.id}
@@ -355,21 +353,27 @@ export function Home() {
                       size="table"
                       ref={reg}
                       className={h.open && raised === s.id ? 'is-up' : undefined}
-                      data-lead={lead}
+                      data-lead={lead ?? undefined}
+                      data-whole={lead ? whole.join(' ') : undefined}
                     />
                   );
                 })}
-                {h.more ? (
-                  <Card
-                    key="more"
-                    kind="pile"
-                    data={{ count: h.more, label: 'more provers' }}
-                    size="table"
-                    ref={reg}
-                    onClick={(e) => go(homeHref(p.order, r.id), { from: e.currentTarget })}
-                  />
-                ) : null}
-                {!h.n ? (
+                {/* the pile of a stacked hand, one for each count of cards a row holds at which the hand is stacked */}
+                {at.map((x, k) =>
+                  x.stack ? (
+                    <Card
+                      // biome-ignore lint/suspicious/noArrayIndexKey: one pile a count of cards a row holds, 1 to 5
+                      key={`more${k + 1}`}
+                      kind="pile"
+                      data={{ count: n - Math.max(1, k), label: 'more provers' }}
+                      size="table"
+                      data-per={k + 1}
+                      ref={reg}
+                      onClick={(e) => go(homeHref(p.order, r.id), { from: e.currentTarget })}
+                    />
+                  ) : null,
+                )}
+                {!n ? (
                   <div className="provers-none empty">
                     <span className="d">No prover run yet</span>
                   </div>

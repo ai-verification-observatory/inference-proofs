@@ -118,10 +118,147 @@
     }
   }
 }
-/* a hand of two lines or more is as wide as its rows, even (js sets --provers-mw) */
-.provers-hand {
-  max-width: var(--provers-mw, none);
+/* A hand is laid out from the cards a row of the table holds (js/provers.js lay()): --provers-per, 1px to 5px, from the
+   table's width and a card's (floor((W + 16) / (cw + 16)), the table's width in whole pixels as clientWidth gave it).
+   The view draws every form the hand takes at each count (Home.tsx): the strips of a filed hand and its columns
+   (--provers-rows<n>, --provers-cols<n>), the width of a hand of two lines or more, its rows even (--provers-a<n>
+   cards across), the pile of a stacked hand for each count (data-per), and the counts at which a card of a filed hand
+   shows its head whole (data-whole). A hand is stacked when it holds more than two rows' worth (--provers-smax, the
+   most cards a row can hold for it to be: --provers-stack is 1px then), and filed when its model is open (?open=). */
+@property --provers-per {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
 }
+@property --provers-big {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --provers-stack {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-table {
+  --provers-per: calc(
+    1px +
+    clamp(0px, (round(100cqw, 1px) - 2 * var(--provers-cw) - 16px + 0.5px) * 100000, 1px) +
+    clamp(0px, (round(100cqw, 1px) - 3 * var(--provers-cw) - 32px + 0.5px) * 100000, 1px) +
+    clamp(0px, (round(100cqw, 1px) - 4 * var(--provers-cw) - 48px + 0.5px) * 100000, 1px) +
+    clamp(0px, (round(100cqw, 1px) - 5 * var(--provers-cw) - 64px + 0.5px) * 100000, 1px)
+  );
+  /* a card over 330 px shows a shorter strip */
+  --provers-big: clamp(0px, (var(--provers-cw) - 330px) * 100000, 1px);
+}
+.provers-model {
+  --provers-stack: clamp(0px, (var(--provers-smax, 0px) - var(--provers-per) + 0.5px) * 100000, 1px);
+}
+.provers-hand {
+  --rows: var(--provers-rows1);
+  --cols: var(--provers-cols1);
+  --peek: round(var(--card-w) * 0.268, 1px);
+  max-width: calc(var(--provers-a1) * (var(--card-w) + 16px) - 16px);
+}
+@container style(--provers-per: 2px) {
+  .provers-hand {
+    --rows: var(--provers-rows2);
+    --cols: var(--provers-cols2);
+    max-width: calc(var(--provers-a2) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-per: 3px) {
+  .provers-hand {
+    --rows: var(--provers-rows3);
+    --cols: var(--provers-cols3);
+    max-width: calc(var(--provers-a3) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-per: 4px) {
+  .provers-hand {
+    --rows: var(--provers-rows4);
+    --cols: var(--provers-cols4);
+    max-width: calc(var(--provers-a4) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-per: 5px) {
+  .provers-hand {
+    --rows: var(--provers-rows5);
+    --cols: var(--provers-cols5);
+    max-width: calc(var(--provers-a5) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-big: 1px) {
+  .provers-hand {
+    --peek: round(var(--card-w) * 0.254, 1px);
+  }
+}
+/* a hand that is not stacked: its button and its piles are not shown */
+@container not style(--provers-stack: 1px) {
+  .provers-all {
+    display: none;
+  }
+}
+/* a stacked hand: the cards a row holds less one (one at least), then the pile of the others, at the count shown */
+@container style(--provers-stack: 1px) and style(--provers-per: 1px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 2 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 2px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 2 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 3px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 3 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 4px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 4 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 5px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 5 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+.provers-model.is-open > .provers-hand > .ipc-pile[data-per] {
+  display: none;
+}
+@container not style(--provers-stack: 1px) {
+  .provers-hand > .ipc-pile[data-per] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 1px) {
+  .provers-hand > .ipc-pile[data-per="1"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 2px) {
+  .provers-hand > .ipc-pile[data-per="2"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 3px) {
+  .provers-hand > .ipc-pile[data-per="3"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 4px) {
+  .provers-hand > .ipc-pile[data-per="4"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 5px) {
+  .provers-hand > .ipc-pile[data-per="5"] {
+    display: none;
+  }
+}
+
 .provers-model {
   min-width: 0;
   max-width: 100%;
@@ -303,39 +440,83 @@
   color: var(--color-white);
 }
 /* a hand that would be a wall is filed: each card lies on the one before it and shows its name and its standing */
-.provers-hand.is-filed {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(var(--rows), var(--peek));
-  grid-template-columns: repeat(var(--cols), var(--card-w));
-  justify-content: start;
-  gap: 0 var(--spacing-s4);
-  padding-bottom: calc(var(--card-w) * 1.52 - var(--peek));
-}
-/* a filed card is parted from the one under it by a hard line of the card's edge, and shows on its strip the figure its hand is ordered by */
-.provers-hand.is-filed > .ipc {
-  border-radius: var(--r);
-  box-shadow: 0 -1px 0 var(--side2);
-}
-.provers-hand.is-filed > .ipc[data-lead]:not(.is-up):not(:focus-visible) .ipc-det {
-  visibility: hidden;
-}
-.provers-hand.is-filed > .ipc[data-lead]:not(.is-up):not(:focus-visible):after {
-  content: attr(data-lead);
-  position: absolute;
-  right: var(--px);
-  top: var(--lead-y, 62%);
-  transform: translateY(-50%) translateZ(1px);
-  font: 800 var(--text-d-s) / 1 var(--font-disp);
-  font-stretch: 100%;
-  letter-spacing: -0.004em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-.provers-hand.is-filed > .ipc.is-up,
-.provers-hand.is-filed > .ipc:focus-visible {
-  z-index: 30;
+@container style(--provers-stack: 1px) {
+  .is-open > .provers-hand {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--rows), var(--peek));
+    grid-template-columns: repeat(var(--cols), var(--card-w));
+    justify-content: start;
+    gap: 0 var(--spacing-s4);
+    padding-bottom: calc(var(--card-w) * 1.52 - var(--peek));
+  }
+  /* a filed card is parted from the one under it by a hard line of the card's edge, and shows on its strip the figure
+     its hand is ordered by, level with its standing (js/provers.js measured the first card's: the cards are alike) */
+  .is-open > .provers-hand > .ipc {
+    border-radius: var(--r);
+    box-shadow: 0 -1px 0 var(--side2);
+    anchor-scope: --provers-st;
+  }
+  .is-open > .provers-hand > .ipc .ipc-front .ipc-st {
+    anchor-name: --provers-st;
+  }
+  .is-open > .provers-hand > .ipc[data-lead]:not(.is-up):not(:focus-visible):after {
+    position: absolute;
+    position-anchor: --provers-st;
+    right: var(--px);
+    top: round(anchor(top, 0px) + round(anchor-size(height, 0px), 1px) / 2, 1px);
+    transform: translateY(-50%) translateZ(1px);
+    font: 800 var(--text-d-s) / 1 var(--font-disp);
+    font-stretch: 100%;
+    letter-spacing: -0.004em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  @container style(--provers-per: 1px) {
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="1"]):not(.is-up):not(:focus-visible) .ipc-det {
+      visibility: hidden;
+    }
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="1"]):not(.is-up):not(:focus-visible):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 2px) {
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="2"]):not(.is-up):not(:focus-visible) .ipc-det {
+      visibility: hidden;
+    }
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="2"]):not(.is-up):not(:focus-visible):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 3px) {
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="3"]):not(.is-up):not(:focus-visible) .ipc-det {
+      visibility: hidden;
+    }
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="3"]):not(.is-up):not(:focus-visible):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 4px) {
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="4"]):not(.is-up):not(:focus-visible) .ipc-det {
+      visibility: hidden;
+    }
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="4"]):not(.is-up):not(:focus-visible):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 5px) {
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="5"]):not(.is-up):not(:focus-visible) .ipc-det {
+      visibility: hidden;
+    }
+    .is-open > .provers-hand > .ipc[data-lead]:not([data-whole~="5"]):not(.is-up):not(:focus-visible):after {
+      content: attr(data-lead);
+    }
+  }
+  .is-open > .provers-hand > .ipc.is-up,
+  .is-open > .provers-hand > .ipc:focus-visible {
+    z-index: 30;
+  }
 }
 
 /* ---------- a picker: a button that opens a list ---------- */
