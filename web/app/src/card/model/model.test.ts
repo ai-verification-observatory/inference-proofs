@@ -1,12 +1,12 @@
-/* The card's reading of the record, against what the old card (js/card.js) gives for the same records: the standing
-   in words and the forms that fit, the words of the checks, the copies, the inks, the two questions, the grades that
-   rest on our reading, the sizes type is set at, and the parts of the print. */
+/* The card's reading of the record: the standing in words and the forms that fit, the words of the checks, the copies,
+   the inks, the two questions, the grades that rest on our reading, the sizes type is set at, the parts of the print
+   and the roll of a numeral. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { board } from '../app/board';
-import { type Check, IP } from '../data/ip';
-import { View } from '../data/view';
+import { board } from '../../app/board';
+import { type Check, IP } from '../../data/ip';
+import { View } from '../../data/view';
 import {
   ask,
   checkWords,
@@ -27,9 +27,10 @@ import {
   standing,
   withAsks,
   world,
-} from './model';
+} from './index';
+import { rollPlan } from './roll';
 
-const dir = path.resolve(__dirname, '..', '..', 'data');
+const dir = path.resolve(__dirname, '..', '..', '..', 'data');
 const ip = IP.parse(JSON.parse(readFileSync(path.join(dir, 'ip.json'), 'utf8')));
 const view = View.parse(JSON.parse(readFileSync(path.join(dir, 'view.json'), 'utf8')));
 const W = world({ ip, view });
@@ -101,14 +102,15 @@ describe('standing', () => {
     const r = fp.rungRef;
     if (!r) throw new Error('no model');
     const three = { ...fp, position: 2, rungRef: { ...r, systems: [fp, { ...fp, id: 'x' }, { ...fp, id: 'y' }] } };
-    expect(standing(W, three).rank).toEqual({ n: 2, of: 3, word: '2nd', long: 'of 3 passed', short: 'of 3' });
-    expect(standing(W, { ...fp, position: null }).rank).toEqual({
-      n: null,
-      of: 1,
-      word: '',
-      long: 'not ranked',
-      short: 'not ranked',
+    expect(standing(W, three).rank).toEqual({
+      at: 'placed',
+      n: 2,
+      of: 3,
+      word: '2nd',
+      long: 'of 3 passed',
+      short: 'of 3',
     });
+    expect(standing(W, { ...fp, position: null }).rank).toEqual({ at: 'unranked', of: 1 });
   });
 });
 
@@ -164,7 +166,7 @@ describe('copies, inks, questions, readings', () => {
       machine_checked: 'Has a proof assistant checked that fake replies are rejected?',
       no_trusted_party: 'Does checking work without a trusted setup or party?',
     });
-    expect(ip.criteria_asks.unforgeable).toBe('Could a fake reply pass verification?');
+    expect(ip.criteria_asks).toMatchObject({ unforgeable: 'Could a fake reply pass verification?' });
     expect(changed.rungs[0]?.systems[0]?.criteria.map((x) => x.ask)[0]).toBe('Are fake replies ruled out?');
   });
   it('a grade that rests on our reading', () => {
@@ -178,7 +180,7 @@ describe('copies, inks, questions, readings', () => {
   });
 });
 
-describe('the sizes type is set at (as js/card.js set them once the faces were in)', () => {
+describe('the sizes type is set at', () => {
   it('a name, a lead figure, a word with no figure', () => {
     expect(nameSize('FlashProve', 13.4, 88.8, 6.2)).toEqual({ ns: 13.4, long: false });
     expect(nameSize('Llama 4 Maverick', 13.4, 88.8, 6.2)).toEqual({ ns: 12.3, long: false });
@@ -229,5 +231,15 @@ describe('the parts of the print', () => {
     expect(printed(it, 'criterion:weights_hidden', keep)).toBe(false);
     expect(printed(it, 'proving', new Set(['replies-per-proof']))).toBe(true);
     expect(printed(it, 'imprint', null)).toBe(true);
+  });
+});
+
+describe('the roll of a numeral', () => {
+  it('each column the short way round, a new column from a blank', () => {
+    const strips = (a: string, b: string) => rollPlan(a, b).map((c) => c.strip?.map((x) => x.ch).join('') ?? null);
+    expect(strips('19', '120')).toEqual(['\u00a01', '12', '90']);
+    expect(strips('8', '1')).toEqual(['8901']);
+    expect(strips('2', '7')).toEqual(['234567']);
+    expect(rollPlan('40.85', '40.86').map((c) => c.strip?.length ?? 0)).toEqual([0, 0, 0, 0, 2]);
   });
 });

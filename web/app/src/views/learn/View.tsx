@@ -1149,7 +1149,7 @@ function Walk() {
 
   /* ---------- the last step: the finished card, and one row a thing printed on it ---------- */
   const cardParts = parts(w, item, 'hand');
-  const rows = mode === 'final' ? M.sources(c, side, (pp) => cardParts[side].includes(pp)) : [];
+  const rows = mode === 'final' ? M.sources(c, side, (pp) => cardParts[side].some((x) => x === pp)) : [];
   /* a row is pointed at (or its part, on the card): the card marks that part, the row's rule thickens in the model's ink */
   function point(part: string | null, fromCard = false): void {
     if (mode !== 'final') return;

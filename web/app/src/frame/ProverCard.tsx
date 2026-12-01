@@ -2,13 +2,13 @@
    (data-key="card:<id>"), and a click that opens the prover's page, the card flying from where it is. A drag across the
    card is not a click (the pointer came up more than 6 px from where it went down); with Cmd, Ctrl, Shift or the
    middle button the page opens in another tab, as a link would. open={false} leaves the click to the caller. */
-import { type Ref, useRef } from 'react';
+import { useRef } from 'react';
 import { key, prover } from '../app/addr';
 import type { BoardSystem } from '../app/board';
 import { go, url } from '../app/nav';
-import { Card, type CardHandle, type CardProps } from '../card';
+import { Card, type CardOptions } from '../card';
 
-type Props = Omit<CardProps, 'kind' | 'data'> & { system: BoardSystem; open?: boolean; ref?: Ref<CardHandle> };
+type Props = CardOptions<'prover'> & { system: BoardSystem; open?: boolean };
 
 export function ProverCard({ system, open = true, onClick, onPointerDown, onAuxClick, ...rest }: Props) {
   const down = useRef<{ x: number; y: number } | null>(null);

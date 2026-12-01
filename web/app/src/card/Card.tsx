@@ -1,277 +1,141 @@
-/* The card of the site (js/card.js, Card.create): a <button> that prints a prover, a model, a system not run or a pile,
-   at one of four sizes, front or back. The markup is js/card.js's, element for element; a value the old card wrote in
-   a style attribute is a class of lib/vars.ts, so a card drawn on the server hydrates without a pixel moving.
-
-   Everything a card prints is read from `data` and the world above it (<CardWorld value={world({ip, view, note,
-   words})}>). What it does after it is drawn runs in effects (./live.ts): the turn when `side` changes, the roll of a
-   numeral and the change of ink when `data` changes, the brackets around the part named by `mark`, the wipe of a part
-   that `show` prints again, the pointer's answer and the part under it (`onPart`, the 'ipc:part' event). */
-import {
-  type ButtonHTMLAttributes,
-  createContext,
-  type ReactNode,
-  type Ref,
-  useContext,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react';
-import { arrive, FADE } from '../app/spring';
-import { frame } from '../app/store';
-import { reduced } from '../lib/media';
+/* The card of the site: a <button> that prints a prover, a model, a system not run or a pile, at one of four sizes,
+   front or back. Everything it prints is read from its record and the world above it (<CardWorld value={world(...)}>);
+   what it does once drawn runs in its hooks (./motion): the turn when `side` changes, the roll of a numeral and the
+   change of ink when the record changes, the brackets around the part named by `mark`, the wipe of a part that `show`
+   prints again, the answer to the pointer and the part under it (`onPart`). */
+import { type ReactNode, useImperativeHandle, useRef } from 'react';
+import { assertNever } from '../lib/assert';
 import { vars } from '../lib/vars';
-import { face, type Print, small } from './faces';
+import { useCardWorld } from './context';
+import { Face } from './faces/Face';
+import { cx, type Print } from './faces/Part';
+import { PileFront } from './faces/PileFront';
+import { SmallPrint } from './faces/Small';
 import { Key } from './Key';
-import { flag, inkFrom, type Listening, listen, paint, pose, poseIf, reflag, resized, turned, wipeIn } from './live';
-import { type Item, ink, label, partSide, parts, printed, rungOf, type Side, type Size, type World } from './model';
+import { type Item, ink, label, rungOf, type Side, small, type World } from './model';
+import { useAnswer, useMotion } from './motion/hooks';
+import { partEl, useRecordChange } from './motion/print';
+import type { Flags } from './motion/registry';
+import { type CardProps, type Sheet, sheetOf } from './props';
 
-/* ---------- the world a card is printed in ---------- */
-const WorldContext = createContext<World | null>(null);
-export const CardWorld = WorldContext.Provider;
-export function useCardWorld(): World {
-  const w = useContext(WorldContext);
-  if (!w) throw new Error('a Card is drawn inside <CardWorld value={world(...)}>');
-  return w;
+/* the light on a face: the room's shade, the dim of a turn, the lamp's glint */
+function Lights() {
+  return (
+    <>
+      <span className="ipc-shade" />
+      <span className="ipc-dim" />
+      <span className="ipc-glint" />
+    </>
+  );
+}
+/* the stock between the two faces of a card printed on both sides */
+function Slabs() {
+  return [-0.5, 0, 0.5].map((z) => <span key={z} className={cx('ipc-slab', vars({ '--z': z }))} />);
+}
+/* the cards under a pile: their angle and their offset in the card's unit */
+const UNDER = [
+  { a: -2.4, x: 1.8, y: 1.7 },
+  { a: 1.9, x: 1.3, y: 1 },
+  { a: -1, x: 0.6, y: 0.5 },
+] as const;
+function Under() {
+  return UNDER.map((u) => (
+    <span key={u.a} className={cx('ipc-under', vars({ '--ua': u.a, '--ux': u.x, '--uy': u.y }))} />
+  ));
 }
 
-/* ---------- the handle a view holds (ref) ---------- */
-export type CardHandle = {
-  /* the <button>, once drawn */
-  readonly el: HTMLButtonElement | null;
-  /* the element of a part of the print on the side that is up (or on either side), to measure, to lead a line to */
-  part(name: string, anySide?: boolean): HTMLElement | null;
-  /* the side a part is printed on: the side up when it is there */
-  sideOf(name: string): Side | null;
-  /* a flight (a move across the page) holds the card while it flies: no part is told until the pointer moves on the
-     landed card; flying(false) when it has landed */
-  flying(on: boolean): void;
-};
+/* the layers every card is drawn in: it leans (tilt), comes off the table (heave) and turns (turn) */
+function Layers({ children }: { children: ReactNode }) {
+  return (
+    <span className="ipc-tilt">
+      <span className="ipc-heave">
+        <span className="ipc-turn">{children}</span>
+      </span>
+    </span>
+  );
+}
 
-export type CardProps = Item & {
-  size?: Size;
-  side?: Side;
-  /* answers the pointer, takes the keys; false: a picture of a card (tabIndex -1) */
-  live?: boolean;
-  /* a table card laid a little off square, by a fixed angle of its own */
-  lie?: boolean;
-  /* print only these parts; null prints all (Card.show) */
-  show?: readonly string[] | null;
-  /* the part pointed at (Card.mark); null lets go. A part on the side turned away is not marked */
-  mark?: string | null;
-  /* the part under the pointer, or null; sent only after the pointer has really moved over the card */
-  onPart?: (part: string | null, side: Side) => void;
-  ref?: Ref<CardHandle>;
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'style' | 'children' | 'type' | 'ref'>;
-
-const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
-const LIGHTS = (
-  <>
-    <span className="ipc-shade" />
-    <span className="ipc-dim" />
-    <span className="ipc-glint" />
-  </>
-);
-const SLABS = [-0.5, 0, 0.5].map((z) => <span key={z} className={cx('ipc-slab', vars({ '--z': z }))} />);
-/* the cards under a pile: their angle and their offset in the card's unit */
-const UNDER = (
-  [
-    [-2.4, 1.8, 1.7],
-    [1.9, 1.3, 1],
-    [-1, 0.6, 0.5],
-  ] as const
-).map(([a, x, y]) => <span key={a} className={cx('ipc-under', vars({ '--ua': a, '--ux': x, '--uy': y }))} />);
-const LIES = [-0.5, -0.34, -0.18, 0.18, 0.34, 0.5] as const;
-
-function itemOf(p: Item): Item {
-  switch (p.kind) {
-    case 'prover':
-      return { kind: 'prover', data: p.data };
-    case 'model':
-      return { kind: 'model', data: p.data };
-    case 'notrun':
-      return { kind: 'notrun', data: p.data };
+function Body({ w, sheet }: { w: World; sheet: Sheet }) {
+  switch (sheet.form) {
+    case 'small':
+      /* flat ink: no light on it */
+      return (
+        <Layers>
+          <span className="ipc-face ipc-front">
+            <span className="ipc-print">
+              <SmallPrint s={small(w, sheet.item, sheet.size)} size={sheet.size} />
+            </span>
+          </span>
+        </Layers>
+      );
+    case 'pile':
+      return (
+        <>
+          <Under />
+          <Layers>
+            <span className="ipc-face ipc-front" aria-hidden={false}>
+              <span className="ipc-print">
+                <PileFront pile={sheet.pile} />
+              </span>
+              <Lights />
+            </span>
+          </Layers>
+        </>
+      );
+    case 'sided': {
+      const { item, size, keep, mark } = sheet;
+      const printOf = (side: Side): Print => ({ w, item, size, side, keep, mark });
+      const keyOn = (s: Side): boolean => sheet.mark.at === 'part' && sheet.mark.side === s;
+      return (
+        <Layers>
+          <Slabs />
+          {(['front', 'back'] as const).map((s) => (
+            <span key={s} className={`ipc-face ipc-${s}`} aria-hidden={sheet.side !== s}>
+              <span className="ipc-print">
+                <Face p={printOf(s)} />
+                {keyOn(s) ? <Key /> : null}
+              </span>
+              <Lights />
+            </span>
+          ))}
+        </Layers>
+      );
+    }
     default:
-      return { kind: 'pile', data: p.data };
+      return assertNever(sheet);
   }
 }
+
+const inkOf = (w: World, it: Item): string | null => {
+  if (it.kind === 'prover') return ink(w, rungOf(w, it.data));
+  return it.kind === 'model' ? ink(w, it.data) : null;
+};
+const labelOf = (w: World, sheet: Sheet): string => {
+  switch (sheet.form) {
+    case 'small':
+      return small(w, sheet.item, sheet.size).label;
+    case 'pile':
+      return label(w, { kind: 'pile', data: sheet.pile }, 'front');
+    case 'sided':
+      return label(w, sheet.item, sheet.side);
+    default:
+      return assertNever(sheet);
+  }
+};
 const idOf = (it: Item): string | undefined => (it.kind === 'pile' ? undefined : it.data.id || undefined);
-const inkOf = (w: World, it: Item): string | null =>
-  it.kind === 'prover' ? ink(w, rungOf(w, it.data)) : it.kind === 'model' ? ink(w, it.data) : null;
-/* the texts of the parts that change in words when the record changes (data-k), by side */
-function texts(el: HTMLElement): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const n of el.querySelectorAll<HTMLElement>('[data-k]'))
-    m.set(`${n.closest('.ipc-back') ? 'b' : 'f'}:${n.dataset.k}`, n.textContent ?? '');
-  return m;
-}
+const flagClasses = (f: Flags): string =>
+  cx(f.lit && 'is-lit', f.raised && 'is-raised', f.turning && 'is-turning', f.flying && 'is-flying');
 
 export function Card(props: CardProps) {
   const w = useCardWorld();
-  const {
-    kind,
-    data,
-    size = 'table',
-    side: asked = 'front',
-    live = true,
-    lie = false,
-    show = null,
-    mark = null,
-    onPart,
-    ref,
-    className,
-    ...rest
-  } = props;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the item is its kind and its record
-  const it = useMemo(() => itemOf(props), [kind, data]);
-  const side: Side = it.kind === 'pile' ? 'front' : asked;
-  const full = size !== 'mini' && size !== 'plate';
-  const keep = useMemo(() => (show == null ? null : new Set(show)), [show]);
-  const markOn = full && mark != null && parts(w, it, size)[side].includes(mark) ? mark : null;
-  const color = inkOf(w, it);
-  /* opts.lie: a fixed angle of its own, from its id. Off by default: turned type is soft. */
-  const seed = [...(idOf(it) ?? kind)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
-  const angle = lie && size === 'table' && it.kind !== 'pile' ? (LIES[seed % 6] ?? 0) : 0;
-
+  const { kind, data, size, side, show, mark, live = true, onPart, ref, className, ...button } = props;
+  const sheet = sheetOf(w, props, { size, side, show, mark });
+  const up: Side = sheet.form === 'sided' ? sheet.side : 'front';
+  const color = inkOf(w, props);
   const el = useRef<HTMLButtonElement>(null);
-  const listening = useRef<Listening | null>(null);
-  const flying = useRef(false);
-  const onPartRef = useRef(onPart);
-  onPartRef.current = onPart;
-
-  /* ---------- the print ---------- */
-  let ariaLabel: string;
-  let inner: ReactNode;
-  if (!full) {
-    /* a small card is flat ink: no light layer on it */
-    const s = small(w, it, size);
-    ariaLabel = s.label;
-    inner = (
-      <span className="ipc-tilt">
-        <span className="ipc-heave">
-          <span className="ipc-turn">
-            <span className="ipc-face ipc-front">
-              <span className="ipc-print">{s.print}</span>
-            </span>
-          </span>
-        </span>
-      </span>
-    );
-  } else {
-    const print = (s: Side): Print => ({ w, it, size, keep, mark: s === side ? markOn : null });
-    const back = face(print('back'), 'back');
-    ariaLabel = label(w, it, side);
-    inner = (
-      <>
-        {it.kind === 'pile' ? UNDER : null}
-        <span className="ipc-tilt">
-          <span className="ipc-heave">
-            <span className="ipc-turn">
-              {back != null ? SLABS : null}
-              <span className="ipc-face ipc-front" aria-hidden={side === 'back'}>
-                <span className="ipc-print">
-                  {face(print('front'), 'front')}
-                  {markOn && side === 'front' ? <Key /> : null}
-                </span>
-                {LIGHTS}
-              </span>
-              {back != null ? (
-                <span className="ipc-face ipc-back" aria-hidden={side !== 'back'}>
-                  <span className="ipc-print">
-                    {back}
-                    {markOn && side === 'back' ? <Key /> : null}
-                  </span>
-                  {LIGHTS}
-                </span>
-              ) : null}
-            </span>
-          </span>
-        </span>
-      </>
-    );
-  }
-
-  /* ---------- after every render: the flags of the motion, and what changed ---------- */
-  const last = useRef<{ it: Item; color: string | null; texts: Map<string, string> } | null>(null);
-  useLayoutEffect(() => {
-    const node = el.current;
-    if (!node) return;
-    reflag(node);
-    const was = last.current;
-    /* another record on the same card (Card.update): the ink changes through the old one, the words that change come up */
-    if (was && full && was.it !== it && was.it.kind === it.kind && !reduced()) {
-      if (was.color && color && was.color !== color) inkFrom(node, was.color, color);
-      for (const n of node.querySelectorAll<HTMLElement>('[data-k]')) {
-        const k = `${n.closest('.ipc-back') ? 'b' : 'f'}:${n.dataset.k}`;
-        if (was.texts.get(k) !== (n.textContent ?? '')) arrive(n, { o: 0, y: 0.3 }, { feel: FADE, unit: 'em' });
-      }
-    }
-    last.current = { it, color, texts: full ? texts(node) : new Map() };
-  });
-
-  /* ---------- drawn: the pointer, the lie, the turn's starting point ---------- */
-  useLayoutEffect(() => {
-    const node = el.current;
-    if (!node) return;
-    /* a card that has just flown under the pointer does not take the second click of a double click (keys stay live) */
-    const guard = (e: MouseEvent): void => {
-      if (node.dataset.landing && e.detail > 0) {
-        e.stopImmediatePropagation();
-        e.preventDefault();
-      }
-    };
-    node.addEventListener('click', guard, true);
-    return () => node.removeEventListener('click', guard, true);
-  }, []);
-  useLayoutEffect(() => {
-    const node = el.current;
-    if (!node || !live) return;
-    const l = listen(node, {
-      onPart: (p, s) => onPartRef.current?.(p, s === 'back' ? 'back' : 'front'),
-      flying: () => flying.current,
-    });
-    listening.current = l;
-    return () => {
-      l.stop();
-      listening.current = null;
-    };
-  }, [live]);
-  useLayoutEffect(() => {
-    const node = el.current;
-    if (node && angle) paint(pose(node, angle));
-  }, [angle]);
-
-  /* ---------- the turn ---------- */
-  const shown = useRef(side);
-  useLayoutEffect(() => {
-    const from = shown.current;
-    shown.current = side;
-    const node = el.current;
-    if (node && from !== side) turned(node, side, frame().still);
-  }, [side]);
-
-  /* ---------- another size (a card picked up from the table) ---------- */
-  const sized = useRef(size);
-  useLayoutEffect(() => {
-    const from = sized.current;
-    sized.current = size;
-    const node = el.current;
-    if (node && from !== size) resized(node);
-  }, [size]);
-
-  /* ---------- show: a part that arrives is wiped in ---------- */
-  const kept = useRef(keep);
-  useLayoutEffect(() => {
-    const was = kept.current;
-    kept.current = keep;
-    const node = el.current;
-    if (!node || was === keep) return;
-    for (const n of node.querySelectorAll<HTMLElement>('[data-part]')) {
-      const name = n.dataset.part ?? '';
-      if (!printed(it, name, was) && printed(it, name, keep)) wipeIn(n);
-    }
-  }, [keep, it]);
-
+  const flags = useMotion(el, sheet.size, up);
+  useAnswer(el, live, onPart);
+  useRecordChange(el, kind, data, color, sheet.form === 'sided');
   useImperativeHandle(
     ref,
     () => ({
@@ -279,46 +143,32 @@ export function Card(props: CardProps) {
         return el.current;
       },
       part(name, anySide = false) {
-        const node = el.current;
-        if (!node) return null;
-        const sel = `[data-part="${name.replace(/"/g, '')}"]`;
-        const up = node.querySelector(node.dataset.side === 'back' ? '.ipc-back' : '.ipc-front');
-        return up?.querySelector<HTMLElement>(sel) ?? (anySide ? node.querySelector<HTMLElement>(sel) : null);
-      },
-      sideOf(name) {
-        const node = el.current;
-        return partSide(w, it, name, node?.dataset.side === 'back' ? 'back' : 'front', size);
-      },
-      flying(on) {
-        const node = el.current;
-        if (!node) return;
-        if (on) listening.current?.unmoved();
-        flying.current = on;
-        flag(node, 'is-flying', on);
-        if (!on) {
-          listening.current?.unmoved();
-          const st = poseIf(node);
-          if (st) paint(st);
-        }
+        return el.current ? partEl(el.current, name, up, anySide) : null;
       },
     }),
-    [w, it, size],
+    [up],
   );
-
+  const marked = sheet.form === 'sided' && sheet.mark.at === 'part';
   return (
     <button
       ref={el}
       type="button"
-      className={cx('ipc', `ipc-${it.kind}`, color && vars({ '--m': color }), markOn && 'has-mark', className)}
-      data-size={size}
-      data-side={side}
-      data-kind={it.kind}
-      data-id={idOf(it)}
-      aria-label={ariaLabel}
+      className={cx(
+        'ipc',
+        `ipc-${kind}`,
+        color && vars({ '--m': color }),
+        marked && 'has-mark',
+        flagClasses(flags),
+        className,
+      )}
+      data-size={sheet.size}
+      data-side={up}
+      data-id={idOf(props)}
+      aria-label={labelOf(w, sheet)}
       tabIndex={live ? undefined : -1}
-      {...rest}
+      {...button}
     >
-      {inner}
+      <Body w={w} sheet={sheet} />
     </button>
   );
 }

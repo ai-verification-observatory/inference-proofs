@@ -454,7 +454,6 @@ function Slot({
       <ProverCard
         system={s}
         size="mini"
-        side="front"
         open={false}
         ref={(h) => {
           handles.mini = h;

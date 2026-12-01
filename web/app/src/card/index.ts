@@ -1,31 +1,21 @@
-/* The card: the component, its world, and the pure reading of the record every view shares (js/card.js, window.Card). */
-export { Card, type CardHandle, type CardProps, CardWorld, useCardWorld } from './Card';
-export { deal, type FlightOptions, flight, reorder } from './flight';
+/* The card: the component, its world, its flight, and the pure reading of the record every view shares. */
+export { Card } from './Card';
+export { CardWorld, useCardWorld } from './context';
+export { flight } from './flight';
+export type { CardHandle } from './handle';
 export {
-  ASKS,
   ask,
-  type Copy,
   copies,
-  fmt,
-  INKS,
   type Item,
   ink,
-  type Kind,
-  nested,
-  nth,
-  type Parts,
-  type Pile,
   partSide,
   parts,
-  RATIO,
   reading,
-  SIZES,
   type Side,
   type Size,
   type Standing,
-  type Sys,
   standing,
   type World,
-  withAsks,
   world,
 } from './model';
+export type { CardOptions, CardProps } from './props';

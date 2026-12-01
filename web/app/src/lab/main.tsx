@@ -9,7 +9,8 @@ import { renderToString } from 'react-dom/server';
 import { board } from '../app/board';
 import { warm } from '../app/spring';
 import { words } from '../app/words';
-import { Card, CardWorld, type Item, type Side, type Size, world } from '../card';
+import { Card, type CardProps, CardWorld, type Item, type Side, type Size, world } from '../card';
+import { isSmall } from '../card/model';
 import { IP } from '../data/ip';
 import { Note } from '../data/note';
 import { View } from '../data/view';
@@ -82,19 +83,19 @@ function Ready() {
   return null;
 }
 const told: (string | null)[] = [];
-const el = (it: Item, c: LabCard, side: Side): ReactElement => (
+/* the card a description names: a small card and a pile have one face, and nothing shown or marked on it */
+function propsOf(it: Item, c: LabCard): CardProps {
+  if (isSmall(c.size)) return { ...it, size: c.size };
+  if (it.kind === 'pile') return { ...it, size: c.size };
+  const onPart = (p: string | null): void => {
+    told.push(p);
+  };
+  return { ...it, size: c.size, side: c.side, mark: c.mark ?? null, show: c.show ?? null, onPart };
+}
+const el = (it: Item, c: LabCard): ReactElement => (
   <StrictMode>
     <CardWorld value={W}>
-      <Card
-        {...it}
-        size={c.size}
-        side={side}
-        mark={c.mark ?? null}
-        show={c.show ?? null}
-        onPart={(p) => {
-          told.push(p);
-        }}
-      />
+      <Card {...propsOf(it, c)} />
     </CardWorld>
     <Ready />
   </StrictMode>
@@ -110,13 +111,13 @@ const lab: Lab = {
     const it = item(c);
     last = { it, c };
     told.length = 0;
-    host.innerHTML = renderToString(el(it, c, c.side));
+    host.innerHTML = renderToString(el(it, c));
     const styles = host.querySelectorAll('[style]').length;
     const errors: string[] = [];
     const ready = new Promise<void>((resolve) => {
       onReady = resolve;
     });
-    root = hydrateRoot(host, el(it, c, c.side), { onRecoverableError: (e) => errors.push(String(e)) });
+    root = hydrateRoot(host, el(it, c), { onRecoverableError: (e) => errors.push(String(e)) });
     /* the engine of the moves is in before a test moves the card, as it is on a page once loaded */
     await Promise.all([ready, fonts(), warm()]);
     return { styles, errors };
@@ -130,7 +131,7 @@ const lab: Lab = {
     const it = o.id === undefined ? last.it : item(c);
     last = { it, c };
     const r = root;
-    flushSync(() => r.render(el(it, c, c.side)));
+    flushSync(() => r.render(el(it, c)));
   },
   told,
 };
