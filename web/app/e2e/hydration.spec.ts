@@ -60,8 +60,11 @@ async function picture(browser: Browser, address: string, w: number, h: number, 
   if (how === 'held')
     await page.route('**/app/assets/*.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.goto(url(address), { waitUntil: 'load' });
-  if (how === 'on') await settled(page, 900);
-  else await page.waitForFunction(() => document.fonts.status === 'loaded');
+  if (how === 'on') {
+    /* hydrated, and nothing left moving (a busy machine can be slow to end what plays) */
+    await settled(page, 900);
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  } else await page.waitForFunction(() => document.fonts.status === 'loaded');
   if (how !== 'off') await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
   const png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
