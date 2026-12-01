@@ -16,11 +16,8 @@ import {
 import { z } from 'zod/mini';
 import type { Source } from '../data/load';
 import { Frame } from '../frame/Frame';
-import * as learnDef from '../views/learn/def';
-import * as proverDef from '../views/prover/def';
 import * as proversDef from '../views/provers/def';
 import { preload } from '../views/registry';
-import * as rulesDef from '../views/rules/def';
 import { canonical } from './addr';
 import { board } from './board';
 import type { Meta } from './views';
@@ -160,7 +157,11 @@ const prover = createRoute({
   validateSearch: (s: Record<string, unknown>): z.infer<typeof BackSearch> => BackSearch.parse(s),
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ context, params, deps: { search }, location }) => {
-    const [d, words] = await Promise.all([shared(context), context.source.get('prover')]);
+    const [d, words, proverDef] = await Promise.all([
+      shared(context),
+      context.source.get('prover'),
+      import('../views/prover/def'),
+    ]);
     const p = proverDef.params(d.board, params, search);
     written(shown(location), proverDef.canon(d.board, p));
     return { meta: proverDef.meta(d.board, p), p, words };
@@ -178,11 +179,12 @@ const learn = createRoute({
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ context, params, deps: { search }, location }) => {
     /* the rules: the line on figures by side that a step quotes (learn.js notBySide) */
-    const [d, words, proverWords, rules] = await Promise.all([
+    const [d, words, proverWords, rules, learnDef] = await Promise.all([
       shared(context),
       context.source.get('learn'),
       context.source.get('prover'),
       context.source.get('rules'),
+      import('../views/learn/def'),
     ]);
     const p = learnDef.params(d, params, search);
     written(shown(location), learnDef.canon(d, p, search));
@@ -197,7 +199,11 @@ const rulesLoader = async (
   search: { term?: string | undefined; at?: string | undefined },
   shown: string,
 ) => {
-  const [d, words] = await Promise.all([shared(context), context.source.get('rules')]);
+  const [d, words, rulesDef] = await Promise.all([
+    shared(context),
+    context.source.get('rules'),
+    import('../views/rules/def'),
+  ]);
   const p = rulesDef.params(d, words, path, search);
   if (!p) return { meta: lostMeta(shown), p: null, words, lost: true };
   written(shown, rulesDef.canon(d, words, p));
@@ -242,7 +248,11 @@ const autoresearch = createRoute({
   staticData: { view: 'autoresearch' },
   beforeLoad: () => preload('autoresearch'),
   loader: async ({ context, location }) => {
-    const [, words] = await Promise.all([shared(context), context.source.get('rules')]);
+    const [, words, rulesDef] = await Promise.all([
+      shared(context),
+      context.source.get('rules'),
+      import('../views/rules/def'),
+    ]);
     written(shown(location), '/autoresearch');
     return { meta: rulesDef.autoresearchMeta(words), words };
   },

@@ -25,7 +25,29 @@ export default defineConfig({
   plugins: [react(), tailwindcss({ optimize: false }), cards({ data, out, base })],
   /* no CSS minifier: lightningcss and esbuild both write rgba(255,255,255,.75) as #ffffffbf, an alpha of 191/255, which
      Firefox draws a level apart from .75 (src/card: the card's comparison with the hand-written one) */
-  build: { outDir: out, emptyOutDir: false, assetsDir: 'assets', sourcemap: false, target: 'es2022', cssMinify: false },
+  build: {
+    outDir: out,
+    /* the default folder is the build's alone; a folder given (CARDS_OUT) also holds the data the site build wrote */
+    emptyOutDir: !process.env.CARDS_OUT,
+    assetsDir: 'assets',
+    sourcemap: false,
+    target: 'es2022',
+    /* what every page needs (the libraries, the frame, the card, the data's schemas) is one chunk, which compresses
+       better than the many the splitting would make of it; each view and the finder's list stay apart */
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: (id: string) =>
+                /node_modules|\/src\/(app|lib|data|card)\/|\/src\/frame\/(?!FinderList|LostView)/.test(id) ? 'core' : null,
+            },
+          ],
+        },
+      },
+    },
+    cssMinify: false,
+  },
   server: { host: '127.0.0.1', port: 4440, strictPort: true },
   test: { root: here, include: ['src/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'], environment: 'node' },
 });

@@ -1,12 +1,12 @@
 /* The finder (core.js `finder`): the field in the bar and the list under it. It opens on a key typed in the field, on
    the down arrow, on a click, on "/" or Cmd K; never on focus alone. While open it holds one step of the history
    (app/nav.ts), so Back closes it and leads nowhere else. Enter opens the best match. */
-import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyRouteComponent } from '@tanstack/react-router';
+import { type MouseEvent, type ReactNode, Suspense, useEffect, useRef } from 'react';
 import { go, url } from '../app/nav';
 import { frame, useFrame } from '../app/store';
 import type { FinderEntry } from '../app/views';
 import { reduced } from '../lib/media';
-import { find, tagOf } from './find';
 
 /* the index of everything the finder knows, gathered once when it first opens (frame/index.ts) */
 type IndexLoader = () => Promise<FinderEntry[]>;
@@ -21,7 +21,7 @@ export function setFinderCard(fn: CardSlot): void {
   cardOf = fn;
 }
 
-const set = (f: Partial<{ open: boolean; text: string; active: number }>): void =>
+export const set = (f: Partial<{ open: boolean; text: string; active: number }>): void =>
   useFrame.setState((s) => ({ finder: { ...s.finder, ...f } }));
 
 /* the field, in the bar */
@@ -148,24 +148,19 @@ function pick(n: number): void {
   go(e.href, { from });
 }
 
-/* the list, under the bar */
+/* the list, under the bar: the shell is drawn with the page; what it lists (frame/FinderList.tsx, with the index and
+   the scoring) loads in its own chunk once the page is drawn, before the finder is first opened */
+const List = lazyRouteComponent(() => import('./FinderList'), 'FinderList');
+export const preloadFinder = (): void => {
+  void List.preload?.();
+};
+export function setShown(list: FinderEntry[]): void {
+  shown = list;
+}
 export function Finder({ own }: { own: FinderEntry[] }) {
   const open = useFrame((s) => s.finder.open);
-  const text = useFrame((s) => s.finder.text);
-  const active = useFrame((s) => s.finder.active);
-  const [index, setIndex] = useState<FinderEntry[] | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (open && !index) void loadIndex().then((more) => setIndex([...own, ...more]));
-  }, [open, index, own]);
-  const groups = useMemo(() => find(index ?? own, text), [index, own, text]);
-  const words = text.trim().length > 0;
-  shown = groups.flatMap((g) => g.entries);
-  /* the best match is in hand once something is typed */
-  useEffect(() => {
-    set({ active: words && groups.some((g) => g.entries.length) ? 0 : -1 });
-  }, [groups, words]);
   useEffect(() => {
     document.documentElement.classList.toggle('is-finding', open);
     if (open && !reduced() && list.current) {
@@ -181,10 +176,6 @@ export function Finder({ own }: { own: FinderEntry[] }) {
       );
     }
   }, [open]);
-  useEffect(() => {
-    if (active < 0) return;
-    document.getElementById(`find-o${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
   /* the page behind does not scroll: the scrim takes the wheel and the finger; the list keeps its own scroll */
   useEffect(() => {
     const fd = box.current;
@@ -213,7 +204,6 @@ export function Finder({ own }: { own: FinderEntry[] }) {
     const it = shown[Number(o.getAttribute('data-n'))];
     if (it) window.open(url(it.href), '_blank', 'noopener');
   };
-  let n = 0;
   return (
     <div className="finder" id="finder" hidden={!open} ref={box}>
       <div className="find-scrim" onClick={() => closeFromList()} />
@@ -241,54 +231,11 @@ export function Finder({ own }: { own: FinderEntry[] }) {
           if (o && k !== frame().finder.active) set({ active: k });
         }}
       >
-        {!open ? null : groups.length ? (
-          groups.map((g) => (
-            <div className="find-g" role="group" aria-label={g.name} key={g.kind}>
-              <div className="find-gh label">
-                <span>{g.name}</span>
-                {g.more > 0 ? <span>{g.more} more</span> : null}
-              </div>
-              <div className={g.cards ? 'find-cards' : 'find-rows'}>
-                {g.entries.map((e) => {
-                  const k = n++;
-                  const on = k === active;
-                  return g.cards ? (
-                    <span
-                      key={k}
-                      className={on ? 'find-card is-on' : 'find-card'}
-                      role="option"
-                      id={`find-o${k}`}
-                      data-n={k}
-                      aria-selected={on ? 'true' : 'false'}
-                    >
-                      {cardOf(e)}
-                    </span>
-                  ) : (
-                    <a
-                      key={k}
-                      className={on ? 'find-row is-on' : 'find-row'}
-                      role="option"
-                      id={`find-o${k}`}
-                      data-n={k}
-                      aria-selected={on ? 'true' : 'false'}
-                      tabIndex={-1}
-                      href={url(e.href)}
-                    >
-                      <b>{e.label}</b>
-                      {tagOf(e, g.name) ? <span className="label">{tagOf(e, g.name)}</span> : null}
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="find-none label">
-            <span>
-              Nothing found for “<b className="data">{text.trim()}</b>”
-            </span>
-          </div>
-        )}
+        {open ? (
+          <Suspense fallback={null}>
+            <List own={own} index={loadIndex} card={cardOf} />
+          </Suspense>
+        ) : null}
       </div>
     </div>
   );

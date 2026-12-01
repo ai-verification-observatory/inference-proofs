@@ -13,7 +13,7 @@ import { words } from '../app/words';
 import { Card, CardWorld, world } from '../card';
 import { VIEWS } from '../views/registry';
 import { Bar, Finder } from './Bar';
-import { setFinderCard, setFinderClose, setFinderIndex } from './Finder';
+import { preloadFinder, setFinderCard, setFinderClose, setFinderIndex } from './Finder';
 import { Foot, NoteLine } from './Foot';
 import { ownEntries } from './index';
 import { type Leaf, useLeaf } from './meta';
@@ -58,6 +58,8 @@ export function Frame() {
   /* the frame's listeners, once */
   useEffect(() => {
     const detach = attach(router);
+    /* the finder's list, once the page is drawn: ready before it is first opened */
+    const idle = window.setTimeout(preloadFinder, 400);
     const stopLayout = startLayout();
     setFinderClose(() => closeFinder());
     /* a second click never lands elsewhere */
@@ -126,6 +128,7 @@ export function Frame() {
     document.addEventListener('click', click);
     document.addEventListener('keydown', keys);
     return () => {
+      clearTimeout(idle);
       detach();
       stopLayout();
       document.removeEventListener('click', dbl, true);
