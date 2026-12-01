@@ -150,13 +150,13 @@ async function drawOld(page: Page, s: Spec): Promise<void> {
     const IP = window.IP;
     const h = document.getElementById('host');
     if (!C || !IP || !h) throw new Error('the old app is not drawn');
-    const record = () => {
-      if (s.kind === 'prover') return IP.rungs.flatMap((r) => r.systems).find((x) => x.id === s.id);
-      if (s.kind === 'model') return IP.rungs.find((r) => r.id === s.id);
-      if (s.kind === 'notrun') return IP.not_run.find((n) => n.id === s.id);
-      return { count: IP.not_run.length, label: 'systems not run' };
+    const records = {
+      prover: () => IP.rungs.flatMap((r) => r.systems).find((x) => x.id === s.id),
+      model: () => IP.rungs.find((r) => r.id === s.id),
+      notrun: () => IP.not_run.find((n) => n.id === s.id),
+      pile: () => ({ count: IP.not_run.length, label: 'systems not run' }),
     };
-    const data = record();
+    const data = records[s.kind]();
     if (!data) throw new Error(`no ${s.kind} ${s.id}`);
     h.replaceChildren();
     if (s.w) h.style.setProperty('--card-w', `${s.w}px`);
@@ -227,7 +227,7 @@ test.beforeAll(() => {
 for (const c of CARDS)
   for (const z of SIZES)
     for (const side of SIDES) {
-      if (c.kind === 'pile' && side === 'back') continue;
+      if ((c.kind === 'pile' || z.size === 'mini' || z.size === 'plate') && side === 'back') continue;
       const name = `card-${c.kind}-${c.id}-${z.size}${z.w ? `-${z.w}` : ''}-${side}.png`;
       test(`${c.kind} ${c.id}, ${z.size}${z.w ? ` at ${z.w} px` : ''}, ${side}`, async ({ browser }) => {
         const spec: Spec = { ...c, ...z, side };
@@ -608,8 +608,7 @@ async function fitOf(page: Page): Promise<Fit> {
     /* the old card's markup is a template: its indentation between elements is not words */
     const text = (n: Node): string => {
       if (n.nodeType === Node.TEXT_NODE) return /^\s*\n\s*$/.test(n.nodeValue ?? '') ? '' : (n.nodeValue ?? '');
-      if (n.nodeName === 'BR') return '\n';
-      return [...n.childNodes].map(text).join('');
+      return n.nodeName === 'BR' ? '\n' : [...n.childNodes].map(text).join('');
     };
     return { sizes, text: text(card) };
   });

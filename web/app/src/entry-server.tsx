@@ -7,7 +7,8 @@ import { renderToString } from 'react-dom/server';
 import { board } from './app/board';
 import { createAppRouter } from './app/router';
 import { words } from './app/words';
-import { Card, CardWorld, type Item, world } from './card';
+import { Card, CardWorld, world } from './card';
+import { everyCard, itemsOf } from './card/every';
 import { type DataName, held, parse, type Source } from './data/load';
 import { widened } from './lib/measure';
 import * as learnDef from './views/learn/def';
@@ -84,34 +85,18 @@ export async function unstable(data: unknown): Promise<string[]> {
   if (!isSource(data)) throw new Error('unstable needs the data loadData read');
   const [ip, view, note] = await Promise.all([data.get('ip'), data.get('view'), data.get('note')]);
   const b = board(ip);
-  const items: Item[] = [
-    ...b.systems.map((d): Item => ({ kind: 'prover', data: d })),
-    ...b.rungs.map((d): Item => ({ kind: 'model', data: d })),
-    ...b.notRun.map((d): Item => ({ kind: 'notrun', data: d })),
-    { kind: 'pile', data: { count: b.notRun.length, label: 'systems not run' } },
-  ];
+  const cards = everyCard(itemsOf(b));
   const draw = (): string[] => {
     const w = world({ ip: b.ip, view, note, words });
-    return items.flatMap((it) =>
-      (['hand', 'table', 'mini', 'plate'] as const).flatMap((size) =>
-        (['front', 'back'] as const).map((side) =>
-          renderToString(
-            <CardWorld value={w}>
-              <Card {...it} size={size} side={side} />
-            </CardWorld>,
-          ).replace(/ class="[^"]*"/g, ''),
-        ),
-      ),
+    return cards.map((c) =>
+      renderToString(
+        <CardWorld value={w}>
+          <Card {...c.props} />
+        </CardWorld>,
+      ).replace(/ class="[^"]*"/g, ''),
     );
   };
   const at = draw();
   const wide = widened(draw);
-  const names = items.flatMap((it) =>
-    (['hand', 'table', 'mini', 'plate'] as const).flatMap((size) =>
-      (['front', 'back'] as const).map(
-        (side) => `${it.kind === 'pile' ? 'pile' : `${it.kind} ${it.data.id}`} ${size} ${side}`,
-      ),
-    ),
-  );
-  return names.filter((_, k) => at[k] !== wide[k]);
+  return cards.filter((_, k) => at[k] !== wide[k]).map((c) => c.name);
 }

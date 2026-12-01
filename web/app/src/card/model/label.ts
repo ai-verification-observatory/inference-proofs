@@ -1,0 +1,53 @@
+/* The label a reader of the page hears for a card: what the side up says, in one sentence. */
+import { assertNever } from '../../lib/assert';
+import { params, times } from '../../lib/format';
+import { NIL, noBase, rungOf, shortModel, val } from './read';
+import { type Rank, standing } from './standing';
+import type { Item, Side, Sys, World } from './types';
+
+function rankWords(rank: Rank | null): string {
+  if (!rank) return '';
+  switch (rank.at) {
+    case 'placed':
+      return `, ${rank.word} of ${rank.of} passed on this model`;
+    case 'unranked':
+      return ', not ranked';
+    default:
+      return assertNever(rank);
+  }
+}
+
+function prover(w: World, d: Sys, side: Side): string {
+  const st = standing(w, d);
+  const r = rungOf(w, d);
+  const why = noBase(r);
+  const miss = `${NIL}${why ? `, ${why}` : ''}`;
+  if (side === 'back') {
+    const tx = val(d.total_x);
+    const cost =
+      tx == null
+        ? `Writing a reply this prover's way, then proving it, against serving it: ${miss}`
+        : `Writing a reply this prover's way, then proving it, costs ${times(tx)} serving it`;
+    return `${d.name}, the other side. ${cost}. Our checks: ${st.detail}.`;
+  }
+  const px = val(d.proving_x);
+  const cost =
+    px == null ? `Proving one reply against serving it: ${miss}` : `Proving one reply costs ${times(px)} serving it`;
+  return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(st.rank)}. ${cost}.`;
+}
+
+/* a full card, on the side that is up */
+export function label(w: World, it: Item, side: Side): string {
+  switch (it.kind) {
+    case 'prover':
+      return prover(w, it.data, side);
+    case 'model':
+      return `${shortModel(it.data.model)}, ${params(it.data.parameters_total)} parameters`;
+    case 'notrun':
+      return side === 'back' ? `${it.data.name}, not run: ${it.data.reason}` : `${it.data.name}, not run`;
+    case 'pile':
+      return `${it.data.count} ${it.data.label}`;
+    default:
+      return assertNever(it);
+  }
+}

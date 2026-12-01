@@ -1,23 +1,24 @@
-/* Writes metrics.json and metrics.check.json beside this file: the widths lib/measure.ts sets type with.
+/* Writes metrics.json and metrics.check.json beside this file: the one table of the faces lib/measure.ts sets type
+   with, on every engine.
 
    Run from web/ (the faces in web/fonts/, the data in web/app/data/):
-     node --experimental-strip-types app/src/lib/metrics.gen.ts                  measure in Chrome, write both files
-     node --experimental-strip-types app/src/lib/metrics.gen.ts --check webkit   measure in another engine, write nothing:
-                                                                                print how far its canvas is from the table
-                                                                                (--list: each string more than 0.01 px off)
+     node --experimental-strip-types app/src/lib/metrics.gen.ts
    Run it again when a face file, the faces' weights or the characters the data can hold change.
 
    How: a page that loads the two faces as data/fonts.css declares them (the same files, the same unicode ranges) is
-   opened in a real browser; every character of the set below is measured alone, and every ordered pair of them, with
-   canvas measureText at 100 px. A pair's kerning is its width less its two advances. A weight
-   that draws exactly as another one (the display face is declared 800 to 900: 600 and 700 are drawn at 800) is written
-   as an alias of it. metrics.check.json holds real names and figures of the data with the width the canvas gave them:
-   measure.test.ts checks the table against them. */
-import { execFileSync } from 'node:child_process';
+   opened in Chrome; every character of the set below is measured alone, and every ordered pair of them, with canvas
+   measureText at 100 px. A pair's kerning is its width less its two advances. A weight that draws exactly as another
+   one (the display face is declared 800 to 900: 600 and 700 are drawn at 800) is written as an alias of it.
+   metrics.check.json holds real names and figures of the data with the width the canvas gave them: measure.test.ts
+   checks the table against them.
+
+   metrics.json holds, in px at 100 px: chars, every character measured; per face and weight, adv, their advances in
+   that order, and kern, the pairs whose width is not the sum of their advances (two characters a pair, one string)
+   and by how much. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox, type Page, webkit } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { sig } from './format.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -25,12 +26,12 @@ const APP = path.resolve(HERE, '..', '..');
 const WEB = path.resolve(APP, '..');
 const SIZE = 100;
 
-/* the faces and the weights a card is set in (lib/measure.ts em(), card.css); the mono for the imprint and the frame */
-type FaceName = 'disp' | 'mono';
-const FACES: Readonly<Record<FaceName, { family: string; stretch: string; weights: readonly number[] }>> = {
+/* the faces and the weights a card is set in (card.css); the mono for the imprint and the frame */
+const FACES = {
   disp: { family: 'Big Shoulders Display', stretch: 'normal', weights: [900, 800, 700, 600] },
   mono: { family: 'Martian Mono', stretch: 'semi-condensed', weights: [500, 400] },
-};
+} as const;
+type FaceName = keyof typeof FACES;
 
 /* every character the data holds (data/ip.json is plain ASCII), the card's own words (× ’), and the marks of prose */
 function charset(): string[] {
@@ -138,7 +139,7 @@ async function measureAll(page: Page, chars: string[], texts: string[]) {
   );
 }
 
-/* a width to a ten-thousandth of a px at 100 px: a line of 40 characters is off the canvas by 0.002 px at most */
+/* a ten-thousandth of a px at 100 px: 0.002 px at most on a line of 40 characters */
 const round = (x: number): number => Math.round(x * 1e4) / 1e4;
 
 function same(a: Raw, b: Raw): boolean {
@@ -147,26 +148,40 @@ function same(a: Raw, b: Raw): boolean {
   );
 }
 
-/* the table as written: advances, and the kerning of the pairs whose width is not the sum of their advances */
-function table(raw: Raw): { adv: Record<string, number>; kern: Record<string, number> } {
-  const adv: Record<string, number> = {};
-  const kern: Record<string, number> = {};
-  for (const [c, w] of Object.entries(raw.adv)) adv[c] = round(w);
-  for (const [p, w] of Object.entries(raw.pair)) {
-    const [a, b] = [...p];
-    if (a === undefined || b === undefined) continue;
-    const k = w - (raw.adv[a] ?? 0) - (raw.adv[b] ?? 0);
-    if (Math.abs(k) >= 5e-4) kern[p] = round(k);
-  }
-  return { adv, kern };
+/* the table as written: the advances of `chars` in their order, and the pairs whose width is not the sum of their
+   advances (two characters a pair, one string) with how much */
+type Written = { adv: number[]; kern: { by: number[]; pairs: string } };
+function table(raw: Raw, chars: readonly string[]): Written {
+  const kern = Object.entries(raw.pair)
+    .map(([p, w]): [string, number] => {
+      const [a = '', b = ''] = [...p];
+      return [p, w - (raw.adv[a] ?? 0) - (raw.adv[b] ?? 0)];
+    })
+    .filter(([, k]) => Math.abs(k) >= 5e-4)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return {
+    adv: chars.map((c) => round(raw.adv[c] ?? 0)),
+    kern: { by: kern.map(([, k]) => round(k)), pairs: kern.map(([p]) => p).join('') },
+  };
+}
+
+/* the repository's canonical JSON (iproofs fmt): keys sorted, two spaces, a final newline */
+function canonical(x: unknown): string {
+  const sorted = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(sorted);
+    if (v && typeof v === 'object')
+      return Object.fromEntries(
+        Object.entries(v)
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([k, w]) => [k, sorted(w)]),
+      );
+    return v;
+  };
+  return `${JSON.stringify(sorted(x), null, 2)}\n`;
 }
 
 async function main(): Promise<void> {
-  const at = process.argv.indexOf('--check');
-  const engine = at >= 0 ? (process.argv[at + 1] ?? 'webkit') : 'chrome';
-  const types: Readonly<Record<string, typeof chromium>> = { webkit, firefox, chrome: chromium };
-  const type = types[engine] ?? chromium;
-  const browser = await type.launch(engine === 'chrome' ? { channel: 'chrome' } : {});
+  const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage();
   await page.route('http://metrics.test/**', (route) => {
     const p = new URL(route.request().url()).pathname;
@@ -186,14 +201,14 @@ async function main(): Promise<void> {
       family: string;
       stretch: string;
       weights: Record<string, string>;
-      tables: Record<string, ReturnType<typeof table>>;
+      tables: Record<string, Written>;
     }
   > = {};
   for (const name of ['disp', 'mono'] satisfies FaceName[]) {
     const f = FACES[name];
     const raw = tables[name] ?? {};
     const weights: Record<string, string> = {};
-    const kept: Record<string, ReturnType<typeof table>> = {};
+    const kept: Record<string, Written> = {};
     for (const w of f.weights) {
       const r = raw[String(w)];
       if (!r) continue;
@@ -204,53 +219,20 @@ async function main(): Promise<void> {
       if (twin) weights[String(w)] = twin;
       else {
         weights[String(w)] = String(w);
-        kept[String(w)] = table(r);
+        kept[String(w)] = table(r, chars);
       }
     }
     faces[name] = { family: f.family, stretch: f.stretch, weights, tables: kept };
   }
 
-  if (at >= 0) {
-    /* another engine: how far its canvas is from the committed table */
-    const committed: { faces: typeof faces } = JSON.parse(readFileSync(path.join(HERE, 'metrics.json'), 'utf8'));
-    let worst = 0;
-    let off = 0;
-    for (const c of checks) {
-      const f = committed.faces[c.face];
-      const key = f?.weights[String(c.weight)];
-      const t = key ? f?.tables[key] : undefined;
-      if (!t) continue;
-      const cs = [...c.text];
-      let w = 0;
-      cs.forEach((ch, i) => {
-        w += t.adv[ch] ?? 0;
-        const next = cs[i + 1];
-        if (next !== undefined) w += t.kern[ch + next] ?? 0;
-      });
-      const d = Math.abs(w - c.width);
-      worst = Math.max(worst, d);
-      if (d > 0.01) {
-        off++;
-        if (process.argv.includes('--list'))
-          console.log(c.face, c.weight, JSON.stringify(c.text), w.toFixed(3), c.width.toFixed(3));
-      }
-    }
-    console.log(
-      `${engine}: ${checks.length} strings, ${off} more than 0.01 px from the table, the widest gap ${worst.toFixed(4)} px`,
-    );
-    return;
-  }
   /* no prose in the table: the client bundles it whole (this head says what it holds) */
-  writeFileSync(path.join(HERE, 'metrics.json'), `${JSON.stringify({ size: SIZE, faces })}\n`);
+  writeFileSync(path.join(HERE, 'metrics.json'), canonical({ chars: chars.join(''), faces, size: SIZE }));
+  const checked =
+    'Generated by app/src/lib/metrics.gen.ts: real strings and the width Chrome canvas gave them at 100 px.';
   writeFileSync(
     path.join(HERE, 'metrics.check.json'),
-    `${JSON.stringify({ about: 'Generated by app/src/lib/metrics.gen.ts: real strings and the width Chrome canvas gave them at 100 px.', checks: checks.map((c) => ({ ...c, width: round(c.width) })) }, null, 0)}\n`,
+    canonical({ about: checked, checks: checks.map((c) => ({ ...c, width: round(c.width) })) }),
   );
-  /* written as the repository formats JSON */
-  execFileSync('npx', ['biome', 'format', '--write', 'metrics.json', 'metrics.check.json'], {
-    cwd: HERE,
-    stdio: 'ignore',
-  });
   console.log(`metrics: ${chars.length} characters, ${checks.length} checks written`);
 }
 

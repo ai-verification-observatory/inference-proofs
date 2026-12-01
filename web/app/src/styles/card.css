@@ -1,6 +1,3 @@
-/* biome-ignore-all lint/style/noDescendingSpecificity: the rules keep the order of css/card.css, the specification */
-/* biome-ignore-all lint/suspicious/noDuplicateProperties: a fallback before the value an engine may not know (overflow:clip) */
-/* biome-ignore-all lint/complexity/noImportantStyles: a small card with little room overrides its figure's width */
 /* Ink: the card as a printed object. One width (--card-w) scales everything; the sheet is 50 by 76.
    Stock, one black, one model ink; the state inks only as a chip and as cells of a colour bar.
    Needs data/fonts.css (the two faces).
@@ -13,24 +10,23 @@
 
    Ink: black at full strength, or not printed. Nothing on a card is washed out: the part pointed at is bracketed (.ipc-key). */
 
-/* Ported from css/card.css. The old card set some values in a style attribute; here a class of lib/vars.ts sets a
-   custom property and the rules below read it: --m on the card, --ns --ls --fs --as on the print, --z on a slab,
-   --ux --uy --ua on a card under a pile, --nf (a small card's name, in px) and --mw (a small card's figure, in px).
-   :root stands where the old app put .ipc-turns on the root once --turn was registered: src/card/live.ts registers
-   --m and --turn by script, as js/card.js did. */
+/* A value of the data is a custom property a class of lib/vars.ts sets: --m on the card, --ns --ls --fs --as on the
+   print, --z on a slab, --ux --uy --ua on a card under a pile, --nf (a small card's name, in px) and --mw (a small
+   card's figure, in px). The moves (src/card/motion) write on the layers while they run and leave nothing at rest. */
 
 .ipc {
   --w: var(--card-w, 280px);
   --u: calc(var(--w) / 100);
-  --color-stock: #f7f5ee;
+  /* the card's own inks, beside the theme's (stock, the state inks, white, the dark stock): its black, the cut edge
+     of the stock (two tones), the dark stock's edge, rule and texture, the dim of a turn, and the default model ink */
+  --ink: #0a0b0f;
   --side: #d6d2c5;
   --side2: #8d897c;
-  --ink: #0a0b0f;
+  --dark-side: #3b3f52;
+  --dark-rule: #2e3140;
+  --dark-tex: #292b34;
+  --dim: #05060a;
   --m: #9a7bff;
-  --color-green: #6ffeb7;
-  --color-amber: #ffb020;
-  --color-red: #e03c44;
-  --cobalt: #5b7bff;
   --font-disp: "Big Shoulders Display", "IP display fallback", "IP display fallback 2", sans-serif;
   --font-mono:
     "Martian Mono", "IP mono fallback", "IP mono fallback 2", ui-monospace, monospace; /* the stand-ins are in base.css */
@@ -66,7 +62,7 @@
   --w: var(--card-w, 460px);
 }
 /* a card is seen in perspective only while it is off the table (answering the pointer, lifted, turning, in flight). At
-   rest it lies flat on the page: its rules and its type fall on whole pixels (js/card.js sets the classes). */
+   rest it lies flat on the page: its rules and its type fall on whole pixels. */
 .ipc.is-lit,
 .ipc.is-raised,
 .ipc.is-turning,
@@ -108,15 +104,6 @@
 .ipc[data-side="back"] .ipc-turn {
   transform: rotateY(-180deg);
 }
-/* the side a card shows is one number, --turn, from 0 (the front) to 1 (the back): the card is turned by it and each face
-   dimmed by it. The turn itself is a spring (src/card/live.ts) that turns, dims and lifts the card from one number while
-   it runs, and leaves the card to these rules at rest */
-:root .ipc[data-side="back"] {
-  --turn: 1;
-}
-:root .ipc .ipc-turn {
-  transform: rotateY(calc(var(--turn, 0) * -180deg));
-}
 .ipc-slab {
   position: absolute;
   inset: 0;
@@ -154,15 +141,13 @@
     inset 0 1px 0 0 rgba(255, 255, 255, 0.75),
     inset 0 0 0 1px rgba(10, 11, 15, 0.13);
 }
-.ipc:focus-visible .ipc-face {
-  outline: max(2px, calc(var(--u) * 0.6)) solid var(--cobalt);
-  outline-offset: max(3px, calc(var(--u) * 1));
-}
 .ipc-print {
   position: absolute;
   inset: 0;
+  z-index: 3;
   display: flex;
   flex-direction: column;
+  anchor-scope: --ipc-marked;
 }
 
 /* light. It falls on stock and ink, never on what is printed in black or in a state ink: the two layers lie under the
@@ -174,9 +159,6 @@
 .ipc-dim {
   position: absolute;
   pointer-events: none;
-}
-.ipc-print {
-  z-index: 3;
 }
 .ipc-shade {
   left: -151.6%;
@@ -194,6 +176,13 @@
     rgba(0, 0, 0, 0.16) 78%,
     rgba(0, 0, 0, 0.36)
   );
+}
+.ipc-model .ipc-shade {
+  opacity: 0.12;
+}
+.ipc-pile .ipc-shade,
+.ipc-notrun .ipc-front .ipc-shade {
+  display: none;
 }
 .ipc-glint {
   display: none;
@@ -224,18 +213,8 @@
 .ipc-dim {
   inset: 0;
   z-index: 4;
-  background: #05060a;
+  background: var(--dim);
   opacity: 0;
-}
-/* a face is as bright as it faces the lamp: no dim at rest, the most when the card is edge on (the clamp keeps the
-   overshoot of the turn's curve from showing) */
-:root .ipc-dim {
-  opacity: clamp(0, calc(0.64 * (1 - max(1 - 2 * var(--turn, 0), 2 * var(--turn, 0) - 1))), 0.64);
-}
-@supports (opacity: calc(cos(0deg))) {
-  :root .ipc-dim {
-    opacity: clamp(0, calc(0.64 * (1 - max(cos(var(--turn, 0) * 180deg), -1 * cos(var(--turn, 0) * 180deg)))), 0.64);
-  }
 }
 .ipc-field {
   isolation: isolate;
@@ -365,8 +344,18 @@
   white-space: normal;
   line-height: 0.86;
 }
-.ipc-model .ipc-shade {
-  opacity: 0.12;
+/* the name of a small card, set to fit (--nf, in px): on one line, or on two (.is-two, with the small card's rules) */
+.ipc-mb .ipc-name,
+.ipc-pb .ipc-name {
+  font: 900 calc(var(--nf) * 1px) / 0.8 var(--font-disp);
+  height: auto;
+  margin: -0.2em 0;
+  display: block;
+  letter-spacing: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.2em 0;
 }
 .ipc-st {
   display: flex;
@@ -380,12 +369,6 @@
   align-items: center;
   gap: 0.42em;
   min-width: 0;
-}
-.ipc-det i {
-  width: 0.7em;
-  height: 0.7em;
-  background: var(--color-red);
-  flex: none;
 }
 .ipc-on {
   display: flex;
@@ -677,7 +660,6 @@
   align-content: flex-start;
   row-gap: 1em;
   height: 1.2em;
-  overflow: hidden;
   overflow: clip;
   padding: 0.2em 0;
   margin: -0.2em 0;
@@ -730,9 +712,6 @@
   height: max(20px, calc(var(--u) * 5.2));
   margin-top: calc(var(--u) * 2.2);
 }
-.ipc-gap {
-  flex: 1;
-}
 .ipc-pin {
   display: none;
   margin: 0 var(--px);
@@ -770,18 +749,6 @@
 .ipc-model .ipc-kind + .ipc-id {
   padding-top: calc(var(--u) * 3.2);
 }
-.ipc-model .ipc-rank b {
-  color: var(--m);
-}
-/* the rows of a model's card stand on the imprint; the bare ink is above them */
-.ipc-model .ipc-rows,
-.ipc-model .ipc-list {
-  justify-content: flex-end;
-}
-.ipc-model .ipc-field + .ipc-list,
-.ipc-model .ipc-field + .ipc-rows {
-  border-top: 0;
-} /* no rule under the band: the band's own edge is the line */
 /* rows: a name (800) and its value (700), at the small size */
 .ipc-list {
   flex: 1;
@@ -851,11 +818,24 @@
   line-height: 1;
   min-width: 0;
 }
-.ipc-row .ipc-rv small {
+.ipc-rv small {
   display: inline;
   font-size: inherit;
   margin-left: 0.24em;
 }
+
+.ipc-notrun .ipc-list {
+  border-top: 0;
+}
+/* the rows of a model's card stand on the imprint; the bare ink is above them */
+.ipc-model .ipc-rows,
+.ipc-model .ipc-list {
+  justify-content: flex-end;
+}
+.ipc-model .ipc-field + .ipc-list,
+.ipc-model .ipc-field + .ipc-rows {
+  border-top: 0;
+} /* no rule under the band: the band's own edge is the line */
 
 /* ---- not run: the unprinted side faces up. Flat dark stock, a hard edge, and the word that matters as its texture:
    no gradient, no blur. The cobalt mark is the one accent. The reason is printed on the other side. ---- */
@@ -866,10 +846,10 @@
 .ipc-notrun[data-size="plate"] .ipc-face,
 .ipc-pile[data-size="mini"] .ipc-face,
 .ipc-pile[data-size="plate"] .ipc-face {
-  background: #191b24;
-  color: #fff;
-  --ink: #fff;
-  --side: #3b3f52;
+  background: var(--color-lift2);
+  color: var(--color-white);
+  --ink: var(--color-white);
+  --side: var(--dark-side);
   box-shadow: 0 2px 0 0 var(--side);
 }
 .ipc-notrun .ipc-front:after,
@@ -879,11 +859,7 @@
 .ipc-notrun[data-size="plate"] .ipc-face:after,
 .ipc-pile[data-size="mini"] .ipc-face:after,
 .ipc-pile[data-size="plate"] .ipc-face:after {
-  box-shadow: inset 0 0 0 1px #2e3140;
-}
-.ipc-notrun .ipc-front .ipc-shade,
-.ipc-pile .ipc-shade {
-  display: none;
+  box-shadow: inset 0 0 0 1px var(--dark-rule);
 }
 /* the word (NOT RUN), repeated edge to edge, one step lighter than the stock (white at 7 % on it, as a flat ink);
    the rows are in data-t, so they are no text for a reader of the page or a count of its words */
@@ -895,7 +871,7 @@
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  color: #292b34;
+  color: var(--dark-tex);
   font: 900 calc(var(--u) * 10) / 0.9 var(--font-disp);
   letter-spacing: 0.01em;
   white-space: pre;
@@ -920,9 +896,11 @@
   margin-bottom: calc(var(--u) * -0.6);
 }
 .ipc-notrun .ipc-front .ipc-foot {
-  border-top-color: #fff;
+  border-top-color: var(--color-white);
 }
+/* the turnstile on the dark stock: the one accent, in cobalt */
 .ipc-mark {
+  color: var(--color-blue);
   width: calc(var(--u) * 15.6);
   height: calc(var(--u) * 10.4);
   margin: calc(var(--u) * 5.6) var(--px) 0;
@@ -940,9 +918,6 @@
   height: calc(var(--u) * 21.9);
   display: flex;
   align-items: center;
-}
-.ipc-notrun .ipc-list {
-  border-top: 0;
 }
 /* the cited fact is what this side is for: a sentence at reading size, the lower half of the sheet; its source under it */
 .ipc-fact {
@@ -1092,21 +1067,8 @@
   gap: 7px;
   align-items: flex-start;
 }
-.ipc-mb .ipc-name,
-.ipc-pb .ipc-name {
-  font: 900 19px / 0.8 var(--font-disp);
-  height: auto;
-  margin: 0;
-  display: block;
-  letter-spacing: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0.2em 0;
-  margin: -0.2em 0;
-}
-.ipc[data-size] .ipc-mb .ipc-name.is-two,
-.ipc[data-size] .ipc-pb .ipc-name.is-two {
+.ipc-mb .ipc-name.is-two,
+.ipc-pb .ipc-name.is-two {
   white-space: normal;
   line-height: 0.94;
   text-overflow: clip;
@@ -1126,13 +1088,15 @@
   font-size: 13px;
 }
 .ipc-mmark {
+  color: var(--color-blue);
   width: 21px;
   height: 14px;
 }
 /* a mini with little room (two side by side on a phone) keeps its name and standing; its figure gives way to an edge of the ink */
 @container (max-width: 171.9px) {
-  .ipc-mf {
-    width: 9px !important;
+  .ipc-mf,
+  .ipc-mf.is-model {
+    width: 9px;
     padding: 0;
   }
   .ipc-mf > *,
@@ -1187,13 +1151,6 @@
   gap: 7px;
   align-items: flex-start;
 }
-.ipc-pb .ipc-name {
-  font-size: 17px;
-}
-.ipc-mb .ipc-name,
-.ipc-pb .ipc-name {
-  font-size: calc(var(--nf) * 1px);
-} /* every small name is set to fit (src/card) */
 
 /* ---- the parts of the print ---- */
 /* the side that is turned away is not there for a reader, a screen reader or a count of what is on screen; it is back for the turn */
@@ -1201,15 +1158,12 @@
 .ipc[data-side="back"]:not(.is-turning) .ipc-front {
   visibility: hidden;
 }
-/* pointing at a part (Card.mark): four corner brackets around it and a rule in the model's ink at its left. The print
+/* pointing at a part (the card's mark): four corner brackets around it and a rule in the model's ink at its left. The print
    around it keeps its full black. The brackets are laid around the part by the layout itself (anchor positioning): a
    page drawn on the server shows them in place, and they follow the part as the card is laid out again (their slide
-   to another part is card/Key.tsx's). Out into the margin by 2.2u, never nearer than 1.2u to the sheet's edge, the
+   to another part is card/motion/key.ts's). Out into the margin by 2.2u, never nearer than 1.2u to the sheet's edge, the
    same on both sides; 0.9u above and below (--ky), none for a row of the criteria; a part that runs edge to edge (the
    band) is bracketed 1.5u inside its edges. */
-.ipc-print {
-  anchor-scope: --ipc-marked;
-}
 .ipc .is-marked {
   anchor-name: --ipc-marked;
 }
@@ -1235,6 +1189,9 @@
     linear-gradient(var(--kc), var(--kc)) 0 100% / var(--kl) var(--kt) no-repeat,
     linear-gradient(var(--kr, var(--m)), var(--kr, var(--m))) 0 0 / max(2px, calc(var(--u) * 0.6)) 100% no-repeat;
 }
+.ipc-model .ipc-key {
+  --kr: var(--ink);
+}
 .ipc-print:has(.ipc-cr.is-marked) > .ipc-key {
   --ky: 0px;
 }
@@ -1244,11 +1201,10 @@
   right: calc(anchor(right) + var(--u) * 1.5);
 }
 /* black where the part lies on the ink (the band of a prover that passed, a model's card) */
-.ipc-print:has(.ipc-field:not(.is-open) .is-marked, .ipc-field.is-marked:not(.is-open)) > .ipc-key,
-.ipc-model .ipc-key {
+.ipc-print:has(.ipc-field:not(.is-open) .is-marked, .ipc-field.is-marked:not(.is-open)) > .ipc-key {
   --kr: var(--ink);
 }
-/* a part not printed yet (Card.show) is bare stock: out of sight and out of reach */
+/* a part not printed (the card's show) is bare stock: out of sight and out of reach */
 .ipc [data-part] {
   transition: opacity 0.16s ease-out;
 }
@@ -1271,4 +1227,10 @@
   .ipc [data-part] {
     transition: none;
   }
+}
+
+/* the ring of the keys, around the face up */
+.ipc:focus-visible .ipc-face {
+  outline: max(2px, calc(var(--u) * 0.6)) solid var(--color-blue);
+  outline-offset: max(3px, calc(var(--u) * 1));
 }

@@ -24,7 +24,7 @@ describe('measure', () => {
   it('knows every character of the strings', () => {
     expect(list.filter((c) => !known(c.text, c.weight, c.face)).map((c) => c.text)).toEqual([]);
   });
-  it('scales with the size and reads em as card.js did', () => {
+  it('scales with the size, and reads em at its own size', () => {
     expect(width('SASH', 900, 50)).toBeCloseTo(width('SASH', 900, 100) / 2, 10);
     expect(em('SASH')).toBeCloseTo(width('SASH') / 100, 10);
     /* 600 and 700 are drawn at 800: the face is declared 800 to 900 */
