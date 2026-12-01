@@ -52,10 +52,6 @@
   margin-top: var(--learn-pad);
   margin-bottom: calc(var(--learn-sh) - var(--learn-pad) - 44px);
 }
-/* the field is drawn in both of its places; the form shows one (js/learn.js moved it) */
-.learn-side > .learn-pick {
-  display: none;
-}
 .learn-side {
   grid-column: 2;
   grid-row: 1;
@@ -319,6 +315,14 @@
    printed the small card has no field */
 .learn-strip {
   display: none;
+}
+/* the shortcut around what was printed and the arrow: no box of its own */
+.learn-stripgo {
+  display: contents;
+  text-align: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  line-height: inherit;
 }
 .learn-strip.is-noband .ipc-mf {
   display: none;
@@ -1209,10 +1213,10 @@
     visibility 0s linear var(--duration-d1);
 }
 
-/* ---- a text: a grid of its measure's cap + 1 columns (the measure, cap, is a rule of draw.ts on the box's height).
-   Column k starts where learn.js put a token k units into its line, Math.round(k * w / cap); a token spans its length
-   and a space and the grid places it in reading order, on the next line where its end would pass cap units, at the
-   start of a line every 97 tokens. Its bar is round(length * w / cap) wide, at the line's pitch ---- */
+/* ---- a text: a grid of its measure's cap + 1 columns, a unit of the line each (the measure, cap, is a rule of draw.ts on
+   the box's height). A token spans its length and a space and the grid places it in reading order, on the next line
+   where its end would pass cap units, at the start of a line every 97 tokens. Its bar is as wide as its length, at the
+   line's pitch ---- */
 .learn-txt {
   position: absolute;
   top: 0;
@@ -1230,21 +1234,9 @@
   display: grid;
   justify-content: start;
   align-content: start;
-  grid-template-columns: repeat(var(--cap1), auto);
-  grid-template-rows: 0px;
+  grid-template-columns: repeat(var(--cap1), calc(var(--dw-pw) / var(--cap)));
   grid-auto-rows: var(--tkp);
   isolation: isolate;
-}
-.learn-tr {
-  --kk: min(var(--k), var(--cap));
-  --k1: calc(var(--kk) + 1);
-  grid-row: 1;
-  grid-column: var(--k1);
-  height: 0;
-  width: calc(
-    round(down, var(--k1) * var(--dw-pw) / var(--cap) + 0.5005px, 1px) -
-    round(down, var(--kk) * var(--dw-pw) / var(--cap) + 0.5005px, 1px)
-  );
 }
 .learn-tok {
   --bw: max(1px, round(down, var(--len) * var(--dw-pw) / var(--cap) + 0.5005px, 1px));
@@ -2970,18 +2962,16 @@
     width: var(--learn-card);
     padding: 0;
   }
+  /* the field stands under the reading column, over the card, as wide as the card */
+  .learn-main {
+    order: -1;
+  }
   .learn-pick {
     position: relative;
     top: auto;
-    align-self: stretch;
+    width: var(--learn-card);
     margin-top: var(--spacing-s3);
     margin-bottom: 0;
-  }
-  .learn > .learn-pick {
-    display: none;
-  }
-  .learn-side > .learn-pick {
-    display: block;
   }
   .learn-list {
     max-height: min(62vh, 540px, calc(100svh - var(--stick) - var(--learn-foot) - 82px));
@@ -3183,7 +3173,8 @@
   .learn {
     --learn-fig: 3.75rem;
   }
-  .learn-side {
+  .learn-side,
+  .learn-pick {
     margin-inline: auto;
   }
   .learn-rail {

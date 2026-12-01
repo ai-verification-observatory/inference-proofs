@@ -1,44 +1,66 @@
-/* The site's words as Learn prints them (js/learn.js, "the site's words"): the glossary and the articles read from the
-   view (view.learn), their inline marks ([[term]], [label](link), **strong**, `code`, 2^-128) turned into the app's
-   markup, a link of the site's pages turned into an address of the app, sentences picked from a text. Every function
-   returns markup as learn.js wrote it (a string), with the app's hrefs. */
+/* The site's words as Learn prints them: the glossary and the articles read from the view (view.learn), their marks
+   read as nodes (rich.ts), a link of the site's pages turned into an address of the app, sentences picked from a text.
+   Pure: one set of texts a view. */
 import { href, notRun, prover, rule, slug, term as termAddr } from '../../app/addr';
 import type { Board } from '../../app/board';
-import { url } from '../../app/nav';
 import type { View } from '../../data/view';
 import { retire } from './def';
+import { type Rich, rich, textOf } from './marks';
 
-export const esc = (t: string | number | null | undefined): string =>
-  String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-/* the href of an address of the app, escaped for an attribute */
-export const ah = (address: string): string => esc(url(address));
 
 export type Page = View['learn']['tracks'][number]['pages'][number] & { track: string };
 export type Gloss = { name: string; text: string };
+/* which sentences of a text: the first n, or each by its place or by how it starts */
+export type Which = number | readonly (number | string)[];
 
 export type Texts = {
-  PAGES: Page[];
-  GLOSS: Map<string, Gloss>;
+  PAGES: readonly Page[];
+  GLOSS: ReadonlyMap<string, Gloss>;
   page(slug: string): Page | null;
   /* a link of the site's pages, as an address of the app */
   route(href: string): string | null;
-  inline(t: string): string;
+  inline(t: string): Rich;
   sents(t: string | null | undefined): string[];
-  pick(t: string | null | undefined, which?: number | readonly (number | string)[] | null): string;
-  /* the site's text, retired words changed, its sentences picked, its marks drawn */
-  words(t: string | null | undefined, which?: number | readonly (number | string)[] | null): string;
+  pick(t: string | null | undefined, which?: Which | null): string;
+  /* the site's text, retired words changed, its sentences picked, its marks read */
+  words(t: string | null | undefined, which?: Which | null): Rich;
   clip(t: string, at: string): string;
   /* a term of the glossary and its definition: the term opens its entry */
-  gdef(name: string, which?: number | readonly (number | string)[]): string;
+  gdef(name: string, which?: Which): Rich;
   /* a term alone: it opens its entry */
-  term(name: string): string;
+  term(name: string): Rich;
   gtext(name: string): string;
-  art(slug: string, opening: string): string;
+  art(slug: string, opening: string): Rich;
   STATEMENT: string;
 };
 
 const made = new WeakMap<View, Texts>();
+
+/* the sentences of a text: a sentence ends at . ? or ! before a capital, a quote or a bracket */
+export const sents = (t: string | null | undefined): string[] =>
+  String(t ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.?!])\s+(?=[A-Z"“([])/);
+
+export function pick(t: string | null | undefined, which?: Which | null): string {
+  const s = sents(t);
+  if (which == null) return s.join(' ');
+  if (typeof which === 'number') return s.slice(0, which).join(' ');
+  return which
+    .map((i) => (typeof i === 'string' ? s.find((x) => x.startsWith(i)) : s[i]))
+    .filter((x): x is string => !!x)
+    .join(' ');
+}
+
+/* the text up to a phrase, ended as a sentence */
+export function clip(t: string, at: string): string {
+  const i = t.indexOf(at);
+  return i < 0 ? t : `${t.slice(0, i).replace(/[,;:]$/, '')}.`;
+}
+
+const reEsc = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function texts(b: Board, view: View): Texts {
   const was = made.get(view);
@@ -58,22 +80,23 @@ export function texts(b: Board, view: View): Texts {
       }),
   );
 
+  function checksRoute(at: string | undefined): string {
+    if (!at) return rule('checks');
+    if (Object.hasOwn(IP.check_names, at)) return rule('checks', at);
+    if (Object.hasOwn(IP.criteria_names, at)) return rule('criteria', at);
+    if (/^(multiple|rate|cost|check-time|proof-size|fidelity-figure|kl)$/.test(at)) return rule('figures', at);
+    if (/^(order|unranked)$/.test(at)) return rule('order');
+    if (/^(glyph|reading)$/.test(at)) return rule('criteria');
+    if (/^(not-run|nr-)/.test(at)) return notRun();
+    return rule('checks');
+  }
   function route(h: string): string | null {
     const m = /^\/([a-z0-9.-]*)(?:#(.+))?$/.exec(h);
     if (!m) return null;
     const pg = m[1] ?? '';
     const at = m[2];
     if (pg === '') return href('');
-    if (pg === 'checks') {
-      if (!at) return rule('checks');
-      if (Object.hasOwn(IP.check_names, at)) return rule('checks', at);
-      if (Object.hasOwn(IP.criteria_names, at)) return rule('criteria', at);
-      if (/^(multiple|rate|cost|check-time|proof-size|fidelity-figure|kl)$/.test(at)) return rule('figures', at);
-      if (/^(order|unranked)$/.test(at)) return rule('order');
-      if (/^(glyph|reading)$/.test(at)) return rule('criteria');
-      if (/^(not-run|nr-)/.test(at)) return notRun();
-      return rule('checks');
-    }
+    if (pg === 'checks') return checksRoute(at);
     if (pg === 'mandate') return href('about');
     if (pg === 'glossary') return termAddr(at);
     if (pg === 'autoresearch') return href('autoresearch');
@@ -81,66 +104,35 @@ export function texts(b: Board, view: View): Texts {
     if (b.system(pg)) return prover(pg, at === 'glyph' ? 'criteria' : at);
     return null;
   }
-  const termLink = (name: string, label: string): string => `<a class="term" href="${ah(termAddr(name))}">${label}</a>`;
-  function inline(t: string): string {
-    let h = esc(t);
-    h = h
-      .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, (_m, a: string, l: string) => termLink(a, l))
-      .replace(/\[\[([^\]]+)\]\]/g, (_m, a: string) => termLink(a, a));
-    h = h.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, to: string) => {
-      if (/^https?:/.test(to)) return `<a class="lnk" href="${to}" target="_blank" rel="noopener">${label}</a>`;
-      const r = route(to.replace(/&amp;/g, '&'));
-      return r ? `<a class="lnk" href="${ah(r)}">${label}</a>` : label;
-    });
-    h = h
-      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-      .replace(/(^|[^*\w])\*([^*]+)\*(?=[^*\w]|$)/g, '$1<em>$2</em>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>');
-    return h.replace(/(\b2|\/2)\^(-?\d+)/g, (_m, a: string, e: string) => `${a}<sup>${e.replace('-', '−')}</sup>`);
-  }
-  const sents = (t: string | null | undefined): string[] =>
-    String(t ?? '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .split(/(?<=[.?!])\s+(?=[A-Z"“([])/);
-  const pick: Texts['pick'] = (t, which) => {
-    const s = sents(t);
-    const list =
-      which == null
-        ? s
-        : typeof which === 'number'
-          ? s.slice(0, which)
-          : which
-              .map((i) => (typeof i === 'string' ? s.find((x) => x.startsWith(i)) : s[i]))
-              .filter((x): x is string => !!x);
-    return list.join(' ');
-  };
+  const inline = (t: string): Rich => rich(t, route);
   const words: Texts['words'] = (t, which) => inline(retire(pick(t, which)));
-  const clip = (t: string, at: string): string => {
-    const i = String(t).indexOf(at);
-    return i < 0
-      ? String(t)
-      : `${String(t)
-          .slice(0, i)
-          .replace(/[,;:]$/, '')}.`;
-  };
-  const reEsc = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  function gdef(name: string, which?: number | readonly (number | string)[]): string {
+  function gdef(name: string, which?: Which): Rich {
     const g = GLOSS.get(String(name).toLowerCase());
-    if (!g) return '';
-    const link = (t: string): string => `<a class="term learn-term" href="${ah(termAddr(g.name))}">${t}</a>`;
+    if (!g) return [];
     const h = words(g.text, which ?? 1);
-    const m = new RegExp(`^((?:An?|The) )?(${reEsc(esc(retire(g.name)))})(?![\\w-])`, 'i').exec(h);
-    return m ? (m[1] ?? '') + link(m[2] ?? '') + h.slice(m[0].length) : `${link(esc(g.name))} ${h}`;
+    const first = h[0];
+    const m =
+      first?.k === 'text'
+        ? new RegExp(`^((?:An?|The) )?(${reEsc(retire(g.name))})(?![\\w-])`, 'i').exec(first.t)
+        : null;
+    if (!m || first?.k !== 'text')
+      return [{ k: 'defined', key: 'g', name: g.name, kids: textOf(g.name) }, ...textOf(' ', 's'), ...h];
+    const rest = first.t.slice(m[0].length);
+    return [
+      ...textOf(m[1] ?? '', 'a'),
+      { k: 'defined', key: 'g', name: g.name, kids: textOf(m[2] ?? '') },
+      ...textOf(rest, 'z'),
+      ...h.slice(1),
+    ];
   }
-  const term = (name: string): string => {
+  const term = (name: string): Rich => {
     const g = GLOSS.get(String(name).toLowerCase());
-    return g ? `<a class="term" href="${ah(termAddr(g.name))}">${esc(retire(g.name))}</a>` : '';
+    return g ? [{ k: 'term', key: g.name, name: g.name, kids: textOf(retire(g.name)) }] : [];
   };
   const gtext = (name: string): string => GLOSS.get(String(name).toLowerCase())?.text ?? '';
-  const art = (s: string, opening: string): string => {
+  const art = (s: string, opening: string): Rich => {
     const p = page(s);
-    return p ? words(p.text.replace(/^:::.*$/gm, ' '), [opening]) : '';
+    return p ? words(p.text.replace(/^:::.*$/gm, ' '), [opening]) : [];
   };
   const st = /\*([^*]+)\*/.exec(gtext('Statement'));
   const STATEMENT = st?.[1] ? `${cap(st[1].trim())}.` : '';
@@ -164,5 +156,5 @@ export function texts(b: Board, view: View): Texts {
   return out;
 }
 
-/* the address slug of a heading (App.slug) */
+/* the id of an article's section, from its heading */
 export const sid = (t: string): string => `learn-${slug(t)}`;

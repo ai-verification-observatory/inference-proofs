@@ -31,6 +31,8 @@ export type FrameState = {
   same: number;
   /* the address left for the one shown (the old mount()'s `from`), or null on the first drawing */
   from: string | null;
+  /* the prover last walked with in Learn: a step whose address names none is walked with it (set in the browser only) */
+  walked: string | null;
 };
 
 export const useFrame = create<FrameState>()(() => ({
@@ -41,6 +43,7 @@ export const useFrame = create<FrameState>()(() => ({
   meta: { title: '', description: '', place: null, up: null },
   same: 0,
   from: null,
+  walked: null,
 }));
 
 /* the page shown is the one the prerender wrote, and is about to be hydrated (entry-client.tsx draws it afresh, before

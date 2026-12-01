@@ -1,8 +1,13 @@
 /* The drawing of one request, laid out by the style sheet, against the hand-written app that laid it out in script from
    the window: at every 10 px of window width from 320 to 2560, at heights where its forms and its height change, every
    part of the drawing, every token of its texts, its labels, brackets, times and captions, the sides under it and the
-   prover field stand in the same boxes, within a pixel (the hand-written app rounded to whole px; no eye tells 1 px
-   apart in a box's place).
+   prover field stand in the same boxes, within a pixel (no eye tells 1 px apart in a box's place).
+
+   One choice of words is not compared where it is a tie: the unlit model is named under its outline where its name
+   fits the room to the next label, else it is labelled Model. Where the name and the room are within a pixel of each
+   other, the two apps may choose apart (an engine sets the name a fraction of a pixel wider or narrower than the
+   faces' table the new app reads), and either is right: there the label's words and width are left out, its place
+   is still compared.
 
    The two apps draw a few things with other shapes: the corners around a part are one path in the hand-written app and
    four in the new one, the five lines of an unlit text one path and five rects, an arrow one path and a rect with its
@@ -98,7 +103,7 @@ function grab(): Geo {
     for (const st of ['learn-on', 'learn-off']) {
       const grp = g.querySelector(`:scope > .${st}`);
       if (!grp) continue;
-      const k = `${g.dataset.it}/${st}`;
+      const k = `${g.getAttribute('data-it')}/${st}`;
       for (const t of grp.querySelectorAll('.learn-tks')) {
         const rs = [...t.querySelectorAll('path')].filter(seen).map(shape);
         if (rs.length) add(k, r2(union(rs)));
@@ -108,10 +113,11 @@ function grab(): Geo {
         if (!LINES.test(dd) || !seen(s)) continue;
         for (const m of dd.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)/g)) {
           const [x0, y, x1] = [Number(m[1]), Number(m[2]), Number(m[3])];
-          add(`${g.dataset.it}/sheet`, r2({ x: o.x + x0, y: o.y + y - 0.5, width: x1 - x0, height: 1 }));
+          add(`${g.getAttribute('data-it')}/sheet`, r2({ x: o.x + x0, y: o.y + y - 0.5, width: x1 - x0, height: 1 }));
         }
       }
-      for (const s of grp.querySelectorAll('rect.learn-shl')) if (seen(s)) add(`${g.dataset.it}/sheet`, r2(shape(s)));
+      for (const s of grp.querySelectorAll('rect.learn-shl'))
+        if (seen(s)) add(`${g.getAttribute('data-it')}/sheet`, r2(shape(s)));
       for (const s of grp.querySelectorAll('rect, path')) {
         if (s.closest('pattern, .learn-tl, .learn-tks') || s.matches('.learn-shl') || !seen(s)) continue;
         if (s.matches('path.learn-ol') && LINES.test(s.getAttribute('d') ?? '')) continue;
@@ -135,7 +141,10 @@ function grab(): Geo {
   }
   for (const a of d.querySelectorAll<SVGElement>('svg path.learn-ar[data-a], svg .learn-arw')) {
     const parts = a.matches('.learn-arw') ? [...a.children].filter(seen) : [a];
-    add(`arrow/${a.dataset.a}`, `${r2(union(parts.map(shape)))}${a.classList.contains('is-dim') ? ' dim' : ''}`);
+    add(
+      `arrow/${a.getAttribute('data-a')}`,
+      `${r2(union(parts.map(shape)))}${a.classList.contains('is-dim') ? ' dim' : ''}`,
+    );
   }
   const HTML = [
     '.learn-mname',
@@ -159,13 +168,12 @@ function grab(): Geo {
     for (const e of d.querySelectorAll(sel)) {
       if (!seen(e) || !e.getClientRects().length) continue;
       const cs = getComputedStyle(e);
-      const what =
-        sel === '.learn-mname b'
-          ? cs.fontSize
-          : sel === '.learn-lab'
-            ? // biome-ignore lint/performance/useDomNodeTextContent: the label a reader sees, not the two the markup holds
-              `${e instanceof HTMLElement ? e.innerText : ''}|${cs.visibility}`
-            : '';
+      /* a label as a reader sees it: the words of its parts shown, and whether it is seen */
+      const shown = [...e.children].filter((x) => x.tagName === 'SPAN' && getComputedStyle(x).display !== 'none');
+      const words = shown.map((x) => (x.textContent ?? '').toUpperCase()).join(' ');
+      let what = '';
+      if (sel === '.learn-mname b') what = cs.fontSize;
+      else if (sel === '.learn-lab') what = `${e.getAttribute('data-it')}|${words}|${cs.visibility}`;
       add(sel, `${r2(e.getBoundingClientRect())} ${what}`);
     }
   for (const e of document.querySelectorAll('.learn-sides > div, .learn-len'))
@@ -176,6 +184,29 @@ function grab(): Geo {
     add('pick', [r.x, r.y + scrollY, r.width, r.height].join(','));
   }
   return out;
+}
+
+/* the new app's choice of the unlit model's words is a tie where the name's width (--dw-Ln) is within a pixel of the
+   room to the next label (learn.css, --dw-nm) */
+function tie(): boolean {
+  const d = document.querySelector<HTMLElement>('.learn-draw');
+  if (!d) return false;
+  const cs = getComputedStyle(d);
+  const v = (n: string): number => Number.parseFloat(cs.getPropertyValue(n)) || 0;
+  const room = v('--dw-rx') + v('--dw-two') * (v('--dw-fx') - v('--dw-rx')) - v('--dw-mx') - 6;
+  return Math.abs(v('--dw-Ln') - room) <= 1;
+}
+
+/* in a tie, the model's label is compared by its place alone: its words and its width are left out */
+function untie(g: Geo): Geo {
+  if (g === null) return g;
+  const labs = (g['.learn-lab'] ?? []).map((v) => {
+    const { nums, tag } = entry(v);
+    if (!tag.startsWith('model|')) return v;
+    const [x = 0, y = 0, , h = 0] = nums;
+    return `${[x, y, 0, h].join(',')} model|*|${tag.split('|')[2] ?? ''}`;
+  });
+  return { ...g, '.learn-lab': labs };
 }
 
 /* two drawings alike: the same parts, each box within a pixel, in an order that does not depend on fractions (a token
@@ -191,7 +222,7 @@ const byPlace = (a: Entry, b: Entry): number => {
     const d = (a.nums[i] ?? 0) - (b.nums[i] ?? 0);
     if (Math.abs(d) > PX) return d;
   }
-  return a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0;
+  return a.tag.localeCompare(b.tag);
 };
 function apart(a: Geo, b: Geo): string[] {
   if (a === null || b === null) return a === b ? [] : [`drawn: ${a !== null} against ${b !== null}`];
@@ -243,9 +274,10 @@ for (const address of ADDRESSES)
         /* the hand-written app lays the drawing out again on the next frame of a resize */
         await old.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await now.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        expect
-          .soft(apart(await now.evaluate(grab), await old.evaluate(grab)), `${address} at ${width} by ${height}`)
-          .toEqual([]);
+        const tied = await now.evaluate(tie);
+        const a = await now.evaluate(grab);
+        const b = await old.evaluate(grab);
+        expect.soft(apart(tied ? untie(a) : a, tied ? untie(b) : b), `${address} at ${width} by ${height}`).toEqual([]);
       }
       await old.context().close();
       await now.context().close();

@@ -8,10 +8,11 @@ import { STEPS } from '../../../e2e/addresses';
 import { TITLES } from '../../../e2e/titles';
 import { parse as parseAddr } from '../../app/addr';
 import { board } from '../../app/board';
+import { useFrame } from '../../app/store';
 import { type DataName, parse } from '../../data/load';
-import { chosen } from './chosen';
 import { addresses, canon, finder, type LearnSearch, meta, params } from './def';
-import { ctx, steps } from './steps';
+import { ctx } from './kinds';
+import { steps } from './steps';
 
 const dir = path.resolve(__dirname, '..', '..', '..', 'data');
 const read = <K extends DataName>(name: K) => parse(name, readFileSync(path.join(dir, `${name}.json`), 'utf8'));
@@ -34,7 +35,7 @@ const canonOf = (address: string): string => {
 };
 
 afterEach(() => {
-  chosen.id = null;
+  useFrame.setState({ walked: null });
 });
 
 describe('the steps', () => {
@@ -137,7 +138,7 @@ describe('the way back', () => {
 
 describe('the prover last walked with', () => {
   it('titles a step whose address names none', () => {
-    chosen.id = 'sash';
+    useFrame.setState({ walked: 'sash' });
     const { p, q } = read2('/learn/request');
     expect(meta(d, p, q).title).toBe('One request, SASH, Learn');
   });
