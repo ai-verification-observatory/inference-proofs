@@ -8,6 +8,7 @@ import { board } from '../app/board';
 import { IP } from '../data/ip';
 import { Note } from '../data/note';
 import { View } from '../data/view';
+import { disagreements } from '../lib/measure';
 import { Card, CardWorld } from './Card';
 import { type Item, parts, type Side, type Size, world } from './model';
 
@@ -61,6 +62,12 @@ describe('a card drawn on the server', () => {
     expect(html).toMatch(/class="ipc-foot is-unprinted" data-part="imprint"/);
     expect(html).toMatch(/class="ipc-key" aria-hidden="true"/);
     expect(html).toMatch(/class="ipc ipc-prover v\w+ has-mark"/);
+  });
+  it('every card at every size and side: each engine would choose the same words and line breaks', () => {
+    const apart = disagreements(() => {
+      for (const item of items) for (const size of SIZES) for (const side of SIDES) draw(item, size, side);
+    });
+    expect(apart).toEqual([]);
   });
   it('names itself as the old card did', () => {
     const fp = items[0];

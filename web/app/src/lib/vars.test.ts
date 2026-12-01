@@ -16,4 +16,12 @@ describe('vars', () => {
     expect(() => vars({ '--a': 'url(x)"' })).toThrow();
   });
   it('gives nothing for nothing', () => expect(vars({})).toBe(''));
+  it('sets an engine its own value where it is not Blink’s', () => {
+    const c = vars({ '--fs': { blink: 8.54, webkit: 8.54, gecko: 8.55 }, '--m': '#fff' });
+    expect(varsCss()).toContain(`.${c}{--fs:8.54;--m:#fff}`);
+    expect(varsCss()).toContain(`:root[data-engine="gecko"] .${c}{--fs:8.55}`);
+    expect(varsCss()).not.toContain(`:root[data-engine="webkit"] .${c}`);
+    /* the same for every engine: the class of the one value */
+    expect(vars({ '--fs': { blink: 8.6, webkit: 8.6, gecko: 8.6 } })).toBe(vars({ '--fs': 8.6 }));
+  });
 });

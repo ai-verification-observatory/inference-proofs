@@ -12,6 +12,7 @@ import { Card, CardWorld, type Item, type Side, type Size, world } from '../card
 import { IP } from '../data/ip';
 import { Note } from '../data/note';
 import { View } from '../data/view';
+import { markEngine } from '../lib/engine';
 import { fonts } from '../lib/fonts';
 
 export type LabCard = {
@@ -45,6 +46,9 @@ async function json(name: string): Promise<unknown> {
   if (!r.ok) throw new Error(`data/${name}.json: ${r.status}`);
   return r.json();
 }
+
+/* as the head script of a page does (src/boot.ts): the engine named before a card is drawn */
+markEngine(document, navigator.userAgent);
 
 const [ip, view, note] = await Promise.all([json('ip'), json('view'), json('note')]);
 const B = board(IP.parse(ip));

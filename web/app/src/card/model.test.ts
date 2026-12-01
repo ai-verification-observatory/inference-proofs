@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { board } from '../app/board';
 import { type Check, IP } from '../data/ip';
 import { View } from '../data/view';
+import { ems, perEngine } from '../lib/measure';
 import {
   ask,
   checkWords,
@@ -179,24 +180,26 @@ describe('copies, inks, questions, readings', () => {
 });
 
 describe('the sizes type is set at (as js/card.js set them once the faces were in)', () => {
+  const em = ems.blink;
   it('a name, a lead figure, a word with no figure', () => {
-    expect(nameSize('FlashProve', 13.4, 88.8, 6.2)).toEqual({ ns: 13.4, long: false });
-    expect(nameSize('Llama 4 Maverick', 13.4, 88.8, 6.2)).toEqual({ ns: 12.3, long: false });
-    expect(leadSize('40.85', 26.5)).toBe(26.5);
-    expect(leadSize('1,240', 17)).toBe(17);
-    expect(nilSize('not measured', 15)).toBe(15);
+    expect(nameSize(em, 'FlashProve', 13.4, 88.8, 6.2)).toEqual({ ns: 13.4, long: false });
+    expect(nameSize(em, 'Llama 4 Maverick', 13.4, 88.8, 6.2)).toEqual({ ns: 12.3, long: false });
+    expect(leadSize(em, '40.85', 26.5)).toBe(26.5);
+    expect(leadSize(em, '1,240', 17)).toBe(17);
+    expect(nilSize(em, 'not measured', 15)).toBe(15);
   });
-  it('the figures of a row share one size', () => {
-    expect(figSize(['18.78 MB', '17.83 s', '86.4 %'], 24, 8.6, 'hand')).toBe(8.6);
-    expect(figSize(['18.78 MB', '17.83 s', '86.4 %'], 24, 8.6, 'table')).toBe(8.54);
+  it('the figures of a row share one size: Firefox set this row a hundredth larger', () => {
+    const figs = ['18.78 MB', '17.83 s', '86.4 %'];
+    expect(figSize(em, figs, 24, 8.6, 'hand')).toBe(8.6);
+    expect(perEngine((em) => figSize(em, figs, 24, 8.6, 'table'))).toEqual({ blink: 8.54, webkit: 8.54, gecko: 8.55 });
   });
   it('words on two balanced lines', () => {
-    expect(fitTwo('no public verifier', 13, 87, 7)).toEqual({ size: 13, lines: ['no public', 'verifier'] });
-    expect(fitTwo('licence', 13, 87, 7).lines).toEqual(['licence']);
+    expect(fitTwo(em, 'no public verifier', 13, 87, 7)).toEqual({ size: 13, lines: ['no public', 'verifier'] });
+    expect(fitTwo(em, 'licence', 13, 87, 7).lines).toEqual(['licence']);
   });
   it('small cards', () => {
-    expect(miniWide(ip)).toBe(62);
-    expect(smallName('19 systems not run', 106, 17, true)).toEqual({ two: false, size: 13.5 });
+    expect(miniWide(ip)).toEqual({ blink: 62, webkit: 62, gecko: 62 });
+    expect(smallName(em, '19 systems not run', 106, 17, true)).toEqual({ two: false, size: 13.5 });
   });
 });
 

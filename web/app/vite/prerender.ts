@@ -12,6 +12,7 @@ export interface ServerEntry {
   addresses(data: unknown): Promise<string[]>;
   render(address: string, data: unknown): Promise<Page>;
   varsCss(): string;
+  disagreed(data: unknown): Promise<string[]>;
   LOST: string;
 }
 
@@ -40,6 +41,9 @@ export async function prerender(entry: ServerEntry, o: { data: string; out: stri
   const template = readFileSync(path.join(o.out, 'index.html'), 'utf8');
   const data = entry.loadData(o.data);
   const list = await entry.addresses(data);
+  /* a fitted size is written for each engine; a choice of words or of a line break is one for all (lib/measure.ts) */
+  const apart = await entry.disagreed(data);
+  if (apart.length) throw new Error(`the engines set these cards apart:\n${apart.join('\n')}`);
   if (new Set(list).size !== list.length) throw new Error('an address is listed twice');
   for (const address of list) {
     const p = await entry.render(address, data);
