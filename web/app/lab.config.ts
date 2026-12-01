@@ -23,8 +23,6 @@ export default defineConfig(({ command }) => ({
     tailwindcss({ optimize: false }),
     ...(command === 'serve' ? [cards({ data: path.join(here, 'data'), out, base: '/' })] : []),
   ],
-  /* no CSS minifier: lightningcss and esbuild both write rgba(255,255,255,.75) as #ffffffbf, an alpha of 191/255, which
-     Firefox draws a level apart from .75 (Chrome and WebKit keep 8 bits of alpha anyway) */
-  build: { outDir: out, emptyOutDir: true, sourcemap: false, target: 'es2022', cssMinify: false },
+  build: { outDir: out, emptyOutDir: true, sourcemap: false, target: 'es2022' },
   server: { host: '127.0.0.1', port: 4441, strictPort: true },
 }));

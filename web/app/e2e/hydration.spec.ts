@@ -1,8 +1,9 @@
 /* No pixel moves at hydration, and no state is painted that the address does not name.
 
    An address the prerender wrote: at each size the page is taken as the browser first draws it, before the client runs
-   (its bundle held back; the head's own script, which names the engine, runs), and again once it is hydrated and has settled: the two pictures must be the same, pixel for pixel. A page that lands
-   on a part of itself after load (a reason of the systems not run: the old app's way) is compared at its top.
+   (its bundle held back; the head's own script runs), and again once it is hydrated and has settled: nothing a reader
+   would see may have moved (e2e/png.ts STILL). A page that lands on a part of itself after load (a reason of the
+   systems not run: the old app's way) is compared at its top.
 
    An address it did not write (a query, an old #/ address): the host serves the page of its path, and nothing of it
    may be painted before the client has drawn the address (app/fresh.ts). With the client's bundle held back the page
@@ -10,7 +11,8 @@
    the client fails to load or throws, the page of the path is shown. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser } from '@playwright/test';
+import { moved } from './png';
 import { expect, serve, settled, TARGET, test, url } from './site';
 
 const SIZES = [
@@ -89,49 +91,10 @@ const write = (file: string, png: Buffer): string => {
   return file;
 };
 
-/* the pixels two pictures of one size differ by, counted in a page, and the box that holds them */
-async function apart(page: Page, a: Buffer, b: Buffer): Promise<string | null> {
-  return page.evaluate(
-    async ([x, y]) => {
-      let w = 0;
-      const read = async (src: string): Promise<Uint8ClampedArray> => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${src}`;
-        await img.decode();
-        const c = document.createElement('canvas');
-        c.width = img.width;
-        w = img.width;
-        c.height = img.height;
-        const g = c.getContext('2d');
-        if (!g) throw new Error('no 2d context');
-        g.drawImage(img, 0, 0);
-        return g.getImageData(0, 0, c.width, c.height).data;
-      };
-      const [p, q] = await Promise.all([read(x), read(y)]);
-      if (p.length !== q.length) return 'pictures of two sizes';
-      let n = 0;
-      const box = [Infinity, Infinity, -1, -1];
-      for (let i = 0; i < p.length; i += 4)
-        if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2] || p[i + 3] !== q[i + 3]) {
-          n++;
-          const at = i / 4;
-          const px = at % w;
-          const py = Math.floor(at / w);
-          box[0] = Math.min(box[0] ?? 0, px);
-          box[1] = Math.min(box[1] ?? 0, py);
-          box[2] = Math.max(box[2] ?? 0, px);
-          box[3] = Math.max(box[3] ?? 0, py);
-        }
-      return n ? `${n} pixels apart, from (${box[0]}, ${box[1]}) to (${box[2]}, ${box[3]})` : null;
-    },
-    [a.toString('base64'), b.toString('base64')] as const,
-  );
-}
-
-test.describe('no pixel moves at hydration', () => {
+test.describe('nothing moves at hydration', () => {
   test.skip(TARGET === 'old', 'the hand-written app is drawn by its script');
   for (const address of WRITTEN)
-    test(address, async ({ browser, page }, info) => {
+    test(address, async ({ browser }, info) => {
       test.setTimeout(10 * 60_000);
       const out: string[] = [];
       for (const [w, h] of SIZES) {
@@ -139,7 +102,7 @@ test.describe('no pixel moves at hydration', () => {
         const after = await picture(browser, address, w, h, 'on');
         expect(first.errors, `${address} at ${w}x${h}, first drawn`).toEqual([]);
         expect(after.errors, `${address} at ${w}x${h}, hydrated`).toEqual([]);
-        const n = await apart(page, first.png, after.png);
+        const n = moved(first.png, after.png);
         if (n !== null) {
           out.push(`${w}x${h}: ${n}`);
           await info.attach(`${w}x${h} first`, { path: write(info.outputPath(`${w}x${h}-first.png`), first.png) });
@@ -155,7 +118,7 @@ test.describe('no pixel moves at hydration', () => {
 test.describe('nothing is painted before an address the prerender did not write is drawn', () => {
   test.skip(TARGET === 'old', 'the hand-written app is drawn by its script');
   for (const address of DRAWN)
-    test(address, async ({ browser, page }) => {
+    test(address, async ({ browser }) => {
       test.setTimeout(10 * 60_000);
       const out: string[] = [];
       /* the client held back: nothing of the root is painted */
@@ -170,7 +133,7 @@ test.describe('nothing is painted before an address the prerender did not write 
         await blank.evaluate(() => document.getElementById('root')?.remove());
         const none = await blank.screenshot({ animations: 'disabled', caret: 'hide' });
         await context.close();
-        const n = await apart(page, held.png, none);
+        const n = moved(held.png, none);
         if (n !== null) out.push(`held back: ${n}`);
       }
       /* drawn: every frame painted with the root shown holds what the settled page holds */

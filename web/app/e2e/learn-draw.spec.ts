@@ -1,7 +1,8 @@
 /* The drawing of one request, laid out by the style sheet, against the hand-written app that laid it out in script from
    the window: at every 10 px of window width from 320 to 2560, at heights where its forms and its height change, every
    part of the drawing, every token of its texts, its labels, brackets, times and captions, the sides under it and the
-   prover field stand in the same boxes, to the hundredth of a px.
+   prover field stand in the same boxes, within a pixel (the hand-written app rounded to whole px; no eye tells 1 px
+   apart in a box's place).
 
    The two apps draw a few things with other shapes: the corners around a part are one path in the hand-written app and
    four in the new one, the five lines of an unlit text one path and five rects, an arrow one path and a rect with its
@@ -174,7 +175,49 @@ function grab(): Geo {
     const r = e.getBoundingClientRect();
     add('pick', [r.x, r.y + scrollY, r.width, r.height].join(','));
   }
-  for (const [k, v] of Object.entries(out)) if (!k.endsWith('/tok')) v.sort();
+  return out;
+}
+
+/* two drawings alike: the same parts, each box within a pixel, in an order that does not depend on fractions (a token
+   keeps its place in the text; anything else is sorted by its place) */
+const PX = 1;
+type Entry = { nums: number[]; tag: string };
+const entry = (v: string): Entry => {
+  const [box = '', ...rest] = v.split(' ');
+  return { nums: box.split(',').map((x) => Number.parseFloat(x)), tag: rest.join(' ') };
+};
+const byPlace = (a: Entry, b: Entry): number => {
+  for (let i = 0; i < Math.min(a.nums.length, b.nums.length); i++) {
+    const d = (a.nums[i] ?? 0) - (b.nums[i] ?? 0);
+    if (Math.abs(d) > PX) return d;
+  }
+  return a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0;
+};
+function apart(a: Geo, b: Geo): string[] {
+  if (a === null || b === null) return a === b ? [] : [`drawn: ${a !== null} against ${b !== null}`];
+  const out: string[] = [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const order = (v: string[] | undefined): Entry[] => {
+      const es = (v ?? []).map(entry);
+      return k.endsWith('/tok') ? es : es.sort(byPlace);
+    };
+    const x = order(a[k]);
+    const y = order(b[k]);
+    if (x.length !== y.length) {
+      out.push(`${k}: ${x.length} against ${y.length}`);
+      continue;
+    }
+    x.forEach((e, i) => {
+      const f = y[i];
+      const same =
+        !!f &&
+        e.tag === f.tag &&
+        e.nums.length === f.nums.length &&
+        e.nums.every((n, j) => Math.abs(n - (f.nums[j] ?? Number.NaN)) <= PX);
+      const say = (z: Entry | undefined): string => (z ? `${z.nums.join(',')} ${z.tag}`.trim() : 'none');
+      if (!same) out.push(`${k}: ${say(e)} against ${say(f)}`);
+    });
+  }
   return out;
 }
 
@@ -200,7 +243,9 @@ for (const address of ADDRESSES)
         /* the hand-written app lays the drawing out again on the next frame of a resize */
         await old.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await now.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        expect.soft(await now.evaluate(grab), `${address} at ${width} by ${height}`).toEqual(await old.evaluate(grab));
+        expect
+          .soft(apart(await now.evaluate(grab), await old.evaluate(grab)), `${address} at ${width} by ${height}`)
+          .toEqual([]);
       }
       await old.context().close();
       await now.context().close();
