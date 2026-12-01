@@ -39,8 +39,6 @@ export function Home() {
   const w = useCardWorld();
   const [from] = useState(() => frame().from);
   const [m, setM] = useState<Measured>(FIRST);
-  /* the pile of systems not run: tried in the last row ('try'), then left there or set as a band under the table */
-  const [pileAt, setPileAt] = useState<'try' | 'pile' | 'band'>('try');
   const [raised, setRaised] = useState<string | null>(null);
   const [leadY, setLeadY] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -86,28 +84,16 @@ export function Home() {
     const per = perRow(W, cw);
     setM((o) => (o.W === W && o.cw === cw && o.per === per ? o : { W, cw, per }));
   };
-  const pileFocus = useRef(false);
-  const tryPile = (): void => {
-    pileFocus.current = !!aside.current?.contains(document.activeElement);
-    setPileAt('try');
-  };
-  useLayoutEffect(() => {
-    if (pileAt !== 'try') return;
+  /* the pile of systems not run is in the last row or a band under the table, as the browser lays it (provers.css
+     --provers-alone): when the window changes it over, the focus goes to the form shown */
+  const pileFocus = (): void => {
     const a = aside.current;
-    const secs = [...(table.current?.querySelectorAll<HTMLElement>('.provers-model:not(.provers-aside)') ?? [])];
-    const last = secs[secs.length - 1];
-    const alone =
-      is('phone') ||
-      !last ||
-      !a ||
-      Math.abs(a.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) > 2;
-    setPileAt(alone ? 'band' : 'pile');
-  });
-  useLayoutEffect(() => {
-    if (pileAt === 'try' || !pileFocus.current) return;
-    pileFocus.current = false;
-    aside.current?.querySelector<HTMLElement>('.ipc')?.focus({ preventScroll: true });
-  }, [pileAt]);
+    const f = document.activeElement;
+    if (!a || !(f instanceof HTMLElement) || !a.contains(f) || f.getClientRects().length) return;
+    [...a.querySelectorAll<HTMLElement>('.provers-pilei > .ipc')]
+      .find((c) => c.getClientRects().length > 0)
+      ?.focus({ preventScroll: true });
+  };
 
   /* ---------- the first drawing: measured, then dealt out of the bands ---------- */
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the view is mounted
@@ -142,7 +128,7 @@ export function Home() {
   /* the window changed size, or the faces landed: the table is laid again in the same frame, and nothing plays */
   useLayout(() => {
     measure();
-    tryPile();
+    pileFocus();
   });
 
   /* ---------- a change of order or of the hand open: each hand that changed is laid again ---------- */
@@ -152,7 +138,7 @@ export function Home() {
     before.current = null;
     if (!b) return;
     const { was } = b;
-    if (was.open !== p.open) tryPile();
+    if (was.open !== p.open) pileFocus();
     for (const { r, h } of hands) {
       const moved = was.order !== p.order;
       if (!moved && (was.open === r.id) === (p.open === r.id)) continue;
@@ -252,7 +238,6 @@ export function Home() {
       ]),
     ),
   );
-  const band = pileAt === 'band';
 
   /* a filed hand: the pointer run down a column draws each card out in turn */
   const pointer = (e: React.PointerEvent<HTMLDivElement>, rows: number, peek: number, ids: string[]) => {
@@ -393,20 +378,21 @@ export function Home() {
             </section>
           );
         })}
-        <section
-          ref={aside}
-          className={`provers-model provers-aside${band ? ' is-band' : ''}`}
-          aria-label="Systems not run"
-        >
-          <Card
-            key={band ? 'band' : 'pile'}
-            kind="pile"
-            data={{ count: pileCount, label: 'systems not run' }}
-            size={band ? 'mini' : 'table'}
-            data-key="pile:not-run"
-            ref={reg}
-            onClick={(e) => go('/not-run', { from: e.currentTarget })}
-          />
+        <section ref={aside} className="provers-model provers-aside" aria-label="Systems not run">
+          {/* the pile in the last row, and the band under the table: the browser shows one (provers.css) */}
+          <div className="provers-pilei">
+            {(['table', 'mini'] as const).map((size) => (
+              <Card
+                key={size}
+                kind="pile"
+                data={{ count: pileCount, label: 'systems not run' }}
+                size={size}
+                data-key="pile:not-run"
+                ref={reg}
+                onClick={(e) => go('/not-run', { from: e.currentTarget })}
+              />
+            ))}
+          </div>
         </section>
       </div>
     </div>

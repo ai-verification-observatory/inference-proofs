@@ -126,50 +126,79 @@
   min-width: 0;
   max-width: 100%;
 }
-/* the pile: its under cards end on the edge of the page column */
+/* The systems not run: a pile in the last row when there is room, its under cards ending on the edge of the page column;
+   else one band under the table, in the small card's form (js/provers.js placePile()). The browser decides it: the
+   place of the pile takes the room its row leaves (as wide as the pile and its under cards at least, so that it goes to
+   a row of its own exactly when the pile would), and it is a band when it has a row to itself: --provers-alone is 1px
+   when the place is wider than the table less half a card (another thing on its row is a card at least), else 0px.
+   On a phone it is a band. Both forms are drawn; the one that does not apply is not displayed. */
+@property --provers-tw {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --provers-alone {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-table {
+  --provers-tw: 100cqw;
+}
 .provers-aside {
-  margin-left: auto;
+  flex: 1 0 calc(var(--card-w) * 1.054);
+  container: pile / inline-size;
 }
-.provers-aside:not(.is-band) {
-  margin-right: calc(var(--card-w) * 0.054);
+.provers-pilei {
+  display: flex;
+  justify-content: flex-end;
+  --provers-alone: clamp(0px, (100cqw - var(--provers-tw) + var(--card-w) / 2) * 100000, 1px);
 }
-/* the pile with no room in the last row: one band under the table, in the small card's form */
-.provers-aside.is-band {
-  flex: 0 0 100%;
-  margin-left: 0;
-  --card-w: 100%;
+@container not style(--provers-alone: 1px) {
+  .provers-pilei > .ipc[data-size="mini"] {
+    display: none;
+  }
+  .provers-pilei > .ipc[data-size="table"] {
+    margin-right: calc(var(--card-w) * 0.054);
+  }
 }
-.provers-aside.is-band .ipc {
-  display: block;
-  width: 100%;
-}
-.provers-aside.is-band .ipc-name {
-  font-size: var(--text-d-s) !important;
-  letter-spacing: 0.02em;
-}
-.provers-aside.is-band .ipc-mb {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding-right: var(--spacing-s4);
-}
-.provers-aside.is-band .ipc-mb:after {
-  content: "";
-  flex: none;
-  width: 18px;
-  height: 10px;
-  background: currentColor;
-  -webkit-mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 5h16.5M12.5 1l4 4-4 4'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-  mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 5h16.5M12.5 1l4 4-4 4'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-  transition: transform var(--duration-d1) var(--ease-arrive);
-}
-@media (hover: hover) {
-  .provers-aside.is-band .ipc:hover .ipc-mb:after {
-    transform: translateX(4px);
+@container style(--provers-alone: 1px) {
+  .provers-aside .provers-pilei > .ipc[data-size="table"] {
+    display: none;
+  }
+  .provers-aside .provers-pilei > .ipc {
+    --card-w: 100%;
+    display: block;
+    width: 100%;
+  }
+  .provers-aside .provers-pilei .ipc-name {
+    font-size: var(--text-d-s) !important;
+    letter-spacing: 0.02em;
+  }
+  .provers-aside .provers-pilei .ipc-mb {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: var(--spacing-s4);
+  }
+  .provers-aside .provers-pilei .ipc-mb:after {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 10px;
+    background: currentColor;
+    -webkit-mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 5h16.5M12.5 1l4 4-4 4'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 5h16.5M12.5 1l4 4-4 4'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: transform var(--duration-d1) var(--ease-arrive);
+  }
+  @media (hover: hover) {
+    .provers-aside .provers-pilei .ipc:hover .ipc-mb:after {
+      transform: translateX(4px);
+    }
   }
 }
 .provers-mh {
@@ -1692,7 +1721,10 @@ a.provers-fn:active {
     flex-basis: 100%;
   }
   .provers-aside {
-    margin-left: 0;
+    flex: 0 0 100%;
+  }
+  .provers-pilei {
+    --provers-alone: 1px;
   }
   .provers-none {
     width: 100%;
