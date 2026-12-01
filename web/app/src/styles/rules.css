@@ -124,8 +124,7 @@
 .rules-row a {
   scroll-margin-top: -16px;
 }
-/* the line under the chapter shown (rules.js mark()): under its name, from the name's own box, as the old code put it
-   (offsetLeft, offsetWidth: whole pixels); it stays under the last chapter while it fades out, and is there at once
+/* the line under the chapter shown: under its name, from the name's own box (anchor positioning); it stays under the last chapter while it fades out, and is there at once
    when a chapter is shown again. Its glide from one name to another is the view's (View.tsx mark()). */
 .rules-secs a[data-line] {
   anchor-name: --rules-on;
@@ -133,8 +132,8 @@
 .rules-secs-on {
   position: absolute;
   position-anchor: --rules-on;
-  left: round(anchor(left, 0px), 1px);
-  width: round(anchor-size(width, 0px), 1px);
+  left: anchor(left, 0px);
+  width: anchor-size(width, 0px);
   bottom: 0;
   height: 2px;
   background: var(--color-blue);

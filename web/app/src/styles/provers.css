@@ -464,7 +464,7 @@
     position: absolute;
     position-anchor: --provers-st;
     right: var(--px);
-    top: round(anchor(top, 0px) + round(anchor-size(height, 0px), 1px) / 2, 1px);
+    top: anchor(center, 0px);
     transform: translateY(-50%) translateZ(1px);
     font: 800 var(--text-d-s) / 1 var(--font-disp);
     font-stretch: 100%;
