@@ -82,7 +82,7 @@ export function finder(b: Board): FinderEntry[] {
 }
 
 /* every path of a prover's page, as it writes them, for the prerender: the page, each section, and what opens in each
-   section (?back=1 is a query: the client draws it afresh) */
+   section */
 export function addresses(b: Board): string[] {
   return b.systems.flatMap((s) => [
     href(['p', s.id]),
@@ -95,3 +95,5 @@ export function addresses(b: Board): string[] {
     ]),
   ]);
 }
+/* each of them with the held card on its back (?back=1) */
+export const queryAddresses = (b: Board): string[] => addresses(b).map((a) => `${a}?back=1`);

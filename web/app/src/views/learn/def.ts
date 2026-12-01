@@ -150,3 +150,25 @@ export function addresses(d: Shared): string[] {
     ...pages(d).map((p) => href(['learn', 'read', p.slug])),
   ];
 }
+
+/* every address of Learn with a query, as canon() writes it: the hub with a prover or the card's back, a step with a
+   prover, the side the step does not print and its rule open, an article opened from a step (with its prover) */
+export function queryAddresses(d: Shared): string[] {
+  const S = steps(d.board.ip);
+  const provers = [undefined, ...d.board.systems.map((s) => s.id)];
+  const out = new Set<string>();
+  const add = (p: LearnParams, q: LearnSearch): void => {
+    const a = canon(d, p, q);
+    if (a.includes('?')) out.add(a);
+  };
+  for (const prover of provers)
+    for (const side of [undefined, 'back']) add({ at: 'hub', step: null, article: null }, { prover, side });
+  for (const st of S.list)
+    for (const prover of provers)
+      for (const side of [undefined, 'front', 'back'])
+        for (const open of [undefined, 'rule']) add({ at: 'step', step: st.id, article: null }, { prover, side, open });
+  for (const pg of pages(d))
+    for (const st of S.list)
+      for (const prover of provers) add({ at: 'read', step: null, article: pg.slug }, { from: st.id, prover });
+  return [...out];
+}
