@@ -20,7 +20,7 @@ export default defineConfig(({ command }) => ({
   /* in dev, the cards' plugin serves data/ and /fonts/ */
   plugins: [
     react(),
-    tailwindcss({ optimize: false }),
+    tailwindcss(),
     ...(command === 'serve' ? [cards({ data: path.join(here, 'data'), out, base: '/' })] : []),
   ],
   build: { outDir: out, emptyOutDir: true, sourcemap: false, target: 'es2022' },
