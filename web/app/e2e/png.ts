@@ -118,10 +118,11 @@ export function difference(a: Buffer, b: Buffer, threshold: number): Difference 
   return { sameSize: true, pixels, ratio: pixels / (pa.width * pa.height) };
 }
 
-/* What a reader would see move at hydration: a pixel whose colour moved further than 0.1 on that scale (a glyph's
-   edge rasterized a level apart moves less: measured 0.05 at most in Chrome), and more than a few such pixels (a box
-   that moves by one px changes a whole edge of it: tens of pixels at the least). */
-export const STILL = { threshold: 0.1, pixels: 16 } as const;
+/* What a reader would see move at hydration: more than a few pixels whose colour changed by more than 0.4 on that
+   scale. A glyph, a rule or a card's edge that moves by a whole px changes the pixels along it by 0.6 to 1 against its
+   ground; what no one sees changes them by less: a glyph rasterized a level apart by 0.05, a card's edge whose
+   sub-pixel coverage is drawn again on another layer by 0.26 at most (Chrome, Learn's card at 1024 by 649). */
+export const STILL = { threshold: 0.4, pixels: 16 } as const;
 
 /* two pictures a reader would not tell apart at hydration, or what sets them apart */
 export function moved(a: Buffer, b: Buffer): string | null {

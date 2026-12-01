@@ -5,7 +5,8 @@
    would see may have moved (e2e/png.ts STILL). A page that lands on a part of itself after load (a reason of the
    systems not run: the old app's way) is compared at its top.
 
-   An address it did not write (a query, an old #/ address): the host serves the page of its path, and nothing of it
+   An address it did not write (a query, an old #/ address, an address nothing answers): the host serves the page of
+   its path (or the lost page), and nothing of it
    may be painted before the client has drawn the address (app/fresh.ts). With the client's bundle held back the page
    shows nothing of its root; with it, every frame painted with the root shown holds what the settled page holds; and if
    the client fails to load or throws, the page of the path is shown. */
@@ -55,6 +56,9 @@ const DRAWN = [
   '/rules/checks?term=commitment',
   '/glossary?at=S',
   '#/p/flashprove?back=1',
+  /* an address nothing answers: the host serves 404.html, which the client draws at the address typed */
+  '/nothing-here',
+  '/p/nobody',
 ];
 const where = (address: string): string => (address.startsWith('#') ? `${url('/')}${address}` : url(address));
 /* the client's scripts (the head's own script, src/boot.ts, is not one of them) */
