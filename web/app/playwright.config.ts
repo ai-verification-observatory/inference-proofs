@@ -35,7 +35,8 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1, ...(local ? { channel: 'chrome' } : {}) },
+      /* Chrome itself: the faces' table (src/lib/metrics.json) is its canvas */
+      use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1, channel: 'chrome' },
     },
     { name: 'webkit', use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], deviceScaleFactor: 1 } },

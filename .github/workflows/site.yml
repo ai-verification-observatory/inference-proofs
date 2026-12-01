@@ -68,12 +68,19 @@ jobs:
           test -z "$(git status --porcelain -- web)"
 
   # The cards (web/app/, web/README.md): types, lint, units, the build with every address
-  # prerendered, then the browser suite in Chromium. The suite's reference pictures are taken
-  # here, from the hand-written app at the commit e2e/site.ts names (read from git, hence the
-  # whole history), so both apps are drawn by the same browser on the same machine.
+  # prerendered and the card's lab, then the browser suite in each engine. macOS, as the faces'
+  # table (app/src/lib/metrics.json) is Chrome's canvas there: Chrome is the runner's own, WebKit
+  # and Firefox are Playwright's. The suite's reference pictures are taken here, from the
+  # hand-written app at the commit e2e/site.ts names (read from git, hence the whole history), so
+  # both apps are drawn by the same browser on the same machine. Each check runs whatever the one
+  # before it found, so a run shows every failure.
   cards:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit, firefox]
     defaults:
       run:
         working-directory: web
@@ -90,13 +97,23 @@ jobs:
       - name: types
         run: npm run cards:types
       - name: lint and format
+        if: ${{ !cancelled() }}
         run: npm run cards:lint
       - name: units
+        if: ${{ !cancelled() }}
         run: npm run cards:unit
       - name: the build, every address prerendered
+        if: ${{ !cancelled() }}
         run: npm run cards:build
-      - run: npx playwright install --with-deps chromium
+      - name: the card's lab
+        if: ${{ !cancelled() }}
+        run: npx vite build --config app/lab.config.ts
+      - name: the browser (Chrome is the runner's own)
+        if: ${{ !cancelled() && matrix.project != 'chromium' }}
+        run: npx playwright install ${{ matrix.project }}
       - name: the reference pictures, from the hand-written app
-        run: CARDS_TARGET=old npx playwright test --config app/playwright.config.ts --project chromium --update-snapshots --grep @shot
+        if: ${{ !cancelled() }}
+        run: CARDS_TARGET=old npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }} --update-snapshots --grep @shot
       - name: the browser suite, against the build
-        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts --project chromium
+        if: ${{ !cancelled() }}
+        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }}
