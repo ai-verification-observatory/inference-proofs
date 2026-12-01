@@ -1,7 +1,6 @@
-/* How the site prints a number: the one module every screen formats a figure with. A port of js/format.js (the IP.*
-   formatters) and of Card.fmt in js/card.js, case for case: four significant figures, one unit a quantity
-   (MB, s, GPU-h, GPU-s, %), a rate of 10,000 or more as an integer, a measured zero as "0". Nothing here rounds a
-   figure the board holds to another value than the old app printed. */
+/* How the site prints a number: the one module every screen formats a figure with, the card's included: four
+   significant figures, one unit a quantity (MB, s, GPU-h, GPU-s, %), a rate of 10,000 or more as an integer, a measured
+   zero as "0". Nothing here rounds a figure the board holds to another value than the site prints. */
 
 /* x with n significant figures, en-US grouping; '' for a missing value */
 export function sig(x: number | null | undefined, n = 4): string {
@@ -42,7 +41,7 @@ export const trim = (t: string): string => (t.includes('.') ? t.replace(/0+$/, '
 export const params = (p: number): string => (p >= 1e9 ? `${trim(sig(p / 1e9, 3))}B` : `${trim(sig(p / 1e6, 3))}M`);
 
 /* the units a card prints (Card.fmt), for every view */
-export const fmt = {
+export const fmt = Object.freeze({
   /* proof size, bytes in MB */
   mb: (b: number): string => `${sig(b / 1e6)} MB`,
   /* time to check, seconds */
@@ -57,9 +56,9 @@ export const fmt = {
   rate: (x: number): string => (x >= 1e4 ? Math.round(x).toLocaleString('en-US') : sig(x)),
   /* a multiple */
   x: (x: number): string => times(x),
-} as const;
+});
 
-/* the share of same tokens as a figure (App.pct) */
+/* the share of same tokens as a figure */
 export const pct = fmt.pct;
 
 /* 'flashprove' -> '1st'; the place of n in words of order */
@@ -75,7 +74,7 @@ export function plural(n: number, w: string): string {
 }
 
 /* a number is not parted from the unit after it, nor a multiplication sign from its two sides: no-break spaces
-   (App.nb). Markup may be passed: what stands inside a tag is left as it is. */
+   Markup may be passed: what stands inside a tag is left as it is. */
 const glue = (t: string): string =>
   t
     .replace(/(\d)\s(?=(?:(?:ms|s|GPU-s|GPU-h|MB|bits?|tokens?|replies|nats)\b|%|×))/g, '$1 ')
@@ -90,8 +89,8 @@ export function nb(text: string | null | undefined): string {
     : glue(t);
 }
 
-/* a figure split into its number and its unit, as App.fig prints it ('18.78 MB' -> ['18.78', 'MB'];
-   '40.85×' -> ['40.85', '×']; 'not measured' -> ['not', 'measured'] as the old app did) */
+/* a figure split into its number and its unit, as Fig (frame/pieces.tsx) prints it ('18.78 MB' -> ['18.78', 'MB'];
+   '40.85×' -> ['40.85', '×']; 'not measured' -> ['not', 'measured']) */
 export function splitFig(text: string): { num: string; unit: string; times: boolean } {
   const i = text.lastIndexOf(' ');
   if (i < 0) {

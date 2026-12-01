@@ -2,7 +2,7 @@
 
    vars({'--ns': 0.83, '--m': '#9a7bff'}) returns a class name, the same on the server and in the browser for the same
    values, whose rule sets those custom properties. On the server the rules are gathered and written once to vars.css
-   (build/prerender.ts), which every page links; in the browser a rule not yet known is inserted, through the CSSOM,
+   (vite/prerender.ts), which every page links; in the browser a rule not yet known is inserted, through the CSSOM,
    into one constructed stylesheet. A view's CSS reads the property (`font-size:calc(var(--ns) * 1px)`).
 
    Only custom properties: a value is a number (written as it is) or a string that is a colour, a length or a list of
@@ -24,11 +24,23 @@ function hash(text: string): string {
   return (h >>> 0).toString(36);
 }
 
+/* the order of names by their UTF-16 code units: the same in every engine and on the server */
+function byName(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/* a number written with at most four decimals (0 for one that is not finite), a string as it is */
+function written(x: string | number): string {
+  if (typeof x === 'string') return x;
+  return Number.isFinite(x) ? String(+x.toFixed(4)) : '0';
+}
+
 function body(v: Vars): string {
   return Object.entries(v)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => byName(a, b))
     .map(([k, x]) => {
-      const t = typeof x === 'number' ? (Number.isFinite(x) ? String(+x.toFixed(4)) : '0') : String(x);
+      const t = written(x);
       if (!/^--[a-z][\w-]*$/i.test(k) || !SAFE.test(t)) throw new Error(`not a value for a custom property: ${k}`);
       return `${k}:${t}`;
     })
@@ -79,7 +91,7 @@ export function varsWhen(cls: string, query: string, v: Vars): void {
 /* every rule gathered so far, as a stylesheet (the server writes it to vars.css) */
 export function varsCss(): string {
   return [...rules.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => byName(a, b))
     .map(([, rule]) => rule)
     .join('\n')
     .concat('\n');

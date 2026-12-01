@@ -1,4 +1,4 @@
-/* The foot line (core.js `foot`): whose site this is, on every page; then what the build says about its own data (a
+/* The foot line: whose site this is, on every page; then what the build says about its own data (a
    preview names itself in place of the release its figures are not), or the release. And the same note under the bar on
    a phone, where the bar has no room for its tag (base.css shows it at 760 px and under). */
 import type { IP } from '../data/ip';
