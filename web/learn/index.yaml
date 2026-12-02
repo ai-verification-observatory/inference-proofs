@@ -51,10 +51,13 @@ glossary:
   slug: glossary
   title: Glossary
   summary: Plain definitions for the terms used on the ladder and in verifiable inference.
-# The Autoresearch page (/autoresearch): under its own tab, not listed on the Learn hub
+# The Autoresearch page (/autoresearch): under its own tab, not listed on the Learn hub. About
+# (/about) is about.yaml, read beside this file
 autoresearch:
   slug: autoresearch
   title: Autoresearch
+  # the word under the title while the track is not open; its mock-up: autoresearch-mock.yaml
+  soon: Coming soon
   summary: >-
     Component benchmarks for individual prover building blocks (such as lookup arguments and
     range checks), designed for automated search loops. Not open yet while we finalize the rules.

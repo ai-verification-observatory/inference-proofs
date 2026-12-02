@@ -1,0 +1,32 @@
+# The Autoresearch page's mock-up of a task and its automated loop (/autoresearch). Nothing has
+# run yet: every figure of the loop is drawn blank ("no figure"), and the bar says it is a mock-up
+# with invented variants. Words in the Learn pages' Markdown subset (2^16 is a power).
+label: Mock-up of a task and automated loop
+app: autoresearch
+path: lookup · table of 2^16 · small size
+note: Mock-up (no runs yet)
+heads: [Statement, Theorem in Lean, Loop]
+statement: Every one of N values belongs to a public table T of 2^16 entries.
+theorem: |-
+  theorem sound (P : Prover) (v : Fin N → F)
+      (h : ∃ i, v i ∉ T) :
+      Pr[verify T v (P v) = true] ≤ ε
+facts:
+  - [Size, small (minutes on a CPU)]
+  - [Field, not decided]
+  - [Security level, not decided]
+  - [Assumptions, random oracle]
+loop:
+  # the table's columns after the try's number: the variant, the verdict, then three figures
+  head: [Variant, Lean verifier, Prover time, Proof size, Verify time]
+  # the tries before the table's rows, oldest first: a accepted, r rejected
+  earlier: aarraraaarrara
+  # the last tries, the table's rows, oldest first; a kept variant is accepted and kept
+  rows:
+    - [baseline prover, accepted]
+    - [drop one check, rejected]
+    - [sort before lookup, accepted, kept]
+    - [GPU kernel for counts, accepted]
+    - [reuse a challenge, rejected]
+  # the try still running, the table's last row
+  running: next variant

@@ -617,6 +617,44 @@ def site_view(root: Path, board: Path | None = None) -> dict[str, Any]:
         # the systems the level file names on a rung, run or not (their addresses redirect home
         # while they have no page)
         "planned": sorted({sid for r in level["rungs"] for sid in r.get("workloads") or {}}),
-        # the Learn pages' words (web/learn/), None in a tree with none
-        "learn": inputs.learn(root),
+        # the Learn pages' words (web/learn/) with About's, None in a tree with none
+        "learn": _learn(root, facts, level, rungs, systems),
     }
+
+
+def _learn(
+    root: Path, facts: Any, level: dict[str, Any], rungs: list[Any], systems: dict[str, Any]
+) -> dict[str, Any] | None:
+    """The Learn pages' words, and About's beside them with its slots filled from the records:
+    the facts file's names as links, the level file, and the board's replaced (SE-3a) and
+    ineligible (SE-3b) sessions in About's own words (a count typed there would go stale)."""
+    learn = inputs.learn(root)
+    if learn is None:
+        return None
+    said = inputs.about_sessions(root)
+
+    def by_row(slot: str, key: str, noun: str) -> str:
+        words = said.get(slot)
+        if words is None:
+            return ""
+        clauses = []
+        for rung in rungs:
+            for row in rung["rows"]:
+                n = len(row.get(key) or ())
+                if n:
+                    clauses.append(words["row"].format(
+                        n="one" if n == 1 else f"{n:,}", name=systems[row["system"]]["name"],
+                        **{noun: noun if n == 1 else f"{noun}s"}))  # fmt: skip
+        return ", and ".join(clauses) or words["none"]
+
+    c = facts.credit
+    slots = {
+        "lead": f"[{c.lead.name}]({c.lead.url})",
+        "builder": f"[{c.builder.name}]({c.builder.url})",
+        "level": str(level["name"]),
+        "level_path": inputs.LEVEL,
+        "frozen": str(level.get("frozen")),
+        "se3a": by_row("se3a", "replaced", "slot"),
+        "se3b": by_row("se3b", "ineligible", "session"),
+    }
+    return {**learn, "about": inputs.about(root, slots)}
