@@ -350,8 +350,24 @@ test.describe('a double click', () => {
     await visit(page, '/');
     const rules = page.locator('#bar a', { hasText: 'Rules' }).first();
     await page.locator('#bar a', { hasText: 'Learn' }).first().click();
-    /* the second click of a double click lands on the screen the first one drew */
-    await rules.dispatchEvent('click', { detail: 2, button: 0 });
+    /* the second click of a double click lands on the screen the first one drew, in the frame it is drawn: sent from
+       the page itself, as a reader's would come, not after a round trip of the test runner (on a busy machine one
+       round trip outlasts the guard's 250 ms) */
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const send = (): void => {
+            const to = [...document.querySelectorAll('#bar a')].find((a) => a.textContent?.includes('Rules'));
+            if (!(location.hash || location.pathname).endsWith('/learn') || !to) {
+              requestAnimationFrame(send);
+              return;
+            }
+            to.dispatchEvent(new MouseEvent('click', { detail: 2, button: 0, bubbles: true, cancelable: true }));
+            done();
+          };
+          send();
+        }),
+    );
     await expect.poll(() => at(page)).toBe('/learn');
     await settled(page, 300);
     expect(at(page)).toBe('/learn');
