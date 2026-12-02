@@ -3,10 +3,11 @@
 # against its SHA-256, the guest programs placed and checked against program.txt, crates/sp1 built with
 # `--locked --features cuda` and SP1_SKIP_PROGRAM_BUILD=true, crates/verifier built with `--locked`). The
 # guest programs come from upstream's programs/ through its scripts/place-programs.sh, so no Succinct
-# toolchain is needed. The converter needs NumPy only (convert/pyproject.toml). B1 every FROM by digest;
-# B2 one `fetch` stage, every download in inputs.lock or in upstream's Cargo.lock files; B3
-# `RUN --network=none` after it; B4 no patch or sed over upstream source; B5 /opt/iproofs/inputs.json;
-# B6 the adapter commit and dirty flag as build arguments. NOT BUILT YET: README.md §Status.
+# toolchain is needed. The converter needs NumPy and, to read the model, safetensors
+# (convert/intgpt2/floatmodel.py L16). B1 every FROM by digest; B2 one `fetch` stage, every download in
+# inputs.lock or in upstream's Cargo.lock files; B3 `RUN --network=none` after it; B4 no patch or sed over
+# upstream source; B5 /opt/iproofs/inputs.json; B6 the adapter commit and dirty flag as build arguments. NOT
+# BUILT YET: README.md §Status.
 #
 # Build with the systems/ directory as context:
 #   docker build --build-arg IPROOFS_ADAPTER_COMMIT=$(git rev-parse HEAD) \
@@ -29,6 +30,7 @@ ADD --checksum=sha256:891c6366d7100feda0bca4c03ce63f3c9ac827cbebbc283e7433061d42
 ADD --checksum=sha256:3074ee900792fa7bf06ab56bd14af83048016cac08abf2a2ae34aaa571a9c110 https://github.com/protocolbuffers/protobuf/releases/download/v29.4/protoc-29.4-linux-x86_64.zip /fetch/
 ADD --checksum=sha256:20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb https://github.com/succinctlabs/sp1/releases/download/v6.10.0/sp1_gpu_server_v6.10.0_x86_64.tar.gz /fetch/
 ADD --checksum=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 https://files.pythonhosted.org/packages/99/61/522b973ba38987b22a4a71beaed2ea6ac9fd4f687baaa2bc9a45100625e0/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl /fetch/
+ADD --checksum=sha256:fd6f3f93c9a0a7cc2788ee63fb763353d4bd2e89b0751bc78fcf7dda00bea774 https://files.pythonhosted.org/packages/28/50/f203ff3a3ddfe19308efc83c5a3a29ed02bf786732ec35e68bf9162f3365/safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl /fetch/
 ENV CARGO_HOME=/opt/cargo PATH=/opt/rust/bin:/opt/protoc/bin:$PATH
 RUN test "$(git -C /src rev-parse HEAD)" = b428baf966918c88d967ab99ba1d1b359343deef \
  && test "sha256:$(git -C /src archive --format=tar HEAD | sha256sum | cut -d' ' -f1)" \
@@ -42,6 +44,7 @@ RUN test "$(git -C /src rev-parse HEAD)" = b428baf966918c88d967ab99ba1d1b359343d
  && tar -xzf /fetch/sp1_gpu_server_v6.10.0_x86_64.tar.gz -C /opt/zkvm-home/.sp1/bin sp1-gpu-server \
  && python3 -m zipfile -e /fetch/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
     /opt/zkvm-inference/pydeps \
+ && python3 -m zipfile -e /fetch/safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl /opt/zkvm-inference/pydeps \
  && cd /src && cargo fetch --locked \
  && cargo fetch --locked --manifest-path crates/sp1/Cargo.toml \
  && cargo fetch --locked --manifest-path crates/verifier/Cargo.toml \
@@ -61,10 +64,11 @@ RUN --network=none scripts/place-programs.sh \
  && /usr/local/bin/intgpt2-sp1 program | grep -q " sha256=$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)\$" \
  && mkdir -p /opt/zkvm-inference && cp -r convert /opt/zkvm-inference/convert \
  && rm -rf target crates/sp1/target crates/verifier/target
-# The converter's Python: the system's 3.12 with the NumPy wheel unpacked beside it (no pip, no venv)
+# The converter's Python: the system's 3.12 with the NumPy and safetensors wheels unpacked beside it (no pip,
+# no venv)
 RUN --network=none printf '#!/bin/sh\nexport PYTHONPATH=/opt/zkvm-inference/pydeps\nexec /usr/bin/python3 "$@"\n' \
     > /opt/zkvm-inference/python3 && chmod 755 /opt/zkvm-inference/python3 \
- && cd /opt/zkvm-inference/convert && /opt/zkvm-inference/python3 -c "import numpy, intgpt2.convert"
+ && cd /opt/zkvm-inference/convert && /opt/zkvm-inference/python3 -c "import numpy, safetensors.numpy, intgpt2.convert"
 COPY fake/write_inputs.py /opt/iproofs/write_inputs.py
 COPY zkvm-inference/entrypoint /opt/zkvm-inference-adapter/entrypoint
 RUN --network=none useradd --uid 10001 --no-create-home adapter \
@@ -72,6 +76,7 @@ RUN --network=none useradd --uid 10001 --no-create-home adapter \
     rust="$(rustc --version)" cargo="$(cargo --version)" protoc="$(protoc --version)" \
     sp1_gpu_server="release v6.10.0 tarball (inputs.lock; --version needs a GPU)" \
     numpy="$(/opt/zkvm-inference/python3 -c 'import numpy; print(numpy.__version__)')" \
+    safetensors="$(/opt/zkvm-inference/python3 -c 'import safetensors; print(safetensors.__version__)')" \
     strace="$(strace -V | head -1)"
 ARG IPROOFS_ADAPTER_COMMIT=unknown
 ARG IPROOFS_ADAPTER_DIRTY=true

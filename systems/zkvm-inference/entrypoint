@@ -24,7 +24,7 @@ documents list (README.md maps each argument to its source line):
 
 IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories when the tests or a run
 outside the image use this file; IPROOFS_ZKVM_BIN (the three programs), IPROOFS_ZKVM_CONVERT
-(upstream's convert/ folder) and IPROOFS_ZKVM_PYTHON (a Python with NumPy) do the same for the
+(upstream's convert/ folder) and IPROOFS_ZKVM_PYTHON (a Python with NumPy and safetensors) do the same for the
 image's paths. IPROOFS_ZKVM_EXEC names a program every upstream process is run through (tests only:
 a stub that stands in for upstream); the logged argv is unchanged.
 """
@@ -50,7 +50,7 @@ OPTIONAL = ["perturb"]  # RFC-0018 AD-5
 BIN = "/usr/local/bin"
 INTGPT2, PROVER, VERIFIER = f"{BIN}/intgpt2", f"{BIN}/intgpt2-sp1", f"{BIN}/intgpt2-verify"
 CONVERT = "/opt/zkvm-inference/convert"
-PYTHON = "/opt/zkvm-inference/python3"  # a Python with NumPy (Dockerfile)
+PYTHON = "/opt/zkvm-inference/python3"  # a Python with NumPy and safetensors (Dockerfile)
 CALIBRATION = f"{CONVERT}/calibration/calibration.tokens.txt"
 SEMANTICS = "intgpt2-v1"  # specs/SPEC-0003-integer-gpt2.md; the semantics line of a request file
 STATE = "/io/state"

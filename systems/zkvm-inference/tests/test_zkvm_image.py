@@ -60,4 +60,4 @@ def test_info(adapter: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (out["adapter_commit"], out["adapter_dirty"]) == ("a" * 40, False)
     names = [i["name"] for i in out["image_inputs"]]
     assert names == ["zkvm-inference", "rust-1.99.0", "protoc-29.4", "sp1-gpu-server-6.10.0",
-                     "numpy-2.5.5"]  # fmt: skip
+                     "numpy-2.5.5", "safetensors-0.8.0"]  # fmt: skip

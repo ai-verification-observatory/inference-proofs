@@ -1,16 +1,19 @@
 # RFC-0014 B2: every external input the fetch stage downloads, one per line:
 # <name>	<url>	sha256:<hex>
-# The upstream source at the pin: the digest is of `git archive --format=tar HEAD`, which the
-# fetch stage recomputes after checking `git rev-parse HEAD` (INV-ADAPTER-2); computed with git
-# 2.50.1 on 2026-12-02, not yet with the base image's git 2.43.0. Rust 1.99.0 is the version
-# upstream's scripts/m5-gpu-setup.sh installs, as the standalone tarball with the checksum
-# static.rust-lang.org publishes beside it (read 2026-12-01). protoc 29.4 and SP1's GPU server
-# 6.10.0 carry the SHA-256 upstream records in scripts/install-protoc.sh (L18) and
-# scripts/m5-gpu-setup.sh (L59-L60). NumPy 2.5.5 for CPython 3.12 is the wheel and hash of
-# upstream's convert/uv.lock for python >= 3.12. Cargo crates come through upstream's three
-# Cargo.lock files (checksums for registry crates, full commit hashes for git crates).
+# The upstream source at the pin: the digest is of `git archive --format=tar HEAD`, which the fetch stage
+# recomputes after checking `git rev-parse HEAD` (INV-ADAPTER-2); computed with git 2.50.1 on 2026-12-02,
+# and the same with git 2.43.0, the base image's Ubuntu 24.04 version, in an x86-64 container. Rust 1.99.0
+# is the version upstream's scripts/m5-gpu-setup.sh installs, as the standalone tarball with the checksum
+# static.rust-lang.org publishes beside it (read 2026-12-01). protoc 29.4 and SP1's GPU server 6.10.0 carry
+# the SHA-256 upstream records in scripts/install-protoc.sh (L18) and scripts/m5-gpu-setup.sh (L59-L60).
+# NumPy 2.5.5 for CPython 3.12 is the wheel and hash of upstream's convert/uv.lock for python >= 3.12;
+# safetensors 0.8.0 (abi3, CPython 3.10 or newer) likewise. The converter reads the model with safetensors
+# (convert/intgpt2/floatmodel.py L16), of the `float` extra that upstream's scripts/m1-setup.sh installs
+# before converting (L59). Cargo crates come through upstream's three Cargo.lock files (checksums for
+# registry crates, full commit hashes for git crates).
 zkvm-inference	https://github.com/darshankabariya/zkvm-inference.git#b428baf966918c88d967ab99ba1d1b359343deef	sha256:d136ed0cf1fb73daa6ce302e9a598ea80e5892dc3c8a5861d2883b744386830a
 rust-1.99.0	https://static.rust-lang.org/dist/rust-1.99.0-x86_64-unknown-linux-gnu.tar.xz	sha256:891c6366d7100feda0bca4c03ce63f3c9ac827cbebbc283e7433061d42c6a376
 protoc-29.4	https://github.com/protocolbuffers/protobuf/releases/download/v29.4/protoc-29.4-linux-x86_64.zip	sha256:3074ee900792fa7bf06ab56bd14af83048016cac08abf2a2ae34aaa571a9c110
 sp1-gpu-server-6.10.0	https://github.com/succinctlabs/sp1/releases/download/v6.10.0/sp1_gpu_server_v6.10.0_x86_64.tar.gz	sha256:20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb
 numpy-2.5.5	https://files.pythonhosted.org/packages/99/61/522b973ba38987b22a4a71beaed2ea6ac9fd4f687baaa2bc9a45100625e0/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl	sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507
+safetensors-0.8.0	https://files.pythonhosted.org/packages/28/50/f203ff3a3ddfe19308efc83c5a3a29ed02bf786732ec35e68bf9162f3365/safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl	sha256:fd6f3f93c9a0a7cc2788ee63fb763353d4bd2e89b0751bc78fcf7dda00bea774

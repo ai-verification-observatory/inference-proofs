@@ -108,16 +108,19 @@ This adapter proves one request a proof, because:
 ## Toolchain
 
 All versions are upstream's own: Rust 1.99.0, as `scripts/m5-gpu-setup.sh` installs it; protoc 29.4; SP1's GPU
-server 6.10.0, SHA-256 checked; SP1 6.10.0 through `crates/sp1/Cargo.lock`; NumPy 2.5.5, from `convert/uv.lock`.
+server 6.10.0, SHA-256 checked; SP1 6.10.0 through `crates/sp1/Cargo.lock`; NumPy 2.5.5 and safetensors 0.8.0, from `convert/uv.lock`.
 
 Deviations from upstream:
 - **The guest programs.** They are not built here: upstream's `programs/` files, checked against `program.txt` by
   `scripts/place-programs.sh`, with `SP1_SKIP_PROGRAM_BUILD=true`. This is upstream's documented route without
   SP1's toolchain ([programs/README.md](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/programs/README.md)).
   The build then requires `intgpt2-sp1 program` to name the recorded file.
-- **The converter's Python.** Upstream's converter runs under the image's Python 3.12, with the NumPy wheel unpacked
-  beside it; upstream makes a uv environment with Python 3.14 instead. The converter needs NumPy only
-  (`convert/pyproject.toml`).
+- **The converter's Python.** Upstream's converter runs under the image's Python 3.12, with the NumPy and safetensors
+  wheels unpacked beside it; upstream makes a uv environment with Python 3.14 and the `float` extra instead
+  ([scripts/m1-setup.sh L59](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/scripts/m1-setup.sh#L59)).
+  The converter needs NumPy and, to read the model, safetensors
+  ([floatmodel.py L16](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/convert/intgpt2/floatmodel.py#L16));
+  the extra's PyTorch and transformers serve upstream's float reference, which the adapter does not run.
 - **The base image.** CUDA 12.9 (that of `systems/sash`), where upstream needs 12.8 or newer.
 
 ## Machine
