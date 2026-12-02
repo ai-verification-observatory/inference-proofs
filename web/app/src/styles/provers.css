@@ -1527,8 +1527,10 @@
 .provers-minis .ipc-mb {
   gap: 6px;
 }
+/* the small card of the system drawn stays dim where it was, and still puts the card back when clicked: its name reads
+   at 5:1 on the page (WCAG 1.4.3 asks 4.5:1 of a control's text; 0.36 gave 3.1:1) */
 .provers-minis .ipc.is-out {
-  opacity: 0.36;
+  opacity: 0.5;
 }
 .provers-reason.is-on {
   border-top-color: var(--color-white);
