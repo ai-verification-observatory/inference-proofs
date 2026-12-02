@@ -2,14 +2,14 @@
    five, the control on two. Open, it shows what each step still needs, the record's words, and two folds: its
    evidence and why this grade. An opening the reader asked for arrives; one the page made (an address, Back) is still. */
 import { useLayoutEffect, useRef } from 'react';
-import { href, rule as ruleAddr } from '../../app/addr';
+import { href } from '../../app/addr';
 import { reveal } from '../../app/motion';
 import { ask } from '../../card';
 import { Html } from '../../frame/Html';
 import { A } from '../../frame/link';
 import { Grade } from '../../frame/pieces';
 import { cx } from '../../lib/cx';
-import { html, ReadFrom, Rule, T, X } from './bits';
+import { html, ReadFrom, T, X } from './bits';
 import type { Ctx } from './ctx';
 import { Fold } from './Fold';
 import type { CritView, Step } from './grading';
@@ -142,20 +142,12 @@ export function CritRow({
       data-crit={slug}
     >
       <div className="prover-cr-q">
-        <p className="label">
-          <Rule section="criteria" item={cr.id} label={`${cr.name} rule`}>
-            {cr.name}
-          </Rule>
-        </p>
+        <p className="label">{cr.name}</p>
         <h3 className="h3">{T(ask(cr))}</h3>
       </div>
       <div className="prover-cr-g">
         <Grade c={cr} mod="is-l" />
-        {g?.reading ? (
-          <A className="term prover-sub" href={ruleAddr('criteria', 'reading')}>
-            our reading
-          </A>
-        ) : null}
+        {g?.reading ? <span className="prover-sub">our reading</span> : null}
       </div>
       <div className="prover-cr-m">
         {v.sentence ? <Html as="p" className="prover-cr-s" html={html(v.sentence, s.id)} /> : null}

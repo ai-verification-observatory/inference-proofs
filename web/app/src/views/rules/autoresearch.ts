@@ -72,22 +72,7 @@ export function autoresearchVM(d: ItemDeps, R: RulesWords): AutoVM {
       id: p.id,
       name: p.name,
       rest: lay(
-        rowsOf(
-          {
-            id: p.id,
-            rows: [],
-            blocks: p.blocks,
-            table: null,
-            ruled: { t: 'none' },
-            also: [],
-            bare: false,
-            where: 'autoresearch',
-            stand: false,
-          },
-          ctxOf(),
-          new Set(),
-          d,
-        ),
+        rowsOf({ id: p.id, rows: [], blocks: p.blocks, bare: false, where: 'autoresearch' }, ctxOf(), new Set(), d),
         1,
       ),
     })),

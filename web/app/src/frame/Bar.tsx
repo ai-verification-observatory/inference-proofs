@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { glide } from '../app/motion';
 import { release } from '../app/spring';
 import { useFrame } from '../app/store';
-import type { Place } from '../app/views';
+import { COMPARE_HREF, type Place } from '../app/views';
 import type { Note } from '../data/note';
 import { FinderField } from './Finder';
 import { A } from './link';
@@ -15,8 +15,8 @@ import type { FinderView } from './useFinder';
 type Lit = Exclude<Place, 'about' | null>;
 const PLACES: ReadonlyArray<readonly [Lit, string, string]> = [
   ['provers', '/', 'Provers'],
+  ['compare', COMPARE_HREF, 'Compare'],
   ['learn', '/learn', 'Learn'],
-  ['rules', '/rules', 'Rules'],
 ];
 
 const lit = (p: Place): Lit | null => PLACES.find(([name]) => name === p)?.[0] ?? null;

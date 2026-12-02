@@ -6,7 +6,7 @@
    joined to its unit); markup the data holds goes through `html()`, which resolves its links (resolve.ts) and retires
    its words, and is drawn by <Html>, the one element written with raw markup. */
 import { createContext, type ReactNode, useContext } from 'react';
-import { rule as ruleAddr, term as termAddr } from '../../app/addr';
+import { term as termAddr } from '../../app/addr';
 import { url } from '../../app/nav';
 import { retireHtml, words } from '../../app/words';
 import { val } from '../../card/model';
@@ -101,24 +101,6 @@ export function Term({ word, label, children }: { word: string; label?: string |
   return (
     <A className="term" href={termAddr(word)} aria-label={label || undefined}>
       {T(children ?? word)}
-    </A>
-  );
-}
-/* a rule of the site */
-export function Rule({
-  section,
-  item,
-  label,
-  children,
-}: {
-  section: string;
-  item?: string | null;
-  label?: string | undefined;
-  children: string;
-}) {
-  return (
-    <A className="term" href={ruleAddr(section, item)} aria-label={label || undefined}>
-      {T(children)}
     </A>
   );
 }

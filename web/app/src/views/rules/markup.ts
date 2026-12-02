@@ -1,12 +1,13 @@
-/* The site's text as the rules draw it: its retired words changed, each of its links (data-t, data-to) leading
-   somewhere here, and the names it holds unlinked made links: a prover, a model, a system not run, a check, a
-   criterion, a figure, a term of the glossary. The only module of the rules that writes markup; what it writes is
-   SafeHtml. */
+/* The site's text as Who runs it, the glossary and Autoresearch draw it: its retired words changed, each of its links
+   (data-t, data-to) leading somewhere here or, where it led to a rule (the rules are not drawn here), its words alone,
+   and the names it holds unlinked made links: a prover, a model, a system not run, a term of the glossary. The only
+   module of these places that writes markup; what it writes is SafeHtml. */
 import { href, slug } from '../../app/addr';
 import type { Board } from '../../app/board';
 import { url } from '../../app/nav';
 import { retireHtml, words } from '../../app/words';
 import { shortModel } from '../../card/model';
+import { assertNever } from '../../lib/assert';
 import type { SafeHtml } from '../../lib/safe-html';
 import type { Reference } from './reference';
 import { esc, first, plain, plainHalf } from './text';
@@ -22,8 +23,9 @@ export type Text = { html: SafeHtml; terms: readonly string[] };
 export type Ctx = { self: string | null; seen: Set<string>; auto: boolean };
 export const ctxOf = (self: string | null = null, auto = true): Ctx => ({ self, seen: new Set(), auto });
 
-/* where a link of the site's text leads: a term opens in place, anything else is a link */
-export type Target = { t: 'term'; id: string; href: string } | { t: 'link'; href: string };
+/* where a link of the site's text leads: a term opens in place, anything else is a link, a rule nowhere (its words
+   stay) */
+export type Target = { t: 'term'; id: string; href: string } | { t: 'link'; href: string } | { t: 'none' };
 
 export type Markup = {
   rich(h: string | null | undefined, ctx: Ctx): Text;
@@ -75,13 +77,9 @@ const NO_TERM = [
   'Formally verified',
   'Glyph',
 ];
-/* a figure's term never links its own rule */
-const SELF_OF: Readonly<Record<string, string>> = { 'cost-vs-serving': 'multiple', 'proving-vs-serving': 'proving' };
-
 type Named = { n: string; kind: CardRef['kind']; id: string; href: string };
 type Pat =
   | { t: 'card'; re: RegExp; n: string; key: string; href: string }
-  | { t: 'ref'; re: RegExp; n: string; key: string; self: string; href: string }
   | { t: 'term'; re: RegExp; n: string; key: string; term: string };
 
 export function markup(B: Board, ref: Reference): Markup {
@@ -98,18 +96,6 @@ export function markup(B: Board, ref: Reference): Markup {
   for (const n of IP.not_run)
     named.push({ n: n.name, kind: 'notrun', id: n.id, href: href(['not-run', slug(n.reason)]) });
 
-  const refs: Array<{ n: string; self: string; href: string }> = [];
-  for (const [id, n] of Object.entries(IP.check_names)) {
-    refs.push({ n: `${n} check`, self: id, href: href(['rules', 'checks', id]) });
-    if (/ /.test(n)) refs.push({ n, self: id, href: href(['rules', 'checks', id]) });
-  }
-  for (const [id, n] of Object.entries(IP.criteria_names))
-    refs.push({ n: n === 'Fidelity' ? 'Fidelity criterion' : n, self: id, href: href(['rules', 'criteria', id]) });
-  refs.push(
-    { n: 'Fidelity figure', self: 'fidelity-figure', href: href(['rules', 'figures', 'fidelity-figure']) },
-    { n: 'Cost vs serving', self: 'multiple', href: href(['rules', 'figures', 'multiple']) },
-    { n: 'Proving vs serving', self: 'proving', href: href(['rules', 'figures', 'proving']) },
-  );
   const auto = T.list.filter(
     (t) =>
       !NO_TERM.includes(t.name) &&
@@ -119,7 +105,6 @@ export function markup(B: Board, ref: Reference): Markup {
   );
   const pats: Pat[] = [
     ...named.map((x): Pat => ({ t: 'card', re: reOf(x.n), n: x.n, key: `${x.kind}:${x.id}`, href: x.href })),
-    ...refs.map((x): Pat => ({ t: 'ref', re: reOf(x.n), n: x.n, key: `r:${x.self}`, self: x.self, href: x.href })),
     ...auto.map((x): Pat => ({ t: 'term', re: reOf(x.name, 'i'), n: x.name, key: `t:${x.id}`, term: x.id })),
   ].sort((a, b) => b.n.length - a.n.length);
 
@@ -133,9 +118,8 @@ export function markup(B: Board, ref: Reference): Markup {
     }
     switch (t) {
       case 'rule':
-        return { t: 'link', href: ref.anchor(to) ?? href(['rules']) };
       case 'compare':
-        return { t: 'link', href: href(['rules', 'compare', to]) };
+        return { t: 'none' };
       case 'about':
         return { t: 'link', href: ref.aboutAnchor(to) ?? href(['about']) };
       case 'read':
@@ -152,8 +136,9 @@ export function markup(B: Board, ref: Reference): Markup {
         return { t: 'link', href: '/' };
     }
   }
-  /* a link of the site's text, as it opens here; the terms it opens are noted */
-  function linkTag(attrs: string, terms: string[]): string {
+  /* a link of the site's text, as it opens here (null: it leads nowhere here, its words stay); the terms it opens are
+     noted */
+  function linkTag(attrs: string, terms: string[]): string | null {
     const t = /data-t="([^"]*)"/.exec(attrs)?.[1];
     const to = (/data-to="([^"]*)"/.exec(attrs)?.[1] ?? '').replace(/&amp;/g, '&');
     if (t === 'ext') {
@@ -161,23 +146,18 @@ export function markup(B: Board, ref: Reference): Markup {
       return `<a class="ext" href="${hr}" target="_blank" rel="noopener noreferrer">`;
     }
     const g = target(t ?? '', to);
-    if (g.t === 'term') {
-      terms.push(g.id);
-      return `<a class="term" data-term="${esc(g.id)}" href="${url(g.href)}">`;
+    switch (g.t) {
+      case 'term':
+        terms.push(g.id);
+        return `<a class="term" data-term="${esc(g.id)}" href="${url(g.href)}">`;
+      case 'link':
+        return `<a class="lnk" href="${url(g.href)}">`;
+      case 'none':
+        return null;
+      default:
+        return assertNever(g);
     }
-    return `<a class="lnk" href="${url(g.href)}">`;
   }
-  /* a link of the site's text that names a page by its old name ("the checks page") is named after what it opens */
-  const renamed = (h: string): string =>
-    h
-      .replace(
-        /Each petal(?:'|&#x27;)s exact criteria live on the (?=<a data-t="rule")/g,
-        "Each criterion's exact rules are under ",
-      )
-      .replace(/(<a data-t="rule" data-to="([^"]*)">)(?:the )?checks page(?=<\/a>)/g, (m, a: string, to: string) => {
-        const n = ref.nameAt(to);
-        return n ? a + esc(n) : m;
-      });
   /* a grade the text names, as the cards print it */
   const gradeTag = (name: string): string =>
     `<span class="mark"><i class="cell ${GRADE_INK[name] ?? 'is-hollow'}" aria-hidden="true"></i><b>${esc(name)}</b></span>`;
@@ -195,7 +175,6 @@ export function markup(B: Board, ref: Reference): Markup {
       let t = words(part);
       if (inA || !ctx.auto) return t;
       for (const p of pats) {
-        if (p.t === 'ref' && (p.self === ctx.self || p.self === SELF_OF[ctx.self ?? ''])) continue;
         if (p.t === 'term' ? ctx.seen.has(p.key) || ctx.self === p.term : local.has(p.key)) continue;
         const m = p.re.exec(t);
         if (!m) continue;
@@ -214,19 +193,23 @@ export function markup(B: Board, ref: Reference): Markup {
       }
       return t;
     };
+    /* each open link, drawn or not: the end of one that leads nowhere is dropped with it */
+    const open: boolean[] = [];
     const drawTag = (part: string): string => {
       if (/^<a\b/.test(part)) {
         inA++;
-        return linkTag(part, terms);
+        const tag = linkTag(part, terms);
+        open.push(tag != null);
+        return tag ?? '';
       }
       if (part === '</a>') {
         inA = Math.max(0, inA - 1);
-        return part;
+        return open.pop() === false ? '' : part;
       }
       const g = /^<span data-grade="([^"]*)">/.exec(part);
       return g ? `${gradeTag(g[1] ?? '')}<span class="rules-gsp">` : part;
     };
-    const out = renamed(h ?? '')
+    const out = (h ?? '')
       .replace(/&#x27;/g, "'")
       .split(/(<[^>]+>)/)
       .map((part) => (part[0] === '<' ? drawTag(part) : drawText(part)))

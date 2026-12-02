@@ -25,7 +25,6 @@ export const SITE = {
   h1: HOME_H1,
   /* web/learn.html: the site's own opening, whole, as the Learn hub prints it (VIEW.learn.lead) */
   lede: "Suppose an AI provider sends back a reply to your prompt. A proof of inference lets anyone check, without seeing the model's weights, that the reply really came from a model committed in advance.",
-  models: 'Systems are never ranked across models.',
   notRun:
     'Systems not benchmarked here are grouped by the first exclusion rule that applies in their public documentation. Each card cites the source behind its classification.',
   reasons: [

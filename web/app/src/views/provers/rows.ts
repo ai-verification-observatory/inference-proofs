@@ -13,11 +13,8 @@ export type Value =
   | { kind: 'chip'; rung: Rung }
   | { kind: 'standing'; s: BoardSystem }
   | { kind: 'grade'; c: Criterion };
-/* what a row holds under its values: the site's sentence on models, or what keeps each prover from passing */
-export type Under =
-  | { kind: 'none' }
-  | { kind: 'models' }
-  | { kind: 'miss'; list: { id: string; name: string; text: string }[] };
+/* what a row holds under its values: nothing, or what keeps each prover from passing */
+export type Under = { kind: 'none' } | { kind: 'miss'; list: { id: string; name: string; text: string }[] };
 export type Row =
   /* the one model of the two provers (or of the one laid), across the row */
   | { kind: 'whole'; k: string; part: string; both: boolean; rung: Rung }
@@ -70,7 +67,6 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
         name: 'Model',
         ends: true,
         get: (s) => ({ kind: 'chip', rung: s.rungRef }),
-        under: { kind: 'models' },
       },
       { k: 'serving', part: '', name: 'Serving baseline', get: num((s) => s.rungRef.serving.gpu_s, fmt.gpus) },
     );

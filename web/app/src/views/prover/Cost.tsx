@@ -4,7 +4,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Figure } from '../../data/ip';
 import { cx } from '../../lib/cx';
-import { Eq, FigOf, Rec, Rule, T, Term } from './bits';
+import { Eq, FigOf, Rec, T, Term } from './bits';
 import { CostFold } from './CostFold';
 import { costView, type Usd } from './costing';
 import type { Ctx } from './ctx';
@@ -96,11 +96,7 @@ export function Cost({ c }: { c: Ctx }) {
       />
       <div className="prover-block prover-two">
         <Cell
-          label={
-            <Rule section="figures" item="one-time">
-              One-time work
-            </Rule>
-          }
+          label="One-time work"
           o={s.once.gpu_s}
           kind="gpuh"
           size="is-l"
@@ -161,33 +157,21 @@ export function Cost({ c }: { c: Ctx }) {
       <TokensBlock c={c} />
       <div className="prover-block prover-tiles">
         <Cell
-          label={
-            <Rule section="figures" item="check-time">
-              Verify time
-            </Rule>
-          }
+          label="Verify time"
           o={s.verify_s}
           kind="s"
           part="verify-time"
           note={v.verifyNote ? T(v.verifyNote) : null}
         />
         <Cell
-          label={
-            <Rule section="figures" item="proof-size">
-              Proof size
-            </Rule>
-          }
+          label="Proof size"
           o={s.proof_bytes}
           kind="mb"
           part="proof-size"
           note={v.sizeNote ? T(v.sizeNote) : null}
         />
         <div className="prover-cell">
-          <p className="label">
-            <Rule section="figures" item="cost">
-              Cost in USD
-            </Rule>
-          </p>
+          <p className="label">Cost in USD</p>
           <dl className="prover-usd is-ends">
             {v.usd.map((u) => (
               <UsdLine key={u.name} u={u} />

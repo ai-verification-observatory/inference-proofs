@@ -2,7 +2,7 @@
    per second, proved and served, the two figures on one decimal point. */
 
 import { cx } from '../../lib/cx';
-import { FigOf, Rule, Svg, T } from './bits';
+import { FigOf, Svg, T } from './bits';
 import type { Ctx } from './ctx';
 import { type RateRow, type SideRow, sidesView, tokensView } from './drawings';
 import { Axis, Grid, MarkSq } from './Plot';
@@ -55,9 +55,7 @@ export function SidesBlock({ c }: { c: Ctx }) {
     <div className="prover-block prover-sides">
       <p className="prover-cap">
         <span className="label">
-          <Rule section="figures" item="proving">
-            Proving vs serving
-          </Rule>
+          Proving vs serving
           {' (prompt and reply)'}
         </span>
         <span className="label">log scale</span>
@@ -127,11 +125,7 @@ export function TokensBlock({ c }: { c: Ctx }) {
   return (
     <div className="prover-block prover-rates">
       <p className="prover-cap">
-        <span className="label">
-          <Rule section="figures" item="rate">
-            Tokens per second
-          </Rule>
-        </span>
+        <span className="label">Tokens per second</span>
         {ticks ? (
           <span className="label">
             <span className="u">tokens/s</span>

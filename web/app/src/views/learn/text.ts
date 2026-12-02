@@ -1,7 +1,7 @@
 /* The site's words as Learn prints them: the glossary and the articles read from the view (view.learn), their marks
    read as nodes (rich.ts), a link of the site's pages turned into an address of the app, sentences picked from a text.
    Pure: one set of texts a view. */
-import { href, notRun, prover, rule, slug, term as termAddr } from '../../app/addr';
+import { href, notRun, prover, slug, term as termAddr } from '../../app/addr';
 import type { Board } from '../../app/board';
 import type { View } from '../../data/view';
 import { cap } from '../../lib/text';
@@ -65,7 +65,6 @@ export function texts(b: Board, view: View): Texts {
   const was = made.get(view);
   if (was) return was;
   const L = view.learn;
-  const IP = b.ip;
   const PAGES: Page[] = L.tracks.flatMap((t) => t.pages.map((p) => ({ ...p, track: t.name })));
   const page = (s: string): Page | null => PAGES.find((p) => p.slug === s) ?? null;
   const GLOSS = new Map<string, Gloss>(
@@ -79,16 +78,8 @@ export function texts(b: Board, view: View): Texts {
       }),
   );
 
-  function checksRoute(at: string | undefined): string {
-    if (!at) return rule('checks');
-    if (Object.hasOwn(IP.check_names, at)) return rule('checks', at);
-    if (Object.hasOwn(IP.criteria_names, at)) return rule('criteria', at);
-    if (/^(multiple|rate|cost|check-time|proof-size|fidelity-figure|kl)$/.test(at)) return rule('figures', at);
-    if (/^(order|unranked)$/.test(at)) return rule('order');
-    if (/^(glyph|reading)$/.test(at)) return rule('criteria');
-    if (/^(not-run|nr-)/.test(at)) return notRun();
-    return rule('checks');
-  }
+  /* the checks page's anchors: the systems not run are a place here; the rules are not, their words stay unlinked */
+  const checksRoute = (at: string | undefined): string | null => (at && /^(not-run|nr-)/.test(at) ? notRun() : null);
   function route(h: string): string | null {
     const m = /^\/([a-z0-9.-]*)(?:#(.+))?$/.exec(h);
     if (!m) return null;

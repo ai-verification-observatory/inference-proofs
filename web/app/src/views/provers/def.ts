@@ -6,7 +6,7 @@
    ?back=1), /not-run[/<reason>] (?s=<system>), /m/<model>. */
 import { href, slug } from '../../app/addr';
 import type { Board } from '../../app/board';
-import type { FinderEntry, Meta } from '../../app/views';
+import { COMPARE_HREF, type FinderEntry, type Meta } from '../../app/views';
 
 /* ---------- the home: the provers by model ---------- */
 export const ORDERS = ['board', 'size', 'verify'] as const;
@@ -58,10 +58,11 @@ export function axesParams(x: string | undefined, y: string | undefined): AxesPa
   return { x: px, y: py };
 }
 export const axesCanon = (p: AxesParams): string => href(`axes/${p.x}/${p.y}`);
+
 export const axesMeta = (p: AxesParams): Meta => ({
   title: `${MEASURE_NAME[p.y]} by ${MEASURE_NAME[p.x].toLowerCase()}`,
   description: '',
-  place: 'provers',
+  place: 'compare',
   up: '/',
 });
 
@@ -90,7 +91,7 @@ export function sideMeta(b: Board, p: SideParams): Meta {
   return {
     title: sa && sb ? `${sa.name} vs ${sb.name}` : 'Compare',
     description: '',
-    place: 'provers',
+    place: 'compare',
     up: '/',
   };
 }
@@ -128,12 +129,13 @@ export function modelMeta(b: Board, p: ModelParams): Meta {
   return { title: r ? r.model : 'Model not found', description: '', place: 'provers', up: '/' };
 }
 
-/* ---------- the finder's entries of this place: the three layouts, and each measure going up by model size ---------- */
+/* ---------- the finder's entries of Provers and Compare: the ladder, the plot, versus, and each measure going up by
+   model size ---------- */
 export function finder(_d: { board: Board }): FinderEntry[] {
   const out: FinderEntry[] = [
-    { label: 'By model', kind: 'place', href: '/' },
-    { label: 'Plot', kind: 'place', href: axesCanon({ x: 'size', y: 'proving' }), keys: 'chart scatter axes' },
-    { label: 'Compare', kind: 'place', href: '/side', keys: 'side by side' },
+    { label: 'Provers', kind: 'place', href: '/', keys: 'by model ladder' },
+    { label: 'Plot', kind: 'place', href: COMPARE_HREF, sub: 'Compare', keys: 'chart scatter axes' },
+    { label: 'Versus', kind: 'place', href: '/side', sub: 'Compare', keys: 'compare side by side' },
   ];
   for (const k of YS)
     out.push({

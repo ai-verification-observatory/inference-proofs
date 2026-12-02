@@ -1,6 +1,6 @@
 /* Criteria: the grades in their one order, then one row a criterion (CritRow), then the replies accepted and, one fold
    down, the stated security and which code it covers. */
-import { rule as ruleAddr, term as termAddr } from '../../app/addr';
+import { term as termAddr } from '../../app/addr';
 import { A } from '../../frame/link';
 import { Cell } from '../../frame/pieces';
 import { NoRecord, ReadFrom, T, Term, X } from './bits';
@@ -47,9 +47,7 @@ function Foot({ c }: { c: Ctx }) {
       <p className="prover-foot-line">
         <Term word="completeness">Completeness</Term>
         {T(words)}
-        <A className="term" href={ruleAddr('checks', 'run')}>
-          Run check
-        </A>
+        Run check
       </p>
       {d?.criteria?.foot ? (
         <Fold at="criteria/scope" summary="Stated security and scope">

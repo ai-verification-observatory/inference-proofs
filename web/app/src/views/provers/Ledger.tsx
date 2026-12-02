@@ -9,7 +9,7 @@ import { gradeInk, Standing } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
 import { splitFig } from '../../lib/format';
 import { vars } from '../../lib/vars';
-import { clamp, SITE } from './model';
+import { clamp } from './model';
 import { inked, NilFig } from './parts';
 import type { Row, Value } from './rows';
 
@@ -137,14 +137,6 @@ function Under({ under }: { under: Extract<Row, { kind: 'values' }>['under'] }) 
   switch (under.kind) {
     case 'none':
       return null;
-    case 'models':
-      return (
-        <td className="provers-under" colSpan={3}>
-          <A className="lnk" href="/rules/order">
-            {SITE.models}
-          </A>
-        </td>
-      );
     case 'miss':
       return (
         <td className="provers-under" colSpan={3}>

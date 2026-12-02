@@ -1,25 +1,25 @@
-/* The site's text as the rules draw it: the links it holds lead here, the names it holds are linked once, a rule never
-   links itself, the cards a text names come in its order. */
+/* The site's text as Who runs it and the glossary draw it: the links it holds lead here or, to a rule, nowhere (its
+   words stay); the names it holds are linked once; the cards a text names come in its order. */
 import { describe, expect, it } from 'vitest';
 import { theBoard, words } from './fixture.test-util';
 import { ctxOf, markup } from './markup';
 import { reference } from './reference';
 
-const ref = reference(theBoard.ip, words);
+const ref = reference(words);
 const M = markup(theBoard, ref);
 
 describe('the links of the site text', () => {
-  it('a rule link leads to the rule an anchor names, else to the rules', () => {
-    expect(M.target('rule', 'fidelity')).toEqual({ t: 'link', href: '/rules/checks/fidelity' });
-    expect(M.target('rule', 'no-such-anchor')).toEqual({ t: 'link', href: '/rules' });
+  it('a link to a rule leads nowhere: its words stay, its tags go', () => {
+    expect(M.target('rule', 'fidelity')).toEqual({ t: 'none' });
+    const t = M.rich(
+      'See <a data-t="rule" data-to="passed">the checks page</a>, then <a data-t="learn">Learn</a>.',
+      ctxOf(null, false),
+    );
+    expect(t.html).toBe('See the checks page, then <a class="lnk" href="/learn">Learn</a>.');
   });
   it('a term link opens the term in place; one the glossary lacks leads to the glossary', () => {
     expect(M.target('term', 'commitment')).toEqual({ t: 'term', id: 'commitment', href: '/glossary/commitment' });
     expect(M.target('term', 'no-such-term')).toEqual({ t: 'link', href: '/glossary' });
-  });
-  it('a link to "the checks page" is named after what it opens', () => {
-    const t = M.rich('See <a data-t="rule" data-to="passed">the checks page</a>.', ctxOf(null, false));
-    expect(t.html).toContain('>Checks</a>');
   });
   it('a grade the text names is printed as the cards print it', () => {
     const t = M.rich('<span data-grade="Mostly met"></span>it holds', ctxOf(null, false));
@@ -36,19 +36,15 @@ describe('names linked in running text', () => {
     expect(b.terms).toEqual([]);
     expect(b.html).not.toContain('data-term');
   });
-  it('a term never links itself, a figure never its own rule', () => {
+  it('a term never links itself', () => {
     expect(M.rich('Soundness here.', ctxOf('soundness')).terms).toEqual([]);
-    expect(M.rich('Proving vs serving is a figure.', ctxOf('proving-vs-serving')).html).not.toContain('rules-ref');
-    expect(M.rich('Proving vs serving is a figure.', ctxOf('cost')).html).toContain(
-      'rules/figures/proving">Proving vs serving</a>',
-    );
   });
   it('names are left alone where the text says so', () => {
     expect(M.rich('Soundness and FlashProve.', ctxOf(null, false)).html).toBe('Soundness and FlashProve.');
   });
 });
 
-describe('what a closed rule says', () => {
+describe('a text cut short', () => {
   it('a formula row says what it means', () => {
     expect(M.bare('Cost c over b: what one more proved reply costs. More.', 'half')).toBe(
       'What one more proved reply costs.',

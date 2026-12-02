@@ -1,7 +1,7 @@
 /* The hub of Learn: what it is, the walk of one request in its chapters, the articles and the references. Its head
    stands over the drawing, its lists under it. */
 import type { Ref } from 'react';
-import { href, rule, term as termAddr } from '../../app/addr';
+import { href, term as termAddr } from '../../app/addr';
 import type { View } from '../../data/view';
 import { A } from '../../frame/link';
 import { Arrow } from '../../frame/pieces';
@@ -37,7 +37,6 @@ type Props = { L: View['learn']; T: Texts; chapters: readonly Chapter[]; ref?: R
 export function HubBelow({ L, T, chapters, ref }: Props) {
   const refs = [
     { title: L.glossary.title, sub: `${T.GLOSS.size} terms`, to: termAddr() },
-    { title: 'Rules', sub: 'Checks, figures, ranking, criteria, and grades', to: rule() },
     { title: 'About', sub: 'Who runs the benchmark, disclosures, and change log', to: href('about') },
   ];
   return (

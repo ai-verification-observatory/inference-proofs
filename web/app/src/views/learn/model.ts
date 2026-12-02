@@ -1,7 +1,7 @@
 /* What each step of Learn says (Body, lines.ts), read or computed from the board; figures through lib/format.ts.
    Pure: the same board and words give the same bodies. The steps of the cost are written in cost.ts, a check's step
    and a criterion's step in judge.ts. */
-import { href, model as modelAddr, rule } from '../../app/addr';
+import { href, model as modelAddr } from '../../app/addr';
 import type { Board } from '../../app/board';
 import { standing as cardStanding, type World } from '../../card';
 import { causeOf, shortModel } from '../../card/model';
@@ -55,7 +55,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         ...post(`tokens (${NP} prompt, ${NR} reply)`),
       ],
       terms: ['Prover', 'Token'],
-      deep: [{ label: 'Rules: the six checks', to: rule('checks') }],
+      deep: [],
     }),
     serving: (c) => ({
       ...empty,
@@ -68,10 +68,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       ),
       terms: ['Serving baseline'],
       mean: [textOf('Every cost multiple below is divided by this baseline time.')],
-      deep: [
-        { label: c.model, to: modelAddr(c.r.id) },
-        { label: 'Rules: Cost vs serving', to: rule('figures', 'multiple') },
-      ],
+      deep: [{ label: c.model, to: modelAddr(c.r.id) }],
     }),
     statement: (c) => ({
       ...empty,
@@ -92,10 +89,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       call: figure('Proof size is', shown(c.s.proof_bytes, fmt.mb), 'per reply', 'Proof size per reply', ''),
       terms: ['Proof'],
       mean: [words(clip(D.figures['proof-size'] ?? '', ' ('))],
-      deep: [
-        deepProver(c, 'cost', 'Cost'),
-        { label: 'Rules: Proof size per reply', to: rule('figures', 'proof-size') },
-      ],
+      deep: [deepProver(c, 'cost', 'Cost')],
     }),
     checking: (c) => ({
       ...empty,
@@ -108,17 +102,11 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       ),
       terms: ['Verifier'],
       mean: [art('how-a-check-works', 'The [[verifier]] receives only')],
-      deep: [
-        deepProver(c, 'cost', 'Cost'),
-        { label: 'Rules: Verify time per reply', to: rule('figures', 'check-time') },
-      ],
+      deep: [deepProver(c, 'cost', 'Cost')],
     }),
     fidelity: (c) => {
       const f = c.s.fidelity.percent;
-      const deep = [
-        deepProver(c, 'fidelity', 'Fidelity'),
-        { label: 'Rules: Fidelity figure', to: rule('figures', 'fidelity-figure') },
-      ];
+      const deep = [deepProver(c, 'fidelity', 'Fidelity')];
       if (f == null)
         return {
           ...empty,
@@ -146,7 +134,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       ...empty,
       call: [{ k: 'word', text: c.s.standing }, ...post(cap(cardStanding(w, c.s).detail))],
       mean: [words(passage('passed'), [2]), c.s.passed ? [] : words(D.undecided.lead, [0, 1])],
-      deep: [deepProver(c, 'checks', 'Checks'), { label: 'Rules: the six checks', to: rule('checks') }],
+      deep: [deepProver(c, 'checks', 'Checks')],
     }),
     criteria: (c) => {
       const sub = words(passage('not_tested'), [1]);
@@ -157,7 +145,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         ...empty,
         call,
         mean: [words(gtext('Glyph'), [2])],
-        deep: [deepProver(c, 'criteria', 'Criteria'), { label: 'Rules: Criteria and grades', to: rule('criteria') }],
+        deep: [deepProver(c, 'criteria', 'Criteria')],
       };
     },
     models: (c) => {
@@ -177,10 +165,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         ...empty,
         call: [...lead, { k: 'others', models: others }],
         mean: [art('how-a-check-works', 'Systems on different models')],
-        deep: [
-          { label: 'Rules: Ranking rules', to: rule('order') },
-          { label: c.model, to: modelAddr(c.r.id) },
-        ],
+        deep: [{ label: c.model, to: modelAddr(c.r.id) }],
       };
     },
   };

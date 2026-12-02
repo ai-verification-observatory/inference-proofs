@@ -1,37 +1,33 @@
-/* Rules, Who runs it and the glossary (the view `rules`): the band (the way back, the chapters, the provers heading
-   the margin's columns), then the contents or a chapter. A term of the text opens in place, under the text that links
-   it; the address says which (?term=). What follows each drawing is usePage.ts's. */
+/* Who runs it and the glossary (the view `rules`): the band (the way back to the provers), then the page. A term of
+   the text opens in place, under the text that links it; the address says which (?term=). What follows each drawing
+   is usePage.ts's. */
 import { getRouteApi, useMatches } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { canonical, parse } from '../../app/addr';
 import { useKeys } from '../../app/keys';
 import { addressOf, back, go, here } from '../../app/nav';
 import type { RulesWords } from '../../data/rules';
-import { A } from '../../frame/link';
-import { ProverCard } from '../../frame/ProverCard';
 import { Crumb } from '../../frame/pieces';
 import type { Params } from './address';
 import { Before } from './Before';
-import { Index } from './Index';
 import { type Model, model } from './model';
 import { DefContext, type Opened } from './Opened';
 import { firstSpot, type Spot } from './page';
 import { focusTerm, linkAt, termAt, useOn, useRefs, walk } from './place';
 import { Section } from './Section';
-import { inked } from './Stand';
 import { usePage } from './usePage';
 
 export { Autoresearch } from './AutoresearchView';
 
 const rootApi = getRouteApi('__root__');
 
-/* the data of the leaf route: rules, about or glossary */
+/* the data of the leaf route: about or glossary */
 function useRulesData(): { p: Params; words: RulesWords } | null {
   return useMatches({
     select: (ms) => {
       const m = ms[ms.length - 1];
       if (!m) return null;
-      if (m.routeId === '/rules/{-$a}/{-$b}/$' || m.routeId === '/about/{-$a}/$' || m.routeId === '/glossary/{-$a}/$') {
+      if (m.routeId === '/about/{-$a}/$' || m.routeId === '/glossary/{-$a}/$') {
         const d = m.loaderData;
         return d ? { p: d.p, words: d.words } : null;
       }
@@ -42,9 +38,9 @@ function useRulesData(): { p: Params; words: RulesWords } | null {
 
 export function View() {
   const data = useRulesData();
-  const { board, view, note } = rootApi.useLoaderData();
+  const { board } = rootApi.useLoaderData();
   const words = data?.words ?? null;
-  const m = useMemo(() => (words ? model(board, view, words, note) : null), [board, view, words, note]);
+  const m = useMemo(() => (words ? model(board, words) : null), [board, words]);
   if (!data || !m) return null;
   return <Rules m={m} p={data.p} />;
 }
@@ -52,16 +48,14 @@ export function View() {
 function Rules({ m, p }: { m: Model; p: Params }) {
   const r = useRefs();
   const screen = useMemo(() => m.screen(p.sec, p.item), [m, p.sec, p.item]);
-  const sec = screen.t === 'sec' ? screen.sec : null;
-  const item = screen.t === 'sec' ? screen.item : null;
-  const termAtSec = screen.t === 'sec' ? screen.termAt : null;
-  const letter = sec?.id === 'glossary' ? m.ref.letterOf(p.at) : null;
-  const { spots } = screen;
+  const { sec, item, spots } = screen;
+  const termAtSec = screen.termAt;
+  const letter = sec.id === 'glossary' ? m.ref.letterOf(p.at) : null;
 
   /* the term opened: the one the address names, under the text it was opened from, else the first that links it */
   const def = useMemo(() => m.def(p.term), [m, p.term]);
   const [pick, setPick] = useState<{ term: string; slot: string } | null>(null);
-  const picked = pick && def && pick.term === def.id && spots.all.some((s: Spot) => s.slot === pick.slot);
+  const picked = pick && def && pick.term === def.id && spots.some((s: Spot) => s.slot === pick.slot);
   let slot: string | null = null;
   if (picked) slot = pick.slot;
   else if (def) slot = firstSpot(spots, def.id);
@@ -73,13 +67,9 @@ function Rules({ m, p }: { m: Model; p: Params }) {
     if (def && slot) focusTerm(document, slot, def.id);
   };
   const opened: Opened | null = def && slot ? { def, slot, close } : null;
-  /* the chapter the line stands under: the one shown, else the last one shown (it fades out under it) */
-  const [lineAt, setLineAt] = useState(sec?.id ?? null);
-  if (sec && sec.id !== lineAt) setLineAt(sec.id);
 
   const { take, give } = usePage(r, {
-    sec: sec?.id ?? null,
-    form: sec?.form ?? null,
+    sec: sec.id,
     item: item?.id ?? null,
     term: termAtSec?.id ?? null,
     letter,
@@ -101,14 +91,14 @@ function Rules({ m, p }: { m: Model; p: Params }) {
       }
       return;
     }
-    /* a move inside this chapter (a rule opened or closed, a part, a letter, a term of the glossary) is not a step of
-       the history: the address is replaced. The address already shown, asked again, is told to the view (same) */
+    /* a move inside this page (a part, a letter, a term of the glossary) is not a step of the history: the address is
+       replaced. The address already shown, asked again, is told to the view (same) */
     const a = linkAt(e.target);
     const address = a ? addressOf(a.getAttribute('href')) : null;
     if (!a || address == null) return;
     const rt = parse(address);
     const q = m.addr.read(rt.path, { term: rt.q.get('term'), at: rt.q.get('at') });
-    if (!q || q.sec !== (sec?.id ?? null)) return;
+    if (q.sec !== sec.id) return;
     e.preventDefault();
     go(address, canonical(address) === here() ? { from: a } : { replace: true, from: a });
   };
@@ -116,12 +106,9 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   const onKeyDown = (e: KeyboardEvent): void => {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && walk(r, e.target, e.key === 'ArrowDown')) e.preventDefault();
   };
-  /* Esc closes the term opened, else the rule opened (D1.4: a replace, as a click on its name), else does what the
-     crumb does */
+  /* Esc closes the term opened, else does what the crumb does */
   const onEscape = (): undefined => {
-    const shut = m.addr.closed(p);
     if (def) close();
-    else if (shut) go(shut, { replace: true });
     else back();
     return undefined;
   };
@@ -129,45 +116,20 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   useOn(r.root, 'click', onClick);
   useOn(r.root, 'keydown', onKeyDown);
 
-  const cols = sec?.stand ? m.cols : [];
-  const at = `${sec?.id ?? ''}|${item?.id ?? ''}|${termAtSec?.id ?? ''}`;
+  const at = `${sec.id}|${item?.id ?? ''}|${termAtSec?.id ?? ''}`;
   return (
-    <div className="page rules" data-sec={sec ? sec.id : 'index'} ref={r.root}>
+    <div className="page rules" data-sec={sec.id} ref={r.root}>
       <Before at={at} take={take} give={give}>
-        <div className={cols.length ? 'rules-band has-cols' : 'rules-band'} ref={r.band}>
+        <div className="rules-band" ref={r.band}>
           <div className="rules-row" ref={r.row}>
-            <Crumb to="/rules" row>
-              Rules
+            <Crumb to="/" row>
+              Provers
             </Crumb>
-            <nav className="rules-secs" aria-label="Rule sections" ref={r.nav}>
-              {m.ref.row.map((s) => (
-                <A
-                  key={s.id}
-                  className="d rules-sec"
-                  data-s={s.id}
-                  href={m.ref.secHref(s)}
-                  aria-current={sec && s.id === sec.id ? 'page' : undefined}
-                  data-line={s.id === lineAt ? '' : undefined}
-                >
-                  {s.title}
-                </A>
-              ))}
-              <i className="rules-secs-on" aria-hidden="true" ref={r.line} />
-            </nav>
           </div>
-          <section className="rules-heads" aria-label="Provers" hidden={!cols.length}>
-            {cols.map((s, i) => (
-              <span key={s.id} className={`rules-col ${inked(m.ink(s))}`} data-col={i}>
-                <span className="rules-plate">
-                  <ProverCard system={s} size="plate" />
-                </span>
-              </span>
-            ))}
-          </section>
         </div>
         <DefContext value={opened}>
           <div className="rules-main" ref={r.main}>
-            {screen.t === 'sec' ? <Section vm={screen.page} /> : <Index vm={screen.index} />}
+            <Section vm={screen.page} />
           </div>
         </DefContext>
       </Before>

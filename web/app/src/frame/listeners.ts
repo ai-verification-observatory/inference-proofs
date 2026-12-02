@@ -9,6 +9,7 @@ import { back, closeFinder, go, openFinder, up } from '../app/nav';
 import type { AppRouter } from '../app/router';
 import { warm } from '../app/spring';
 import { frame } from '../app/store';
+import { COMPARE_HREF } from '../app/views';
 import { NAMES } from '../data/load';
 import { timeout } from '../lib/time';
 import { VIEWS } from '../views/registry';
@@ -86,7 +87,7 @@ export function useLinkClicks(): void {
 /* the keys of the whole app: "/" and Cmd or Ctrl K open the finder, Esc closes it or goes one step up (a view's Esc
    first), 1 2 3 go to the three places; a view's keys (app/keys.ts) come before the app's, never while typing or
    while the finder is open */
-const PLACES: Readonly<Record<string, string>> = { '1': '/', '2': '/learn', '3': '/rules' };
+const PLACES: Readonly<Record<string, string>> = { '1': '/', '2': COMPARE_HREF, '3': '/learn' };
 export function useAppKeys(): void {
   useEffect(() => {
     const keys = (e: KeyboardEvent): void => {

@@ -141,9 +141,9 @@ describe('the way back', () => {
 describe('the finder', () => {
   it('holds the three layouts and each measure by model', () => {
     expect(finder({ board: B })).toEqual([
-      { label: 'By model', kind: 'place', href: '/' },
-      { label: 'Plot', kind: 'place', href: '/axes/size/proving', keys: 'chart scatter axes' },
-      { label: 'Compare', kind: 'place', href: '/side', keys: 'side by side' },
+      { label: 'Provers', kind: 'place', href: '/', keys: 'by model ladder' },
+      { label: 'Plot', kind: 'place', href: '/axes/size/proving', sub: 'Compare', keys: 'chart scatter axes' },
+      { label: 'Versus', kind: 'place', href: '/side', sub: 'Compare', keys: 'compare side by side' },
       {
         label: 'Proving vs serving by model',
         kind: 'place',

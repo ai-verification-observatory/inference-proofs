@@ -1,14 +1,14 @@
-/* A chapter, Who runs it or the glossary: the head (its title, its Learn pages, its lead, the scale of the grades, the
-   glossary's letters, the margin's columns), then its rules, or the glossary's letters and terms. */
+/* Who runs it or the glossary: the head (its title, its lead, the glossary's letters), then its parts, or the
+   glossary's letters and terms. */
 import { useState } from 'react';
 import { A } from '../../frame/link';
 import { Mark } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
+import { gridRow } from './grid';
 import { ItemView } from './ItemView';
 import { Rich } from './Opened';
 import type { Entry, HeadVM, Letter, Scale, SecVM, TermVM } from './page';
 import { SmallCards } from './SmallCard';
-import { gridRow, inked } from './Stand';
 
 export function ScaleView({ scale }: { scale: Scale }) {
   return (
@@ -27,7 +27,7 @@ export function ScaleView({ scale }: { scale: Scale }) {
   );
 }
 
-export function Letters({ letters, className }: { letters: Letter[]; className?: string }) {
+function Letters({ letters, className }: { letters: Letter[]; className?: string }) {
   return letters.map((l) => (
     <A key={l.letter} className={className} href={l.href}>
       {l.letter}
@@ -37,14 +37,12 @@ export function Letters({ letters, className }: { letters: Letter[]; className?:
 
 function Head({
   head,
-  margin,
   filter,
   onFilter,
   shownCount,
   totalCount,
 }: {
   head: HeadVM;
-  margin: boolean;
   filter: string;
   onFilter: (v: string) => void;
   shownCount: number;
@@ -55,20 +53,10 @@ function Head({
       <h1 className="h1" data-autofocus="" tabIndex={-1}>
         {head.title}
       </h1>
-      {head.side.length ? (
-        <p className="rules-headside">
-          {head.side.map((s) => (
-            <A key={s.href} className="lnk" href={s.href}>
-              {s.text}
-            </A>
-          ))}
-        </p>
-      ) : null}
       <div className="rules-lead">
         {head.lead.map((p) => (
           <Rich key={p.slot} p={p} className="prose" />
         ))}
-        {head.scale ? <ScaleView scale={head.scale} /> : null}
         {head.letters ? (
           <>
             <div className="rules-filter-bar">
@@ -88,14 +76,6 @@ function Head({
           </>
         ) : null}
       </div>
-      {margin ? (
-        <div className="rules-headcols" aria-hidden="true">
-          {head.heads.map((h) => (
-            <i key={h.col} data-col={h.col} className={inked(h.ink)} />
-          ))}
-        </div>
-      ) : null}
-      {head.across ? <Rich p={head.across} className="rules-across label" /> : null}
     </header>
   );
 }
@@ -137,7 +117,7 @@ function EntryView({ e }: { e: Entry }) {
       return assertNever(e);
   }
 }
-/* an entry's key: a rule is drawn anew when it opens or closes (nothing of it transitions from the other state) */
+/* an entry's key */
 const keyOf = (e: Entry): string => {
   switch (e.t) {
     case 'letter':
@@ -145,7 +125,7 @@ const keyOf = (e: Entry): string => {
     case 'term':
       return `t-${e.vm.id}`;
     case 'item':
-      return `i-${e.vm.id}${e.vm.open ? '-open' : ''}`;
+      return `i-${e.vm.id}`;
     default:
       return assertNever(e);
   }
@@ -181,15 +161,8 @@ export function Section({ vm }: { vm: SecVM }) {
   const shownCount = q ? filtered.filter((e) => e.t === 'term').length : terms.length;
   return (
     <>
-      <Head
-        head={vm.head}
-        margin={vm.margin}
-        filter={filter}
-        onFilter={setFilter}
-        shownCount={shownCount}
-        totalCount={terms.length}
-      />
-      <div className={vm.margin ? 'rules-list has-cols' : 'rules-list'}>
+      <Head head={vm.head} filter={filter} onFilter={setFilter} shownCount={shownCount} totalCount={terms.length} />
+      <div className="rules-list">
         {filtered.map((e) => (
           <EntryView key={keyOf(e)} e={e} />
         ))}

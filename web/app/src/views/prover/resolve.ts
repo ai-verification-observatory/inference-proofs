@@ -2,11 +2,9 @@
    (data-to="page#anchor") leads to its place here, a link that leaves the site inside the site's words is drawn as
    every other one, and the table of stated bounds names itself and each of its links. Markup in, markup out: what
    comes out goes through the data boundary (app/words.ts retireHtml) before it is drawn. */
-import { href, prover, rule as ruleAddr, term as termAddr } from '../../app/addr';
+import { href, prover, term as termAddr } from '../../app/addr';
 
 /* the site's anchors on the rules' page: a check, a criterion, else a figure */
-const CHECK_IDS = ['run', 'model', 'prompt', 'reply', 'no_weight_file', 'fidelity', 'passed', 'cause-not-run'];
-const CRIT_IDS = ['unforgeable', 'weights_hidden', 'faithful_model', 'machine_checked', 'no_trusted_party', 'reading'];
 /* the site's anchors on a prover's page, and the section each one is */
 const PAGE_ANCHOR: Readonly<Record<string, string>> = {
   checks: 'checks',
@@ -22,18 +20,11 @@ const PAGE_ANCHOR: Readonly<Record<string, string>> = {
   sessions: 'sessions',
 };
 
-function ruleOf(anchor: string): string {
-  if (CHECK_IDS.includes(anchor)) return ruleAddr('checks', anchor);
-  if (CRIT_IDS.includes(anchor)) return ruleAddr('criteria', anchor);
-  return ruleAddr('figures', anchor);
-}
 /* where a link of the site leads, the address of the page it names */
 function addressOf(id: string, page: string, anchor: string): string {
   switch (page) {
     case 'glossary':
       return termAddr(anchor);
-    case 'checks':
-      return ruleOf(anchor);
     case 'model':
       return href(['m', anchor]);
     case 'mandate':
@@ -48,7 +39,7 @@ function addressOf(id: string, page: string, anchor: string): string {
 }
 const toHref = (url: (a: string) => string, id: string, to: string): { href: string; cls: string } => {
   const [page = '', anchor = ''] = to.split('#');
-  return { href: url(addressOf(id, page, anchor)), cls: page === 'glossary' || page === 'checks' ? 'term' : 'lnk' };
+  return { href: url(addressOf(id, page, anchor)), cls: page === 'glossary' ? 'term' : 'lnk' };
 };
 
 export const esc = (t: string | number | null | undefined): string =>
@@ -96,7 +87,9 @@ function nameBounds(table: string): string {
 /* x: the markup is the site's words of a .prover-x block (a link that leaves the site is drawn as every other one,
    the table of stated bounds is named) */
 export function resolveHtml(html: string, id: string, url: (a: string) => string, x: boolean): string {
-  const h = html.replace(/<a\b[^>]*\sdata-to="[^"]*"[^>]*>/g, (tag) => {
+  /* a link into the checks page (the rules, not a place here) keeps its words, unlinked */
+  const kept = html.replace(/<a\b[^>]*\sdata-to="checks(?:#[^"]*)?"[^>]*>([\s\S]*?)<\/a>/g, '$1');
+  const h = kept.replace(/<a\b[^>]*\sdata-to="[^"]*"[^>]*>/g, (tag) => {
     const r = toHref(url, id, attr(tag, 'data-to') ?? '');
     const t = tag
       .replace(/\sdata-to="[^"]*"/, '')

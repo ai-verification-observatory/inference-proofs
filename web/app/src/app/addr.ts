@@ -37,8 +37,6 @@ export const side = (a?: string | null, b?: string | null): string => href(['sid
 export const notRun = (reason?: string | null): string => href(['not-run', reason ? slug(reason) : null]);
 export const learn = (step?: string | number | null, proverId?: string | null): string =>
   href(['learn', step], proverId ? { prover: proverId } : undefined);
-export const rule = (section?: string | null, item?: string | null): string =>
-  href(['rules', ...String(section ?? '').split('/'), item]);
 export const term = (word?: string | null): string => href(['glossary', word ? slug(word) : null]);
 export const key = (kind: string, id: string): string => `${kind}:${id}`;
 

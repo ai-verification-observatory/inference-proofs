@@ -1,6 +1,5 @@
 /* What the steps of the cost say (Draft, lines.ts): proving one reply, the two sides of the request, writing then
    proving, the one-time work. Pure; figures through lib/format.ts. */
-import { rule } from '../../app/addr';
 import { causeOf, val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import type { LearnWords } from '../../data/learn';
@@ -97,7 +96,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
           whyNot(c, c.s.proving_x),
         ),
         terms: ['Proving vs serving'],
-        deep: [deepProver(c, 'cost', 'Cost'), { label: 'Rules: Proving vs serving', to: rule('figures', 'proving') }],
+        deep: [deepProver(c, 'cost', 'Cost')],
       };
     },
     'two-sides': (c) => {
@@ -150,7 +149,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
         ],
         call,
         terms: ['Generation'],
-        deep: [deepProver(c, 'cost', 'Cost'), { label: 'Rules: Cost vs serving', to: rule('figures', 'multiple') }],
+        deep: [deepProver(c, 'cost', 'Cost')],
       };
     },
     'one-time-work': (c) => ({
@@ -163,7 +162,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
         causeOf(c.s.once.gpu_s, null),
       ),
       terms: ['One-time work'],
-      deep: [deepProver(c, 'cost', 'Cost'), { label: 'Rules: One-time work', to: rule('figures', 'one-time') }],
+      deep: [deepProver(c, 'cost', 'Cost')],
     }),
   };
 }

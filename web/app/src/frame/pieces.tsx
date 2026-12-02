@@ -2,7 +2,7 @@
    check's state with its cell, the crumb, the build's note as a tag, the page of nothing at an address. Each draws the
    markup base.css styles, class for class. */
 import type { ReactNode } from 'react';
-import { NOTHING_HERE } from '../app/views';
+import { COMPARE_HREF, NOTHING_HERE } from '../app/views';
 import type { Check, Criterion } from '../data/ip';
 import type { Note } from '../data/note';
 import { assertNever } from '../lib/assert';
@@ -140,11 +140,11 @@ export function Lost({ title, address }: { title?: string; address: string }) {
           <A className="btn" href="/">
             Provers
           </A>
+          <A className="btn" href={COMPARE_HREF}>
+            Compare
+          </A>
           <A className="btn" href="/learn">
             Learn
-          </A>
-          <A className="btn" href="/rules">
-            Rules
           </A>
           <span className="label lost-hint">Press / to search</span>
         </nav>

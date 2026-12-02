@@ -1,6 +1,6 @@
 /* What the step of a check and the step of a criterion say (Body, lines.ts): the check's sentence and its state for
    this prover, the criterion's question and its grade on the track of four, the rule of each. Pure. */
-import { prover as proverAddr, rule } from '../../app/addr';
+import { prover as proverAddr } from '../../app/addr';
 import { reading, type World } from '../../card';
 import { ask as cardAsk } from '../../card/model';
 import type { Criterion, IP } from '../../data/ip';
@@ -86,7 +86,6 @@ export function checkBody(J: Judge, k: string, c: Ctx): Draft {
   const { words, art, gtext } = J.T;
   const st = c.s.checks.find((x) => x.id === k);
   const d = J.D.checks[k] ?? { says: '', passes: '', fails: '' };
-  const name = J.IP.check_names[k] ?? k;
   const MEAN: Readonly<Record<string, () => ReturnType<typeof words>>> = {
     run: () => words(J.D.passages.binding, [0]),
     model: () => art('how-a-check-works', 'Because each tampered test'),
@@ -102,7 +101,7 @@ export function checkBody(J: Judge, k: string, c: Ctx): Draft {
     terms: term ? [term] : [],
     mean: [MEAN[k]?.() ?? [], open ? words(J.D.undecided.lead, [0]) : []],
     rule: { k: 'check', label: 'The rule', passes: words(d.passes), fails: words(d.fails) },
-    deep: [deepProver(c, 'checks', 'Checks'), { label: `Rules: ${name} check`, to: rule('checks', k) }],
+    deep: [deepProver(c, 'checks', 'Checks')],
   };
 }
 
@@ -140,10 +139,7 @@ export function critBody(J: Judge, k: string, c: Ctx): Draft {
             reason: summary ? { name: `${c.name}:`, r: inline(summary) } : null,
           }
         : null,
-    deep: [
-      deepProver(c, 'criteria', 'Criteria'),
-      { label: `Rules: ${J.IP.criteria_names[k] ?? k}`, to: rule('criteria', k) },
-    ],
+    deep: [deepProver(c, 'criteria', 'Criteria')],
   };
 }
 

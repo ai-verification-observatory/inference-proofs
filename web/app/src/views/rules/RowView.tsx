@@ -1,18 +1,16 @@
-/* A row of a rule's body: a keyed row of text (its grade or key, its sources, its text and list), the checks' table,
-   a paragraph, a list, a note, a step of a method, a figure drawn from the board. */
+/* A row of a part's body: a keyed row of text (its grade or key, its sources, its text and list), a paragraph, a list,
+   a note, a step. */
 
 import { Html } from '../../frame/Html';
 import { A } from '../../frame/link';
 import { Mark } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
-import { BoardFig, ServingFig } from './FigView';
+import { gridRow } from './grid';
 import { GRADE_INK } from './markup';
-import { Def, Rich, RichList, useDefAt } from './Opened';
+import { Rich, RichList } from './Opened';
 import type { Para, Row, RowHead } from './rows';
-import { gridRow, inked } from './Stand';
 
 function Head({ head }: { head: RowHead }) {
-  if (head.t === 'sys') return <span className="rules-sys d">{head.name}</span>;
   const l = head.label;
   return (
     <span className="rules-kl">
@@ -45,25 +43,13 @@ function Items({ items }: { items: Para[] }) {
   return items.map((p) => <Html key={p.slot} as="li" html={p.html} />);
 }
 
-/* a cell of the checks' table: a definition opens at its foot */
-function Cell({ p }: { p: Para }) {
-  const o = useDefAt(p.slot);
-  return (
-    <td data-slot={p.slot}>
-      <Html as="span" html={p.html} />
-      {o ? <Def o={o} /> : null}
-    </td>
-  );
-}
-
 export function RowView({ row, gr }: { row: Row; gr: number }) {
   const at = gridRow(gr);
   switch (row.t) {
     case 'text': {
-      const cls = `rules-r${row.grade ? ' is-grade' : ''}${row.ticks.length ? ' is-at-grade' : ''}${row.sys ? ' is-sys' : ''}`;
+      const cls = `rules-r${row.grade ? ' is-grade' : ''}`;
       const isLog =
-        row.head?.t === 'kl' &&
-        row.head.label?.t === 'k' &&
+        row.head?.label?.t === 'k' &&
         row.head.label.text.toLowerCase() === 'corrections' &&
         (row.list?.items.length ?? 0) > 3;
       const listNode = row.list ? (
@@ -73,13 +59,6 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
       ) : null;
       return (
         <div className={`${cls} ${at}`}>
-          {row.ticks.length ? (
-            <span className="rules-ticks" aria-hidden="true">
-              {row.ticks.map((t) => (
-                <i key={t.id} className={`rules-tick ${inked(t.ink)}`} />
-              ))}
-            </span>
-          ) : null}
           {row.head ? <Head head={row.head} /> : null}
           <div className="rules-v">
             {row.p ? <Rich p={row.p} /> : null}
@@ -97,29 +76,6 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
         </div>
       );
     }
-    case 'table':
-      return (
-        <div className={`rules-r is-wide ${at}`}>
-          <table className="ledger rules-tb">
-            <thead>
-              <tr>
-                {row.head.map((x) => (
-                  <th key={x}>{x}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {row.rows.map((tr) => (
-                <tr key={tr.key}>
-                  {tr.cells.map((p) => (
-                    <Cell key={p.slot} p={p} />
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
     case 'p':
       return (
         <div className={`rules-r ${at}`}>
@@ -159,18 +115,6 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
           <div className="rules-v">
             <Rich p={row.p} />
           </div>
-        </div>
-      );
-    case 'board':
-      return (
-        <div className={`rules-r is-wide ${at}`}>
-          <BoardFig vm={row.vm} />
-        </div>
-      );
-    case 'serving':
-      return (
-        <div className={`rules-r ${at}`}>
-          <ServingFig vm={row.vm} />
         </div>
       );
     default:

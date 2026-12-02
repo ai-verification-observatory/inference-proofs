@@ -78,13 +78,15 @@ export function Top({
 }) {
   /* the reader came by this control: the focus stays on it */
   const f = famOf(from);
-  const here = f === '' || f === 'axes' || f === 'side';
-  /* "On two axes" leads to the axes shown, else to the axes last drawn, else to the first */
+  const here = f === 'axes' || f === 'side';
+  /* Plot leads to the axes shown, else to the axes last drawn, else to the first */
   const { board: B } = rootApi.useLoaderData();
   const last = useFrame((s) => s.axes);
   const axes = at.k === 'axes' ? at.address : (last ?? axesCanon({ x: 'size', y: 'proving' }));
   const [s0, s1] = B.systems;
   const sideTo = s0 && s1 ? sideHref(s0.id, s1.id, false) : '/side';
+  /* Compare's two views switch here; the ladder is Provers alone */
+  const compare = at.k === 'axes' || at.k === 'side';
   return (
     <header className="provers-top">
       <div className="provers-ttl">
@@ -93,17 +95,16 @@ export function Top({
       </div>
       <div className="provers-ctl">
         {before}
-        <nav className="seg provers-seg" aria-label="View mode">
-          <SegLink k="home" at={at.k} here={here} to="/">
-            By model
-          </SegLink>
-          <SegLink k="axes" at={at.k} here={here} to={axes}>
-            Plot
-          </SegLink>
-          <SegLink k="side" at={at.k} here={here} to={sideTo}>
-            Compare
-          </SegLink>
-        </nav>
+        {compare ? (
+          <nav className="seg provers-seg" aria-label="Compare">
+            <SegLink k="axes" at={at.k} here={here} to={axes}>
+              Plot
+            </SegLink>
+            <SegLink k="side" at={at.k} here={here} to={sideTo}>
+              Versus
+            </SegLink>
+          </nav>
+        ) : null}
         {after}
       </div>
     </header>

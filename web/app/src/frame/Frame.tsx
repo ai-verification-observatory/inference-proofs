@@ -35,7 +35,7 @@ async function viewEntries(source: Source, d: Shared): Promise<FinderEntry[]> {
     import('../views/learn/def'),
     import('../views/rules/def'),
   ]);
-  return [...provers.finder(d), ...proverD.finder(d.board), ...learnD.finder(d), ...rulesD.finder(d, rules)];
+  return [...provers.finder(d), ...proverD.finder(d.board), ...learnD.finder(d), ...rulesD.finder(rules)];
 }
 
 /* a row of cards in the finder: the mini card its option holds */

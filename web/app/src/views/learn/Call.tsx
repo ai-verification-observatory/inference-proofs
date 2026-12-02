@@ -1,7 +1,6 @@
 /* The call of a step: its lines (lines.ts Line), each drawn by its kind. The line marked data-fly holds what flies to
    the card when the step prints its part (press.ts). */
 import { Fragment } from 'react';
-import { rule } from '../../app/addr';
 import { A } from '../../frame/link';
 import { Cell, Mark } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
@@ -16,11 +15,7 @@ function Measured({ v, none }: { v: Shown; none: 'b' | 'i' }) {
   return none === 'b' ? <b>not measured</b> : <i>not measured</i>;
 }
 
-const Reading = () => (
-  <A className="term learn-reading" href={rule('criteria', 'reading')}>
-    our reading
-  </A>
-);
+const Reading = () => <>our reading</>;
 
 function TrackLine({ t }: { t: Track }) {
   const mine = (

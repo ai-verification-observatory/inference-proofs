@@ -51,7 +51,7 @@ export async function addresses(data: unknown): Promise<string[]> {
     ...proversDef.addresses(d.board),
     ...proverDef.addresses(d.board),
     ...learnDef.addresses(d),
-    ...rulesDef.addresses(d, rules),
+    ...rulesDef.addresses(rules),
   ];
 }
 

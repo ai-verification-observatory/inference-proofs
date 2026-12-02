@@ -15,7 +15,6 @@ import { useLayout } from '../../app/layout';
 import { back, go } from '../../app/nav';
 import { frame, useFrame } from '../../app/store';
 import { ink, useCardWorld } from '../../card';
-import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
 import { params } from '../../lib/format';
 import { vars } from '../../lib/vars';
@@ -23,7 +22,6 @@ import { type AxesParams, axesCanon, axesMeta, MEASURE_NAME, type Measure, XS, t
 import { firstFrame, firstSizes } from './first';
 import { planeInput, tagSizes } from './measure';
 import { MEAS } from './measures';
-import { SITE } from './model';
 import { dotsBefore, moveMarks, revealAxes, useBefore } from './moves';
 import { type Option, OptionText, usePicker } from './Picker';
 import { Plot } from './Plot';
@@ -237,10 +235,7 @@ function Caption({ p }: { p: AxesParams }) {
             <i className="provers-arr" aria-hidden="true" />
             {mX.lin ? 'Linear scale' : 'Log scale'}
           </span>
-        ) : null}{' '}
-        <A className="lnk provers-never" href="/rules/order">
-          {SITE.models}
-        </A>
+        ) : null}
       </span>{' '}
       <span className="provers-key label">
         <span>

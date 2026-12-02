@@ -93,8 +93,8 @@ function Mock({ vm, label }: { vm: MockVM; label: string }) {
 
 export function Autoresearch() {
   const { words } = autoApi.useLoaderData();
-  const { board, view } = rootApi.useLoaderData();
-  const m = useMemo(() => model(board, view, words), [board, view, words]);
+  const { board } = rootApi.useLoaderData();
+  const m = useMemo(() => model(board, words), [board, words]);
   const a = useMemo(() => m.autoresearch(), [m]);
   const r = useRefs();
   /* the term opened, and the text it opened under */

@@ -1,7 +1,7 @@
 /* Statement (claim.ts): what the verifier is given and what an accept means, each row with the publisher's words it
    rests on; one fold down, the claim card in full. */
 import { Fragment, type ReactNode } from 'react';
-import { href, rule as ruleAddr } from '../../app/addr';
+import { href } from '../../app/addr';
 import { A } from '../../frame/link';
 import { assertNever } from '../../lib/assert';
 import { NoRecord, Out, ReadFrom, Rec, T } from './bits';
@@ -40,9 +40,7 @@ function AcceptHow({ how }: { how: Accept }) {
     case 'reading':
       return (
         <>
-          <A className="term" href={ruleAddr('criteria', 'reading')}>
-            our reading
-          </A>
+          our reading
           {': no single sentence states it'}
         </>
       );

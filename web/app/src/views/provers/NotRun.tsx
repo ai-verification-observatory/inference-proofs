@@ -152,11 +152,6 @@ export function NotRunView() {
             Systems not run
           </h1>
           <p className="prose provers-lede">{notRunLede()}</p>
-          <p className="provers-more">
-            <A className="lnk" href="/rules/not-run">
-              Rules: exclusion criteria
-            </A>
-          </p>
           <div className="provers-reasons">
             {groups.map(({ reason, def, list }) => {
               const id = slug(reason);

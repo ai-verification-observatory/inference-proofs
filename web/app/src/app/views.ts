@@ -2,8 +2,11 @@
    draws from; the frame reads the leaf route's (frame/meta.ts) to light the bar, title the page, and know the way
    back. A view is defined by its routes (app/router.tsx) and its def module (views/<family>/def.ts). */
 
+/* Compare's first address: the plot of proving cost by model size (views/provers/def.ts axesCanon writes it the same) */
+export const COMPARE_HREF = '/axes/size/proving';
+
 /* the one thing of the bar that is lit: a place, Who runs it ('about', no place lit), or nothing */
-export type Place = 'provers' | 'learn' | 'rules' | 'about' | null;
+export type Place = 'provers' | 'compare' | 'learn' | 'about' | null;
 
 /* the views; a change of address inside one view updates it, a change to another mounts that one */
 export type ViewName =
@@ -32,7 +35,7 @@ export type Meta = {
 export const NOTHING_HERE = 'Page not found';
 
 const NO_META: Meta = { title: '', description: '', place: null, up: null };
-const PLACES: ReadonlyArray<Place> = ['provers', 'learn', 'rules', 'about', null];
+const PLACES: ReadonlyArray<Place> = ['provers', 'compare', 'learn', 'about', null];
 const isPlace = (x: unknown): x is Place => PLACES.some((p) => p === x);
 
 /* the Meta a route's loader returned beside its data, or none */

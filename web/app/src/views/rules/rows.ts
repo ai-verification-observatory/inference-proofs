@@ -1,55 +1,37 @@
-/* The rows of a rule's body, of a part of Who runs it, of an article (How we compare, Autoresearch): its keyed rows of
-   text, its table, its paragraphs, lists, notes and steps, the figures it draws from the board; and beside a row, the
-   small cards of what it names. */
+/* The rows of a part of Who runs it or of Autoresearch: its keyed rows of text, its paragraphs, lists, notes and
+   steps; and beside a row, the small cards of what it names. */
 import { slug } from '../../app/addr';
-import type { IP } from '../../data/ip';
 import type { Block, RuleRow } from '../../data/rules';
-import type { BoardFigVM, ServingFigVM } from './figs';
 import type { CardRef, Ctx, Markup, Target, Text } from './markup';
-import type { Item, SecId } from './sections';
+import type { Item } from './sections';
 import { shown } from './text';
 
 /* a text of the page, with the place a term it links opens under */
 export type Para = Text & { slot: string };
 
-/* a prover at the grade a row names: a tick of its model's ink */
-export type Tick = { id: string; ink: string };
-
-export type RowHead =
-  | { t: 'sys'; name: string }
-  | {
-      t: 'kl';
-      label: { t: 'grade'; name: string } | { t: 'k'; text: string; link: Target | null } | null;
-      src: Array<{ href: string; label: string }>;
-    };
+export type RowHead = {
+  label: { t: 'grade'; name: string } | { t: 'k'; text: string; link: Exclude<Target, { t: 'none' }> | null } | null;
+  src: Array<{ href: string; label: string }>;
+};
 
 export type Row =
   | {
       t: 'text';
       key: string;
       grade: boolean;
-      sys: boolean;
-      /* the inks of the provers that stand at the grade the row names */
-      ticks: Tick[];
       head: RowHead | null;
       p: Para | null;
       list: { names: boolean; items: Para[]; slot: string } | null;
     }
-  | { t: 'table'; key: string; head: string[]; rows: Array<{ key: string; cells: Para[] }> }
   | { t: 'p'; key: string; p: Para }
   | { t: 'ul'; key: string; slot: string; items: Para[] }
   | { t: 'note'; key: string; title: string; ps: Para[] }
-  | { t: 'step'; key: string; n: string; name: string; p: Para }
-  | { t: 'board'; key: string; vm: BoardFigVM }
-  | { t: 'serving'; key: string; vm: ServingFigVM };
+  | { t: 'step'; key: string; n: string; name: string; p: Para };
 
 /* a row and the small cards beside it */
 export type Laid = { row: Row; on: CardRef[] };
 
-export type Source = Pick<Item, 'id' | 'rows' | 'blocks' | 'table' | 'ruled' | 'also' | 'bare'> & {
-  where: SecId | 'autoresearch';
-  stand: boolean;
-};
+export type Source = Pick<Item, 'id' | 'rows' | 'blocks' | 'bare'> & { where: 'about' | 'autoresearch' };
 
 /* the small cards already beside a row of the item: a card is shown once an item */
 export type Shown = Set<string>;
@@ -61,18 +43,11 @@ const KEY_NAME: Readonly<Record<string, string>> = {
 };
 const dated = (t: string): boolean => /^\s*\d{4}-\d{2}-\d{2}\b/.test(t.replace(/<[^>]+>/g, ''));
 
-export type RowsDeps = {
-  IP: IP;
-  M: Markup;
-  /* the inks of the provers that stand at a grade of the rule */
-  ticks(grade: string): Tick[];
-  board(): BoardFigVM;
-  serving(): ServingFigVM;
-};
+export type RowsDeps = { M: Markup };
 
 export function rowsOf(src: Source, ctx: Ctx, cards: Shown, d: RowsDeps): Laid[] {
   const { M } = d;
-  const own = [src.id, ...src.also];
+  const own = [src.id];
   const at = `${src.id}/`;
   const para = (slot: string, h: string, c: Ctx): Para => ({ ...M.rich(h, c), slot: at + slot });
   const cardsOn = (list: CardRef[]): CardRef[] => {
@@ -83,30 +58,24 @@ export function rowsOf(src: Source, ctx: Ctx, cards: Shown, d: RowsDeps): Laid[]
   const out: Laid[] = [];
   src.rows.forEach((r: RuleRow, n) => {
     const key = `r${n}`;
-    const sys = src.ruled.t === 'reason' && r.k ? d.IP.not_run.find((x) => x.name === r.k) : undefined;
     const names = r.id === 'partners';
-    const c2: Ctx = sys || names ? { ...ctx, auto: false } : ctx;
+    const c2: Ctx = names ? { ...ctx, auto: false } : ctx;
     const k = KEY_NAME[r.k ?? ''] || r.k || '';
-    let label: Extract<RowHead, { t: 'kl' }>['label'] = null;
+    let label: RowHead['label'] = null;
     if (r.grade) label = { t: 'grade', name: r.grade };
-    else if (r.k && !(n === 0 && own.includes(slug(r.k))))
-      label = { t: 'k', text: shown(k), link: r.klink ? M.target(r.klink.t, r.klink.to ?? '') : null };
+    else if (r.k && !(n === 0 && own.includes(slug(r.k)))) {
+      const to = r.klink ? M.target(r.klink.t, r.klink.to ?? '') : null;
+      label = { t: 'k', text: shown(k), link: to && to.t !== 'none' ? to : null };
+    }
     const srcs = (r.src ?? []).map((x) => ({ href: x.href, label: x.label }));
-    let head: RowHead | null = null;
-    if (sys) head = { t: 'sys', name: r.k ?? '' };
-    else if (label || srcs.length) head = { t: 'kl', label, src: srcs };
-    const ticks = r.grade && src.ruled.t === 'criterion' ? d.ticks(r.grade) : [];
-    let on: CardRef[] = [];
-    if (sys) on = cardsOn([{ kind: 'notrun', id: sys.id }]);
-    else if (!src.stand && !names && !src.bare)
-      on = cardsOn(M.namedIn([r.h ?? '', ...(r.list ?? [])].filter((t) => !dated(t)).join(' ')));
+    const head: RowHead | null = label || srcs.length ? { label, src: srcs } : null;
+    const on =
+      names || src.bare ? [] : cardsOn(M.namedIn([r.h ?? '', ...(r.list ?? [])].filter((t) => !dated(t)).join(' ')));
     out.push({
       row: {
         t: 'text',
         key,
         grade: !!r.grade,
-        sys: !!sys,
-        ticks,
         head,
         p: r.h ? para(`${key}/p`, r.h, c2) : null,
         list: r.list
@@ -116,19 +85,6 @@ export function rowsOf(src: Source, ctx: Ctx, cards: Shown, d: RowsDeps): Laid[]
       on,
     });
   });
-  if (src.table)
-    out.push({
-      row: {
-        t: 'table',
-        key: 'table',
-        head: src.table.head,
-        rows: src.table.rows.map((tr, i) => ({
-          key: `tr${i}`,
-          cells: tr.map((td, j) => para(`table/${i}/${j}`, td, ctx)),
-        })),
-      },
-      on: [],
-    });
   src.blocks.forEach((b: Block, n) => {
     const key = `b${n}`;
     const items = b.items ?? [];
@@ -169,10 +125,6 @@ export function rowsOf(src: Source, ctx: Ctx, cards: Shown, d: RowsDeps): Laid[]
               on: [],
             });
         });
-        break;
-      case 'fig':
-        if (b.id === 'mea-rows') out.push({ row: { t: 'board', key, vm: d.board() }, on: [] });
-        else if (b.id === 'mea-baselines') out.push({ row: { t: 'serving', key, vm: d.serving() }, on: [] });
         break;
       default:
         break;

@@ -7,7 +7,7 @@ import { A } from '../../frame/link';
 import { Mark } from '../../frame/pieces';
 import { cx } from '../../lib/cx';
 import { type FidPlot, type FidRow, fidelityView } from './agreement';
-import { F, Rule, Svg, T, Term } from './bits';
+import { F, Svg, T, Term } from './bits';
 import { CopiesFold } from './CopiesFold';
 import type { Ctx } from './ctx';
 import { Fold } from './Fold';
@@ -96,9 +96,7 @@ export function Fidelity({ c }: { c: Ctx }) {
       <div className="prover-block prover-fids">
         <p className="prover-cap">
           <span className="label">
-            <Rule section="figures" item="fidelity-figure">
-              Token match
-            </Rule>
+            Token match
             {T(`: top-token agreement${v.n ? ', ' : ''}`)}
             {v.n ? (
               <>
@@ -115,13 +113,7 @@ export function Fidelity({ c }: { c: Ctx }) {
         <Four label={<Term word="proved">Proved copy</Term>}>
           <p className="prover-lead">{T(v.cells.proved)}</p>
         </Four>
-        <Four
-          label={
-            <Rule section="figures" item="fidelity-figure">
-              Against the proofs
-            </Rule>
-          }
-        >
+        <Four label="Against the proofs">
           {proofs ? (
             <>
               <p className="prover-lead">{T(proofs.lead)}</p>
@@ -132,14 +124,7 @@ export function Fidelity({ c }: { c: Ctx }) {
             <p className="prover-lead">not recorded</p>
           )}
         </Four>
-        <Four
-          label={
-            <Rule section="checks" item="fidelity">
-              Fidelity check
-            </Rule>
-          }
-          part="check:fidelity"
-        >
+        <Four label="Fidelity check" part="check:fidelity">
           <p className="prover-lead">
             <Mark word={check.word} ink={check.ink} />
           </p>
@@ -167,13 +152,7 @@ export function Fidelity({ c }: { c: Ctx }) {
           </dl>
           <p className="prover-note">matched leading tokens, mean</p>
         </Four>
-        <Four
-          label={
-            <Rule section="figures" item="kl">
-              KL to the original weights
-            </Rule>
-          }
-        >
+        <Four label="KL to the original weights">
           {kl ? (
             <>
               <p className="prover-lead">

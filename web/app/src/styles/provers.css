@@ -718,9 +718,6 @@
 .provers-arr.is-up {
   transform: translateY(2px) rotate(-45deg);
 }
-.provers-never {
-  font-size: var(--text-m-m);
-}
 .provers-key {
   flex: none;
   display: inline-flex;

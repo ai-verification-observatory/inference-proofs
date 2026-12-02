@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonical, href, learn, model, notRun, parse, prover, rule, side, slug, term } from './addr';
+import { canonical, href, learn, model, notRun, parse, prover, side, slug, term } from './addr';
 
 describe('addresses, as the old app wrote them without the #', () => {
   it('builds each kind', () => {
@@ -12,8 +12,6 @@ describe('addresses, as the old app wrote them without the #', () => {
     expect(notRun()).toBe('/not-run');
     expect(learn('proof', 'sash')).toBe('/learn/proof?prover=sash');
     expect(learn()).toBe('/learn');
-    expect(rule('checks', 'model')).toBe('/rules/checks/model');
-    expect(rule('checks/model')).toBe('/rules/checks/model');
     expect(term('further reply')).toBe('/glossary/further-reply');
     expect(href('')).toBe('/');
     expect(href(['learn', 3], { prover: 'sash' })).toBe('/learn/3?prover=sash');

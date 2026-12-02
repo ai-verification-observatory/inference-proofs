@@ -1,6 +1,3 @@
-/* Checks (checkList.ts): one row a check, then one fold down, every record and trial. */
-import { rule as ruleAddr } from '../../app/addr';
-import { A } from '../../frame/link';
 import { State } from '../../frame/pieces';
 import { NoRecord, ReadFrom, Rec, T } from './bits';
 import { type CheckFold, type CheckRow, checksView } from './checkList';
@@ -15,20 +12,14 @@ function Row({ x, causes, records }: { x: CheckRow; causes: boolean; records: bo
   return (
     <tr data-part={part} className={lit(part) ? 'is-lit' : undefined}>
       <th scope="row">
-        <A className="h3 lnk" href={ruleAddr('checks', x.c.id)}>
-          {T(x.name)}
-        </A>
+        <span className="h3">{T(x.name)}</span>
       </th>
       <td className="prover-ck-s">
         <State c={x.c} />
       </td>
       {causes ? (
         <td className="prover-ck-c">
-          {x.cause ? (
-            <A className="term" href={ruleAddr('checks', x.cause.slug)}>
-              {T(x.cause.words)}
-            </A>
-          ) : null}
+          {x.cause ? <span>{T(x.cause.words)}</span> : null}
           {x.note ? <span className="prover-sub">{T(x.note)}</span> : null}
         </td>
       ) : null}

@@ -1,4 +1,4 @@
-/* Where the rules bring the reader: the elements of the view the moves read, the part of the page an address names
+/* Where Who runs it and the glossary bring the reader: the elements of the view the moves read, the part of the page an address names
    brought under the sticky band, the focus put on it, the links a click or a key is on, the reader's own gestures.
    The view's components call these and read no layout themselves. */
 import { createRef, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,8 +9,6 @@ export type Refs = {
   root: RefObject<HTMLDivElement | null>;
   band: RefObject<HTMLDivElement | null>;
   row: RefObject<HTMLDivElement | null>;
-  nav: RefObject<HTMLElement | null>;
-  line: RefObject<HTMLElement | null>;
   main: RefObject<HTMLDivElement | null>;
 };
 
@@ -35,14 +33,12 @@ export function useRefs(): Refs {
       root: createRef(),
       band: createRef(),
       row: createRef(),
-      nav: createRef(),
-      line: createRef(),
       main: createRef(),
     }),
   )[0];
 }
 
-/* what the address names in the page: a rule or a part, a term of the glossary, a letter of it */
+/* what the address names in the page: a part, a term of the glossary, a letter of it */
 export type Spot = { t: 'item'; id: string } | { t: 'term'; id: string } | { t: 'letter'; letter: string } | null;
 
 export const one = (s: string, r: ParentNode | null | undefined): HTMLElement | null => {
@@ -55,7 +51,7 @@ export const itemNode = (main: ParentNode | null, id: string | null): HTMLElemen
   id ? one(`.rules-item[data-item="${CSS.escape(id)}"]`, main) : null;
 
 /* ---------------- where a part of the page is brought to ---------------- */
-/* the y under the sticky line (--stick) and the row of chapters */
+/* the y under the sticky line (--stick) and the band */
 function topOf(r: Refs): number {
   const b = r.band.current;
   const stick = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stick'));
@@ -89,7 +85,7 @@ export function place(r: Refs, at: Spot, smooth: boolean, only: boolean): void {
   if (!only) show(r, node, smooth, true);
   const f = document.activeElement;
   if (f && (f.id === 'stage' || (f.tagName === 'H1' && main.contains(f))))
-    (one('.rules-tg', node) ?? one('a[href], button', node))?.focus({ preventScroll: true });
+    one('a[href], button', node)?.focus({ preventScroll: true });
 }
 /* the term opened in place is in sight */
 export function seeDef(r: Refs): void {
@@ -99,11 +95,6 @@ export function seeDef(r: Refs): void {
 export function focusHead(r: Refs): void {
   one('h1', r.main.current)?.focus({ preventScroll: true });
 }
-/* the rule the address names, asked again: brought back in sight */
-export function showItem(r: Refs, id: string): void {
-  show(r, itemNode(r.main.current, id), true, true);
-}
-
 /* ---------------- the reader's own gestures ---------------- */
 /* the arrows walk the names of a list */
 export function walk(r: Refs, from: EventTarget | null, down: boolean): boolean {

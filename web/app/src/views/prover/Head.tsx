@@ -6,7 +6,7 @@ import { A } from '../../frame/link';
 import { Standing } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
 import { cx } from '../../lib/cx';
-import { F, FigOf, Out, Rec, Rule, T, Term } from './bits';
+import { F, FigOf, Out, Rec, T, Term } from './bits';
 import type { Ctx } from './ctx';
 import { useLit } from './Sec';
 import { type Claim, type Fact, factsOf, headView, type NamePart, type Rank } from './standing';
@@ -126,11 +126,7 @@ export function Head({ c, ref }: { c: Ctx; ref?: Ref<HTMLElement> }) {
       </div>
       <div className="prover-claims">
         <div className={cx('prover-claim is-lead', lit('proving') && 'is-lit')} data-part="proving">
-          <p className="label">
-            <Rule section="figures" item="proving">
-              {h.lead.n == null ? 'Proving vs serving' : 'Proving one reply'}
-            </Rule>
-          </p>
+          <p className="label">{h.lead.n == null ? 'Proving vs serving' : 'Proving one reply'}</p>
           <ClaimFig claim={h.lead} size="is-l" />
           {h.lead.n == null ? cause : <p className="prover-terms">{T(h.lead.span)}</p>}
           <p className={cx('prover-terms', lit('replies-per-proof') && 'is-lit')} data-part="replies-per-proof">
@@ -138,11 +134,7 @@ export function Head({ c, ref }: { c: Ctx; ref?: Ref<HTMLElement> }) {
           </p>
         </div>
         <div className={cx('prover-claim is-total', lit('total') && 'is-lit')} data-part="total">
-          <p className="label">
-            <Rule section="figures" item="multiple">
-              {h.total.n == null ? 'Cost vs serving' : 'Generating and proving one reply'}
-            </Rule>
-          </p>
+          <p className="label">{h.total.n == null ? 'Cost vs serving' : 'Generating and proving one reply'}</p>
           <ClaimFig claim={h.total} size="is-m" />
           {h.total.n == null ? cause : <p className="prover-sub">{T(h.total.span)}</p>}
           {h.sum ? <p className="prover-sub">{T(h.sum)}</p> : null}

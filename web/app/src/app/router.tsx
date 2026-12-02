@@ -183,7 +183,7 @@ const learn = createRoute({
   },
 });
 
-/* ---------------- Rules, Who runs it, the glossary ---------------- */
+/* ---------------- Who runs it, the glossary ---------------- */
 const rulesLoader = async (
   context: RouterContext,
   path: ReadonlyArray<string | undefined>,
@@ -191,22 +191,11 @@ const rulesLoader = async (
   shown: string,
 ) => {
   const [d, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
-  const p = rulesDef.params(d, words, path, search);
+  const p = rulesDef.params(words, path, search);
   written(shown, rulesDef.canon(d, words, p));
-  return { meta: rulesDef.meta(d, words, p), p, words };
+  return { meta: rulesDef.meta(words, p), p, words };
 };
 const rulesSearch = (s: Record<string, unknown>): z.infer<typeof RulesSearch> => RulesSearch.parse(s);
-const rules = createRoute({
-  getParentRoute: () => rootRoute,
-  /* more parts of the path are dropped (Rules reads three) */
-  path: '/rules/{-$a}/{-$b}/$',
-  staticData: { view: 'rules' },
-  beforeLoad: () => preload('rules'),
-  validateSearch: rulesSearch,
-  loaderDeps: ({ search }) => ({ search }),
-  loader: ({ context, params, deps: { search }, location }) =>
-    rulesLoader(context, ['rules', params.a, params.b], search, shown(location)),
-});
 const about = createRoute({
   getParentRoute: () => rootRoute,
   path: '/about/{-$a}/$',
@@ -262,7 +251,6 @@ export const routeTree = rootRoute.addChildren([
   model,
   prover,
   learn,
-  rules,
   about,
   glossary,
   autoresearch,
