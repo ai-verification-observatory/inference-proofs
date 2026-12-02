@@ -467,3 +467,18 @@ def petal_step(p: Any) -> str:
 
 # an opened row's three lines under its question, in this order
 PROTECTS_HEAD, NEEDS_HEAD, HAS_HEAD = "Protects", "Met needs", "Has"
+
+
+# a stored verifier trial kept outside the counted suite (RFC-0008 §Verifier trials): what it
+# changes, and what a trial whose every changed call was refused shows, by its change
+KEPT_CHANGE = {
+    "reply_token": "changing one reply token at every reply position in turn",
+    "other_session_commitment": "checking against a commitment from another session "
+    "using the same weights",
+    "commitment_id": "checking against a commitment ID never recorded by any session",
+}
+KEPT_MEANS = {
+    "other_session_commitment": "Rejecting a modified weights' commitment does not on "
+    "its own prove that the verifier distinguishes weights, because it also rejects a "
+    "separate commitment generated from the same weights."
+}

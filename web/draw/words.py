@@ -102,14 +102,6 @@ TRIAL_REFUSED = "rejected by the verifier"
 # a stored verifier trial (RFC-0008 §Verifier trials), printed beside the check whose change it
 # makes, or under Machine-checked for another of the publisher's verifiers; it sets no state
 KEPT_HEAD = "Outside the counted suite"
-KEPT_CHANGE = {"reply_token": "changing one reply token at every reply position in turn",
-               "other_session_commitment": "checking against a commitment from another session "
-               "using the same weights",
-               "commitment_id": "checking against a commitment ID never recorded by any session"}  # fmt: skip
-# what a trial whose every changed call was refused shows, by its change
-KEPT_MEANS = {"other_session_commitment": "Rejecting a modified weights' commitment does not on "
-              "its own prove that the verifier distinguishes weights, because it also rejects a "
-              "separate commitment generated from the same weights."}  # fmt: skip
 STATEMENT_WORD = {
     "stated": "the publisher explicitly states that an accepted proof means the reply is the "
     "committed model's greedy output for the prompt",

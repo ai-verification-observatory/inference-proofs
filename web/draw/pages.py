@@ -31,6 +31,8 @@ from iproofs.site.criteria.shared import (
 from iproofs.site.criteria.words import (
     CAUSE_WORD,
     FORMAT_WORD,
+    KEPT_CHANGE,
+    KEPT_MEANS,
     KEPT_TIME,
     PETAL_PROTECTS,
     PETAL_TERM,
@@ -140,9 +142,7 @@ from .words import (
     FURTHER_COL,
     FURTHER_PARTS_HEAD,
     FURTHER_TERM,
-    KEPT_CHANGE,
     KEPT_HEAD,
-    KEPT_MEANS,
     KIND_TERM,
     KNOW_COLS,
     KNOW_HEAD,
