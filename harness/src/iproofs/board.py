@@ -31,16 +31,29 @@ from iproofs.checks import (
     started_at,
 )
 from iproofs.derive import (
+    ADAPTER_PHASE_TOLERANCE,
+    PART,
     Input,
+    Pooled,
     QuantityTree,
+    apportion,
     derived,
+    further_reply_gpu_seconds,
     generation_seconds,
     nonzero,
+    one_time_gpu_seconds,
+    one_time_mark,
+    phase_parts,
+    phases_within,
+    pooled_per_reply,
     release_groups,
+    reply_side_baseline,
     reply_tokens_per_gpu_second,
     served_reply_tokens_per_gpu_second,
     session_per_reply,
+    statistic,
     steady_per_reply,
+    whole_phases,
 )
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.fidelity import run_slots as fidelity_run_slots
@@ -54,14 +67,52 @@ from iproofs.glyph import (
     load_properties,
     statement_petals,
 )
+from iproofs.level import PROMPT_SIDE_OUTPUT_TOKENS, prompt_side_workload
 from iproofs.model import card_path
 from iproofs.proof_build import record_path
+from iproofs.provenance import file_digest
 from iproofs.quantity import Grade, NullReason, Scope, SourceKind, Tier, Unit
 from iproofs.release import RunView
 from iproofs.serialize import load_yaml
+from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
 
 NO_SECURITY_LEVEL = "publisher states no security level"  # OR-2
 NO_LEVEL_STATEMENT = "publisher states no Level 1 statement"  # SI-4a
+
+# ---------------------------------------------------------------- the cost rule (CO-5, CO-9)
+
+# RFC-0018 Q55 (2026-11-26): which cost a release prints. `whole-session` is CO-5 as Q29
+# amended it, the rule v1.0 was published under; `further-reply` is CO-9, the cost of a further
+# reply with the one-time work apart, for every later release. A board built by CO-9 records it
+# in `cost_rule`; a board without the field was built by the whole-session rule.
+WHOLE_SESSION = "whole-session"
+FURTHER_REPLY = "further-reply"
+COST_RULES = (WHOLE_SESSION, FURTHER_REPLY)
+WHOLE_SESSION_RELEASES = frozenset({"v1.0"})
+
+# CO-9: the prove phase an adapter reports as the generation of a reply's tokens, for a system
+# with no generation phase of its own (AD-4). SASH: `ids`, the greedy continuation its integer
+# model decodes before the witness (systems/sash/README.md, `prove`; entrypoint, `ids`)
+GENERATION_PHASES = {"sash": "ids"}
+GENERATION_MARKS = "generation_marks"
+ADAPTER_PHASES = "adapter_phases"
+# CO-10 (proposed 2026-11-27, Q56): the prove phase whose `__prompt` and `__reply` parts are the
+# measured core of a reply's generation on each side: SASH's `ids`, and FlashProve's `generate`,
+# the integer model's run inside its AD-4 marks (systems/flashprove/entrypoint, `generate`).
+# The parts of every other prove phase are the proving's core (SASH: `prove`, blocks 0 and 1).
+GENERATION_PART_PHASES = GENERATION_PHASES | {"flashprove": "generate"}
+
+
+def cost_rule(release: str, override: str | None = None) -> str:
+    """Q55: the cost rule a release's board is built by: `override` when given (a preview),
+    else whole-session for the releases published under it, else further-reply."""
+    if override is not None:
+        if override not in COST_RULES:
+            raise IProofsError(ErrorKind.CONFIG, f"unknown cost rule {override!r}; "
+                               f"one of {', '.join(COST_RULES)}")  # fmt: skip
+        return override
+    return WHOLE_SESSION if release in WHOLE_SESSION_RELEASES else FURTHER_REPLY
+
 
 # ---------------------------------------------------------------- order rule (OR-1 to OR-6)
 
@@ -310,9 +361,10 @@ class SessionFigures:
     per_reply: float | None  # CO-1
     generation: float | None = None  # CO-3: the generation phase's GPU-seconds over N
     commit: float | None = None  # CO-7: the `commit` call's GPU-seconds over N
+    further: "Further | None" = None  # CO-9
 
-    def tree(self) -> dict[str, object]:
-        return {
+    def tree(self, rule: str = WHOLE_SESSION) -> dict[str, object]:
+        out: dict[str, object] = {
             "slot": self.session.slot,
             "run_id": self.session.run_id,
             "gpus": self.gpus,
@@ -323,9 +375,145 @@ class SessionFigures:
             "steady": self.m is not None,
             "cause": self.cause,
         }
+        if rule == FURTHER_REPLY:  # CO-9: each session's own figures, per reply and once
+            f = self.further
+            out["further_reply"] = f.per_reply if f else None
+            out["further_reply_generation"] = f.generation_per_reply if f else None
+            out["one_time"] = f.one_time if f else None
+        return out
 
 
-def session_figures(s: Session, n: int, level: object) -> SessionFigures:
+@dataclass(frozen=True, slots=True)
+class Further:
+    """CO-9 for one session: the GPU-seconds from the start of `prove` to its last reply
+    (`gpu_seconds`, over `replies`), the generation inside them and where that figure comes from
+    (`split`: the AD-4 marks, or the adapter's reported phases once they sum to the prove call),
+    and the one-time work before `prove`. A None says the record cannot give the figure; `cause`
+    says why for the split, `one_time_cause` for the one-time work."""
+
+    gpu_seconds: float | None
+    replies: int
+    generation: float | None
+    split: str | None
+    cause: str | None
+    check: dict[str, object] | None  # the adapter phases' sum against the prove call
+    one_time: float | None
+    one_time_cause: str | None
+    setup: dict[str, object] | None  # the setup a session reused: its record and GPU-seconds
+
+    @property
+    def per_reply(self) -> float | None:
+        if self.gpu_seconds is None or self.replies < 1:
+            return None
+        return self.gpu_seconds / self.replies
+
+    @property
+    def generation_per_reply(self) -> float | None:
+        if self.generation is None or self.replies < 1:
+            return None
+        return self.generation / self.replies
+
+
+def _setup_of(run: RunView, root: Path | None) -> tuple[dict[str, object] | None, str | None]:
+    """CO-9: the setup a session reused (run.json `setup`), its record read from
+    `<results>/<release>/<system>/_setups/<setup id>/setup.json` beside the session and checked
+    against the digest the session recorded; (block, None), or (None, why) when the record is
+    not stored. A record whose digest is not the one the session names stops the board."""
+    ref = run.run.get("setup")
+    if not isinstance(ref, dict):
+        return None, None
+    path = run.path.parent / SETUPS / str(ref.get("setup_id")) / SETUP_RECORD
+    if not path.is_file():
+        return None, f"the setup record {ref.get('setup_id')} is not stored"
+    got = file_digest(path)
+    if got != ref.get("record_digest"):
+        raise IProofsError(ErrorKind.INTEGRITY, f"{path}: digest {got}; the session "
+                           f"{run.run_id} names {ref.get('record_digest')}")  # fmt: skip
+    doc = json.loads(path.read_text())
+    problems = record_problems(doc)
+    if problems:
+        raise IProofsError(ErrorKind.INTEGRITY, f"{path}: {problems[0]}")
+    spent = (doc.get("gpu_seconds") or {}).get("value")
+    if not isinstance(spent, int | float):
+        return None, f"the setup record {ref.get('setup_id')} holds no GPU-seconds"
+    restore = (ref.get("restore_seconds") or {}).get("value")
+    where = rel(root, path) if root is not None else path.as_posix()
+    return {"setup_id": str(ref.get("setup_id")), "record": where,
+            "gpu_seconds": float(spent),
+            "restore_seconds": float(restore) if isinstance(restore, int | float) else None,
+            }, None  # fmt: skip
+
+
+def _adapter_split(run: RunView, phase: str) -> tuple[float | None, str | None,
+                                                      dict[str, object] | None]:  # fmt: skip
+    """CO-9: the seconds the adapter reports for its generation phase `phase` of `prove`, once
+    the prove phases it reports sum to the harness-timed prove call within the tolerance:
+    (seconds, None, check); else (None, why, check or None)."""
+    found = run.get("run", "adapter_phases", "prove")
+    phases = {str(k): float(v["value"]) for k, v in found.items()
+              if isinstance(v, dict) and isinstance(v.get("value"), int | float)} \
+        if isinstance(found, dict) else {}  # fmt: skip
+    if phase not in phases:
+        return None, f"the adapter reports no {phase} phase of prove", None
+    call = run.get("run", "metrics", "prove_call_seconds", "value")
+    if not isinstance(call, int | float):
+        return None, "no harness-timed prove call", None
+    whole = whole_phases(phases)  # CO-10: a phase's parts (`<phase>__<part>`) are in it already
+    within = phases_within(whole, float(call))
+    check: dict[str, object] = {"run_id": run.run_id, "phases_seconds": sum(whole.values()),
+                                "prove_call_seconds": float(call), "within": within}  # fmt: skip
+    if not within:
+        return None, (f"the adapter's prove phases sum to {sum(whole.values()):.1f} s, the "
+                      f"prove call took {float(call):.1f} s"), check  # fmt: skip
+    return phases[phase], None, check
+
+
+def further_figures(s: Session, n: int, gpus: int | None, times: Sequence[int],
+                    phase_seconds: float | None, root: Path | None = None,
+                    mark_cause: str | None = None) -> Further:  # fmt: skip
+    """CO-9 for one session of a row of the rung's N = `n` replies released at `times`, on
+    `gpus` bound GPUs, whose AD-4 generation phase lasted `phase_seconds` (None without one)."""
+    prove = _event(s.run, "prove.start")
+    commit = _event(s.run, "commit.start")
+    spent = None if gpus is None or prove is None or not times \
+        else further_reply_gpu_seconds(prove, times, gpus)  # fmt: skip
+    generation: float | None = None
+    split: str | None = None
+    cause: str | None = None
+    check: dict[str, object] | None = None
+    phase = GENERATION_PHASES.get(str(s.run.run.get("system")))
+    if gpus is None:
+        cause = "no bound GPU recorded"
+    elif mark_cause is not None:
+        cause = mark_cause
+    elif phase_seconds is not None:
+        generation, split = phase_seconds * gpus, GENERATION_MARKS
+    elif phase is not None:
+        seconds, cause, check = _adapter_split(s.run, phase)
+        if seconds is not None:
+            generation, split = seconds * gpus, ADAPTER_PHASES
+    else:
+        cause = "no generation phase of its own and no generation phase its adapter reports"
+    setup, setup_cause = _setup_of(s.run, root)
+    reused = s.run.run.get("setup") is not None
+    one_time: float | None = None
+    one_cause: str | None = None
+    if gpus is None or prove is None or commit is None:
+        one_cause = "no commit or prove start recorded"
+    elif reused and setup is None:
+        one_cause = setup_cause
+    else:
+        made = setup.get("gpu_seconds") if setup else None
+        restore = setup.get("restore_seconds") if setup else None
+        one_time = one_time_gpu_seconds(
+            commit, prove, gpus,
+            float(made) if isinstance(made, int | float) else None,
+            float(restore) if isinstance(restore, int | float) else None,
+        )  # fmt: skip
+    return Further(spent, n, generation, split, cause, check, one_time, one_cause, setup)
+
+
+def session_figures(s: Session, n: int, level: object, root: Path | None = None) -> SessionFigures:
     times = reply_times(s.run)
     gpus = bound_gpus(s.run)
     gap = field_of(field_of(level, "steady"), "group_gap_s")
@@ -337,7 +525,9 @@ def session_figures(s: Session, n: int, level: object) -> SessionFigures:
         m, cause = None, missing
     else:
         m, cause = steady_per_reply(groups, gpus, level, phase)
-    commit = _event(s.run, "commit.start")
+    # a session that reused a setup (run.json `setup`) timed only a check of the setup's state
+    # from its commit start; CO-1 counts the session from the start of commit, so no figure
+    commit = None if s.run.run.get("setup") is not None else _event(s.run, "commit.start")
     per_reply = (
         None if gpus is None or commit is None or not times
         else session_per_reply(commit, times, n, gpus)
@@ -347,8 +537,9 @@ def session_figures(s: Session, n: int, level: object) -> SessionFigures:
     end = _event(s.run, "commit.end")
     spent = (None if gpus is None or commit is None or end is None or end < commit or n <= 0
              else (end - commit) / 1e9 * gpus / n)  # fmt: skip
+    further = further_figures(s, n, gpus, times, phase, root, missing)
     return SessionFigures(s, gpus, tuple(g.size for g in groups), m, cause, per_reply, generation,
-                          spent)  # fmt: skip
+                          spent, further)  # fmt: skip
 
 
 # ---------------------------------------------------------------- level inputs
@@ -387,6 +578,23 @@ def price_of(root: Path, level: object) -> tuple[dict[str, object], Input]:
 # ---------------------------------------------------------------- baseline (CO-4)
 
 
+def _baseline_ok(root: Path, run: RunView, serving: str) -> bool:
+    """A serving run fit to be a rung's baseline (RFC-0014 §Eligibility, RFC-0018 CO-4): not a
+    control, its self-test passed, harness and adapter clean, and the serving weights pinned by
+    `workloads/serving/<serving>.yaml`, by digest."""
+    path = root / "workloads" / "serving" / f"{serving}.yaml"
+    model = load_yaml(path).get("model") if path.is_file() else None
+    want = model.get("digest") if isinstance(model, dict) else None
+    return (
+        run.run.get("control") is False
+        and run.get("manifest", "self_test", "passed") is True
+        and run.get("manifest", "harness", "git_dirty") is False
+        and run.get("manifest", "system", "adapter_dirty") is False
+        and isinstance(want, str)
+        and run.get("manifest", "serving_model", "digest") == want
+    )
+
+
 def _baseline(
     root: Path, runs: Sequence[RunView], level: object, rung: object, digest: str, index: str,
     price: Input, tokens: int = 0,
@@ -398,9 +606,14 @@ def _baseline(
     tokens_in = [f"{index}/baseline/gpu_seconds_per_reply",
                  f"levels/{level_id(level)}.yaml#/request/output_tokens"]  # fmt: skip
     serving = str(field_of(rung, "serving"))
+    # CO-10: a run of the rung's request A is never the baseline of the rung's request
+    side = prompt_side_workload(root, serving, int_of(field_of(level, "request"),
+                                                      "prompt_tokens", 0))  # fmt: skip
     mine = [r for r in runs
             if r.get("manifest", "serving_model", "id") == serving
-            and r.get("manifest", "level", "digest") == digest]  # fmt: skip
+            and r.get("manifest", "level", "digest") == digest
+            and (side is None or r.get("manifest", "workload", "id") != side)
+            and _baseline_ok(root, r, serving)]  # fmt: skip
     mine.sort(key=lambda r: (started_at(r), r.run_id))
     ref = f"{index}/baseline/gpu_seconds_per_reply"
     cause = "no baseline run stored"
@@ -452,6 +665,99 @@ def _baseline(
         "reply_tokens_per_gpu_second": _served_tokens(q, tokens, tokens_in, note),
     }
     return block, (ref, q), mine
+
+
+# ---------------------------------------------------------------- request A (CO-10)
+
+
+@dataclass(frozen=True, slots=True)
+class SideBaseline:
+    """CO-10 (proposed 2026-11-27): the serving baseline on each side, as formula inputs: s_A,
+    request A's GPU-seconds per reply at its full load, and s_B - s_A."""
+
+    prompt: Input
+    reply: Input
+
+
+def _sides_baseline(
+    root: Path, runs: Sequence[RunView], level: object, rung: object, digest: str, index: str,
+    whole: Input,
+) -> tuple[dict[str, object] | None, SideBaseline | None, list[RunView]]:  # fmt: skip
+    """CO-10: the rung's serving baseline on the prompt side (request A by CO-4's rule, the first
+    run by start time of the rung's serving record under this level with a full load) and on
+    the reply side (s_B - s_A); None while no run of request A is stored (the block is left
+    out, so a board without one is unchanged)."""
+    serving = str(field_of(rung, "serving"))
+    prompt_tokens = int_of(field_of(level, "request"), "prompt_tokens", 0)
+    wid = prompt_side_workload(root, serving, prompt_tokens)
+    mine = [r for r in runs
+            if wid is not None and r.get("manifest", "serving_model", "id") == serving
+            and r.get("manifest", "level", "digest") == digest
+            and r.get("manifest", "workload", "id") == wid
+            and _baseline_ok(root, r, serving)]  # fmt: skip
+    if not mine:
+        return None, None, []
+    mine.sort(key=lambda r: (started_at(r), r.run_id))
+    from iproofs.baseline import full_load  # noqa: PLC0415
+
+    cause = "no run of request A has a full load"
+    found = None
+    for r in mine:
+        result = full_load(r.path, level, {str(wid): str(field_of(rung, "id"))})  # type: ignore[arg-type]
+        if isinstance(result, str):
+            cause = result
+            continue
+        found = (r, result)
+        break
+    base = f"{index}/baseline/sides"
+    prompt_ref, reply_ref = (
+        f"{base}/prompt_gpu_seconds_per_reply",
+        f"{base}/reply_gpu_seconds_per_reply",
+    )
+    whole_ref, b = whole[0], (whole[1] or {}).get("value")
+    if found is None:
+        listed = f"workloads/serving/{serving}.yaml#/workloads"
+        q_a = _null(Unit.GPU_S_PER_REQUEST, Scope.PROVE_STEADY, "D-L1-BASELINE", listed,
+                    NullReason.MISSING_INPUT)  # fmt: skip
+        run_block: dict[str, object] = {"run_id": None, "gpus": None, "concurrency": None,
+                                        "gpu_model": None, "ladder": []}  # fmt: skip
+    else:
+        run, load = found
+        q_a = dict(load.gpu_seconds_per_reply)
+        model = run.get("manifest", "machine", "gpu", "model")
+        run_block = {"run_id": run.run_id, "gpus": load.gpus, "concurrency": load.concurrency,
+                     "gpu_model": str(model) if isinstance(model, str) and model else None,
+                     "ladder": [{"concurrency": c, "replies_per_gpu_second": dict(rate)}
+                                for c, rate in load.ladder]}  # fmt: skip
+        cause = ""
+    a = q_a.get("value")
+    inputs = [whole_ref, prompt_ref]
+    reason = NullReason.MISSING_INPUT
+    if not isinstance(a, int | float) or not isinstance(b, int | float) or b <= 0:
+        reply_value, share = None, None
+        cause = cause or "no baseline of the rung's request"
+    elif b <= a:
+        reply_value, share, reason = None, a / b, NullReason.NOT_APPLICABLE
+        cause = (f"the rung's request costs {b:.6g} GPU-s a reply at full load, request A "
+                 f"{a:.6g}: no reply side (s_B <= s_A)")  # fmt: skip
+    else:
+        reply_value, share = reply_side_baseline(float(a), float(b)), a / b
+    note = ("the rung's request less request A, each at its own full load (CO-4): a difference "
+            "of two figures at different concurrencies, not a measured phase")  # fmt: skip
+    q_r = _quantity(reply_value, Unit.GPU_S_PER_REQUEST, Scope.PROVE_STEADY, "D-L1-BASELINE-REPLY",
+                    inputs, reason, note)  # fmt: skip
+    q_w = _quantity(share, Unit.RATIO, Scope.PROVE_STEADY, "D-L1-PROMPT-SHARE", [prompt_ref,
+                    whole_ref], NullReason.MISSING_INPUT)  # fmt: skip
+    block: dict[str, object] = {
+        "workload": wid, "serving": serving,
+        "request": {"prompt_tokens": prompt_tokens, "output_tokens": PROMPT_SIDE_OUTPUT_TOKENS},
+        **run_block,
+        "cause": cause or None,
+        "prompt_gpu_seconds_per_reply": q_a,
+        "reply_gpu_seconds_per_reply": q_r,
+        "prompt_share": q_w,
+    }  # fmt: skip
+    return block, SideBaseline((prompt_ref, q_a), (reply_ref, q_r)), mine
 
 
 # ---------------------------------------------------------------- fidelity
@@ -566,17 +872,25 @@ class _Row:
     petals: dict[str, Petal]
     relation: dict[str, object]  # SI-4a, `level_statement`
 
-    def summary(self, has_baseline: bool) -> RowSummary:
+    def summary(self, has_baseline: bool, rule: str = WHOLE_SESSION) -> RowSummary:
+        """What OR-3 reads. Without a steady state it compares the session cost per reply
+        (CO-1); under CO-9 (Q55) the cost of a further reply, pooled, in its place."""
         ms = [f.m for f in self.figures]
         steady = bool(ms) and all(m is not None for m in ms)
         cost = [f.per_reply for f in self.figures]
         full = bool(cost) and all(c is not None for c in cost)
+        mean = statistics.mean(c for c in cost if c is not None) if full else None
+        if rule == FURTHER_REPLY:
+            pooled = _pooled_of([f.further for f in self.figures])
+            cost = [f.further.per_reply if f.further else None for f in self.figures]
+            full = pooled is not None and all(c is not None for c in cost)
+            mean = pooled.value if pooled is not None and full else None
         return RowSummary(
             self.system, self.passed, self.stated,
             multiple=statistics.mean(m for m in ms if m is not None)
             if steady and has_baseline else None,
             m=tuple(m for m in ms if m is not None) if steady else (),
-            session_mean=statistics.mean(c for c in cost if c is not None) if full else None,
+            session_mean=mean,
             session=tuple(c for c in cost if c is not None) if full else (),
             relation=self.relation["stated"] is True,
         )  # fmt: skip
@@ -639,7 +953,445 @@ def _metric_stat(figures: Sequence[SessionFigures], metric: str, unit: Unit,
                  refs, NullReason.MISSING_INPUT)  # fmt: skip
 
 
-def _row_tree(
+# ---------------------------------------------------------------- CO-9 on a row
+
+
+def _pooled_of(further: Sequence["Further | None"], part: str = "all") -> Pooled | None:
+    """CO-9: the pooled cost of the sessions' `part` (all of a further reply, its generation,
+    or the proving: all less generation), None when a session lacks it."""
+    pairs: list[tuple[float, int]] = []
+    for f in further:
+        if f is None:
+            return None
+        value = {"all": f.gpu_seconds, "generation": f.generation,
+                 "proving": None if f.gpu_seconds is None or f.generation is None
+                 else f.gpu_seconds - f.generation}[part]  # fmt: skip
+        if value is None or f.replies < 1:
+            return None
+        pairs.append((value, f.replies))
+    return pooled_per_reply(pairs) if pairs else None
+
+
+def _pooled_quantity(further: Sequence["Further | None"], part: str, unit: Unit, formula: str,
+                     inputs: Sequence[str], reason: NullReason,
+                     note: str | None) -> QuantityTree:  # fmt: skip
+    """CO-9: a pooled cost as a labelled quantity: the value is the sessions' summed GPU-seconds
+    over their summed replies, its range and median each session's own, n the sessions."""
+    found = _pooled_of(further, part)
+    if found is None:
+        return _quantity(None, unit, Scope.PROVE_SESSION, formula, inputs, reason, note)
+    out = _quantity(found.value, unit, Scope.PROVE_SESSION, formula, inputs, note=note)
+    out["stats"] = {"n": found.n, "n_failed": 0, "mean": found.value, "stdev": None,
+                    "min": found.low, "max": found.high, "median": found.median}  # fmt: skip
+    return out
+
+
+def _over_baseline(name: str, q: QuantityTree, baseline: Input,
+                   formula: str = "D-L1-MULTIPLE") -> QuantityTree:  # fmt: skip
+    """CO-9: a pooled cost over the baseline's GPU-seconds per reply (D-L1-MULTIPLE), with the
+    cost's own range and n over the same baseline (the baseline is one run: no range). CO-10
+    divides a side's cost by that side's baseline (`formula`)."""
+    out = _ratio(formula, Unit.RATIO, Scope.PROVE_SESSION, (name, q), baseline)
+    stats, base = q.get("stats"), (baseline[1] or {}).get("value")
+    if out["value"] is not None and isinstance(stats, dict) and isinstance(base, int | float):
+        out["stats"] = {"n": stats["n"], "n_failed": 0, "mean": out["value"], "stdev": None,
+                        "min": stats["min"] / base, "max": stats["max"] / base,
+                        "median": stats["median"] / base}  # fmt: skip
+    if q.get("note"):
+        out["note"] = q["note"]
+    return out
+
+
+def _further_tokens(q: QuantityTree, tokens: int, inputs: Sequence[str]) -> QuantityTree:
+    """CO-8 (amended 2026-11-26, Q55): the request's reply tokens over the cost of a further
+    reply (CO-9), with its range (the tokens over the largest and the smallest session) and n.
+    Over it the serving baseline's rate is the further reply's multiple."""
+    v, stats = q.get("value"), q.get("stats")
+    if not isinstance(v, int | float) or v <= 0 or not tokens or not isinstance(stats, dict):
+        return _quantity(None, Unit.TOKEN_PER_GPU_S, Scope.PROVE_SESSION, "D-L1-FURTHER-TOKENS",
+                         inputs, NullReason.MISSING_INPUT)  # fmt: skip
+    out = _quantity(tokens / v, Unit.TOKEN_PER_GPU_S, Scope.PROVE_SESSION, "D-L1-FURTHER-TOKENS",
+                    inputs)  # fmt: skip
+    out["stats"] = {"n": stats["n"], "n_failed": 0, "mean": tokens / v, "stdev": None,
+                    "min": tokens / stats["max"], "max": tokens / stats["min"]}  # fmt: skip
+    return out
+
+
+def _diagnostic(figures: Sequence[SessionFigures], metric: str, unit: Unit) -> QuantityTree:
+    """CO-9 (Q55, point 4): a harness-sampled figure of the prove step, over the counted
+    sessions (D-STAT): a diagnostic one step down, never a ladder figure."""
+    inputs: list[Input] = []
+    for f in figures:
+        q = (f.session.run.run.get("metrics") or {}).get(metric)  # type: ignore[attr-defined]
+        inputs.append((f"{f.session.path}/run.json#/metrics/{metric}",
+                       q if isinstance(q, dict) else None))  # fmt: skip
+    if not any(q is not None for _, q in inputs):
+        return _quantity(None, unit, None, "D-STAT", [ref for ref, _ in inputs],
+                         NullReason.MISSING_INPUT)  # fmt: skip
+    return statistic(inputs, [], __version__)
+
+
+# ---------------------------------------------------------------- CO-10 on a row
+
+
+@dataclass(frozen=True, slots=True)
+class Sides:
+    """CO-10 (proposed 2026-11-27) for one session: its further reply's generation and proving
+    GPU-seconds on the prompt side and on the reply side (each the measured core the adapter
+    reports, plus the rest apportioned by position), over `replies`; a None says the record
+    cannot give it, `generation_cause` and `proving_cause` why. `generation_core` and
+    `proving_core` name where the measured core comes from (None: no core)."""
+
+    replies: int
+    prompt_generation: float | None = None
+    reply_generation: float | None = None
+    prompt_proving: float | None = None
+    reply_proving: float | None = None
+    generation_core: str | None = None
+    proving_core: str | None = None
+    generation_cause: str | None = None
+    proving_cause: str | None = None
+    parts: tuple[str, ...] = ()  # the adapter phases read as per-side parts
+
+    def per_reply(self, name: str) -> float | None:
+        v = getattr(self, name)
+        return None if v is None or self.replies < 1 else float(v) / self.replies
+
+
+def _reported_phases(run: RunView) -> dict[str, float]:
+    found = run.get("run", "adapter_phases", "prove")
+    return {str(k): float(v["value"]) for k, v in found.items()
+            if isinstance(v, dict) and isinstance(v.get("value"), int | float)} \
+        if isinstance(found, dict) else {}  # fmt: skip
+
+
+def _pair(phases: dict[str, float], phase: str) -> tuple[float, float] | str | None:
+    """The `__prompt` and `__reply` parts of `phase`: the pair, None when neither is reported,
+    or why one alone is not taken."""
+    parts = phase_parts(phases, phase)
+    got = [side in parts for side in ("prompt", "reply")]
+    if not any(got):
+        return None
+    if not all(got):
+        return f"the adapter reports one side only of {phase}"
+    return parts["prompt"], parts["reply"]
+
+
+def _parts_problem(run: RunView, phases: dict[str, float]) -> str | None:
+    """CO-10: why a session's reported parts are not taken: its whole prove phases do not sum
+    to the harness-timed prove call within the tolerance (CO-9's condition), or a phase's parts
+    exceed the phase; None when they are taken."""
+    whole = whole_phases(phases)
+    call = run.get("run", "metrics", "prove_call_seconds", "value")
+    if not isinstance(call, int | float):
+        return "no harness-timed prove call"
+    if not phases_within(whole, float(call)):
+        return (f"the adapter's prove phases sum to {sum(whole.values()):.1f} s, the prove call "
+                f"took {float(call):.1f} s")  # fmt: skip
+    limit = 1 + ADAPTER_PHASE_TOLERANCE
+    over = [ph for ph, v in whole.items() if sum(phase_parts(phases, ph).values()) > v * limit]
+    return f"the parts the adapter reports of {', '.join(over)} exceed the phase" if over else None
+
+
+# a side split: (prompt side, reply side, where its measured core comes from, why there is none)
+_Split = tuple[float | None, float | None, str | None, str | None]
+
+
+def _generation_sides(phases: dict[str, float], phase: str | None, generation: float, gpus: int,
+                      positions: tuple[int, int]) -> _Split:  # fmt: skip
+    """CO-10: the generation on each side, from the `__prompt` and `__reply` parts of the
+    system's generation phase, the rest apportioned by position; unsplit (with why) without."""
+    pair = _pair(phases, phase) if phase else None
+    if not isinstance(pair, tuple):
+        unsplit = f"the adapter reports no prompt and reply parts of {phase}: not split"
+        return None, None, None, pair or (unsplit if phase else "no generation phase to split")
+    try:
+        pg, rg = apportion(generation, (pair[0] * gpus, pair[1] * gpus), positions)
+    except IProofsError as e:
+        return None, None, None, e.message
+    return pg, rg, ADAPTER_PHASES, None
+
+
+def _proving_sides(phases: dict[str, float], phase: str | None, proving: float, gpus: int,
+                   positions: tuple[int, int]) -> _Split:  # fmt: skip
+    """CO-10: the proving on each side, from the `__prompt` and `__reply` parts of every whole
+    phase but the generation's, the rest apportioned by position (all of it, without parts)."""
+    core, read = (0.0, 0.0), False
+    for ph in sorted(whole_phases(phases)):
+        pair = None if ph == phase else _pair(phases, ph)
+        if isinstance(pair, str):
+            return None, None, None, pair
+        if pair is not None:
+            core, read = (core[0] + pair[0] * gpus, core[1] + pair[1] * gpus), True
+    try:
+        pp, rp = apportion(proving, core, positions)
+    except IProofsError as e:
+        return None, None, None, e.message
+    return pp, rp, ADAPTER_PHASES if read else None, None
+
+
+def side_figures(s: Session, further: "Further | None", gpus: int | None,
+                 positions: tuple[int, int]) -> Sides:  # fmt: skip
+    """CO-10 for one session of a row: CO-9's generation and proving GPU-seconds, each split
+    into the prompt side and the reply side. A phase's reported `__prompt` and `__reply` parts
+    are taken only when the session's whole prove phases sum to its prove call within the
+    tolerance (CO-9's condition) and no phase's parts exceed it; the rest of each part is
+    apportioned by `positions` (prompt, reply). Generation with no reported core stays unsplit."""
+    n = further.replies if further else 0
+    if further is None or gpus is None or further.gpu_seconds is None:
+        why = "no further reply"
+        return Sides(n, generation_cause=why, proving_cause=why)
+    if further.generation is None:
+        why = f"no generation and proving split (CO-9): {further.cause}"
+        return Sides(n, generation_cause=why, proving_cause=why)
+    phases = _reported_phases(s.run)
+    parts = tuple(sorted(k for k in phases if PART in k))
+    refused = _parts_problem(s.run, phases) if parts else None
+    if refused is not None:
+        return Sides(n, generation_cause=refused, proving_cause=refused, parts=parts)
+    phase = GENERATION_PART_PHASES.get(str(s.run.run.get("system")))
+    pg, rg, g_core, g_why = _generation_sides(phases, phase, further.generation, gpus, positions)
+    pp, rp, p_core, p_why = _proving_sides(phases, phase, further.gpu_seconds - further.generation,
+                                           gpus, positions)  # fmt: skip
+    return Sides(n, pg, rg, pp, rp, g_core, p_core, g_why, p_why, parts)
+
+
+def _by_slot(causes: Sequence[tuple[int | None, str | None]]) -> list[str]:
+    """Each cause once, with the slots it holds for ("slots 1, 2: ...")."""
+    slots: dict[str, list[str]] = {}
+    for slot, cause in causes:
+        if cause:
+            slots.setdefault(cause, []).append(str(slot))
+    return [f"slot{'s' if len(k) > 1 else ''} {', '.join(k)}: {c}" for c, k in slots.items()]
+
+
+def _split_block(figures: Sequence[SessionFigures]) -> dict[str, object]:
+    """CO-9: where the generation part of a further reply comes from, the same for every counted
+    session or none: the AD-4 marks, or the adapter's reported phases once each session's sum
+    to its harness-timed prove call within the tolerance; with each session's check."""
+    further = [f.further for f in figures]
+    splits = {f.split if f else None for f in further}
+    source = splits.pop() if len(splits) == 1 else None
+    causes = _by_slot([(g.session.slot, g.further.cause if g.further else None)
+                       for g in figures])  # fmt: skip
+    if source is None and not causes and len(splits) > 1:
+        causes = ["the counted sessions split their replies from different sources"]
+    phase = GENERATION_PHASES.get(str(figures[0].session.run.run.get("system"))) \
+        if figures and source == ADAPTER_PHASES else None  # fmt: skip
+    return {
+        "source": source,
+        "phase": phase,
+        "tolerance": ADAPTER_PHASE_TOLERANCE
+        if source == ADAPTER_PHASES or any(f is not None and f.check is not None for f in further)
+        else None,
+        "sessions": [f.check for f in further if f is not None and f.check is not None],
+        "cause": "; ".join(causes) if source is None and causes else None,
+    }
+
+
+def _further_fields(row: _Row, index: str, baseline: Input, price: Input, tokens: int,
+                    batch: int | None, workload: str,
+                    tokens_ref: str) -> dict[str, object]:  # fmt: skip
+    """CO-9 (adopted 2026-11-26, Q55): the cost of a further reply and its two parts, both
+    multiples, the one-time work apart with its 5 % mark, the proved rate over the further
+    reply (CO-8 as Q55 amends it), the proving batch, and the prove step's diagnostics."""
+    figures = row.figures
+    further = [f.further for f in figures]
+    events = [f"{f.session.path}/run.json#/events" for f in figures]
+    proofs = [f"{f.session.path}/run.json#/proofs" for f in figures]
+    split = _split_block(figures)
+    adapter = split["source"] == ADAPTER_PHASES
+    phase = split["phase"]
+    if split["source"] == GENERATION_MARKS:
+        split_in = [f"{f.session.path}/run.json#/marks" for f in figures]
+        split_note = None
+    elif adapter:
+        split_in = [x for f in figures for x in (
+            f"{f.session.path}/run.json#/adapter_phases/prove/{phase}",
+            f"{f.session.path}/run.json#/adapter_phases/prove",
+            f"{f.session.path}/run.json#/metrics/prove_call_seconds")]  # fmt: skip
+        split_note = (f"generation as the adapter reports it (adapter_phases.prove.{phase}, "
+                      "source adapter, tier reported), its prove phases summing to the "
+                      "harness-timed prove call within "
+                      f"{ADAPTER_PHASE_TOLERANCE:.0%} in every session")  # fmt: skip
+    else:
+        split_in = [*events, *proofs]
+        split_note = f"no split: {split['cause']}" if split["cause"] else "no split"
+    total = _pooled_quantity(further, "all", Unit.GPU_S_PER_REQUEST, "D-L1-FURTHER",
+                             [*events, *proofs], NullReason.MISSING_INPUT,
+                             f"pooled over {len(figures)} sessions: their GPU-seconds from "
+                             "the start of prove to the last reply, over their replies",
+                             )  # fmt: skip
+    suffix = "-ADAPTER" if adapter else ""
+    generation = _pooled_quantity(further, "generation", Unit.GPU_S_PER_REQUEST,
+                                  f"D-L1-FURTHER-GENERATION{suffix}", split_in,
+                                  NullReason.NOT_APPLICABLE, split_note)  # fmt: skip
+    proving = _pooled_quantity(further, "proving", Unit.GPU_S_PER_REQUEST,
+                               f"D-L1-FURTHER-PROVING{suffix}", [*events, *proofs, *split_in],
+                               NullReason.NOT_APPLICABLE, split_note)  # fmt: skip
+    if split["source"] is None:  # the parts are null together
+        generation = _quantity(None, Unit.GPU_S_PER_REQUEST, Scope.PROVE_SESSION,
+                               "D-L1-FURTHER-GENERATION", split_in, NullReason.NOT_APPLICABLE,
+                               split_note)  # fmt: skip
+        proving = _quantity(None, Unit.GPU_S_PER_REQUEST, Scope.PROVE_SESSION,
+                            "D-L1-FURTHER-PROVING", split_in, NullReason.NOT_APPLICABLE,
+                            split_note)  # fmt: skip
+    total_ref = f"{index}/further_reply_gpu_seconds"
+    proving_ref = f"{index}/further_reply_proving_gpu_seconds"
+    # the one-time work: each session's own, from commit start to prove start, and the setup
+    setups = [f.setup for f in further if f is not None and f.setup is not None]
+    one_in = [*events, *[f"{f.session.path}/run.json#/setup" for f in figures
+                         if f.further is not None and f.further.setup is not None],
+              *sorted({str(s["record"]) + "#/gpu_seconds" for s in setups})]  # fmt: skip
+    one_causes = _by_slot([(g.session.slot, g.further.one_time_cause if g.further else None)
+                           for g in figures])  # fmt: skip
+    one_note = ("the commit call and the harness taking its files, from commit start to prove "
+                "start" + (", with the setup run's GPU-seconds and the restore of its state"
+                           if setups else ""))  # fmt: skip
+    one_time = _stat([f.one_time if f else None for f in further], Unit.GPU_S, Scope.COMMIT,
+                     "D-L1-ONE-TIME", one_in, NullReason.MISSING_INPUT,
+                     "; ".join(one_causes) if one_causes else one_note)  # fmt: skip
+    one_ref = f"{index}/one_time_gpu_seconds"
+    f_value, c_value = one_time.get("value"), total.get("value")
+    mark = _quantity(
+        one_time_mark(float(f_value), float(c_value))
+        if isinstance(f_value, int | float) and isinstance(c_value, int | float) and c_value > 0
+        else None,
+        Unit.COUNT, None, "D-L1-ONE-TIME-MARK", [one_ref, total_ref], NullReason.MISSING_INPUT,
+        "replies after which the one-time work is at most 5 % of the total",
+    )  # fmt: skip
+    return {
+        "further_reply_gpu_seconds": total,
+        "further_reply_generation_gpu_seconds": generation,
+        "further_reply_proving_gpu_seconds": proving,
+        "further_reply_split": split,
+        "further_reply_multiple": _over_baseline(total_ref, total, baseline),
+        "further_reply_proving_multiple": _over_baseline(proving_ref, proving, baseline),
+        "further_reply_tokens_per_gpu_second": _further_tokens(
+            total, tokens, [total_ref, tokens_ref]
+        ),
+        "further_reply_usd_per_reply": _usd(Scope.PROVE_SESSION, (total_ref, total), price),
+        "one_time_gpu_seconds": one_time,
+        "one_time_usd": derived(
+            "D-L1-USD",
+            __version__,
+            Unit.USD,
+            Scope.COMMIT,
+            [(one_ref, one_time), price],
+            lambda x: x[0] * x[1] / 3600,
+        ),
+        "one_time_mark_replies": mark,
+        "one_time_setups": [
+            {"setup_id": s["setup_id"], "record": s["record"], "gpu_seconds": s["gpu_seconds"]}
+            for s in {str(s["setup_id"]): s for s in setups}.values()
+        ],
+        "proving_batch": {
+            "replies": batch,
+            "source": f"workloads/{workload}.yaml#/shape/batch_size",
+        },
+        "prove_gpu_util_mean": _diagnostic(figures, "prove_gpu_util_mean", Unit.PERCENT),
+        "prove_gpu_memory_peak": _diagnostic(figures, "prove_gpu_memory_peak", Unit.MIB),
+    }
+
+
+# CO-10's row figures: (field, formula, the Sides part(s) summed per session)
+_SIDE_COSTS = (
+    ("prompt_generation_gpu_seconds", "D-L1-PROMPT-GENERATION", ("prompt_generation",)),
+    ("reply_generation_gpu_seconds", "D-L1-REPLY-GENERATION", ("reply_generation",)),
+    ("prompt_proving_gpu_seconds", "D-L1-PROMPT-PROVING", ("prompt_proving",)),
+    ("reply_proving_gpu_seconds", "D-L1-REPLY-PROVING", ("reply_proving",)),
+    ("prompt_gpu_seconds", "D-L1-PROMPT", ("prompt_generation", "prompt_proving")),
+    ("reply_gpu_seconds", "D-L1-REPLY", ("reply_generation", "reply_proving")),
+)
+_SIDE_MULTIPLES = (  # (field, cost field, side)
+    ("prompt_proving_multiple", "prompt_proving_gpu_seconds", "prompt"),
+    ("reply_proving_multiple", "reply_proving_gpu_seconds", "reply"),
+    ("prompt_multiple", "prompt_gpu_seconds", "prompt"),
+    ("reply_multiple", "reply_gpu_seconds", "reply"),
+)
+
+
+def _side_total(side: Sides, names: Sequence[str]) -> float | None:
+    values = [getattr(side, n) for n in names]
+    return None if any(v is None for v in values) else float(sum(values))
+
+
+def _sides_fields(row: _Row, index: str, base: SideBaseline, level: object) -> dict[str, object]:
+    """CO-10 (proposed 2026-11-27, Q56): the row's further reply on the prompt side and on the
+    reply side, each with its generation and proving part, pooled as CO-9 pools, and each over
+    its own side of the serving baseline. Diagnostics: no position, check or session reads
+    them."""
+    request = field_of(level, "request")
+    positions = (int_of(request, "prompt_tokens", 0), int_of(request, "output_tokens", 0))
+    figures = row.figures
+    sides = [side_figures(f.session, f.further, f.gpus, positions) for f in figures]
+    marks = [f"{f.session.path}/run.json#/marks" for f in figures
+             if f.further is not None and f.further.split == GENERATION_MARKS]  # fmt: skip
+    level_ref = f"levels/{level_id(level)}.yaml#/request"
+    inputs = [*(f"{f.session.path}/run.json#/{k}" for f in figures for k in ("events", "proofs")),
+              *marks, *(f"{f.session.path}/run.json#/adapter_phases/prove" for f in figures),
+              level_ref]  # fmt: skip
+    gen_cores, prov_cores = {s.generation_core for s in sides}, {s.proving_core for s in sides}
+    mixed = len(gen_cores) > 1 or len(prov_cores) > 1
+    phase = GENERATION_PART_PHASES.get(row.system)
+    parts = sorted({p for s in sides for p in s.parts})
+    gen_parts = [p for p in parts if phase and p.startswith(phase + PART)]
+    prov_parts = [p for p in parts if p not in gen_parts]
+    by = (f"apportioned by position ({positions[0]:,} prompt and {positions[1]:,} reply "
+          "positions)")  # fmt: skip
+
+    def how(names: Sequence[str]) -> str:
+        return (f"measured parts from adapter_phases.prove ({', '.join(names)}; source adapter, "
+                f"tier reported), the rest {by}" if names else f"all of it {by}")  # fmt: skip
+
+    notes = {"generation": how(gen_parts), "proving": how(prov_parts),
+             "total": f"generation: {how(gen_parts)}; proving: {how(prov_parts)}"}  # fmt: skip
+    causes = _by_slot([(f.session.slot, "; ".join(c for c in (s.generation_cause, s.proving_cause)
+                                                    if c) or None)
+                       for f, s in zip(figures, sides, strict=True)])  # fmt: skip
+    if mixed:
+        causes.append("the counted sessions take their per-side parts from different sources")
+    row_cause = "; ".join(causes) if causes else None
+    out: dict[str, object] = {
+        "positions": {"prompt": positions[0], "reply": positions[1], "source": level_ref},
+        "generation_core": None if mixed or not sides else next(iter(gen_cores)),
+        "proving_core": None if mixed or not sides else next(iter(prov_cores)),
+        "parts": parts,
+        "cause": row_cause,
+        "sessions": [{"slot": f.session.slot, "run_id": f.session.run_id,
+                      **{k: s.per_reply(k) for k in ("prompt_generation", "reply_generation",
+                                                     "prompt_proving", "reply_proving")},
+                      "cause": "; ".join(c for c in (s.generation_cause, s.proving_cause)
+                                         if c) or None}
+                     for f, s in zip(figures, sides, strict=True)],
+    }  # fmt: skip
+    for name, formula, names in _SIDE_COSTS:
+        values = [_side_total(sd, names) for sd in sides]
+        kind = "total" if len(names) > 1 else names[0].split("_", 1)[1]
+        note = f"pooled over {len(sides)} sessions; {notes[kind]}"
+        if mixed or not sides or any(v is None for v in values):
+            out[name] = _quantity(None, Unit.GPU_S_PER_REQUEST, Scope.PROVE_SESSION, formula,
+                                  inputs, NullReason.NOT_APPLICABLE, row_cause or note)  # fmt: skip
+            continue
+        pairs = [
+            (float(v), sd.replies) for v, sd in zip(values, sides, strict=True) if v is not None
+        ]
+        pooled = pooled_per_reply(pairs)
+        q = _quantity(pooled.value, Unit.GPU_S_PER_REQUEST, Scope.PROVE_SESSION, formula, inputs,
+                      note=note)  # fmt: skip
+        q["stats"] = {"n": pooled.n, "n_failed": 0, "mean": pooled.value, "stdev": None,
+                      "min": pooled.low, "max": pooled.high, "median": pooled.median}  # fmt: skip
+        out[name] = q
+    for name, cost, side in _SIDE_MULTIPLES:
+        denominator = base.prompt if side == "prompt" else base.reply
+        formula = "D-L1-PROMPT-MULTIPLE" if side == "prompt" else "D-L1-REPLY-MULTIPLE"
+        found = out[cost]
+        assert isinstance(found, dict)
+        out[name] = _over_baseline(f"{index}/sides/{cost}", found, denominator, formula)
+    return out
+
+
+def _row_tree(  # noqa: PLR0913 (the token pointer is keyword-only)
     row: _Row,
     index: str,
     position: int | None,
@@ -648,6 +1400,8 @@ def _row_tree(
     fidelity_rows: Mapping[str, object],
     n: int,
     tokens: int = 0,
+    *,
+    tokens_ref: str,
 ) -> dict[str, object]:
     figures = row.figures
     proofs = [f"{f.session.path}/run.json#/proofs" for f in figures]
@@ -699,12 +1453,10 @@ def _row_tree(
     # tokens (the level's request.output_tokens)
     per_token = _stat([f.generation / tokens if f.generation is not None and tokens else None
                        for f in figures], Unit.GPU_S_PER_TOKEN, Scope.WHOLE_WALL,
-                      "D-L1-GENERATION-TOKEN", [*(marks or proofs), "levels/L1.yaml#/request/"
-                                                "output_tokens"], unsplit, no_phase)  # fmt: skip
+                      "D-L1-GENERATION-TOKEN", [*(marks or proofs), tokens_ref], unsplit,
+                      no_phase)  # fmt: skip
     # CO-8 (adopted 2026-11-16): the request's reply tokens over the whole sessions' GPU time
-    reply_tokens = _reply_tokens(
-        figures, tokens, [*events, *proofs, "levels/L1.yaml#/request/output_tokens"]
-    )
+    reply_tokens = _reply_tokens(figures, tokens, [*events, *proofs, tokens_ref])
     session_generation_in = (f"{index}/session_generation_gpu_seconds_per_reply",
                              session_generation)  # fmt: skip
     commit_proving_in = (f"{index}/session_commit_and_proving_gpu_seconds_per_reply",
@@ -775,6 +1527,22 @@ def _row_tree(
     }
 
 
+def _by_rule(  # noqa: PLR0913 (the token pointer is keyword-only)
+    out: dict[str, object], row: _Row, index: str, rule: str, root: Path, baseline: Input,
+    price: Input, tokens: int, *, tokens_ref: str,
+) -> dict[str, object]:  # fmt: skip
+    """The row's tree under the release's cost rule: unchanged under the whole-session rule;
+    under CO-9 (Q55) each session also gives its own further reply and one-time work, and the
+    row its CO-9 figures."""
+    if rule != FURTHER_REPLY:
+        return out
+    out["sessions"] = [f.tree(rule) for f in row.figures]
+    batch = _batch_size(root, row.workload)
+    return out | _further_fields(
+        row, index, baseline, price, tokens, batch, row.workload, tokens_ref
+    )
+
+
 # ---------------------------------------------------------------- the board
 
 
@@ -795,9 +1563,13 @@ def _with_steps(
     return fidelity_with_steps(doc, specs, slots, randomness, slots_cause)
 
 
-def build_board(root: Path, release: str, level: object) -> dict[str, object]:
+def build_board(  # noqa: PLR0915 (one statement per block of the board)
+    root: Path, release: str, level: object, rule: str | None = None
+) -> dict[str, object]:
     """RFC-0018 §The board file: the `board/1` tree of `release` under `level` (a level model,
-    its tree, or its id)."""
+    its tree, or its id), by the release's cost rule (Q55: `cost_rule`; `rule` overrides it, for
+    a preview)."""
+    rule = cost_rule(release, rule)
     level = _load_level(root, level)
     digest = level_digest(root, level)
     price_block, price = price_of(root, level)
@@ -808,6 +1580,7 @@ def build_board(root: Path, release: str, level: object) -> dict[str, object]:
     level_alpha = float(alpha) if isinstance(alpha, int | float) else None
     runs = [RunView.read(p) for p in release_run_dirs(root, release)]
     reply_tokens = int_of(field_of(level, "request"), "output_tokens", 0)
+    tokens_ref = f"levels/{level_id(level)}.yaml#/request/output_tokens"
     dates: set[str] = set()
     rungs_out, summaries = [], []
     rung_list: Sequence[object] = field_of(level, "rungs") or ()  # type: ignore[assignment]
@@ -817,6 +1590,13 @@ def build_board(root: Path, release: str, level: object) -> dict[str, object]:
         base = f"releases/{release}/board.json#/rungs/{ri}"
         baseline_block, baseline, read = _baseline(root, runs, level, rung, digest, base, price,
                                                    reply_tokens)  # fmt: skip
+        sides: SideBaseline | None = None
+        if rule == FURTHER_REPLY:  # CO-10: only where a run of the rung's request A is stored
+            sides_block, sides, read_a = _sides_baseline(root, runs, level, rung, digest, base,
+                                                         baseline)  # fmt: skip
+            if sides_block is not None:
+                baseline_block["sides"] = sides_block
+            read = [*read, *read_a]
         dates |= {r.run_id[:10] for r in read}
         fidelity_block, fidelity_doc = _fidelity(root, release, rung_id)
         fidelity_doc = _with_steps(root, release, level, rung, fidelity_doc)
@@ -855,13 +1635,13 @@ def build_board(root: Path, release: str, level: object) -> dict[str, object]:
             )
             rows.append(_Row(
                 system, str(workload), sessions,
-                [session_figures(s, n, level) for s in sessions.counted_in_order()],
+                [session_figures(s, n, level, root) for s in sessions.counted_in_order()],
                 {name: states[name].tree() for name in CHECKS},
                 all(states[name].state == HELD for name in CHECKS), security, stated, petals,
                 level_statement(props, commit),
             ))  # fmt: skip
         has_baseline = baseline[1] is not None and baseline[1].get("value") is not None
-        ordered = order([r.summary(has_baseline) for r in rows], float(margin))
+        ordered = order([r.summary(has_baseline, rule) for r in rows], float(margin))
         by_system = {r.system: r for r in rows}
         summaries.append(RungSummary(rung_id, int_of(rung, "parameters_total", 0),
                                      tuple(ordered)))  # fmt: skip
@@ -875,17 +1655,25 @@ def build_board(root: Path, release: str, level: object) -> dict[str, object]:
             "systems_run": len(rows),
             "baseline": baseline_block,
             "fidelity": fidelity_block,
-            "rows": [_row_tree(by_system[s.system], f"{base}/rows/{j}", p, baseline, price,
-                               fidelity_rows, n, reply_tokens)
+            "rows": [_by_rule(_row_tree(by_system[s.system], f"{base}/rows/{j}", p, baseline,
+                                        price, fidelity_rows, n, reply_tokens,
+                                        tokens_ref=tokens_ref),
+                              by_system[s.system], f"{base}/rows/{j}", rule, root, baseline,
+                              price, reply_tokens, tokens_ref=tokens_ref)
                      for j, (s, p) in enumerate(ordered)],
         })  # fmt: skip
+        if sides is not None:  # CO-10: each row's sides, beside its CO-9 figures
+            for j, (s, _) in enumerate(ordered):
+                tree: dict[str, Any] = rungs_out[-1]["rows"][j]  # type: ignore[index]
+                tree["sides"] = _sides_fields(by_system[s.system], f"{base}/rows/{j}", sides,
+                                              level)  # fmt: skip
         teacher_forced = _teacher_forced(  # FI-16: each row's proved replies, from its sessions
             root, release, rung_id, {r.system: _proved_replies(r.sessions, level, n) for r in rows}
         )
         if teacher_forced is not None:  # SI-9: printed figures only; absent while not scored
             rungs_out[-1]["teacher_forced"] = teacher_forced
     request = field_of(level, "request")
-    return {
+    return ({"cost_rule": rule} if rule == FURTHER_REPLY else {}) | {
         "schema": "board/1",
         "level": level_id(level),
         "level_digest": digest,

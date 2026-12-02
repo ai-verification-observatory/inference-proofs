@@ -6,6 +6,26 @@ Every pull request that changes the public API, a schema, or the methodology add
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
+### Added
+
+- Added the TypeScript cards app (`web/app/`): React 19, Vite, and TanStack Router on real paths (`/app/p/flashprove` in place of `/app/#/p/flashprove`, which redirects to it), 294 prerendered routes, zod schemas at the data boundary, strict CSP (no inline styles), zero-JS fallback, interactive card tilt and foil cross-highlighting, and plain UI copy (#436, #437, #439, #442, #443, #444). `iproofs site build` writes the cards' JSON data (`web/draw/app.py`) only for boards built by the further-reply rule (RFC-0018 CO-9); Vercel previews build and serve the cards from `web/app/data/` while production continues serving the frozen v1.0 static pages (`web/assets.mjs`).
+- Added per-step `adapter_phases` recording to `run/1` and `iproofs run` (each accepted adapter phase recorded as a labelled value in seconds, grade measured, tier reported, source adapter).
+- Added SASH reusable setups (`systems/sash/`): builds kernels once during `commit`/`setup` and reuses setup artifacts across sessions, with a pinned image and preview build tooling (`preview/`).
+
+### Changed
+
+- Hardened harness commitment, trace, output, and measurement checks alongside validation gates, Level 1 checks, negative controls, reference adapters, and runbooks (#438).
+- Added `site/cards` CI checks on every pull request and multi-browser E2E coverage for `web/app/` on merges to `main`.
+
+### Methodology
+
+- [RFC-0018](rfcs/0018-level-1-ladder.md) CO-9 (for the release after v1.0): separates one-time setup work from marginal per-reply cost (further-reply total and proving-only multiples relative to serving). Published `releases/v1.0/board.json` figures and v1.0 pages are unchanged.
+- [RFC-0018](rfcs/0018-level-1-ladder.md) CO-10 (proposed): separates prompt-side (prefill) and reply-side (decode) overhead as diagnostics. Adds a 512-token prompt / 1-token reply serving run (request A) to split serving prefill from decode, computes per-side prover multiples in `board/1`, and updates the SASH and FlashProve adapters to report per-side phase timings (with shared work apportioned by token position and labelled).
+
+## [0.1.0] - 2026-11-24
+
 ### Added
 
 - Added `stopped` status with a `stop` cause to `proof-build/1` (RFC-0018 MC-4a), optional `formal.build` to `board/1` (GL-5), the `iproofs proof-build record` command, and `docs/runbooks/proof-build.sh` to run a publisher's proof build unpatched on Hugging Face Jobs. Recorded FlashProve's full check (`scripts/check.py`) at `9e2bdd8` using Lean 4.29.1, which exited 0 in 68,494 s and placed Formally verified at Mostly met (RFC-0018 Q42, Q43).

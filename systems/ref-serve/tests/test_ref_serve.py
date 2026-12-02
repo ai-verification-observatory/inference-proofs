@@ -642,3 +642,78 @@ def test_ladder_job_refused(adapter: ModuleType) -> None:
         assert failure["kind"] == "config"
         assert words in failure["message"]
     assert Replay.started == []
+
+
+def test_gpu_count_checked_without_cuda_visible_devices(
+    adapter: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a container given `--gpus`, CUDA_VISIBLE_DEVICES is unset: the driver's list is
+    checked against the tensor-parallel size, and no list at all is refused."""
+    adapter.make_serve_engine = Replay
+    Replay.started = []
+    doc = serve_job(adapter)
+    del adapter.os.environ["CUDA_VISIBLE_DEVICES"]
+
+    def one_gpu(*args: object, **kwargs: object) -> object:
+        return adapter.subprocess.CompletedProcess(args, 0, stdout="0\n", stderr="")
+
+    monkeypatch.setattr(adapter.subprocess, "run", one_gpu)
+    failure = refused(adapter, doc)
+    assert failure["kind"] == "config"
+    assert "1 visible GPU(s) ['0'], --tensor-parallel-size 4" in failure["message"]
+
+    def no_driver(*args: object, **kwargs: object) -> object:
+        raise FileNotFoundError("nvidia-smi")
+
+    monkeypatch.setattr(adapter.subprocess, "run", no_driver)
+    assert refused(adapter, doc)["kind"] == "config"
+    assert Replay.started == []
+
+
+def test_repeated_engine_option_refused(
+    adapter: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repeated allowlisted option would reach the engine twice, the last one winning."""
+    adapter.make_serve_engine = Replay
+    Replay.started = []
+    doc = serve_job(adapter)
+    entry = adapter.serving_entry("fp-maverick-w1024-b24", "matched", 4)
+    twice = {**entry, "engine_args": [*entry["engine_args"], "--tensor-parallel-size", "4"]}
+    monkeypatch.setattr(adapter, "serving_entry", lambda *a: twice)
+    failure = refused(adapter, doc)
+    assert failure["kind"] == "config"
+    assert "repeat an option" in failure["message"]
+    assert Replay.started == []
+
+
+def test_server_stopped_when_start_fails(
+    adapter: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`vllm serve` is stopped when waiting for it raises, not left running."""
+    monkeypatch.setenv("HOME", os.environ.get("HOME", "/"))
+    monkeypatch.setenv("XDG_CACHE_HOME", os.environ.get("XDG_CACHE_HOME", "/"))
+    monkeypatch.setattr(adapter, "SCRATCH", str(Path(adapter.host("/io")) / "scratch"))
+
+    class Proc:
+        terminated = False
+
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def poll(self) -> int | None:
+            return 0 if Proc.terminated else None
+
+        def terminate(self) -> None:
+            Proc.terminated = True
+
+        def wait(self, timeout: float) -> int:
+            return 0
+
+    def interrupted(self: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(adapter.subprocess, "Popen", Proc)
+    monkeypatch.setattr(adapter.ServeEngine, "wait_ready", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        adapter.ServeEngine("/models", [])
+    assert Proc.terminated

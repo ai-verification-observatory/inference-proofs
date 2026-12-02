@@ -35,7 +35,8 @@
             "type": "array"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "kind": {
             "enum": [
@@ -83,7 +84,8 @@
                     "const": "adapter"
                   },
                   "ref": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -143,19 +145,22 @@
             ]
           },
           "recipe": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "run": {
             "$comment": "the run record that holds this pass",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "runs": {
             "$comment": "every run record of the pass, where several runs (shards) made it",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "type": "array"
           },
@@ -245,7 +250,8 @@
           "type": "string"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -261,10 +267,13 @@
           "type": "string"
         },
         "alpha": {
-          "type": "number"
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
         },
         "exact_up_to": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         },
         "failed_prompt": {
           "type": "string"
@@ -273,7 +282,8 @@
           "const": "computed by the system's own code on the reference reply, not by the proved computation"
         },
         "resamples": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 1
         },
         "score": {
           "const": "teacher_forced_agreement"
@@ -322,7 +332,8 @@
           "type": "string"
         },
         "replies": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -385,12 +396,14 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "minLength": 1
         },
         "runs": {
           "$comment": "every run record of the pass, where several runs (shards) made it",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "type": "array"
         },
@@ -519,7 +532,8 @@
                     "const": "adapter"
                   },
                   "ref": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -586,12 +600,14 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "runs": {
             "$comment": "every run record of the pass, where several runs (shards) made it",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "type": "array"
           },
@@ -614,10 +630,12 @@
               "additionalProperties": false,
               "properties": {
                 "a": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1
                 },
                 "b": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1
                 },
                 "method": {
                   "enum": [
@@ -626,7 +644,7 @@
                   ]
                 },
                 "n": {
-                  "minimum": 0,
+                  "minimum": 1,
                   "type": "integer"
                 },
                 "p": {
@@ -671,10 +689,14 @@
         ],
         "type": "object"
       },
-      "type": "object"
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../quantity/1.schema.json#/$defs/systemId"
+      }
     },
     "rung": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "schema": {
       "const": "teacher-forced/1"

@@ -31,7 +31,7 @@ from .ladder import (
     whole_note,
 )
 from .pages import STATEMENT_HEAD, gpus_words, statement_given
-from .words import CHECK_NAME, FIGURE_HEAD, SEP, e, release_tail
+from .words import CHECK_NAME, FIGURE_HEAD, SEP, e, release_tail, safe_href
 
 FIGURES: dict = {}
 EXPLORERS: dict = {}
@@ -532,11 +532,15 @@ def measured_supplies():
         if rid == "verifier":
             at = f" at <code>{e(row['commit'][:7])}</code>" if row["commit"] else ""
             pin = S.V["systems"][row["system"]].get("pin")
-            pr = f', <a href="{e(pin["url"])}">pull request #{pin["pull"]:,}</a>' if pin else ""
+            pr = (
+                f', <a href="{e(safe_href(pin["url"]))}">pull request #{pin["pull"]:,}</a>'
+                if pin
+                else ""
+            )
             return f"<code>{e(st['program'])}</code>{at}{pr}"
         r = next(x for x in st["rows"] if x["id"] == rid)
         said = ('<span class="na">not stated</span>' if r["said"] is None else
-                "".join(f'<p class="stc">{e(q["text"])} <a href="{e(q["url"])}">source</a></p>'
+                "".join(f'<p class="stc">{e(q["text"])} <a href="{e(safe_href(q["url"]))}">source</a></p>'
                         for q in r["said"]))  # fmt: skip
         given = statement_given(row, st, rid)
         return (f"<p>{given}</p>" if given else "") + said
@@ -821,7 +825,10 @@ def checks_figure():
 # the figure each multiple is over (CO-1, CO-4, CO-5): which GPU time a row's printed multiple
 # divides, by the multiple's key in the row's figures
 OVER = {"session_multiple": "session_gpu_seconds_per_reply",
-        "multiple": "steady_gpu_seconds_per_reply"}  # fmt: skip
+        "multiple": "steady_gpu_seconds_per_reply",
+        "further_reply_multiple": "further_reply_gpu_seconds"}  # fmt: skip
+# what the proved side of the fraction counted, by the multiple's key (CO-9, Q55: a further reply)
+OVER_WORDS = {"multiple": "steady state", "further_reply_multiple": "further reply"}
 
 
 def fraction_row():
@@ -858,7 +865,7 @@ def measured_fraction():
     rung = rung_of(row)
     top = (f'<p class="hck">A proved reply</p>{fig_html(over, n, sub=BARE)}'
            f'<p class="hcm">{e(name_of(row))} on {e(rung["model"])}, {e(gpus_words(row))}: '
-           f"{e(whole_line(row, n) if key == 'session_multiple' else 'steady state')}</p>")  # fmt: skip
+           f"{e(whole_line(row, n) if key == 'session_multiple' else OVER_WORDS[key])}</p>")  # fmt: skip
     low = (f'<p class="hck">Serving it</p>{fig_html(under, sub=BARE)}'
            f'<p class="hcm">{e(serving_words(rung["baseline"]))}</p>')  # fmt: skip
     whole = fig_html(f, n, sub=BARE, note=whole_note(row, key))

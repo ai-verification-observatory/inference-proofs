@@ -41,44 +41,59 @@ def ref(dev: ModuleType, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     return module(SYSTEMS / "ref-serve/dev_install.py", "dev_install")
 
 
-def registry(env: list[str]) -> Any:
-    """Docker Hub's anonymous token, the manifest list, the amd64 manifest and the config."""
+def sha(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def registry(env: list[str], config: bytes | None = None) -> tuple[str, Any]:
+    """An image and Docker Hub's answers for it: the anonymous token, the manifest list (a
+    windows/amd64 entry first), the linux/amd64 manifest and the config, each named by its
+    digest. `config` replaces the config's bytes, not its digest."""
+    blob = json.dumps({"config": {"Env": env}}).encode()
+    manifest = json.dumps({"config": {"digest": sha(blob)}}).encode()
+    index = json.dumps({"manifests": [
+        {"digest": "sha256:" + "1" * 64, "platform": {"architecture": "amd64", "os": "windows"}},
+        {"digest": "sha256:" + "2" * 64, "platform": {"architecture": "arm64", "os": "linux"}},
+        {"digest": sha(manifest), "platform": {"architecture": "amd64", "os": "linux"}},
+    ]}).encode()  # fmt: skip
+    answers = {f"/manifests/{sha(index)}": index, f"/manifests/{sha(manifest)}": manifest,
+               f"/blobs/{sha(blob)}": blob if config is None else config}  # fmt: skip
 
     def get(url: str, headers: Mapping[str, str]) -> bytes:
         if url.startswith("https://auth.docker.io/token"):
             return json.dumps({"token": "t"}).encode()
         assert headers.get("Authorization") == "Bearer t"
-        if url.endswith(
-            "/manifests/sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34"
-        ):
-            return json.dumps({"manifests": [
-                {"digest": "sha256:arm", "platform": {"architecture": "arm64"}},
-                {"digest": "sha256:amd", "platform": {"architecture": "amd64"}},
-            ]}).encode()  # fmt: skip
-        if url.endswith("/manifests/sha256:amd"):
-            return json.dumps({"config": {"digest": "sha256:cfg"}}).encode()
-        if url.endswith("/blobs/sha256:cfg"):
-            return json.dumps({"config": {"Env": env}}).encode()
+        for end, body in answers.items():
+            if url.endswith(end):
+                return body
         raise AssertionError(url)
 
-    return get
+    return f"docker.io/vllm/vllm-openai@{sha(index)}", get
 
 
 def test_image_env_from_the_registry(dev: ModuleType) -> None:
-    assert dev.image_env(IMAGE, registry(ENV)) == ENV
+    image, get = registry(ENV)
+    assert dev.image_env(image, get) == ENV
     with pytest.raises(SystemExit, match=r"only docker\.io images"):
-        dev.image_env("ghcr.io/x/y@sha256:" + "0" * 64, registry(ENV))
-    with pytest.raises(SystemExit, match="no arm64 manifest"):
-        dev.image_env(IMAGE, _no_arch(), arch="arm64")
+        dev.image_env("ghcr.io/x/y@sha256:" + "0" * 64, get)
+    with pytest.raises(SystemExit, match="no linux/s390x manifest"):
+        dev.image_env(image, get, arch="s390x")
 
 
-def _no_arch() -> Any:
-    def get(url: str, headers: Mapping[str, str]) -> bytes:
-        if "token" in url:
-            return json.dumps({"token": "t"}).encode()
-        return json.dumps({"manifests": []}).encode()
+def test_image_env_refuses_bytes_that_are_not_their_digest(dev: ModuleType) -> None:
+    """A registry answer is taken only when its sha256 is the digest that named it: the index
+    the pin names, and the manifest and config it leads to."""
+    image, get = registry(ENV)
+    pinned, other = image.split("@")[1], "sha256:" + "0" * 64
 
-    return get
+    def swapped(url: str, headers: Mapping[str, str]) -> bytes:  # the index, asked by another pin
+        return bytes(get(url.replace(other, pinned), headers))
+
+    with pytest.raises(SystemExit, match="not " + other):
+        dev.image_env(image.split("@")[0] + "@" + other, swapped)
+    image, get = registry(ENV, config=json.dumps({"config": {"Env": ["VLLM_X=1"]}}).encode())
+    with pytest.raises(SystemExit, match="config: the registry's bytes"):
+        dev.image_env(image, get)
 
 
 def test_env_problems(dev: ModuleType) -> None:
@@ -101,6 +116,30 @@ def test_dockerfile_copies_and_from(dev: ModuleType) -> None:
     assert dev.locked((SYSTEMS / "ref-serve/inputs.lock").read_text()) == []
     with pytest.raises(SystemExit, match="no FROM"):
         dev.dockerfile_from("RUN x\n")
+
+
+def test_dockerfile_copies_of_one_stage_and_several_sources(dev: ModuleType) -> None:
+    """A Dockerfile of one stage; a COPY of two sources into a directory, one continued on a
+    second line, and one with a flag."""
+    dockerfile = ("FROM x@sha256:" + "a" * 64 + "\n"
+                  "COPY ref-fidelity/entrypoint \\\n"
+                  "  ref-fidelity/drop_blocks.py /opt/ref-fidelity/\n"
+                  "COPY --chmod=644 ref-fidelity/system.yaml /opt/iproofs/\n")  # fmt: skip
+    assert dev.copies(dockerfile) == [
+        ("ref-fidelity/entrypoint", "/opt/ref-fidelity/entrypoint"),
+        ("ref-fidelity/drop_blocks.py", "/opt/ref-fidelity/drop_blocks.py"),
+        ("ref-fidelity/system.yaml", "/opt/iproofs/system.yaml"),
+    ]
+    adapter = (SYSTEMS / "ref-fidelity/Dockerfile.adapter").read_text()
+    assert ("ref-fidelity/system.yaml", "/opt/iproofs/system.yaml") in dev.copies(adapter)
+
+
+def test_install_paths_stay_inside(dev: ModuleType, tmp_path: Path) -> None:
+    """An inputs.lock name or a COPY path that leaves its directory is refused."""
+    assert dev.inside(tmp_path, "a/b") == (tmp_path / "a/b").resolve()
+    for rel in ("../x", "/etc/passwd", "a/../../x", ""):
+        with pytest.raises(SystemExit, match="is not a path under"):
+            dev.inside(tmp_path, rel)
 
 
 def test_install_into_a_directory(dev: ModuleType, tmp_path: Path,
@@ -200,3 +239,16 @@ def test_tokenizer_check(ref: ModuleType, tmp_path: Path) -> None:
     compile(ref.TOKENIZER_CHECK, "tokenizer_check.py", "exec")
     with pytest.raises(SystemExit, match="cannot load the tokenizer"):
         ref.check_tokenizer(str(tmp_path), lambda *a, **k: done("JSONDecodeError\n", 1))
+
+
+def test_gpu_check_runs_without_the_token(ref: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The GPU check runs as the adapter uid: the job's HF_TOKEN never reaches it."""
+    monkeypatch.setenv("HF_TOKEN", "hf_secret_x")
+    seen: list[dict[str, str]] = []
+
+    def run(argv: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        seen.append(kw["env"])
+        return done("1 True\n")
+
+    ref.check_gpus("0", run)
+    assert "HF_TOKEN" not in seen[0]

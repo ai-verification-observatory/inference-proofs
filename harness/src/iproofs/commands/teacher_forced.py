@@ -433,10 +433,12 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
 
     def write(ok: bool) -> int:
         commands = io / "commands.jsonl"
-        if commands.is_file():
+        if os.path.lexists(commands):  # a link or fifo is refused, the size capped
+            from iproofs.adapter import read_untrusted  # noqa: PLC0415
             from iproofs.log.redact import Redactor  # noqa: PLC0415
 
-            text = Redactor.from_host()(commands.read_text())
+            data = read_untrusted(commands, io, "/io/commands.jsonl", "prove", 64 << 20)
+            text = Redactor.from_host()(data.decode(errors="replace"))
             (out / f"commands-{name}.jsonl").write_text(text)
         record["lists"] = {i: {"files": len(list((out / "raw" / i).glob("*.topk"))),
                                "digest": raw_digest(out / "raw" / i)}
@@ -594,8 +596,9 @@ def _pass_of(  # noqa: PLR0912 (each way a pass can be stored, in order)
         return Pass(ident, tops, causes), (f"{ref}/{whole[0]}",)
     parts.sort()
     covered = 0
-    for lo, count, _ in parts:
+    for lo, count, _ in parts:  # the parts must tile 0 .. n - 1 exactly, none left over
         if lo != covered:
+            covered = -1
             break
         covered += count
     if parts and covered == n and len({lo for lo, _, _ in parts}) == len(parts):

@@ -1,0 +1,86 @@
+// The cards (app/): lint and format. The data and what the build and the suite write are not linted.
+// Every rule set here is an error: a rule that is wrong for the whole codebase is turned off once, here, with its
+// reason, never suppressed line by line.
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["app/**", "!app/data", "!app/dist", "!app/e2e/.out", "!app/e2e/.refs", "!app/e2e/.report", "!app/e2e/.lab"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single", "trailingCommas": "all", "semicolons": "always" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  // JSON files are written in the repository's canonical form (iproofs fmt), not Biome's
+  "json": { "formatter": { "enabled": false } },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error",
+        "noComponentHookFactories": "error",
+        "noNestedComponentDefinitions": "error",
+        "noReactPropAssignments": "error",
+        "useJsxKeyInIterable": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUnreachable": "error",
+        "noUnsafeFinally": "error"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "error",
+        "noExplicitAny": "error",
+        "noImplicitAnyLet": "error",
+        "noEvolvingTypes": "error",
+        "noImportCycles": "error",
+        "noDoubleEquals": "error",
+        "noTsIgnore": "error",
+        "noFocusedTests": "error",
+        "noThenProperty": "error",
+        "useErrorMessage": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "useImportType": "error",
+        "useExportType": "error",
+        "noParameterAssign": "error",
+        "noNestedTernary": "error",
+        "noDescendingSpecificity": "error",
+        "useThrowOnlyError": "error",
+        "noCommonJs": "error",
+        "noDefaultExport": "error"
+      },
+      "complexity": {
+        "noImportantStyles": "error",
+        // TypeScript's noPropertyAccessFromIndexSignature (tsconfig) asks for x['key'] on a record or a dataset, so that
+        // a key that may be missing reads as one; this rule asks for x.key, the opposite. The compiler's rule is kept.
+        "useLiteralKeys": "off"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // a tool's configuration file and Playwright's global setup are read through their default export
+      "includes": ["app/*.config.ts", "app/e2e/global-setup.ts"],
+      "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+    },
+    {
+      // the suite asks what a reader sees: innerText (the text as laid out, hidden text left out) is that question,
+      // where textContent, which this rule prefers for speed, holds the markup's every word
+      "includes": ["app/e2e/**"],
+      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+    },
+    {
+      // a box that scrolls must take the keyboard focus to be scrolled without a pointer (WCAG 2.1.1, axe
+      // scrollable-region-focusable): this one component renders it, named by its label, with tabIndex 0
+      "includes": ["app/src/views/rules/ScrollRegion.tsx"],
+      "linter": { "rules": { "a11y": { "noNoninteractiveTabindex": "off" } } }
+    }
+  ]
+}

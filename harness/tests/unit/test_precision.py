@@ -37,7 +37,7 @@ def test_bit_widths_and_order() -> None:
     assert "unknown scheme" in str(substitution_problem("int8", "mxfp4-custom"))
     assert "no substitution to declare" in str(substitution_problem("int8", "W8A8"))
     assert substitution_problem("W8A8", "fp8") is None  # PM-4: same widths, another format
-    assert "no substitution to declare" in str(substitution_problem("bf16", "fp16"))
+    assert substitution_problem("bf16", "fp16") is None  # PM-4: another float format
     assert substituted(ROOT, "no-such-system", "fake-tiny-ci", REGISTRY) is False
 
 
@@ -129,10 +129,7 @@ def test_undeclared_difference_fails(tmp_path: Path) -> None:
 @pytest.mark.parametrize("used", ["int8", "W8A8"])
 def test_matching_precision_passes(tmp_path: Path, used: str) -> None:
     r = repo(tmp_path, used, None)
-    assert rules(r, "systems/fake-ref/system.yaml") == ([] if used == "int8" else [
-        ("PM-1", "fake-tiny-ci: uses W8A8, the workload serves int8, and no substitution is "
-         "declared")
-    ])  # fmt: skip
+    assert rules(r, "systems/fake-ref/system.yaml") == []  # W8A8 is int8, so no PM-1
 
 
 def test_unknown_workload_left_to_xref(tmp_path: Path) -> None:

@@ -6,6 +6,11 @@
 #
 #   hf-job.sh probe                          host probe, harness install, binding check, self-test
 #   hf-job.sh run SYSTEM STEP [STEP...]      the same, then each STEP in order
+#   hf-job.sh setup SYSTEM WORKLOAD[:level=ID]
+#                                            the same, then one setup run (iproofs run
+#                                            --make-setup): info, setup and commit with no
+#                                            prompt, the state commit left kept as state.tar
+#                                            beside its setup record, uploaded with its archive
 #   hf-job.sh seed SYSTEM RUN_PATH           the harness only, then the seed record of a stored
 #                                            run's split control suite, written once
 #   hf-job.sh controls SYSTEM RUN_PATH ID[,ID...]
@@ -28,11 +33,18 @@
 # docs/runbooks/level-1.md) adds `level=L1` (the run is one session of the level; REPETITIONS
 # must be 1), `session=K` (its slot, 1 to 3) and `ladder` (a production-serving ladder run), for
 # example `l1-l31-8b-p512-o512:1:level=L1:session=1:keep-io` or
-# `l1-l31-8b-p512-o512:1:level=L1:ladder`; `perturbed` first commits the level's changed weights
+# `l1-l31-8b-p512-o512:1:level=L1:ladder` (a rung's request A, RFC-0018 CO-10, the same way:
+# `l1-l31-8b-p512-o1:1:level=L1:ladder`; two steps of one job fetch the weights once);
+# `perturbed` first commits the level's changed weights
 # on this host for the Model check (C3, P1), so a full session with its controls is
-# `l1-maverick-p512-o512:1:level=L1:session=1:perturbed:controls`. `keep-io` is
+# `l1-maverick-p512-o512:1:level=L1:session=1:perturbed:controls`. `setup=PATH` reuses a setup
+# a `setup` job uploaded, PATH = runs/<folder>/dev-results/<release>/SYSTEM/_setups/<setup id>
+# in the mounted bucket: it is copied onto this disk before the step's weights, and the run
+# checks its archive, restores it and commits nothing again (iproofs run --setup), for example
+# `l1-l31-8b-p512-o512:1:level=L1:session=1:setup=runs/X/dev-results/v1.0/sash/_setups/S`.
+# `keep-io` is
 # refused for flashprove: its io/ holds a copy of the weights and its commitment store the
-# prover's secret key. Every run is a development run on IPROOFS_PROFILE
+# prover's secret key, and so is `setup`, whose archive is that io/state. Every run is a development run on IPROOFS_PROFILE
 # (--allow-nonconforming: the profile pins no driver, RFC-0006 Q5), written outside the checkout and
 # never copied into results/ (POL-4). An upload that copied everything ends with upload.done in
 # its bucket folder; `seed`, `controls` and `merge` refuse a stored run whose folder has none.
@@ -80,6 +92,12 @@
 #                         IPROOFS_DEV_IMAGE --keep-io` (recorded as local/<that image>,
 #                         digest_kind config; the io directory, with the engine's raw responses,
 #                         stays in the run directory and is uploaded if it holds no weights)
+#   IPROOFS_IMAGE         a development run from an adapter image other than system.yaml's pin
+#                         (a scoring image, Dockerfile.score: the pinned image with this
+#                         commit's adapter file), <repository>@sha256:<digest>, the image the
+#                         job was started from: the runs pass `--image IPROOFS_IMAGE`, so the
+#                         record names it (local/<that image>, digest_kind config); refused
+#                         unless the image's IPROOFS_ADAPTER_COMMIT is IPROOFS_COMMIT
 #   IPROOFS_FIDELITY_SLOTS  fidelity only: llama-server slots, the prompts sent at once (default
 #                         1); each control's replies are made the way the reference's are, and
 #                         the reference rerun (FI-2) shows what batching changes
@@ -148,9 +166,30 @@ IP="$REPO/.venv/bin/iproofs"
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 left() { echo $((START + BUDGET - RESERVE - $(date +%s))); }
+# A command under the seconds left before the reserve. Below STEP_FLOOR_S it is not started and
+# the log says why: timeout reads 0 as no limit and refuses a negative one. 124 is what timeout
+# returns at its deadline.
+STEP_FLOOR_S=60
+budgeted() {
+  local s
+  s=$(left)
+  if [ "$s" -lt "$STEP_FLOOR_S" ]; then
+    log "budget: $s s left before the reserve, below $STEP_FLOOR_S s; not started: $*"
+    return 124
+  fi
+  timeout --kill-after=60 "$s" "$@"
+}
 
 prune() {  # what a run stopped at the deadline leaves in its staging directory (runner._write)
   local dir part
+  for dir in "$DEV"/*/*/_setups/.staging-*; do  # a setup run stopped before its record
+    [ -d "$dir" ] || continue
+    for part in io prover-ro state.tar; do
+      [ -e "$dir/$part" ] || continue
+      log "prune: $(du -sh "$dir/$part" | cut -f1) $(basename "$dir")/$part (an unfinished setup's state)"
+      rm -rf "${dir:?}/$part"
+    done
+  done
   for dir in "$DEV"/*/*/.staging-*; do
     [ -d "$dir" ] || continue
     for part in io prover-ro verify controls-io commitment; do
@@ -308,18 +347,22 @@ upload_api() {  # STATUS FOLDER: through the bucket API, which returns once the 
     fi
   else
     log "upload: FAILED or incomplete (see the check above); exit $status"
+    ok=0
   fi
   hfcli buckets cp "$OUT/job.log" "$dest/job.log" --quiet || true
+  [ "$ok" = 1 ]
 }
 
 upload() {
   local status=$?
   prune
-  local folder
+  local folder unchecked=0
   folder=${UPLOAD_FOLDER:-"runs/$(date -u +%Y%m%dT%H%M%SZ)-${IPROOFS_LABEL:-$MODE}"}
-  if [ -n "${HF_TOKEN:-}" ] && [ -n "${IPROOFS_UPLOAD_BUCKET:-}" ]; then
-    upload_api "$status" "$folder"
-    return
+  if [ -n "${HF_TOKEN:-}" ] && [ -n "${IPROOFS_UPLOAD_BUCKET:-}" ] && [ "${API_DEAD:-0}" != 1 ]; then
+    upload_api "$status" "$folder" && return
+    [ -n "${IPROOFS_UPLOAD_DIR:-}" ] || return
+    log "upload: the bucket API did not take everything; the mount is tried too, unchecked"
+    unchecked=1
   fi
   if [ -n "${IPROOFS_UPLOAD_DIR:-}" ]; then
     log "upload: WARNING the bucket mount sends large files in the background and may drop them when the job ends (SASH r1, 2026-11-08); set HF_TOKEN and IPROOFS_UPLOAD_BUCKET for a checked upload"
@@ -333,9 +376,14 @@ upload() {
     cp "$OUT"/*.json "$OUT/job.log" "$dest/" 2>/dev/null || true
     [ -d "$OUT/controls" ] && cp -R "$OUT/controls" "$dest/"
     if copy_dev "$dest/dev-results"; then
-      # what seed, controls and merge check first: this copy ended, with this many bytes
-      printf 'dev-results bytes %s\n' "$(dev_bytes)" > "$dest/upload.done"
-      log "upload: done ($(cat "$dest/upload.done")); exit $status"
+      if [ "$unchecked" = 1 ]; then
+        # after a failed API upload: no upload.done, so no later job takes this folder as whole
+        log "upload: copied through the mount, with no upload.done (compare it by hand); exit $status"
+      else
+        # what seed, controls and merge check first: this copy ended, with this many bytes
+        printf 'dev-results bytes %s\n' "$(dev_bytes)" > "$dest/upload.done"
+        log "upload: done ($(cat "$dest/upload.done")); exit $status"
+      fi
     else
       log "upload: failed; exit $status"
     fi
@@ -412,6 +460,53 @@ if [ "$MODE" = run ] && [ $# -ge 1 ]; then
     UPLOAD_FOLDER="runs/$(date -u +%Y%m%dT%H%M%SZ)-${IPROOFS_LABEL:-$MODE}"
   done
 fi
+if [ "$MODE" = setup ]; then
+  if [ $# -ne 2 ]; then
+    log "usage: hf-job.sh setup SYSTEM WORKLOAD[:level=ID]"
+    exit 2
+  fi
+  if [ "$1" = flashprove ]; then
+    log "setup is refused for flashprove: its io/state holds a weights copy and the prover's key"
+    exit 2
+  fi
+  IFS=: read -r _ setup_opts <<< "$2"
+  IFS=: read -r -a setup_flags <<< "${setup_opts:-}"
+  for flag in ${setup_flags[@]+"${setup_flags[@]}"}; do
+    case "$flag" in
+      level=*) ;;
+      *) log "a setup takes level=ID only, not $flag: it draws no prompt and proves nothing"; exit 2 ;;
+    esac
+  done
+  # the archive is the setup: it goes up and is checked file by file with the record
+  export IPROOFS_UPLOAD_ARCHIVES=1
+fi
+if [ "$MODE" = run ] && [ $# -ge 2 ]; then  # setup=PATH: a stored setup, checked before any install
+  for step in "${@:2}"; do
+    IFS=: read -r _ _ opts <<< "$step"
+    IFS=: read -r -a step_flags <<< "${opts:-}"
+    for flag in ${step_flags[@]+"${step_flags[@]}"}; do
+      case "$flag" in setup=*) ;; *) continue ;; esac
+      SETUP_PATH=${flag#setup=}
+      SETUP_PATH=${SETUP_PATH%/}
+      case "$SETUP_PATH" in
+        runs/*/dev-results/*/"$1"/_setups/*) ;;
+        *) log "setup= must be runs/<folder>/dev-results/<release>/$1/_setups/<setup id>"; exit 2 ;;
+      esac
+      if [ -z "${IPROOFS_UPLOAD_DIR:-}" ]; then
+        log "setup= reads the setup from the mounted bucket: set IPROOFS_UPLOAD_DIR"
+        exit 2
+      fi
+      if [ ! -f "$IPROOFS_UPLOAD_DIR/${SETUP_PATH%%/dev-results/*}/upload.done" ]; then
+        log "the upload of ${SETUP_PATH%%/dev-results/*} did not finish (no upload.done): its setup may be partial"
+        exit 2
+      fi
+      if [ ! -f "$IPROOFS_UPLOAD_DIR/$SETUP_PATH/setup.json" ] || [ ! -f "$IPROOFS_UPLOAD_DIR/$SETUP_PATH/state.tar" ]; then
+        log "no setup at $SETUP_PATH (setup.json and state.tar)"
+        exit 2
+      fi
+    done
+  done
+fi
 stored_checks() {  # SYSTEM RUN_PATH: a stored run that seed, controls and merge can use
   CSYSTEM=$1 RUN_PATH=${2%/}
   if [ -z "${IPROOFS_UPLOAD_DIR:-}" ]; then
@@ -463,7 +558,7 @@ copy_stored() {  # the stored run at RUN_PATH (from READ_FROM) onto this disk, a
   mkdir -p "$(dirname "$RUN")"
   log "copy $RUN_PATH from the bucket ($(du -sh "$READ_FROM" | cut -f1)), at most $(left) s"
   copy_start=$(date +%s)
-  if ! timeout --kill-after=60 "$(left)" cp -R "$READ_FROM" "$RUN"; then
+  if ! budgeted cp -R "$READ_FROM" "$RUN"; then
     log "the copy failed or reached the deadline; stopping"
     return 3
   fi
@@ -656,6 +751,18 @@ if ! command -v uv >/dev/null; then
   export PATH="$UV_DIR:$PATH"
 fi
 uv --version
+if [ -n "${HF_TOKEN:-}" ] && [ -n "${IPROOFS_UPLOAD_BUCKET:-}" ]; then
+  # what the end of the job relies on, tried now: the CLI installs and this token can write
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$WORK/upload-check.txt"
+  if hfcli buckets cp "$WORK/upload-check.txt" \
+    "hf://buckets/$IPROOFS_UPLOAD_BUCKET/upload-checks/${IPROOFS_LABEL:-$MODE}.txt" --quiet; then
+    log "upload bucket API: writable"
+  else
+    log "upload bucket API: a write FAILED (the CLI, the token or the bucket); stopping before any work"
+    API_DEAD=1  # the exit's upload goes through the mount, with no API retries
+    exit 3
+  fi
+fi
 log "install the harness"
 # the image's pip-interface settings (the vLLM image sets UV_OVERRIDE and UV_INDEX_STRATEGY for
 # its own packages) never reach the harness install, which is the lock file's alone
@@ -708,7 +815,8 @@ EOF
     --results "$DEV" > "$OUT/selftest.json"
   SELFTEST=$?
   log "self-test exit $SELFTEST"
-  if [ "$MODE" = run ] && [ "$SELFTEST" -ne 0 ] && [ "${IPROOFS_REQUIRE_SELFTEST:-0}" = 1 ]; then
+  if { [ "$MODE" = run ] || [ "$MODE" = setup ]; } && [ "$SELFTEST" -ne 0 ] \
+    && [ "${IPROOFS_REQUIRE_SELFTEST:-0}" = 1 ]; then
     log "IPROOFS_REQUIRE_SELFTEST=1 and the self-test failed: stopping before any weights; start the job again for another host"
     exit 5
   fi
@@ -754,7 +862,7 @@ EOF
   if [ "$NGPU" -gt 0 ]; then  # the binding check passed (above)
     workload=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["workload"]["id"])' "$RUN/run.json")
     log "fetch-model $workload, at most $(left) s"
-    if ! env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" fetch-model "$workload"; then
+    if ! budgeted env -u HF_TOKEN "$IP" fetch-model "$workload"; then
       log "fetch-model $workload failed or reached the deadline; stopping"
       exit 3
     fi
@@ -765,7 +873,7 @@ EOF
         # refused unless its digest is the stored perturbed commitment's model_digest
         level_id=$(python3 -c 'import json, sys; print((json.load(open(sys.argv[1])).get("level") or {}).get("id", ""))' "$RUN/manifest.json")
         log "W' for P1: prepare-perturbed $workload into a scratch results root, at most $(left) s"
-        env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" controls --prepare-perturbed "$workload" \
+        budgeted env -u HF_TOKEN "$IP" controls --prepare-perturbed "$workload" \
           --system "$CSYSTEM" --profile "$PROFILE" --hosted --gpu "$GPU" ${level_id:+--level "$level_id"} \
           --results "$WORK/w-prime" || log "prepare-perturbed failed; P1 is refused below"
         ;;
@@ -774,7 +882,7 @@ EOF
   log "controls $IDS, seed $SEED (from controls-seed.json), ${extra[*]:-no GPU}, at most $(left) s"
   # a progress line per control call that returns (control.call): what a rerun's timeout is
   # sized from if this job stops at its deadline (SPLIT-6)
-  env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" controls "$RUN" --hosted "${extra[@]}" \
+  budgeted env -u HF_TOKEN "$IP" controls "$RUN" --hosted "${extra[@]}" \
     --provider "$PROVIDER" --only "$IDS" --seed "$SEED"
   rc=$?
   # 0 the part is written; 2 refused (a prover-side id on a verifier host, a GPU other than the
@@ -794,18 +902,18 @@ if [ "$MODE" = reverify ] && [ -n "$PROOF" ]; then
   for item in "$READ_FROM"/* "$READ_FROM"/io/*; do
     case "$item" in "$READ_FROM/io"|"$READ_FROM/io/proofs") continue ;; esac
     rel=${item#"$READ_FROM"/}
-    timeout --kill-after=60 "$(left)" cp -R "$item" "$RUN/$rel" || { log "the copy failed"; exit 3; }
+    budgeted cp -R "$item" "$RUN/$rel" || { log "the copy failed"; exit 3; }
   done
   if [ ! -d "$READ_FROM/io/proofs/$PROOF" ]; then
     log "no proof $PROOF in $RUN_PATH"
     exit 2
   fi
-  timeout --kill-after=60 "$(left)" cp -R "$READ_FROM/io/proofs/$PROOF" "$RUN/io/proofs/" || { log "the copy failed"; exit 3; }
+  budgeted cp -R "$READ_FROM/io/proofs/$PROOF" "$RUN/io/proofs/" || { log "the copy failed"; exit 3; }
   chmod -R u+w "$RUN"
   log "copied $(du -sb "$RUN" | cut -f1) bytes"
   restore_exec "$RUN"
   log "reverify $RUN_PATH proof $PROOF on this host (no GPU), at most $(left) s"
-  env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" reverify "$RUN" --hosted --provider "$PROVIDER" --only "$PROOF"
+  budgeted env -u HF_TOKEN "$IP" reverify "$RUN" --hosted --provider "$PROVIDER" --only "$PROOF"
   rc=$?
   log "reverify exit $rc"
   mkdir -p "$OUT/reverify-parts"
@@ -815,7 +923,7 @@ fi
 if [ "$MODE" = reverify ]; then  # RFC-0018 CH-4a, on a copy of the stored run on this disk
   copy_stored || exit 3
   log "reverify $RUN_PATH on this host (no GPU), at most $(left) s"
-  env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" reverify "$RUN" --hosted --provider "$PROVIDER"
+  budgeted env -u HF_TOKEN "$IP" reverify "$RUN" --hosted --provider "$PROVIDER"
   rc=$?
   log "reverify exit $rc"
   if [ "$rc" -ne 0 ]; then  # what was done, for the next attempt's timeout
@@ -864,7 +972,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
       sys_args+=(--prover-files "$WORK/prover-files")
     fi
     log "fidelity run $RUNG --teacher-forced --system $IPROOFS_TF_SYSTEM on GPU $GPU, at most $(left) s"
-    env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" fidelity run --level L1 --rung "$RUNG" \
+    budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
       --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "$GPU" --hosted \
       --results "$DEV" --work "$WORK/fidelity-io" "${tf_args[@]}" "${sys_args[@]}"
     rc=$?
@@ -878,7 +986,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
     spec=${IPROOFS_FIDELITY_GGUF:?IPROOFS_FIDELITY_GGUF=REPO@REVISION:PATTERN}
     src=${spec%%:*}; pattern=${spec#*:}; repo=${src%@*}; rev=${src#*@}
     log "download the 16-bit GGUF: $repo at $rev ($pattern), at most $(left) s"
-    env -u HF_TOKEN timeout --kill-after=60 "$(left)" \
+    budgeted env -u HF_TOKEN \
       uv tool run --quiet --from "huggingface_hub==$HFCLI_VERSION" hf download "$repo" --revision "$rev" \
       --include "$pattern" --local-dir "$WORK/reference-gguf" >/dev/null || { log "download of $repo failed"; exit 3; }
     SLOTS=${IPROOFS_FIDELITY_SLOTS:-1}
@@ -886,12 +994,13 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
       # one teacher-forced run per control, in the order given, each with its own record, so a
       # job stopped at its deadline keeps the controls that finished
       rc=0
-      for item in ${IPROOFS_TF_EACH//,/ }; do
+      IFS=, read -ra each <<< "$IPROOFS_TF_EACH"
+      for item in "${each[@]}"; do
         # ID, or ID@OFFSET+LIMIT for one shard of that control's prompts
         id=${item%%@*}; lo=${IPROOFS_TF_OFFSET:-}; lim=${IPROOFS_TF_LIMIT:-}
         case "$item" in *@*+*) lo=${item#*@}; lim=${lo#*+}; lo=${lo%%+*} ;; esac
         log "fidelity run $RUNG --part controls --teacher-forced --only $id${lo:+ from prompt $lo}${lim:+, $lim prompts} on GPUs ${GPUS:-$GPU}, $SLOTS slots, at most $(left) s"
-        env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" fidelity run --level L1 --rung "$RUNG" \
+        budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
           --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "${GPUS:-$GPU}" --slots "$SLOTS" --hosted \
           --results "$DEV" --work "$WORK/fidelity-io" --part controls \
           --reference-gguf-dir "$WORK/reference-gguf" --gguf-source "$src" \
@@ -913,7 +1022,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
       exit "$rc"
     fi
     log "fidelity run $RUNG --part controls on GPUs ${GPUS:-$GPU}, $SLOTS slots, at most $(left) s"
-    env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" fidelity run --level L1 --rung "$RUNG" \
+    budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
       --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "${GPUS:-$GPU}" --slots "$SLOTS" --hosted \
       --results "$DEV" --work "$WORK/fidelity-io" --part controls \
       --reference-gguf-dir "$WORK/reference-gguf" --gguf-source "$src" ${tf_args[@]+"${tf_args[@]}"}
@@ -929,7 +1038,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
     if [ "$rev" = None ]; then log "$what of $RUNG has no pinned revision in levels/L1.yaml"; exit 3; fi
     log "download $what: $repo at $rev, at most $(left) s"
     # timeout runs a program, not the hfcli function: the same command, spelled out
-    env -u HF_TOKEN timeout --kill-after=60 "$(left)" \
+    budgeted env -u HF_TOKEN \
       uv tool run --quiet --from "huggingface_hub==$HFCLI_VERSION" hf download "$repo" --revision "$rev" \
       --local-dir "$WORK/$what" >/dev/null || { log "download of $repo failed"; exit 3; }
     fetch_args+=("--$what-dir" "$WORK/$what")
@@ -951,12 +1060,12 @@ from pathlib import Path
 from iproofs.level import load_level
 print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).serving)' "$RUNG")
     log "fetch-model --serving $record, at most $(left) s"
-    timeout --kill-after=60 "$(left)" "$IP" fetch-model --serving "$record" || { log "fetch failed"; exit 3; }
+    budgeted "$IP" fetch-model --serving "$record" || { log "fetch failed"; exit 3; }
   fi
   SLOTS=${IPROOFS_FIDELITY_SLOTS:-1}
   ENGINE=${IPROOFS_FIDELITY_ENGINE:-llama.cpp}
   log "fidelity run $RUNG in $ENGINE on GPUs ${GPUS:-$GPU}, $SLOTS slots, at most $(left) s"
-  env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" fidelity run --level L1 --rung "$RUNG" \
+  budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
     --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "${GPUS:-$GPU}" --slots "$SLOTS" --hosted \
     --engine "$ENGINE" --results "$DEV" --work "$WORK/fidelity-io" ${fetch_args[@]+"${fetch_args[@]}"} \
     ${tf_args[@]+"${tf_args[@]}"}
@@ -964,8 +1073,9 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
   log "fidelity run exit $rc"
   exit "$rc"
 fi
-if [ "$MODE" != run ] || [ $# -lt 2 ]; then
-  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:sizing=N][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:control-run]..."
+if { [ "$MODE" != run ] && [ "$MODE" != setup ]; } || [ $# -lt 2 ]; then
+  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:sizing=N][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:control-run][:setup=PATH]..."
+  log "       hf-job.sh setup SYSTEM WORKLOAD[:level=ID]"
   log "       hf-job.sh seed|merge SYSTEM RUN_PATH | hf-job.sh controls SYSTEM RUN_PATH ID[,ID...]"
   exit 2
 fi
@@ -1003,13 +1113,36 @@ if [ -n "${IPROOFS_DEV_IMAGE:-}" ]; then
     exit 3
   fi
   image_args=(--image "$IPROOFS_DEV_IMAGE" --keep-io)
+elif [ -n "${IPROOFS_IMAGE:-}" ]; then
+  log "runs name the image this job was started from, $IPROOFS_IMAGE, not system.yaml's pin"
+  if [ "${IPROOFS_ADAPTER_COMMIT:-}" != "$IPROOFS_COMMIT" ]; then
+    log "the image's adapter commit ${IPROOFS_ADAPTER_COMMIT:-unset} is not IPROOFS_COMMIT; stopping before any weights"
+    exit 3
+  fi
+  image_args=(--image "$IPROOFS_IMAGE")
 fi
+case " $* " in
+  *level=*)  # a level's prompts are drawn from the corpus: have it, checked, before any weights
+    if [ "$MODE" = run ] && ! "$PY" -c 'from pathlib import Path
+from iproofs.workloads import fetch_corpus
+print("corpus:", len(fetch_corpus(Path.cwd())), "texts in the cache, each with its sha256")'; then
+      log "the prompt corpus is not in the cache and could not be fetched; stopping before any weights"
+      exit 3
+    fi
+    ;;
+esac
 failed=0
 FETCHED=" "   # serving records fetched and checked by an earlier step of this job
 for step in "$@"; do
-  IFS=: read -r workload reps opts <<< "$step"
+  if [ "$MODE" = setup ]; then  # WORKLOAD[:level=ID]: no repetitions, checked above
+    IFS=: read -r workload opts <<< "$step"
+    reps=1
+  else
+    IFS=: read -r workload reps opts <<< "$step"
+  fi
   extra=()
   level_step=0
+  setup_from=""
   IFS=: read -r -a flags <<< "${opts:-}"
   for flag in ${flags[@]+"${flags[@]}"}; do
     case "$flag" in
@@ -1023,6 +1156,7 @@ for step in "$@"; do
       ladder) extra+=(--load ladder) ;;
       perturbed) ;;  # handled below: the Model check's W' is committed before the run
       control-run) extra+=(--control-run) ;;  # RFC-0018 CH-1b: one batch, P1, never a session
+      setup=*) setup_from=${flag#setup=}; setup_from=${setup_from%/} ;;  # checked above
       *) log "unknown step field $flag in $step"; exit 2 ;;
     esac
   done
@@ -1031,6 +1165,24 @@ for step in "$@"; do
     log "$remaining s left before the reserve; $workload not started"
     failed=1
     break
+  fi
+  if [ -n "$setup_from" ]; then  # the stored setup onto this disk, before the weights
+    # keyed by the whole bucket path: two jobs' setups can share a setup id (n counts per job)
+    local_setup="$WORK/setups/${setup_from//\//__}"
+    if [ ! -f "$local_setup/setup.json" ]; then
+      mkdir -p "$WORK/setups"
+      log "copy setup $setup_from from the bucket ($(du -sh "$IPROOFS_UPLOAD_DIR/$setup_from" | cut -f1)), at most $(left) s"
+      copy_start=$(date +%s)
+      if ! budgeted cp -R "$IPROOFS_UPLOAD_DIR/$setup_from" "$local_setup.part" \
+        || ! mv "$local_setup.part" "$local_setup"; then
+        log "the copy of setup $setup_from failed or reached the deadline; next step"
+        rm -rf "$local_setup.part"
+        failed=1
+        continue
+      fi
+      log "copied setup $(du -sb "$local_setup" | cut -f1) bytes in $(( $(date +%s) - copy_start )) s (the run checks state.tar's digest)"
+    fi
+    extra+=(--setup "$local_setup")
   fi
   # production serving runs the publisher's release its serving record pins (RFC-0015 SRV-6);
   # HF_TOKEN reaches that fetch only, for files the record takes from the publisher (Q7)
@@ -1060,9 +1212,9 @@ if reference_role(root, sys.argv[1]) == "serve":
     # start (RFC-0014), so a second check here would read every byte once more
     log "fetch-model $record: done by an earlier step; the run rehashes it"
   else
-    fetch=(env -u HF_TOKEN timeout --kill-after=60 "$remaining" "$IP" fetch-model "$workload")
-    [ -n "$record" ] && fetch=(timeout --kill-after=60 "$remaining" "$IP" fetch-model --serving "$record")
-    log "fetch-model ${record:-$workload}, at most $remaining s"
+    fetch=(budgeted env -u HF_TOKEN "$IP" fetch-model "$workload")
+    [ -n "$record" ] && fetch=(budgeted "$IP" fetch-model --serving "$record")
+    log "fetch-model ${record:-$workload}, at most $(left) s"
     if ! "${fetch[@]}"; then
       log "fetch-model $workload failed or reached the deadline; next step"
       failed=1
@@ -1080,13 +1232,35 @@ if reference_role(root, sys.argv[1]) == "serve":
     level_id=L1
     for flag in ${flags[@]+"${flags[@]}"}; do case "$flag" in level=*) level_id=${flag#level=} ;; esac; done
     log "prepare-perturbed $SYSTEM $workload (level $level_id), at most $(left) s"
-    if ! env -u HF_TOKEN timeout --kill-after=60 "$(left)" "$IP" controls --prepare-perturbed "$workload" \
+    if ! budgeted env -u HF_TOKEN "$IP" controls --prepare-perturbed "$workload" \
       --system "$SYSTEM" --profile "$PROFILE" --hosted --gpu "$GPU" --level "$level_id" \
       --results "$DEV" ${image_args[@]+"${image_args[@]:0:2}"}; then
       log "prepare-perturbed failed; the run goes on and records C3 and P1 not_applicable"
     fi
+    remaining=$(left)  # the commitment of W' took its time out of the run's
+    if [ "$remaining" -le 600 ]; then
+      log "$remaining s left before the reserve after prepare-perturbed; $workload not started"
+      failed=1
+      break
+    fi
   fi
   reps_args=(--repetitions "${reps:-1}")
+  if [ "$MODE" = setup ]; then  # one setup run: no prompt, no proof (iproofs run --make-setup)
+    log "setup $SYSTEM $workload ${extra[*]:-} ${image_args[*]:-}, at most $remaining s (no --keep-io)"
+    env -u HF_TOKEN timeout --kill-after=60 "$remaining" "$IP" run --system "$SYSTEM" \
+      --workload "$workload" --profile "$PROFILE" --hosted "${GPU_ARGS[@]}" --provider "$PROVIDER" \
+      --allow-nonconforming --results "$DEV" --make-setup ${extra[@]+"${extra[@]}"} \
+      ${image_args[@]+"${image_args[@]:0:2}"}
+    rc=$?
+    # 0 the setup is written; 4 it was recorded as failed (setup.json, no archive); 124 or 137
+    # stopped at the deadline: its staging directory goes up without its state (prune)
+    log "setup $SYSTEM $workload exit $rc"
+    for made in "$DEV"/*/"$SYSTEM"/_setups/*/setup.json; do
+      [ -f "$made" ] && log "setup: $(dirname "${made#"$DEV"/}") ($(du -sh "$(dirname "$made")" | cut -f1))"
+    done
+    [ "$rc" -eq 0 ] || failed=1
+    continue
+  fi
   if [ "$level_step" -eq 1 ]; then  # one run is one session of the level (RFC-0018 SE-1)
     [ "${reps:-1}" = 1 ] || { log "a level step runs one session: REPETITIONS must be 1 in $step"; exit 2; }
     reps_args=()

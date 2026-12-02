@@ -3,6 +3,7 @@
 INV-ARCH-5: every function here is pure: no clock, no file writes, no network.
 """
 
+import math
 import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -556,6 +557,42 @@ FORMULAS = {
     "baseline's GPU-seconds per reply at full load (CO-4)",
     "D-L1-MULTIPLE": "CO-5: row GPU-seconds per reply / baseline GPU-seconds per reply",
     "D-L1-USD": "GPU-seconds per reply * price per GPU-hour / 3600",
+    # RFC-0018 CO-9 (adopted 2026-11-26, Q55): the cost of a further reply and the one-time work
+    "D-L1-FURTHER": "CO-9: sum over counted sessions of (r_N - prove.start) * gpus / sum of "
+    "their N (pooled); range over each session's own value",
+    "D-L1-FURTHER-GENERATION": "CO-9: sum over counted sessions of the generation phase's "
+    "GPU-seconds (between the AD-4 marks) / sum of their N",
+    "D-L1-FURTHER-GENERATION-ADAPTER": "CO-9: sum over counted sessions of the adapter-reported "
+    "generation phase (adapter_phases.prove.<phase>, source adapter) * gpus / sum of their N; "
+    "only when each session's reported prove phases sum to its harness-timed prove call within "
+    "the tolerance",
+    "D-L1-FURTHER-PROVING": "CO-9: D-L1-FURTHER - D-L1-FURTHER-GENERATION, pooled the same way",
+    "D-L1-FURTHER-PROVING-ADAPTER": "CO-9: D-L1-FURTHER - D-L1-FURTHER-GENERATION-ADAPTER, "
+    "pooled the same way",
+    "D-L1-FURTHER-TOKENS": "CO-8 (amended 2026-11-26, Q55): the request's output_tokens / "
+    "D-L1-FURTHER; range output_tokens / the largest and / the smallest session value",
+    "D-L1-ONE-TIME": "CO-9: mean over counted sessions of (prove.start - commit.start) * gpus, "
+    "plus, for a session that reused a setup, the setup record's gpu_seconds and the restore's "
+    "seconds * gpus",
+    "D-L1-ONE-TIME-MARK": "CO-9: ceil(19 * D-L1-ONE-TIME / D-L1-FURTHER), the fewest replies "
+    "at which the one-time work is at most 5 % of the total",
+    # RFC-0018 CO-10 (proposed 2026-11-27, Q56): the prompt side and the reply side, diagnostics
+    "D-L1-BASELINE-REPLY": "CO-10: D-L1-BASELINE of the rung's request - D-L1-BASELINE of its "
+    "request A (512 + 1), each at its own full load; null when the first is not the larger",
+    "D-L1-PROMPT-SHARE": "CO-10: D-L1-BASELINE of request A / D-L1-BASELINE of the rung's "
+    "request, the weight w of the prompt side in the total multiple",
+    "D-L1-PROMPT-GENERATION": "CO-10: sum over counted sessions of (the generation's reported "
+    "prompt part * gpus + (D-L1-FURTHER-GENERATION's GPU-seconds - both reported parts * gpus) "
+    "* P / (P + R)) / sum of their N",
+    "D-L1-REPLY-GENERATION": "CO-10: as D-L1-PROMPT-GENERATION with the reply part and R / (P + R)",
+    "D-L1-PROMPT-PROVING": "CO-10: sum over counted sessions of (the reported prompt parts of the "
+    "other prove phases * gpus + (D-L1-FURTHER-PROVING's GPU-seconds - every reported part * "
+    "gpus) * P / (P + R)) / sum of their N",
+    "D-L1-REPLY-PROVING": "CO-10: as D-L1-PROMPT-PROVING with the reply parts and R / (P + R)",
+    "D-L1-PROMPT": "CO-10: D-L1-PROMPT-GENERATION + D-L1-PROMPT-PROVING, pooled the same way",
+    "D-L1-REPLY": "CO-10: D-L1-REPLY-GENERATION + D-L1-REPLY-PROVING, pooled the same way",
+    "D-L1-PROMPT-MULTIPLE": "CO-10: a prompt-side cost / D-L1-BASELINE of request A",
+    "D-L1-REPLY-MULTIPLE": "CO-10: a reply-side cost / D-L1-BASELINE-REPLY",
 }
 
 
@@ -822,6 +859,7 @@ def _nulled(out: QuantityTree, reason: NullReason) -> QuantityTree:
 TOO_FEW_GROUPS = "too few groups"
 UNEVEN_GROUPS = "uneven groups"
 MISSING_MARK = "missing generation mark"
+MARKS_OUT_OF_ORDER = "generation marks out of order"
 
 
 @dataclass(frozen=True, slots=True)
@@ -870,14 +908,16 @@ def later_group_seconds(groups: Sequence[Group]) -> list[float]:
 def generation_seconds(marks: object) -> tuple[float | None, str | None]:
     """CO-3, AD-4: (seconds between the `generation.start` and `generation.end` marks, None);
     (None, None) when the run has neither mark (no phase of its own); (None, MISSING_MARK)
-    when it has only one."""
+    when it has only one; (None, MARKS_OUT_OF_ORDER) when the end comes before the start."""
     found = {str(m.get("name")): m.get("mono_ns") for m in marks if isinstance(m, Mapping)} \
         if isinstance(marks, list) else {}  # fmt: skip
     start, end = found.get("generation.start"), found.get("generation.end")
     if start is None and end is None:
         return None, None
-    if not isinstance(start, int) or not isinstance(end, int):
+    if not isinstance(start, int) or not isinstance(end, int) or bool in (type(start), type(end)):
         return None, MISSING_MARK
+    if end < start:
+        return None, MARKS_OUT_OF_ORDER
     return (end - start) / 1e9, None
 
 
@@ -933,6 +973,141 @@ def reply_tokens_per_gpu_second(per_reply: Sequence[float], tokens: int) -> Repl
                            "per reply and a request with reply tokens")  # fmt: skip
     return ReplyTokenRate(tokens / statistics.mean(per_reply), tokens / max(per_reply),
                           tokens / min(per_reply), len(per_reply))  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Pooled:
+    """A cost pooled over counted sessions (CO-9): the sessions' summed GPU-seconds over their
+    summed replies, with each session's own per-reply value for the range and n."""
+
+    value: float
+    low: float
+    high: float
+    median: float
+    n: int
+
+
+def pooled_per_reply(sessions: Sequence[tuple[float, int]]) -> Pooled:
+    """CO-9 (adopted 2026-11-26): `sessions` holds (GPU-seconds, replies) per counted session.
+    The figure sums the costs before dividing (a cost of the pool, never a mean of ratios); the
+    range and the median are over each session's own GPU-seconds over its replies."""
+    if not sessions or any(r < 1 or s < 0 for s, r in sessions):
+        raise IProofsError(ErrorKind.INTERNAL, "CO-9 pools sessions of at least one reply and "
+                           "no negative GPU time")  # fmt: skip
+    own = [s / r for s, r in sessions]
+    total = sum(s for s, _ in sessions) / sum(r for _, r in sessions)
+    return Pooled(total, min(own), max(own), statistics.median(own), len(sessions))
+
+
+def further_reply_gpu_seconds(prove_start_ns: int, times_ns: Sequence[int], gpus: int) -> float:
+    """CO-9: the GPU-seconds a session held from the start of `prove` to the release of its
+    last reply, the work every reply needs once the one-time work exists (generation included
+    wherever it happens). Not yet divided by the session's replies: `pooled_per_reply` does."""
+    if not times_ns or max(times_ns) < prove_start_ns:
+        raise IProofsError(ErrorKind.INTERNAL, "CO-9 over a session with no reply released "
+                           "after prove started")  # fmt: skip
+    return (max(times_ns) - prove_start_ns) / 1e9 * gpus
+
+
+def one_time_gpu_seconds(
+    commit_start_ns: int,
+    prove_start_ns: int,
+    gpus: int,
+    setup_gpu_seconds: float | None = None,
+    restore_seconds: float | None = None,
+) -> float:
+    """CO-9: the one-time work a session's replies reuse: the GPU-seconds from the start of
+    `commit` to the start of `prove` (the commit call, and the harness taking its files), plus,
+    for a session that reused a setup, the setup run's own GPU-seconds and the restore of its
+    state (`restore_seconds` x gpus)."""
+    if prove_start_ns < commit_start_ns:
+        raise IProofsError(ErrorKind.INTERNAL, "CO-9: prove started before commit")
+    spent = (prove_start_ns - commit_start_ns) / 1e9 * gpus
+    return spent + (setup_gpu_seconds or 0.0) + (restore_seconds or 0.0) * gpus
+
+
+# CO-9: the one-time work's mark is the fewest replies after which it is at most 5 % of the
+# total, F / (F + N c) <= 0.05, so N >= 19 F / c with 19 = (1 - 0.05) / 0.05 (an integer here,
+# never the float quotient)
+ONE_TIME_SHARE_PERCENT = 5
+ONE_TIME_MARK_FACTOR = (100 - ONE_TIME_SHARE_PERCENT) // ONE_TIME_SHARE_PERCENT
+
+
+def one_time_mark(one_time: float, further_reply: float) -> int:
+    """CO-9: ceil(19 x F / c), the replies after which the one-time work F is at most 5 % of
+    the total, with c the cost of a further reply."""
+    if one_time < 0 or further_reply <= 0:
+        raise IProofsError(ErrorKind.INTERNAL, "CO-9's mark needs a positive cost per reply")
+    return math.ceil(ONE_TIME_MARK_FACTOR * one_time / further_reply)
+
+
+# CO-9: a system with no AD-4 phase of its own splits its further reply by the phases its
+# adapter reports, only when the prove phases it reports sum to the harness-timed prove call
+# within this share of the call
+ADAPTER_PHASE_TOLERANCE = 0.01
+
+
+def phases_within(phases: Mapping[str, float], call_seconds: float,
+                  tolerance: float = ADAPTER_PHASE_TOLERANCE) -> bool:  # fmt: skip
+    """CO-9: whether an adapter's reported prove phases sum to the harness-timed prove call
+    within `tolerance` of the call, the condition under which the board splits a further
+    reply by them."""
+    if call_seconds <= 0 or not phases:
+        return False
+    return abs(sum(phases.values()) - call_seconds) <= tolerance * call_seconds
+
+
+# ---------------------------------------------------------------- CO-10: prompt and reply sides
+
+# RFC-0018 CO-10 (proposed 2026-11-27, Q56): an adapter phase named `<phase>__<part>` reports a
+# part of the phase `<phase>` it also reports; CO-9's sum against the prove call counts whole
+# phases only. The parts `__prompt` and `__reply` are a phase's work on each side of the request.
+PART = "__"
+SIDES = ("prompt", "reply")
+
+
+def whole_phases(phases: Mapping[str, float]) -> dict[str, float]:
+    """CO-10: the reported phases that are not a part of another (no `__` in the name)."""
+    return {k: v for k, v in phases.items() if PART not in k}
+
+
+def phase_parts(phases: Mapping[str, float], phase: str) -> dict[str, float]:
+    """CO-10: the parts the adapter reports of `phase` (`<phase>__<part>`), by part name."""
+    head = phase + PART
+    return {k[len(head) :]: v for k, v in phases.items() if k.startswith(head) and k != head}
+
+
+def apportion(total: float, core: tuple[float, float],
+              positions: tuple[int, int]) -> tuple[float, float]:  # fmt: skip
+    """CO-10: `total` GPU-seconds as (prompt side, reply side): each side's measured `core`, and
+    the rest, work done once for both sides, apportioned by the positions proved on each side.
+    A rest below zero by at most the phase tolerance of `total` (rounding of the reported parts)
+    is zero; a larger one is refused, as is a side with no position."""
+    p, r = positions
+    if p < 1 or r < 1 or total < 0 or min(core) < 0:
+        raise IProofsError(ErrorKind.INTERNAL, "CO-10 apportions a cost by positive positions")
+    rest = total - core[0] - core[1]
+    if rest < 0:
+        if -rest > ADAPTER_PHASE_TOLERANCE * total:
+            raise IProofsError(ErrorKind.INTERNAL, f"CO-10: the measured parts ({sum(core):.3f}) "
+                               f"exceed the cost they split ({total:.3f})")  # fmt: skip
+        rest = 0.0
+    return core[0] + rest * p / (p + r), core[1] + rest * r / (p + r)
+
+
+def reply_side_baseline(prompt_side: float, whole: float) -> float:
+    """CO-10: the serving baseline's reply side, the rung's request less its request A, each at
+    its own full load (s_B - s_A); refused when s_B is not larger."""
+    if whole <= prompt_side or prompt_side <= 0:
+        raise IProofsError(ErrorKind.INTERNAL, "CO-10 needs 0 < s_A < s_B")
+    return whole - prompt_side
+
+
+def side_multiples(prompt_cost: float, reply_cost: float, prompt_side: float,
+                   whole: float) -> tuple[float, float]:  # fmt: skip
+    """CO-10: (prompt cost / s_A, reply cost / (s_B - s_A)). With w = s_A / s_B the row's
+    multiple over s_B is w x the first + (1 - w) x the second."""
+    return prompt_cost / prompt_side, reply_cost / reply_side_baseline(prompt_side, whole)
 
 
 def served_reply_tokens_per_gpu_second(tokens: int, gpu_seconds_per_reply: float) -> float:
@@ -1025,7 +1200,7 @@ def provider_spread(
 ) -> QuantityTree:
     """D-PROVIDER-SPREAD (RFC-0006 R4): the largest provider's mean `rate_<S>` over the
     smallest, inputs grouped by provider in name order; `not_applicable` under two providers."""
-    names = sorted(by_provider)
+    names = sorted(p for p, inputs in by_provider.items() if inputs)  # those with an input
     sizes = [len(by_provider[p]) for p in names]
 
     def spread(x: list[float]) -> float:

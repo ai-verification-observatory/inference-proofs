@@ -46,7 +46,7 @@ Grades (every quantity carries exactly one):
 | `asserted` | An unmeasured reference input (such as a GPU hourly price), accompanied by source and date | `reference_file` (either a reference file or a workload record copied into `run.json` `inputs`, RFC-0003 WB-4) |
 
 INV-GRADE-1: every quantity with grade `derived` or `projected` MUST name a formula ID from the catalogue below in `source.ref`.
-INV-GRADE-2: a quantity with grade `measured` and `source.kind: adapter` represents an adapter-reported timing. It MUST NOT feed any derived metric in the catalogue below, and may only appear alongside harness measurements explicitly labelled as adapter-reported.
+INV-GRADE-2: a quantity with grade `measured` and `source.kind: adapter` represents an adapter-reported timing. It MUST NOT feed any derived metric in the catalogue below, and may only appear alongside harness measurements explicitly labelled as adapter-reported. One exception, for Level 1 boards ([RFC-0018](0018-level-1-ladder.md) CO-9, 2026-11-26): the generation part of a further reply of a system with no generation phase of its own is the adapter's reported phase, taken only when the reported phases sum to the harness-timed `prove` call within 1 %, and labelled with its source (`D-L1-FURTHER-GENERATION-ADAPTER`).
 INV-GRADE-3: a `derived` quantity retains grade `derived` even when one or more of its inputs are `asserted` (such as GPU price); each asserted input is cited in `source.inputs`.
 
 ### Timing scopes
@@ -144,7 +144,7 @@ Keys stored under `run.json` `metrics` for each repetition. Unless noted otherwi
 | `<step>_host_memory_peak_anon` | B | null | Peak sampled `memory.stat` `anon` for step in `commit`, `prove` |
 | `<step>_cpu_seconds` | s | `commit` or `prove.session` | Difference in cgroup `cpu.stat` `usage_usec` over the step |
 | `verdicts_accept_count` | count | null | Number of honest proofs accepted |
-| `adapter_phases.<name>` | s | `primitive` | Adapter-reported internal timing (`source.kind: adapter`; subject to INV-GRADE-2) |
+| `adapter_phases.<step>.<name>` | s | `primitive` | Adapter-reported internal timing of `commit` or `prove`, one entry per phase name the step's output reports, a name reported twice summed (`source.kind: adapter`; subject to INV-GRADE-2) |
 
 A "Statistic over proofs" stores the mean in `value` and records `n`, `mean`, `stdev`, `min`, and `max` across all proofs within that repetition inside `stats` (`n_failed` is always 0 here under INV-TOK-2).
 

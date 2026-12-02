@@ -28,6 +28,12 @@ DEPLOYED = re.compile(
 )
 
 
+def served(name):
+    """A deployed file of this folder: a symlink that leads out of it is not one."""
+    target = (HERE / name).resolve()
+    return DEPLOYED.match(name) is not None and HERE in target.parents and target.is_file()
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         path = self.path.split("?", 1)[0]
@@ -59,6 +65,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def send_head(self):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
+        # "//host/" would redirect to "//host", another site: such a path is not the site's
+        if path.startswith(("//", "/\\")):
+            self.not_found()
+            return None
         if path in REDIRECTS:
             self.redirect(*REDIRECTS[path])
             return None
@@ -69,7 +79,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         name = "index.html" if path == "/" else path.lstrip("/")
         if not name.endswith(".html") and "/" not in name and (HERE / f"{name}.html").is_file():
             name = f"{name}.html"
-        if name == "404.html" or not DEPLOYED.match(name) or not (HERE / name).is_file():
+        if name == "404.html" or not served(name):
             self.not_found()
             return None
         self.path = f"/{name}"

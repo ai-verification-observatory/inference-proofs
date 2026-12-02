@@ -3,7 +3,7 @@
     {
       "card_version": 1,
       "configuration": "default",
-      "digest": "sha256:5b2cb0995da696bde767832c9452621febbea6dccc874d2aa83717fe2124b3b0",
+      "digest": "sha256:8372546409845210e525812a61f8335a0cf1f22a4c39fb187bb31593538be53b",
       "path": "systems/fake/claims/default.yaml",
       "system": "fake"
     }
@@ -44,7 +44,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/cost_per_request_prove.session"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "USD/request",
@@ -61,7 +61,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/cost_per_request_prove.steady"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "USD/request",
@@ -78,7 +78,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/cost_per_request_whole_wall"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "USD/request",
@@ -95,7 +95,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/proof_bytes"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "stats": {
             "max": 64.0,
@@ -121,7 +121,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/proof_bytes_per_active_weight_bit_token"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "B/bit_token",
@@ -138,7 +138,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/proof_bytes_per_request"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "B/request",
@@ -155,7 +155,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/prove_gpu_memory_peak"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "MiB",
@@ -172,7 +172,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/prove_session_seconds"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "stats": {
             "max": 1.5,
@@ -198,7 +198,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/prove_steady_seconds"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "stats": {
             "max": 1.0,
@@ -224,7 +224,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/rate_prove.steady"
             ],
             "kind": "derivation",
-            "ref": "derive:D-PROVIDER-SPREAD@0.1.0.dev0"
+            "ref": "derive:D-PROVIDER-SPREAD@1.0.0"
           },
           "tier": "reported",
           "unit": "ratio",
@@ -241,7 +241,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/rate_prove.steady"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "stats": {
             "max": 36.0,
@@ -267,7 +267,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/seconds_per_active_weight_bit_token_prove.session"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "s/bit_token",
@@ -284,7 +284,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/seconds_per_active_weight_bit_token_prove.steady"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "s/bit_token",
@@ -301,7 +301,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/seconds_per_active_weight_bit_token_whole_wall"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "s/bit_token",
@@ -318,7 +318,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/tokens_covered_per_proof"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "token",
@@ -335,7 +335,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/tokens_covered_per_request"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "token/request",
@@ -352,7 +352,7 @@
               "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/tokens_covered_steady"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "stats": {
             "max": 36.0,
@@ -378,7 +378,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/verify_seconds_per_active_weight_bit_token"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "s/bit_token",
@@ -395,7 +395,7 @@
               "releases/v0.1/index.json#/freeze_derived/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/verify_seconds_per_request"
             ],
             "kind": "derivation",
-            "ref": "derive:D-STAT@0.1.0.dev0"
+            "ref": "derive:D-STAT@1.0.0"
           },
           "tier": "reported",
           "unit": "s/request",
@@ -444,7 +444,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -461,7 +461,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -478,7 +478,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -495,7 +495,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-BPAB@0.1.0.dev0"
+          "ref": "derive:D-BPAB@1.0.0"
         },
         "tier": "reported",
         "unit": "B/bit_token",
@@ -511,7 +511,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-BPR@0.1.0.dev0"
+          "ref": "derive:D-BPR@1.0.0"
         },
         "tier": "reported",
         "unit": "B/request",
@@ -528,7 +528,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -545,7 +545,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -562,7 +562,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -578,7 +578,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/proofs_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-TPP@0.1.0.dev0"
+          "ref": "derive:D-TPP@1.0.0"
         },
         "tier": "reported",
         "unit": "token",
@@ -594,7 +594,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-TPR@0.1.0.dev0"
+          "ref": "derive:D-TPR@1.0.0"
         },
         "tier": "reported",
         "unit": "token/request",
@@ -611,7 +611,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-VSPAB@0.1.0.dev0"
+          "ref": "derive:D-VSPAB@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -627,7 +627,7 @@
             "results/v0.1/fake/2026-11-03-fake-fake-tiny-ci-ci-cpu-1/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-VSPR@0.1.0.dev0"
+          "ref": "derive:D-VSPR@1.0.0"
         },
         "tier": "reported",
         "unit": "s/request",
@@ -646,7 +646,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -663,7 +663,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -680,7 +680,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -697,7 +697,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-BPAB@0.1.0.dev0"
+          "ref": "derive:D-BPAB@1.0.0"
         },
         "tier": "reported",
         "unit": "B/bit_token",
@@ -713,7 +713,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-BPR@0.1.0.dev0"
+          "ref": "derive:D-BPR@1.0.0"
         },
         "tier": "reported",
         "unit": "B/request",
@@ -730,7 +730,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -747,7 +747,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -764,7 +764,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -780,7 +780,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/proofs_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-TPP@0.1.0.dev0"
+          "ref": "derive:D-TPP@1.0.0"
         },
         "tier": "reported",
         "unit": "token",
@@ -796,7 +796,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-TPR@0.1.0.dev0"
+          "ref": "derive:D-TPR@1.0.0"
         },
         "tier": "reported",
         "unit": "token/request",
@@ -813,7 +813,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-VSPAB@0.1.0.dev0"
+          "ref": "derive:D-VSPAB@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -829,7 +829,7 @@
             "results/v0.1/fake/2026-11-05-fake-fake-tiny-ci-ci-cpu-2/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-VSPR@0.1.0.dev0"
+          "ref": "derive:D-VSPR@1.0.0"
         },
         "tier": "reported",
         "unit": "s/request",
@@ -848,7 +848,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -865,7 +865,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -882,7 +882,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-COST-REQ-S@0.1.0.dev0"
+          "ref": "derive:D-COST-REQ-S@1.0.0"
         },
         "tier": "reported",
         "unit": "USD/request",
@@ -899,7 +899,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-BPAB@0.1.0.dev0"
+          "ref": "derive:D-BPAB@1.0.0"
         },
         "tier": "reported",
         "unit": "B/bit_token",
@@ -915,7 +915,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-BPR@0.1.0.dev0"
+          "ref": "derive:D-BPR@1.0.0"
         },
         "tier": "reported",
         "unit": "B/request",
@@ -932,7 +932,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -949,7 +949,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -966,7 +966,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-SPAB-S@0.1.0.dev0"
+          "ref": "derive:D-SPAB-S@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -982,7 +982,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/proofs_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-TPP@0.1.0.dev0"
+          "ref": "derive:D-TPP@1.0.0"
         },
         "tier": "reported",
         "unit": "token",
@@ -998,7 +998,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-TPR@0.1.0.dev0"
+          "ref": "derive:D-TPR@1.0.0"
         },
         "tier": "reported",
         "unit": "token/request",
@@ -1015,7 +1015,7 @@
             "workloads/fake-tiny-ci.yaml#/precision/weight_bits"
           ],
           "kind": "derivation",
-          "ref": "derive:D-VSPAB@0.1.0.dev0"
+          "ref": "derive:D-VSPAB@1.0.0"
         },
         "tier": "reported",
         "unit": "s/bit_token",
@@ -1031,7 +1031,7 @@
             "results/v0.1/fake/2026-11-06-fake-fake-tiny-ci-ci-cpu-3/run.json#/metrics/requests_count"
           ],
           "kind": "derivation",
-          "ref": "derive:D-VSPR@0.1.0.dev0"
+          "ref": "derive:D-VSPR@1.0.0"
         },
         "tier": "reported",
         "unit": "s/request",
@@ -1039,7 +1039,7 @@
       }
     }
   },
-  "inputs_digest": "sha256:5a1c244e9fa581578f84f0483063e70d81c997f25bb47b45f3ac3e6bac278dcf",
+  "inputs_digest": "sha256:fe7f65f539af0f8c11519445396605ccaf5d2c3ce5680b576e6c528d5fb993fb",
   "reference": {
     "digest": "sha256:5a6639f10a7db4536d7ef2d3eeca2cc6356302f0eb0ba02d2ea38ba450bed3f9",
     "file": "reference/v0.1.yaml"

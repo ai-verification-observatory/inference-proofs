@@ -6,6 +6,7 @@ A check whose prerequisite is missing (no GPU, no probe image, no systemd) fails
 the self-test is the calibration a real host needs before any number from it is trusted.
 """
 
+import contextlib
 import json
 import os
 import subprocess
@@ -144,15 +145,25 @@ def run_id() -> str:
 def cgroup(image: str, io: Path) -> SelfTestCheck:
     slice_ = CgroupSlice(run_id(), "probe-alloc")
     reader = slice_.start()
-    sampler = Sampler(None, reader, target_hz=20.0)
-    start = time.monotonic_ns()
-    sampler.start()
     try:
-        probe(image, io, "alloc", cgroup_parent=slice_.name)
-    finally:
-        summary = sampler.stop(start, time.monotonic_ns())
+        sampler = Sampler(None, reader, target_hz=20.0)
+        start = time.monotonic_ns()
+        sampler.start()
+        try:
+            probe(image, io, "alloc", cgroup_parent=slice_.name)
+        finally:
+            summary = sampler.stop(start, time.monotonic_ns())
+    except BaseException:
+        _finish_quietly(slice_)  # the probe's own error is the one reported
+        raise
     peak, cpu = slice_.finish()
     return st_cgroup(peak, summary.anon_peak_bytes, cpu)
+
+
+def _finish_quietly(slice_: CgroupSlice) -> None:
+    """Stop a slice's hold after a failed probe, without hiding the probe's error."""
+    with contextlib.suppress(Exception):
+        slice_.finish()
 
 
 def _watch(image: str, io: Path) -> SelfTestCheck:
@@ -171,7 +182,11 @@ def _oom(image: str, io: Path) -> SelfTestCheck:
         probe(image, io, "oom", memory="64m", cgroup_parent=slice_.name)
     except IProofsError as e:
         if e.kind is not ErrorKind.RESOURCE:
+            _finish_quietly(slice_)
             raise
+    except BaseException:
+        _finish_quietly(slice_)
+        raise
     try:
         slice_.finish()
     except IProofsError as e:

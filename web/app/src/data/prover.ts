@@ -1,0 +1,279 @@
+/* data/prover.json: a prover's page's own sentences, read from the pages the site build wrote (web/draw/app_prover.py),
+   by system id. Sentences only: where one needs a figure it holds a slot ({batch}, {tolerance}) the page fills from the
+   record. Text fields hold the site's markup (a quote is <a data-c="qt">). Learn reads cost.sides_note too.
+
+   Below it, what a prover's page reads of data/view.json beside what the card reads: data/view.ts spreads these shapes
+   into its own (a row of a rung, a rung, the view, a system). */
+import { z } from 'zod/mini';
+
+const str = z.string();
+const num = z.number();
+/* a field the page guards against: absent or null */
+const opt = <T extends z.ZodMiniType>(t: T) => z.optional(z.nullable(t));
+
+/* ---------------- data/prover.json ---------------- */
+const CriterionWords = z.object({
+  id: str,
+  /* the record the sentences were written for: printed only when the board's record is that one */
+  for_step: str,
+  for_grade: str,
+  sentence: str,
+  kv: z.array(z.object({ k: str, v: str })),
+  /* one list a step of the track (Partly met, Mostly met, Met), one sentence a missing item */
+  steps: z.array(z.array(str)),
+  extra: str,
+  evidence: str,
+  evidence_label: str,
+  why: str,
+});
+export type CriterionWords = z.infer<typeof CriterionWords>;
+
+export const PageWords = z.object({
+  criteria: z.optional(z.object({ rows: z.array(CriterionWords), foot: opt(z.object({ html: str })) })),
+  checks: z.optional(z.object({ kept: z.record(str, z.object({ what: str, note: z.optional(str) })) })),
+  cost: z.optional(
+    z.object({
+      tiles: z.array(z.object({ k: str, note: str })),
+      served_note: str,
+      routes: str,
+      parts_note: str,
+      sides_note: str,
+      sides_words: z.record(str, z.object({ gloss: z.optional(str) })),
+      sides_head: z.nullable(str),
+      tokens_note: str,
+      summary: str,
+      generation: str,
+    }),
+  ),
+  fidelity: z.optional(z.object({ tiles: z.array(z.object({ k: str, notes: z.array(str) })), summary: str })),
+});
+export type PageWords = z.infer<typeof PageWords>;
+
+export const ProverWords = z.record(z.string(), PageWords);
+export type ProverWords = z.infer<typeof ProverWords>;
+
+/* ---------------- what a prover's page reads of data/view.json ---------------- */
+const Quote = z.object({ text: str, url: str });
+const Stats = z.object({ min: opt(num), max: opt(num) });
+
+/* a figure of the view ({value, unit, n, stats} with RFC-0004's labels and its record) */
+export const viewFigure = {
+  unit: opt(str),
+  n: opt(num),
+  stats: opt(Stats),
+  grade: opt(str),
+  tier: opt(str),
+  source: opt(str),
+};
+const Figure = z.object({ value: opt(num), null_reason: opt(str), scope: opt(str), ...viewFigure });
+export type ViewFigure = z.infer<typeof Figure>;
+
+/* a criterion's record (glyph): what is missing for each step, the facts a sentence names, what the evidence holds */
+export const viewGlyph = {
+  step: opt(str),
+  to_met: opt(
+    z.array(
+      z.object({
+        to: str,
+        items: z.array(
+          z.object({
+            need: opt(str),
+            by: opt(str),
+            k: opt(num),
+            floor: opt(num),
+            terms: opt(z.array(num)),
+          }),
+        ),
+      }),
+    ),
+  ),
+  facts: opt(
+    z.object({
+      expression: opt(str),
+      upper: opt(z.object({ value: num })),
+      green: opt(z.object({ value: num })),
+      mean: opt(num),
+    }),
+  ),
+  quotes: opt(z.array(z.unknown())),
+  forms: opt(z.array(z.unknown())),
+  visible: opt(z.array(z.unknown())),
+  visible_at_least: opt(z.boolean()),
+  read_facts: opt(z.array(z.unknown())),
+  sources: opt(z.array(z.unknown())),
+};
+
+/* the row's fidelity: the matched leading tokens and their test against the bar */
+export const viewRowFidelity = { n: opt(num), mean_prefix: opt(num), p_above_bar: opt(num) };
+/* a KL figure held as an object */
+export const viewKl = { value: opt(num), ...viewFigure };
+
+const Said = z.object({ id: str, said: opt(z.array(Quote)) });
+const Kept = z.object({ run_id: opt(str), id: opt(str), cause: opt(str), reason: opt(str) });
+
+export const viewRow = {
+  unranked_reason: opt(str),
+  honest_accepted: opt(num),
+  record: opt(str),
+  sessions: opt(z.array(z.object({ slot: opt(num), steady: opt(z.boolean()), m: opt(num), cause: opt(str) }))),
+  incomplete: opt(z.array(Kept)),
+  replaced: opt(z.array(Kept)),
+  ineligible: opt(z.array(Kept)),
+  security: opt(z.object({ source: opt(str) })),
+  level_statement: opt(z.object({ reading: opt(z.boolean()), stated: opt(z.boolean()), quotes: opt(z.array(Quote)) })),
+  statement: opt(
+    z.object({
+      program: opt(str),
+      card: opt(str),
+      rows: opt(z.array(Said)),
+      verifier_files: opt(z.array(str)),
+      prompt_tokens: opt(num),
+      output_tokens: opt(num),
+      reply: opt(str),
+      proof_files: opt(num),
+      proof_caveat: opt(str),
+      architecture_visible: opt(str),
+      erratum: opt(z.object({ fields: z.array(str), says: str, level_1: z.object({ url: str, quote: str }) })),
+      untimed: opt(z.array(str)),
+      proof_parts: opt(z.array(z.object({ kind: str, count: num }))),
+    }),
+  ),
+  checks: opt(
+    z.array(
+      z.object({
+        id: str,
+        evidence: opt(z.array(str)),
+        trials: opt(
+          z.array(
+            z.object({
+              control: str,
+              position: opt(str),
+              trials: num,
+              inputs: opt(num),
+              no_proof: opt(num),
+              refused: opt(num),
+            }),
+          ),
+        ),
+      }),
+    ),
+  ),
+  trials_kept: opt(
+    z.array(
+      z.object({
+        id: str,
+        place: str,
+        record: str,
+        honest: num,
+        accepted: num,
+        counted: opt(num),
+        changed: num,
+        changed_rejected: num,
+      }),
+    ),
+  ),
+  sides: opt(z.object({ figures: opt(z.record(str, Figure)) })),
+  machine: opt(
+    z.object({
+      sessions: opt(num),
+      gpus_visible: opt(z.array(num)),
+      gpus_bound: opt(z.array(num)),
+      verifier_cpus: opt(z.array(num)),
+      cpu_model: opt(z.array(str)),
+      verifier_host: opt(z.array(str)),
+      verify_gpu_visible: opt(z.array(z.boolean())),
+      provider: opt(z.array(str)),
+      image: opt(z.array(str)),
+      harness_commit: opt(z.array(str)),
+      adapter_commit: opt(z.array(str)),
+    }),
+  ),
+  further_split: opt(
+    z.object({
+      source: opt(str),
+      phase: opt(str),
+      sessions: opt(z.array(z.object({ phases_seconds: num, prove_call_seconds: num }))),
+      tolerance: opt(num),
+    }),
+  ),
+  precision: opt(
+    z.object({
+      record: str,
+      proved: str,
+      proved_words: str,
+      bits: num,
+      bits_covers: opt(str),
+      bits_source: str,
+      bits_basis: opt(str),
+      number_format: opt(
+        z.object({
+          weights: z.object({ value: str, quotes: z.array(Quote) }),
+          activations: z.object({ value: str, quotes: z.array(Quote) }),
+        }),
+      ),
+    }),
+  ),
+};
+
+/* a control's KL against the original, or a copy's agreement as the teacher-forced pass measured it */
+const KlFig = z.object({ value: opt(num) });
+const Test = z.object({ a: str, b: str, p: opt(num), method: opt(str), n: opt(num) });
+const TfControl = z.object({ id: str, kind: str, percent: opt(num), median: opt(num), kl: opt(KlFig) });
+const TfRow = z.object({
+  percent: num,
+  median: opt(num),
+  kl: opt(KlFig),
+  percent_interval: opt(z.array(num)),
+  tests: opt(z.array(Test)),
+  label: opt(str),
+  computed_by: opt(str),
+  run: opt(str),
+  proved_tokens: opt(z.object({ agreeing: num, positions: num, split_agreeing: num, split_positions: num })),
+});
+export type TfRow = z.infer<typeof TfRow>;
+
+export const viewRung = {
+  publisher: opt(str),
+  requests_per_session: opt(num),
+  baseline: opt(
+    z.object({
+      release: opt(z.object({ publisher: str, precision: str })),
+      gpus: opt(num),
+      gpu: opt(str),
+      concurrency: opt(num),
+      run_id: opt(str),
+    }),
+  ),
+  fidelity: opt(
+    z.object({
+      bar: opt(z.object({ control: str })),
+      controls: opt(z.array(z.object({ id: str, kind: str, mean_prefix: opt(num), kl: opt(KlFig) }))),
+      runs: opt(z.array(z.object({ engine: str, part: opt(str), slots: opt(num) }))),
+    }),
+  ),
+  teacher_forced: opt(
+    z.object({
+      rows: opt(z.record(str, TfRow)),
+      controls: opt(z.array(TfControl)),
+      positions: opt(num),
+      alpha: opt(num),
+      reference_pass: opt(z.object({ mean: opt(num) })),
+      record: opt(str),
+    }),
+  ),
+  original: opt(z.object({ repo: str, revision: str, dtype: opt(str), publisher_repo: opt(str) })),
+};
+
+export const viewSystem = {
+  paper: opt(str),
+};
+/* the pin of a system run at a pull request: where it is, and what its upstream did */
+export const viewPin = { url: opt(str), upstream_commit: opt(str), upstream_outcome: opt(str), record: opt(str) };
+
+export const viewTop = {
+  constants: opt(z.object({ timed_batches: opt(num), plateau: opt(num), fidelity_resamples: opt(num) })),
+  engine: opt(z.object({ name: str, version: str })),
+  release: opt(z.object({ id: str })),
+  price: opt(z.object({ date: opt(str), usd_per_gpu_hour: opt(z.object({ value: num })) })),
+  corpus: opt(z.object({ texts: num, hosts: opt(z.array(str)), licences: opt(z.array(str)) })),
+};

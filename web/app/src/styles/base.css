@@ -1,0 +1,1434 @@
+/* base.css: the frame (bar, stage, foot, finder) and the shared pieces.
+   A view's own file uses these tokens and pieces and adds only what is its own, under its own prefix.
+
+   Tokens    colour --color-night --color-lift --color-lift2 --color-white --color-soft (running text that steps back) --color-muted --color-rule --color-hair --color-blue --color-green --color-amber --color-red --color-stock
+             a model's ink: --ink-<model id, dots as dashes> on :root, and --m wherever a model's part is drawn
+             type   --font-disp --font-mono; every size is in rem, so the reader's text size setting is followed (px at the default size):
+                    display --text-d-xl 88 --text-d-l 56 --text-d-m 32 --text-d-s 22 --text-d-xs 17 (at 760 px and under: 56 40 26 20, --text-d-xs unchanged);
+                    --text-d-nav 20 (19 at 760 px and under) the places of the bar, nothing else;
+                    mono --text-m-l 15 --text-m-m 13 --text-m-s 12, with their line heights --leading-l 24 --leading-m 20 --leading-s 16
+             space  --spacing-s1 4 --spacing-s2 8 --spacing-s3 12 --spacing-s4 16 --spacing-s5 24 --spacing-s6 32 --spacing-s7 48 --spacing-s8 64 --spacing-s9 96; --gut the page's side margin
+             frame  --bar-h, --page-max, --edge; --card-hand, --card-table (set as --card-w); --card-min 256 px, the narrowest a
+                    full card is ever drawn (under it a view shows the mini form)
+                    --stick  the y a view's sticky part sticks at: top:var(--stick), never var(--bar-h). It is the bar's height,
+                             and 0 on a window 560 px high or less, where the bar scrolls away with the page
+                    --stroke 2px, every drawn stroke that is not a hairline (a plus, a minus, a hollow frame, a half cell)
+                    --tick   unset: the colour of the four corner ticks of .empty (a view sets it, to var(--m) in a model's column)
+             layers (z-index)  a page's sticky parts 6 to 30, a view's fixed foot row 40, a card in flight 40 to 50,
+                    a flying copy 55, the finder 58, the bar 60, the skip link 90. Nothing a view draws goes over 55.
+             motion --duration-d1 120ms --duration-d2 220ms --duration-d3 320ms --duration-d4 420ms (the turn only); --ease-arrive (arrive) --ease-travel (travel) --ease-leave (leave)
+   Pieces    .page .h1 .h2 .h3 .d .label .prose .data      type and the page column
+             .fig (b + i)  .standing  .ledger  .disclosure  .btn  .seg  .sheet  .lnk  .term  .kbd
+             .crumb (the way back: a block of its own, 12 px to whatever follows; .is-row, the lead of a sticky row of
+                    tabs, as tall as the row with a rule after it)
+             .tag (a label, never a button: filled, no border)  .tag.is-note (the build's note, amber)
+             .u (a unit inside an upper-cased label keeps its case: <span class="u">GPU-h</span>)
+             .here (the one mark of "you are here" on a row of tabs: a 2 px cobalt line under the current tab)
+             .arw (the drawn arrow; .arw.is-back points left)  .ico (the other drawn icons)
+             .roll-d (a digit of a figure that rolls; never an <i>, which is a unit inside .fig)
+             .lost (nothing at this address)  .note (the build's note under the bar on a phone: the frame's)
+             .inkband  .inkrule  .empty (a place with nothing in it)  .scroll  .sr  .hand-size .table-size
+             .cell (a cell of the card's colour bar, on the night ground)  .mark (a grade or a check's state: its cell and its word)
+             .ext (a link that leaves the site)  .btn.is-off (a button that waits for something: aria-disabled)
+   Every :hover rule, here and in a view's file, sits under @media (hover:hover): a tap leaves no hover behind.
+   The body never scrolls sideways and is never a scroll container: position:sticky works in every view. */
+
+/* the stand-ins of the two faces while they load, set to the same widths and the same line (size-adjust and the line
+   metrics measured against each local face): a line set in a stand-in fills the box the real face will fill.
+   The display stand-ins are matched on capitals at weight 800 (the bar, the labels, the names): their numerals are then
+   narrower than the real ones, never wider, so no line of a card passes its box.
+   A face that is not on the machine is passed over; the next one in --font-disp or --font-mono answers. */
+@font-face {
+  font-family: "IP display fallback";
+  font-weight: 100 900;
+  src: local("Arial Narrow Bold"), local("ArialNarrow-Bold");
+  size-adjust: 77.8%;
+  ascent-override: 126%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "IP display fallback 2";
+  font-weight: 100 900;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Neue Bold"), local("HelveticaNeue-Bold");
+  size-adjust: 63.8%;
+  ascent-override: 153.6%;
+  descent-override: 32.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "IP mono fallback";
+  font-weight: 100 900;
+  src: local("Consolas");
+  size-adjust: 118.2%;
+  ascent-override: 84.6%;
+  descent-override: 16.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "IP mono fallback 2";
+  font-weight: 100 900;
+  src: local("Menlo Regular"), local("Menlo-Regular"), local("Courier New"), local("CourierNewPSMT");
+  size-adjust: 108.1%;
+  ascent-override: 92.5%;
+  descent-override: 18.5%;
+  line-gap-override: 0%;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --gut: 16px;
+    --bar-h: 52px;
+    --text-d-xl: 3.5rem;
+    --text-d-l: 2.5rem;
+    --text-d-m: 1.625rem;
+    --text-d-s: 1.25rem;
+    --text-d-nav: 1.1875rem;
+  }
+}
+/* a short window: the bar scrolls away with the page (the frame, below), a view's sticky part sticks at the top */
+@media (max-height: 560px) {
+  :root {
+    --stick: 0px;
+  }
+}
+
+*,
+*:before,
+*:after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--color-night);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+  scroll-padding-top: calc(var(--stick) + 16px);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-night);
+  color: var(--color-white);
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+:focus {
+  outline: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 3px;
+}
+/* a heading or the stage takes the focus after a move so that keys start from there: no ring on what cannot be acted on
+   (the stage's own outline is .stage's, below) */
+h1[tabindex="-1"]:focus-visible,
+h2[tabindex="-1"]:focus-visible,
+div[tabindex="-1"]:focus-visible {
+  outline: 0;
+}
+::selection {
+  background: var(--color-blue);
+  color: #fff;
+}
+
+/* ---------- type ---------- */
+.h1,
+.h2,
+.h3,
+.d {
+  font-family: var(--font-disp);
+  font-stretch: 100%;
+  text-transform: uppercase;
+  margin: 0;
+}
+.h1 {
+  font-weight: 900;
+  font-size: var(--text-d-l);
+  line-height: 0.9;
+  letter-spacing: -0.006em;
+  text-wrap: balance;
+}
+.h2 {
+  font-weight: 800;
+  font-size: var(--text-d-m);
+  line-height: 0.94;
+  letter-spacing: 0.006em;
+}
+.h3 {
+  font-weight: 800;
+  font-size: var(--text-d-s);
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.d {
+  font-weight: 800;
+  font-size: var(--text-d-xs);
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.label {
+  font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.prose {
+  font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+  max-width: 68ch;
+  text-wrap: pretty;
+}
+.data {
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+}
+.muted {
+  color: var(--color-muted);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* a unit inside an upper-cased label keeps its case: <span class="u">GPU-h</span> */
+.u {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* a link in running text: the cobalt line is the interface's ink. A term opens in the glossary. */
+.lnk {
+  box-shadow: inset 0 -2px 0 var(--color-blue);
+  padding-bottom: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: box-shadow var(--duration-d1) var(--ease-arrive);
+}
+.term {
+  border-bottom: 1px dotted var(--color-muted);
+  padding-bottom: 1px;
+}
+@media (hover: hover) {
+  .lnk:hover {
+    box-shadow: inset 0 -2px 0 var(--color-white);
+  }
+  .term:hover {
+    border-bottom-color: var(--color-white);
+  }
+}
+.kbd,
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--color-rule);
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+}
+
+/* ---------- a figure with its unit: <span class="fig is-l"><b>40.85</b><i class="x">×</i></span> ---------- */
+.fig {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-disp);
+  font-stretch: 100%;
+  font-size: var(--text-d-s);
+  line-height: 0.8;
+  white-space: nowrap;
+  color: var(--color-white);
+  font-variant-numeric: tabular-nums;
+}
+.fig b {
+  font-weight: 800;
+  letter-spacing: -0.004em;
+}
+.fig i {
+  font-style: normal;
+  font-weight: 800;
+  font-size: max(12px, 0.5em);
+  margin-left: 0.24em;
+  letter-spacing: 0.03em;
+}
+.fig i.x {
+  font-weight: 900;
+  font-size: 0.6em;
+  margin-left: 0.06em;
+  transform: translateY(-0.08em);
+}
+.fig.is-m {
+  font-size: var(--text-d-m);
+}
+.fig.is-l {
+  font-size: var(--text-d-l);
+}
+.fig.is-xl {
+  font-size: var(--text-d-xl);
+}
+/* the size's own weight; at the specificity of .fig b, which a view's rule for its own figures overrides */
+.fig:where(.is-l, .is-xl) b {
+  font-weight: 900;
+  letter-spacing: -0.012em;
+}
+.fig:where(.is-nil) b {
+  font-weight: 800;
+  font-size: var(--text-d-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-white);
+}
+/* rolling: roll(el, text) of app/motion.ts */
+.roll {
+  display: inline-flex;
+}
+/* only a column that rolls is clipped, and its clip reaches under the line, where the tail of a comma hangs */
+.roll-c {
+  position: relative;
+  display: block;
+}
+.roll-c.is-roll {
+  clip-path: inset(0 -1em -0.24em);
+}
+.roll-c .roll-z {
+  visibility: hidden;
+}
+.roll-s {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  will-change: transform;
+}
+.roll-s .roll-d {
+  display: block;
+}
+
+/* ---------- the standing, on the night ground ---------- */
+.standing {
+  display: inline-block;
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.26em 0.5em 0.2em;
+  color: var(--color-white);
+  box-shadow: inset 0 0 0 var(--stroke) var(--color-white);
+}
+.standing.is-green {
+  background: var(--color-green);
+  color: var(--color-night);
+  box-shadow: none;
+}
+.standing.is-red {
+  background: var(--color-red);
+  color: var(--color-white);
+  box-shadow: none;
+}
+/* a label, never a button: filled, no border. The build's note is .tag.is-note. */
+.tag {
+  display: inline-block;
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 6px 8px 5px;
+  border: 0;
+  background: var(--color-lift2);
+  color: var(--color-soft);
+}
+.tag.is-note {
+  background: var(--color-amber);
+  color: var(--color-night);
+}
+
+/* ---------- a state ink on the night ground: the card's own cell, and the word beside it.
+   <span class="mark"><i class="cell is-amber is-lower"></i><b>Partly met</b></span>   (frame/pieces.tsx: Grade, State, Cell)
+   Full: Met (green), Mostly met (amber), Not met and Failed (red). Half in its frame: Partly met. A red frame: Not stated.
+   A white frame: Not decided. The word is always there; the ink classes set --c (card.css) and nothing else. ---------- */
+.cell {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 18px;
+  background: var(--c, transparent);
+}
+.cell.is-lower {
+  background: linear-gradient(0deg, var(--c) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 var(--stroke) var(--c);
+}
+.cell.is-open {
+  background: none;
+  box-shadow: inset 0 0 0 var(--stroke) var(--c);
+}
+.cell.is-hollow {
+  background: none;
+  box-shadow: inset 0 0 0 var(--stroke) var(--color-white);
+}
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  color: var(--color-white);
+}
+.mark > b {
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-top: 1px;
+}
+.mark.is-l {
+  gap: 10px;
+}
+.mark:where(.is-l) > b {
+  font-weight: 800;
+  font-size: var(--text-d-s);
+  letter-spacing: 0.03em;
+}
+.mark.is-l > .cell {
+  width: 9px;
+  height: 22px;
+}
+.mark.is-r {
+  flex-direction: row-reverse;
+}
+/* a link that leaves the site says so */
+.ext {
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--duration-d1);
+}
+/* its arrow never stands alone on a line: the link ends in room for it (padding is part of the last word's line), and
+   the arrow is laid in that room, out of the flow (it starts at the top of its line: the margin seats it on the
+   baseline). One gap, .34em, on every screen. */
+.ext {
+  position: relative;
+  padding-right: 0.9em;
+}
+.ext:after {
+  content: "";
+  position: absolute;
+  display: inline-block;
+  width: 0.56em;
+  height: 0.56em;
+  margin: 0.5em 0 0 0.34em;
+  margin-top: calc(0.5lh - 0.16em);
+  background: currentColor;
+  opacity: 0.7;
+  -webkit-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' d='M3 1h6v6M9 1 1 9'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' d='M3 1h6v6M9 1 1 9'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (hover: hover) {
+  .ext:hover {
+    text-decoration-color: var(--color-white);
+  }
+}
+
+/* ---------- a ledger: one quantity a row, one unit a quantity. <dl class="ledger"><div><dt>…</dt><dd>…</dd></div></dl> or a table ---------- */
+.ledger {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--color-rule);
+}
+.ledger > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--spacing-s5);
+  padding: 10px 0 9px;
+  border-bottom: 1px solid var(--color-hair);
+}
+.ledger dt {
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+}
+.ledger dd {
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+table.ledger {
+  display: table;
+  border-collapse: collapse;
+  width: 100%;
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+}
+table.ledger th {
+  font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  text-align: left;
+  padding: 10px 16px 9px 0;
+  border-bottom: 1px solid var(--color-rule);
+  white-space: nowrap;
+}
+table.ledger td {
+  padding: 10px 16px 9px 0;
+  border-bottom: 1px solid var(--color-hair);
+  vertical-align: baseline;
+}
+table.ledger .n {
+  text-align: right;
+  white-space: nowrap;
+}
+table.ledger th:last-child,
+table.ledger td:last-child {
+  padding-right: 0;
+}
+
+/* ---------- a disclosure: <details class="disclosure"><summary>…</summary>…</details> ---------- */
+.disclosure {
+  border-top: 1px solid var(--color-hair);
+}
+/* the plus is two strokes: the upright one (:after) lies down on the level one (:before) when the fold opens */
+.disclosure > summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-s4);
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.disclosure > summary:before {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: calc(50% - var(--stroke) / 2);
+  width: 14px;
+  height: var(--stroke);
+  background: var(--color-white);
+}
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure > summary:after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(var(--color-white), var(--color-white)) center / var(--stroke) 100% no-repeat;
+  transition: transform var(--duration-d2) var(--ease-arrive);
+}
+.disclosure[open] > summary:after {
+  transform: rotate(90deg);
+}
+@media (hover: hover) {
+  .disclosure > summary:hover {
+    color: var(--color-white);
+  }
+}
+.disclosure > :not(summary) {
+  padding-bottom: var(--spacing-s4);
+}
+
+/* ---------- the way back, buttons, a segmented control, a sheet ---------- */
+.crumb {
+  display: flex;
+  width: max-content;
+  margin-bottom: var(--spacing-s3);
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  transition: color var(--duration-d1);
+}
+.crumb:before {
+  content: "";
+  width: 18px;
+  height: 10px;
+  background: currentColor;
+  -webkit-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M18 5H1.5M5.5 1l-4 4 4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M18 5H1.5M5.5 1l-4 4 4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform var(--duration-d2) var(--ease-arrive);
+}
+@media (hover: hover) {
+  .crumb:hover {
+    color: var(--color-white);
+  }
+  .crumb:hover:before {
+    transform: translateX(-3px);
+  }
+}
+.crumb:active {
+  color: var(--color-white);
+}
+/* the lead of a sticky row of tabs (Rules' chapters, a prover's sections): as tall as the row, a rule after it */
+.crumb.is-row {
+  flex: none;
+  height: auto;
+  margin-bottom: 0;
+  padding-top: 1px;
+}
+.crumb.is-row:after {
+  content: "";
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin-left: 15px;
+  background: var(--color-rule);
+}
+/* the drawn icons (frame/pieces.tsx): the arrow of the way back, pointing right (is-back mirrors it), the turn, the cross, the way out */
+.arw,
+.btn .arw {
+  flex: none;
+  width: 18px;
+  height: 10px;
+}
+.arw.is-back {
+  transform: scaleX(-1);
+}
+.ico {
+  flex: none;
+}
+.ico.is-turn {
+  width: 18px;
+  height: 13px;
+}
+.ico.is-x {
+  width: 14px;
+  height: 14px;
+}
+.ico.is-out {
+  width: 11px;
+  height: 11px;
+}
+/* the one mark of "you are here" on a row of tabs */
+.here {
+  color: var(--color-white);
+  box-shadow: inset 0 -2px 0 var(--color-blue);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-rule);
+  background: none;
+  color: var(--color-white);
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-d1),
+    background var(--duration-d1),
+    color var(--duration-d1);
+}
+@media (hover: hover) {
+  .btn:hover {
+    border-color: var(--color-white);
+  }
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.is-solid,
+.btn.is-on,
+.btn[aria-pressed="true"],
+.btn[aria-current] {
+  background: var(--color-white);
+  border-color: var(--color-white);
+  color: var(--color-night);
+}
+.btn.is-ink {
+  background: var(--m);
+  border-color: var(--m);
+  color: var(--color-night);
+}
+.btn svg {
+  width: 18px;
+  height: 13px;
+  flex: none;
+}
+.btn[disabled] {
+  color: var(--color-rule);
+  border-color: var(--color-hair);
+  cursor: default;
+}
+.btn.is-off {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+/* under a finger a button answers on 44 px of height: its box and the layout stay as they are */
+@media (pointer: coarse) {
+  .btn {
+    position: relative;
+  }
+  .btn:after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+.seg {
+  display: inline-flex;
+}
+.seg > .btn + .btn {
+  margin-left: -1px;
+}
+.seg > .btn:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) {
+  .seg > .btn:hover {
+    position: relative;
+    z-index: 1;
+  }
+}
+.sheet {
+  background: var(--color-lift);
+  border: 1px solid var(--color-hair);
+  padding: var(--spacing-s5);
+}
+.scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule) transparent;
+  overscroll-behavior: contain;
+}
+
+/* ---------- a model's ink: flat, black type on it ---------- */
+.inkband {
+  background: var(--m);
+  color: var(--color-night);
+}
+.inkrule {
+  border-top: 2px solid var(--m);
+}
+/* a place with nothing in it: four corner ticks, its words inside */
+.empty {
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--color-muted);
+  background:
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 0 0 / 14px 1px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 0 0 / 1px 14px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 100% 0 / 14px 1px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 100% 0 / 1px 14px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 0 100% / 14px 1px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 0 100% / 1px 14px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 100% 100% / 14px 1px no-repeat,
+    linear-gradient(var(--tick, var(--color-rule)), var(--tick, var(--color-rule))) 100% 100% / 1px 14px no-repeat;
+}
+.empty .d {
+  color: var(--color-muted);
+}
+/* nothing at this address: the title and the address as typed, in the four ticks */
+.lost {
+  padding: var(--spacing-s7) var(--spacing-s5);
+  justify-items: start;
+  text-align: left;
+  gap: var(--spacing-s3);
+}
+.lost .h1 {
+  color: var(--color-white);
+}
+.hand-size {
+  --card-w: var(--card-hand);
+}
+.table-size {
+  --card-w: var(--card-table);
+}
+
+/* ================= the frame ================= */
+.skip {
+  position: fixed;
+  left: var(--gut);
+  top: -60px;
+  z-index: var(--z-skip);
+  background: var(--color-white);
+  color: var(--color-night);
+  padding: 10px 14px;
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.skip:focus {
+  top: 10px;
+}
+
+/* the bar is out of the flow (the body keeps its height free): a focus in it never moves the page */
+.bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-bar);
+  height: var(--bar-h);
+  display: flex;
+  align-items: stretch;
+  gap: var(--spacing-s6);
+  padding: 0 var(--edge);
+  background: var(--color-night);
+  border-bottom: 1px solid var(--color-hair);
+}
+.lockup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding-top: 1px;
+}
+.lockup-ts {
+  width: 27px;
+  height: 18px;
+  color: var(--color-blue);
+  margin-top: -1px;
+}
+.bar-note {
+  align-self: center;
+  margin-left: calc(-1 * var(--spacing-s3));
+  cursor: default;
+}
+.places {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--spacing-s6);
+  padding-left: var(--spacing-s6);
+  margin-left: 2px;
+}
+.places:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 18px;
+  margin-top: -9px;
+  border-left: 1px solid var(--color-rule);
+}
+.places a {
+  display: flex;
+  align-items: center;
+  font: 800 var(--text-d-nav) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  padding-top: 1px;
+  transition: color var(--duration-d1);
+}
+.places a.is-on,
+.places a:active {
+  color: var(--color-white);
+}
+@media (hover: hover) {
+  .places a:hover {
+    color: var(--color-white);
+  }
+}
+.places a:focus-visible {
+  outline-offset: -6px;
+}
+/* the line under the lit place: under its word, from the word's own box (anchor positioning). It stays under the last place lit while it fades out (data-line); lit again,
+   it is there at once. Its glide from one word to another is the bar's (frame/Bar.tsx). */
+.places a[data-line] {
+  anchor-name: --places-on;
+}
+.places-on {
+  position: absolute;
+  position-anchor: --places-on;
+  left: anchor(left, 0px);
+  width: anchor-size(width, 0px);
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-blue);
+  transform-origin: 0 50%;
+  opacity: 0;
+  transition: opacity var(--duration-d2);
+}
+.places:has(> a.is-on) > .places-on {
+  opacity: 1;
+  transition: none;
+}
+/* who runs it: one step from any screen, quiet, before the finder. A place of its own: current, it carries the one mark */
+.bar-who {
+  margin-left: auto;
+  margin-bottom: -1px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-muted);
+  transition: color var(--duration-d1);
+}
+.bar-who[aria-current] {
+  color: var(--color-white);
+  box-shadow: inset 0 -2px 0 var(--color-blue);
+}
+.bar-who:active {
+  color: var(--color-white);
+}
+@media (hover: hover) {
+  .bar-who:hover {
+    color: var(--color-white);
+  }
+}
+.bar-who:focus-visible {
+  outline-offset: -6px;
+}
+.bar-who span {
+  display: inline;
+}
+.find {
+  position: relative;
+  align-self: center;
+  flex: 0 1 21.5rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--color-rule);
+  cursor: text;
+  transition: border-color var(--duration-d1);
+}
+@media (hover: hover) {
+  .find:hover {
+    border-color: var(--color-white);
+  }
+}
+.find:focus-within {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 1px var(--color-blue);
+}
+.find-i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--color-muted);
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: 0;
+  font: 500 var(--text-m-m) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-white);
+  text-overflow: ellipsis;
+}
+.find input::placeholder {
+  color: var(--color-muted);
+  font-size: var(--text-m-s);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 1;
+}
+.find:focus-within .find-k,
+.bar.is-finding .find-k {
+  display: none;
+}
+/* the way out of the finder, in the field: the key on a wide window, a 44 px button on a narrow one */
+.find-x {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  margin-right: -2px;
+  color: var(--color-muted);
+}
+.find-x svg {
+  display: none;
+  width: 14px;
+  height: 14px;
+}
+@media (hover: hover) {
+  .find-x:hover kbd {
+    color: var(--color-white);
+    border-color: var(--color-white);
+  }
+}
+.bar.is-finding .find-x {
+  display: flex;
+}
+
+/* what the build says about its own data, under the bar on a phone (the bar has no room for the tag there) */
+.note {
+  display: none;
+}
+
+body {
+  padding-top: var(--bar-h);
+}
+/* an address the prerender did not write as it is shown, until the client has drawn it (app/fresh.ts): unseen, laid out
+   (what the client measures as it draws is the page's), and nothing inside can show itself (as it could through
+   visibility). #root takes no box (app.css): its parts are hidden, each whole */
+html[data-drawing] #root > * {
+  opacity: 0;
+}
+.stage {
+  flex: 1 0 auto;
+  position: relative;
+  outline: 0;
+  min-height: calc(100vh - var(--bar-h) - 72px);
+}
+.page {
+  width: min(100% - 2 * var(--gut), var(--page-max));
+  margin-inline: auto;
+  padding-block: var(--spacing-s6) var(--spacing-s8);
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--spacing-s5);
+  align-items: baseline;
+  width: min(100% - 2 * var(--gut), var(--page-max));
+  margin-inline: auto;
+  padding: var(--spacing-s5) 0;
+  border-top: 1px solid var(--color-hair);
+  font: 400 var(--text-m-s) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+}
+.foot .lnk {
+  color: var(--color-white);
+}
+@media (pointer: coarse) {
+  .foot .lnk {
+    position: relative;
+  }
+  .foot .lnk:after {
+    content: "";
+    position: absolute;
+    inset: -11px -6px;
+  }
+}
+.foot-name {
+  color: var(--color-white);
+}
+.foot-note {
+  color: var(--color-amber);
+}
+.foot-rest {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--spacing-s5);
+  align-items: baseline;
+}
+
+/* the finder */
+.finder {
+  position: fixed;
+  inset: var(--bar-h) 0 0 0;
+  z-index: var(--z-finder);
+}
+.find-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 8, 12, 0.72);
+}
+.find-scrim {
+  touch-action: none;
+}
+.find-list {
+  position: absolute;
+  top: 8px;
+  right: var(--edge);
+  width: min(620px, calc(100vw - 2 * var(--gut)));
+  max-height: calc(100% - 24px);
+  background: var(--color-lift);
+  border: 1px solid var(--color-rule);
+  padding: 4px 0 8px;
+  overscroll-behavior: contain;
+}
+/* a group of the list: a fieldset, drawn as a plain block */
+.find-g {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.find-g + .find-g {
+  border-top: 1px solid var(--color-hair);
+  margin-top: 8px;
+}
+.find-gh {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+}
+.find-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 12px 12px;
+  padding: 2px 16px 10px;
+  --card-w: 100%;
+}
+.find-card {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  min-width: 0;
+}
+.find-card .ipc {
+  pointer-events: none;
+}
+.find-card.is-on:after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--color-blue);
+  pointer-events: none;
+}
+.find-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.find-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-s4);
+  min-width: 0;
+  padding: 9px 16px 8px;
+  min-height: 38px;
+}
+.find-row b {
+  font: 800 var(--text-d-xs) / var(--leading-m) var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.find-row .label {
+  flex: 0 1 auto;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.find-row.is-on {
+  background: var(--color-lift2);
+  box-shadow: inset 2px 0 0 var(--color-blue);
+}
+/* nothing found: what was typed, as typed */
+.find-none {
+  display: flex;
+  align-items: center;
+  min-height: 80px;
+  padding: 12px 16px 8px;
+}
+.find-none span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.find-none b {
+  color: var(--color-white);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* compact (1099 px and under): the finder is the magnifier; opened, the field takes the bar */
+@media (max-width: 1099px) {
+  /* the glass stands on the page's right margin; its target is 40 by 44 around it */
+  .find {
+    flex: none;
+    width: 40px;
+    height: 44px;
+    margin-right: -11px;
+    padding: 0;
+    justify-content: center;
+    border-color: transparent;
+    gap: 0;
+    transition: none;
+  } /* no frame fades round the glass when the field folds back into it */
+  .find input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    cursor: pointer;
+    font-size: max(16px, 1rem);
+  } /* 16 px at least: a phone does not zoom the page on focus */
+  .find-i {
+    width: 17px;
+    height: 17px;
+    color: var(--color-white);
+  }
+  .find-k {
+    display: none;
+  }
+  .bar.is-finding .lockup,
+  .bar.is-finding .bar-note,
+  .bar.is-finding .places,
+  .bar.is-finding .bar-who {
+    display: none;
+  }
+  .bar.is-finding .find {
+    flex: 1;
+    width: auto;
+    height: 44px;
+    margin-right: 0;
+    padding: 0 0 0 12px;
+    justify-content: flex-start;
+    gap: 10px;
+    border-color: var(--color-blue);
+  }
+  .bar.is-finding .find input {
+    position: static;
+    opacity: 1;
+    cursor: text;
+  }
+  .bar.is-finding .find-i {
+    width: 14px;
+    height: 14px;
+    color: var(--color-muted);
+  }
+  .bar.is-finding .find-x {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    color: var(--color-white);
+  }
+  .find-x .kbd {
+    display: none;
+  }
+  .find-x svg {
+    display: block;
+  }
+}
+/* between the phone and the wide window: the whole bar on one row, who runs it on two lines */
+@media (max-width: 1099px) and (min-width: 761px) {
+  .bar {
+    gap: var(--spacing-s4);
+  }
+  .places {
+    gap: 20px;
+    padding-left: var(--spacing-s4);
+  }
+}
+/* a wide window with little room to spare: the field keeps its words, who runs it goes on two lines */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .bar {
+    gap: var(--spacing-s5);
+  }
+  .places {
+    gap: var(--spacing-s5);
+    padding-left: var(--spacing-s5);
+  }
+}
+@media (min-width: 761px) and (max-width: 1279px) {
+  .bar-who {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    line-height: 0.875rem;
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    gap: 0;
+  }
+  .lockup span {
+    display: none;
+  }
+  .bar-note {
+    display: none;
+  }
+  .lockup-ts {
+    width: 30px;
+    height: 20px;
+  }
+  .lockup {
+    padding-inline: 7px;
+    margin-inline: -7px;
+  } /* the mark alone: a target 44 px wide */
+  .places {
+    gap: 16px;
+    padding-left: 16px;
+    margin-left: 14px;
+  }
+  /* who runs it stays in the bar, set on two lines */
+  .bar-who {
+    margin-right: 4px;
+    padding-inline: 2px;
+    font: 800 var(--text-m-m) / var(--text-m-s) var(--font-disp);
+    font-stretch: 100%;
+    letter-spacing: 0.05em;
+    gap: 0.3em;
+  }
+  /* the list leaves a strip of the page at the foot of the screen: a tap there closes the finder */
+  .find-list {
+    top: 0;
+    right: 0;
+    width: 100%;
+    max-height: calc(100% - 56px);
+    border-width: 0 0 1px;
+  }
+  /* a row of the list: the tag under the name, nothing past the gutter */
+  .find-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 9px 16px 8px;
+  }
+  .find-row .label {
+    max-width: 100%;
+  }
+  .note:not([hidden]) {
+    flex: none;
+    display: flex;
+    gap: var(--spacing-s2);
+    align-items: baseline;
+    padding: 8px var(--gut);
+    font: 400 var(--text-m-s) / var(--leading-s) var(--font-mono);
+    font-stretch: 87.5%;
+    color: var(--color-amber);
+    border-bottom: 1px solid var(--color-hair);
+  }
+  .note .tag {
+    flex: none;
+  }
+}
+/* a phone under 375 px: the note's sentence runs on under its tag, on two lines where it stood on three beside it */
+@media (max-width: 374px) {
+  .note:not([hidden]) {
+    display: block;
+  }
+  .note .tag {
+    margin-right: var(--spacing-s2);
+  }
+}
+@media (max-width: 430px) {
+  .bar-who {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    font-size: var(--text-m-s);
+  }
+}
+/* under 380 px who runs it leaves the bar (it is in the foot of every page). The bar is measured in rem, so a reader
+   with a larger text size loses it sooner, before RULES can touch it */
+.bar {
+  container: bar / inline-size;
+}
+@container bar (max-width: 21.74rem) {
+  /* the bar's own width less its two 16 px gutters: 380 px of window at the default text size */
+  .bar-who {
+    display: none;
+  }
+  .places {
+    gap: 12px;
+    padding-left: 12px;
+    margin-left: 10px;
+  }
+  .find {
+    margin-left: auto;
+  }
+}
+
+/* a short window (a phone held sideways): the bar scrolls away with the page, and is back while the finder is open.
+   Every sticky part of a view then sticks at the top: top:var(--stick). */
+@media (max-height: 560px) {
+  .bar {
+    position: absolute;
+  }
+  .bar.is-finding {
+    position: fixed;
+  }
+}

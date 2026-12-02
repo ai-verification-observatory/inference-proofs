@@ -78,9 +78,11 @@ jobs:
       - run: uv python install
       - run: uv sync --frozen
       - name: tree gates; on a pull request, with the append-only check against the base (APP-1)
+        env:
+          BASE_REF: ${{ github.base_ref }}  # through the environment, never into the script text
         run: |
-          if [ -n "${{ github.base_ref }}" ]; then
-            uv run iproofs validate --all --changed-since "origin/${{ github.base_ref }}"
+          if [ -n "$BASE_REF" ]; then
+            uv run iproofs validate --all --changed-since "origin/$BASE_REF"
           else
             uv run iproofs validate --all
           fi

@@ -280,6 +280,7 @@ def row_sessions(
     workload = rung_workload(level, rung, system)
     n = int_of(rung_of(level, rung), "requests_per_session", 0)
     digest = digest or level_digest(root, level)
+    slots = int_of(field_of(level, "sessions"), "slots", 3)
     found = []
     controls: list[Session] = []
     kept_out: list[tuple[Session, tuple[str, ...]]] = []
@@ -290,7 +291,9 @@ def row_sessions(
                 or run.get("manifest", "level", "digest") != digest):  # fmt: skip
             continue
         slot = run.get("manifest", "session", "slot")
-        slot = slot if isinstance(slot, int) else None
+        # a slot is one of the level's, 1 to `sessions.slots`; a bool is no slot
+        valid = isinstance(slot, int) and not isinstance(slot, bool) and 1 <= slot <= slots
+        slot = slot if valid and isinstance(slot, int) else None
         reasons = eligibility_reasons(root, release, run)
         if reasons:
             kept_out.append((Session(run, rel(root, path), slot, started_at(run), False, None),
@@ -302,7 +305,7 @@ def row_sessions(
             continue
         cause = _incomplete_cause(run, n)
         if slot is None:
-            cause = cause or "the manifest names no session slot"
+            cause = cause or f"the manifest names no session slot from 1 to {slots}"
         found.append(Session(run, rel(root, path), slot, started_at(run), cause is None, cause))
     found.sort(key=lambda s: (s.started, s.run_id))
     kept_out.sort(key=lambda x: (x[0].started, x[0].run_id))
@@ -378,37 +381,83 @@ def _forbidden_flags(root: Path, system: str) -> list[str]:
 
 
 def _weakened(run: RunView, flags: Sequence[str]) -> list[str]:
+    """The recorded tokens that match a forbidden flag, by the glob rule of gate G6 (POL-1),
+    with a shell's `-c` script read as tokens too."""
+    from iproofs.validate.tree import argv_tokens, forbidden_match  # noqa: PLC0415
+
     used = []
     for c in _list(run.manifest.get("commands")):
         argv = c.get("argv") if isinstance(c, dict) else None
-        used += [str(a) for a in _list(argv) if any(str(a).startswith(f) for f in flags)]
+        used += [t for t in argv_tokens(_list(argv)) if any(forbidden_match(t, f) for f in flags)]
     return used
 
 
-def refusals(root: Path, release: str, system: str, sessions: RowSessions) -> dict[int, str]:
+def _upstream(s: Session) -> object:
+    return s.run.get("manifest", "system", "upstream", "commit")
+
+
+def active_commits(sessions: RowSessions) -> set[object]:
+    """SE-5: the upstream commit the row runs now: its counted sessions' commit; with none
+    counted, the commit of its latest session. An earlier pin's runs stay records and decide
+    nothing at this one."""
+    if sessions.counted:
+        return {_upstream(s) for s in sessions.counted.values()}
+    latest = max(sessions.all, key=lambda s: (s.started, s.run_id), default=None)
+    return set() if latest is None else {_upstream(latest)}
+
+
+def _other_row(root: Path, release: str, system: str, run_id: object, workload: object) -> bool:
+    """True when `run_id` is a stored run of the system made for another workload (another
+    rung): its refusal record is that row's, not this one's."""
+    if not isinstance(workload, str) or not isinstance(run_id, str) or "/" in run_id:
+        return False
+    path = root / "results" / release / system / run_id / "manifest.json"
+    if not path.is_file():
+        return False
+    manifest = json.loads(path.read_text())
+    named = field_of(manifest.get("workload") if isinstance(manifest, dict) else None, "id")
+    return named is not None and named != workload
+
+
+def refusals(
+    root: Path, release: str, system: str, sessions: RowSessions, workload: str | None = None
+) -> dict[int, str]:
     """SE-5: slot -> the refusal record's repository path, for each record
     `results/<release>/<system>/refusals/slot-<k>.json` (schema `refusal/1`) made at the upstream
-    commit the row's sessions run and whose `run_id` is an incomplete run of that slot. A record
-    made at another upstream commit is a record of that pin and is not read here (amended
-    2026-11-15). A record at the row's commit naming another run is refused, so it cannot stand
-    for a run it does not describe."""
+    commit the row runs now (`active_commits`) and whose `run_id` is an incomplete run of that
+    slot at that commit. A record made at another upstream commit is a record of that pin and is
+    not read here (amended 2026-11-15), nor is one whose run is of another rung's workload. A
+    record at the row's commit naming another run is refused, so it cannot stand for a run it
+    does not describe."""
     out: dict[int, str] = {}
     folder = root / "results" / release / system / "refusals"
-    commits = {s.run.get("manifest", "system", "upstream", "commit") for s in sessions.all}
+    commits = active_commits(sessions)
     for path in sorted(folder.glob("slot-*.json")) if folder.is_dir() else []:
+        where = rel(root, path)
         doc = json.loads(path.read_text())
+        if not isinstance(doc, dict):
+            raise IProofsError(ErrorKind.CONFIG, f"{where}: not a refusal record")
         made_at = (doc.get("upstream") or {}).get("commit")
         if not isinstance(made_at, str):
-            raise IProofsError(ErrorKind.CONFIG, f"{rel(root, path)}: names no upstream commit")
+            raise IProofsError(ErrorKind.CONFIG, f"{where}: names no upstream commit")
+        number = path.stem.removeprefix("slot-")
+        if not number.isdecimal():
+            raise IProofsError(ErrorKind.CONFIG, f"{where}: the file name names no slot")
+        slot = int(number)
+        named_slot = doc.get("slot", slot)
+        if isinstance(named_slot, bool) or named_slot != slot:
+            message = f"{where}: slot {named_slot!r} is not the slot its file name gives"
+            raise IProofsError(ErrorKind.CONFIG, message)
         if made_at not in commits:
             continue  # a refusal at another pin: kept as a record, it decides nothing here
-        slot = int(path.stem.removeprefix("slot-"))
-        ids = {s.run_id for s in sessions.incomplete if s.slot == slot}
-        if doc.get("run_id") not in ids:
-            named = doc.get("run_id")
-            message = f"{rel(root, path)}: run_id {named!r} is no incomplete run of slot {slot}"
+        ids = {s.run_id for s in sessions.incomplete if s.slot == slot and _upstream(s) in commits}
+        named = doc.get("run_id")
+        if named not in ids:
+            if _other_row(root, release, system, named, workload):
+                continue  # a refusal on another rung of the same system
+            message = f"{where}: run_id {named!r} is no incomplete run of slot {slot}"
             raise IProofsError(ErrorKind.CONFIG, message)
-        out[slot] = rel(root, path)
+        out[slot] = where
     return out
 
 
@@ -421,7 +470,8 @@ def check_run(
     """RUN: held when every slot has a complete session and no counted session used a
     weakening flag; failed on a weakening flag, a slot with `attempts_per_slot` incomplete
     runs and none complete, or a slot with a refusal record (SE-5) and none complete; else
-    undecided, `not run`."""
+    undecided, `not run`. Incomplete runs count as attempts at the row's current upstream
+    commit only (`active_commits`)."""
     for s in sessions.counted_in_order():
         used = _weakened(s.run, flags)
         if used:
@@ -429,8 +479,9 @@ def check_run(
                               f"{s.run_id} used {', '.join(sorted(set(used)))}")  # fmt: skip
     slots = int_of(field_of(level, "sessions"), "slots", 3)
     attempts = int_of(field_of(level, "sessions"), "attempts_per_slot", 5)
+    commits = active_commits(sessions)
     for k in range(1, slots + 1):
-        tried = [s for s in sessions.incomplete if s.slot == k]
+        tried = [s for s in sessions.incomplete if s.slot == k and _upstream(s) in commits]
         if k not in sessions.counted and refused and k in refused:
             return CheckState(FAILED, None, (refused[k], *(f"{s.path}/run.json" for s in tried)),
                               f"slot {k}: the system refused the request (SE-5)")  # fmt: skip
@@ -531,9 +582,33 @@ def control_trials(
     return trials, present, same_commitment
 
 
-def _reproduction(root: Path, release: str, system: str, check: str) -> Path | None:
+@dataclass(frozen=True)
+class RowPin:
+    """The row a reproduction record must name (CH-8): its rung and the upstream commit it runs
+    now (`active_commits`)."""
+
+    rung: str
+    commits: frozenset[object]
+
+
+def _reproduction(root: Path, release: str, system: str, check: str, row: RowPin) -> Path | None:
+    """CH-8: the record `results/<release>/<system>/reproductions/<check>.json` when it is a JSON
+    object that names this row's rung (`rung`) and upstream commit (`upstream.commit`) and says
+    upstream's own command accepted the changed input (`accepted: true`); else None."""
     path = root / "results" / release / system / "reproductions" / f"{check}.json"
-    return path if path.is_file() else None
+    if not path.is_file():
+        return None
+    try:
+        doc = json.loads(path.read_text())
+    except ValueError:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    upstream = doc.get("upstream")
+    commit = upstream.get("commit") if isinstance(upstream, dict) else None
+    if doc.get("accepted") is not True or doc.get("rung") != row.rung:
+        return None
+    return path if isinstance(commit, str) and commit in row.commits else None
 
 
 def control_state(
@@ -563,11 +638,13 @@ def control_state(
     return _undecided(NOT_RESOLVED, evidence, f"{where}: {held} of {COUNTED_TRIALS} trials refused")
 
 
-def _reproduced(state: CheckState, root: Path, release: str, system: str, check: str) -> CheckState:
+def _reproduced(
+    state: CheckState, root: Path, release: str, system: str, check: str, row: RowPin
+) -> CheckState:
     """CH-8: a failure from an accepted trial stands only with a reproduction record."""
     if state.state != FAILED:
         return state
-    found = _reproduction(root, release, system, check)
+    found = _reproduction(root, release, system, check, row)
     if found is None:
         return _undecided(NOT_REPRODUCED, state.evidence, state.note)
     return CheckState(FAILED, None, (*state.evidence, rel(root, found)), state.note)
@@ -654,8 +731,16 @@ def _reverified(s: Session) -> dict[str, str]:
                for p in _list(s.run.get("manifest", "proofs")) if isinstance(p, dict)}  # fmt: skip
     return {str(p["proof_id"]): str(p["trace"]) for p in _list(doc.get("proofs"))
             if isinstance(p, dict) and p.get("verdict") == "accept" and p.get("trace")
+            and _inside_reverify(s, str(p["trace"]))
             and p.get("proof_digest") is not None
             and p.get("proof_digest") == digests.get(str(p["proof_id"]))}  # fmt: skip
+
+
+def _inside_reverify(s: Session, trace: str) -> bool:
+    """A re-verify trace is a file of this run's own reverify/verify-trace/, never a path
+    that leads to another run's trace."""
+    folder = (s.run.path / "reverify" / "verify-trace").resolve()
+    return (s.run.path / trace).resolve().is_relative_to(folder)
 
 
 def _session_traces(s: Session) -> tuple[list[str], list[str], list[str]]:
@@ -787,7 +872,7 @@ def fidelity_state(root: Path, release: str, rung: str, system: str, digest: str
     doc = json.loads(path.read_text())
     where = (rel(root, path),)
     level = doc.get("level")
-    if isinstance(level, dict) and level.get("digest") not in (None, digest):
+    if not isinstance(level, dict) or level.get("digest") != digest:
         return _undecided(NOT_RUN, where, "fidelity.json names another level digest")
     row = (doc.get("rows") or {}).get(system)
     if not isinstance(row, dict):
@@ -840,13 +925,14 @@ def checks_from(
     def control(cid: str, refused: frozenset[str], position: str | None = None) -> CheckState:
         return control_state(trials, present, cid, refused, position)
 
+    row = RowPin(rung, frozenset(active_commits(sessions)))
     model = _combine([control("P1", PROVER_REFUSED), control("C3", VERIFIER_REFUSED)])
-    model = _reproduced(model, root, release, system, "model")
+    model = _reproduced(model, root, release, system, "model", row)
     if same is not None:  # CH-2: W' committed as W, so no trial of MODEL tested anything
         model = _undecided(NOT_RUN, model.evidence, same)
     coverage = coverage_state(sessions, output)
     positions = _combine([control("C1", VERIFIER_REFUSED, p) for p in C1_POSITIONS])
-    positions = _reproduced(positions, root, release, system, "reply")
+    positions = _reproduced(positions, root, release, system, "reply", row)
     reply = coverage if coverage.state == FAILED else _combine([coverage, positions])
     how = {"P1": PROVER_REFUSED, "C1": VERIFIER_REFUSED, "C2": VERIFIER_REFUSED,
            "C3": VERIFIER_REFUSED}  # fmt: skip
@@ -857,11 +943,11 @@ def checks_from(
             sessions,
             level,
             _forbidden_flags(root, system),
-            refusals(root, release, system, sessions),
+            refusals(root, release, system, sessions, rung_workload(level, rung, system)),
         ),
         "model": model,
         "prompt": replace(
-            _reproduced(control("C2", VERIFIER_REFUSED), root, release, system, "prompt"),
+            _reproduced(control("C2", VERIFIER_REFUSED), root, release, system, "prompt", row),
             trials=what_ran(trials, (("C2", None),), how),
         ),
         "reply": reply,

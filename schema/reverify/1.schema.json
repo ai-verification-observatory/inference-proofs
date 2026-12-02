@@ -18,8 +18,7 @@
       "const": "reverify/1"
     },
     "run_id": {
-      "type": "string",
-      "minLength": 1
+      "$ref": "../quantity/1.schema.json#/$defs/runId"
     },
     "run_manifest_digest": {
       "$ref": "../quantity/1.schema.json#/$defs/digest"
@@ -34,7 +33,7 @@
       "properties": {
         "ref": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^[^@\\s]+@sha256:[0-9a-f]{64}$"
         },
         "digest_kind": {
           "type": "string"
@@ -50,7 +49,7 @@
       ],
       "properties": {
         "git_commit": {
-          "type": "string"
+          "$ref": "../quantity/1.schema.json#/$defs/commit"
         },
         "git_dirty": {
           "type": "boolean"

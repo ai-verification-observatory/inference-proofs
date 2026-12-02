@@ -32,6 +32,23 @@ def bit_widths(scheme: str) -> tuple[int, int] | None:
     return NAMED.get(scheme.strip().lower())
 
 
+def number_format(scheme: str) -> tuple[int, int, str] | None:
+    """(weight bits, activation bits, format): every integer scheme of one bit width is one
+    format (W8A8 is int8), each float name its own (bf16 and fp16 differ, PM-4)."""
+    widths = bit_widths(scheme)
+    if widths is None:
+        return None
+    name = scheme.strip().lower()
+    return (*widths, name if name in FLOAT else "int")
+
+
+def same_precision(served: str, used: str) -> bool:
+    """The reference runs the workload's precision itself: the same scheme, or another name of
+    the same widths and format; anything else is a substitution to declare (PM-1)."""
+    a, b = number_format(served), number_format(used)
+    return served == used or (a is not None and a == b)
+
+
 def substitution_problem(served: str, used: str) -> str | None:
     """PM-2: higher activation bits at the same weight width, or a higher weight width."""
     s, u = bit_widths(served), bit_widths(used)
@@ -39,7 +56,7 @@ def substitution_problem(served: str, used: str) -> str | None:
         return f"cannot order precisions {served!r} and {used!r}: unknown scheme"
     if u[0] < s[0] or (u[0] == s[0] and u[1] < s[1]):
         return f"{used} is a lower bit width than the workload's {served}"
-    if u == s and (served.strip().lower() in FLOAT) == (used.strip().lower() in FLOAT):
+    if same_precision(served, used):
         return f"{used} is the workload's precision; no substitution to declare"
     return None
 
@@ -177,7 +194,9 @@ def _systems(root: Path, files: list[str], registry: SchemaRegistry) -> list[Fin
             assert isinstance(wl, Workload)
             served = wl.precision.served
             pointer = f"/workloads/{i}"
-            if entry.precision_used != served and entry.precision_substitution is None:
+            if not same_precision(served, entry.precision_used) and (
+                entry.precision_substitution is None
+            ):
                 found.append(_finding(rel, "PM-1", f"{entry.id}: uses {entry.precision_used}, the "
                                       f"workload serves {served}, and no substitution is declared",
                                       pointer))  # fmt: skip

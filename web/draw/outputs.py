@@ -22,6 +22,7 @@ from .chrome import (
     counted,
     credit_words,
     font_faces,
+    further,
     mark_shape,
     only_run,
     rung_of,
@@ -36,6 +37,7 @@ from .ladder import (
     href,
     lead_fig,
     name_of,
+    proving_html,
     states,
 )
 from .learn import glossary, glossary_entries, sections
@@ -176,13 +178,11 @@ GONE = {
 }
 
 
-# What Vercel runs in web/ to fill public/ (assets.mjs copies the partners' marks, members/).
-# Vercel refuses a build command over 256 characters, failing the deployment with no other sign.
-BUILD_COMMAND = (
-    "rm -rf public && mkdir -p public/og public/fonts && cp *.html search.json robots.txt "
-    "sitemap.xml llms.txt public/ && cp og/*.png og/*.svg public/og/ && cp fonts/*.woff2 "
-    "public/fonts/ && npm ci --include=dev --ignore-scripts && npm run assets"
-)
+# What Vercel runs in web/ to fill public/: the steps are package.json's `site` script (the pages,
+# the pictures and the fonts copied, then assets.mjs: the partners' marks, members/, and on a
+# preview deployment the cards, built). Vercel refuses a build command over 256 characters,
+# failing the deployment with no other sign.
+BUILD_COMMAND = "npm ci --include=dev --ignore-scripts && npm run site"
 if len(BUILD_COMMAND) > 256:
     raise RuntimeError(
         f"vercel.json: a build command of {len(BUILD_COMMAND)} characters (Vercel takes 256)"
@@ -224,6 +224,34 @@ def vercel_json(pages=()):
             "frame-ancestors 'none'",
         ]
     )
+    # the cards (app/, served on preview deployments only): scripts and styles from their own
+    # files (no element carries a style attribute; a value set from script goes through the
+    # CSSOM), the drawn icons of their stylesheets as data: images
+    cards_csp = "; ".join(
+        [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "frame-ancestors 'none'",
+        ]
+    )
+
+    def headers(policy, *more):
+        return [
+            {"key": "X-Content-Type-Options", "value": "nosniff"},
+            {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
+            {"key": "Content-Security-Policy", "value": policy},
+            {"key": "X-Frame-Options", "value": "DENY"},
+            {"key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()"},
+            *more,
+        ]
+
     forever = [{"key": "Cache-Control", "value": "public, max-age=31536000, immutable"}]
     first = href(S.ROWS[0]) if S.ROWS else "/"
     # the addresses gone (GONE), and the systems of the level with no page in this build
@@ -254,7 +282,11 @@ def vercel_json(pages=()):
             "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . && exit 0 || exit 1"
         ),
         "outputDirectory": "public",
-        "rewrites": [{"source": f"/{route}", "destination": f"/{route}.html"} for route in routes],
+        "rewrites": [
+            *({"source": f"/{route}", "destination": f"/{route}.html"} for route in routes),
+            # an address of the cards nothing answers: their page of it (a file there is served first)
+            {"source": "/app/:path*", "destination": "/app/404.html"},
+        ],
         "redirects": [
             *aliases,
             *(
@@ -265,23 +297,18 @@ def vercel_json(pages=()):
             {"source": "/favicon.ico", "destination": "/og/icon-32.png", "permanent": False},
         ],
         "headers": [
+            # every address but the cards', which take their own policy below
+            {"source": "/((?!app/).*)", "headers": headers(csp)},
             {
-                "source": "/(.*)",
-                "headers": [
-                    {"key": "X-Content-Type-Options", "value": "nosniff"},
-                    {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
-                    {"key": "Content-Security-Policy", "value": csp},
-                    {"key": "X-Frame-Options", "value": "DENY"},
-                    {
-                        "key": "Permissions-Policy",
-                        "value": "camera=(), microphone=(), geolocation=()",
-                    },
-                ],
+                "source": "/app/(.*)",
+                "headers": headers(cards_csp, {"key": "X-Robots-Tag", "value": "noindex"}),
             },
             # versioned by ?v=<hash> (words.css, words.js, the pictures) or by the file name (fonts)
             {"source": "/(words\\.css|words\\.js|search\\.json)", "headers": forever},
             {"source": "/og/(.*)\\.png", "headers": forever},
             {"source": "/fonts/(.*)", "headers": forever},
+            # the cards' bundle, named by its content
+            {"source": "/app/assets/(.*)", "headers": forever},
         ],
     }
 
@@ -424,7 +451,11 @@ def system_card(pid):
     glyph = glyph_svg(6, states(row), names=[PETAL_NAME[p["id"]] for p in row["glyph"]])
     model = (f'{e(rung["model"])}<span>'
              f'{e(architecture(rung["parameters_total"], rung.get("parameters_active")))}</span>')  # fmt: skip
-    cells = ((FIGURE_HEAD["proof-size"], fig_html(row["figures"]["proof_bytes_per_reply"], n, sub=BARE)),
+    # CO-9 (Q55): the proving multiple first, beside the total in the band
+    proving = ((FIGURE_HEAD["proving"], proving_html(row, bare=True, batch=False)),) \
+        if further() else ()  # fmt: skip
+    cells = (*proving,
+             (FIGURE_HEAD["proof-size"], fig_html(row["figures"]["proof_bytes_per_reply"], n, sub=BARE)),
              (FIGURE_HEAD["check-time"],
               fig_html(row["figures"]["verify_seconds_per_reply"], n, sub=BARE)))  # fmt: skip
     small = " sm" if len(why) > WHY_LONG else ""

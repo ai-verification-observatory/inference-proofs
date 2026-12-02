@@ -698,6 +698,105 @@ a.fig.fp:hover .n { text-decoration: underline; text-decoration-thickness: 1px; 
   .lad .sub { font-size: 12px; line-height: 16px; }
   .lad .na { display: block; font-size: 12px; line-height: 15px; }
 }
+/* a board built by the further-reply rule (RFC-0018 CO-9, Q55): two multiples a row, the total and the proving part,
+   both at the headline's size; under the total its proved rate, under the proving part the replies one proof covers */
+.lad .bat { display: block; margin-top: 7px; font: 400 12px/16px var(--mono); color: var(--muted); white-space: nowrap; }
+.lad .nsp { font: 600 14px/28px var(--mono); }
+@media (min-width: 761px) {
+  .ladder.two col.c4 { width: 236px; }
+  .ladder.two col.c5 { width: 204px; }
+  /* the proving multiple leads (owner, 2026-11-27), a size over a whole-session board's lead; the figure after
+     it (the total, under Serving) is set as proof size and verify time are, its sign as their units */
+  .ladder.two .lad .cm .fig .n { font-size: 40px; line-height: 34px; }
+  .ladder.two .lad .cm .fig .u.x { font-size: 22px; }
+  .ladder.two .lad .cm .bat { margin-top: 10px; }
+  .lad .cv .fig .u.x { font: 400 12px/14px var(--mono); margin-left: -.15em; }
+}
+@media (max-width: 1320px) and (min-width: 761px) { .ladder.two .lad .cm .fig .n { font-size: 36px; line-height: 32px; } }
+@media (max-width: 1180px) and (min-width: 761px) { .ladder.two .lad .cm .fig .n { font-size: 32px; line-height: 28px; } .ladder.two .lad .cm .fig .u.x { font-size: 18px; } }
+@media (max-width: 1060px) and (min-width: 761px) { .ladder.two .lad .cm .fig .n { font-size: 26px; line-height: 24px; } .ladder.two .lad .cm .fig .u.x { font-size: 16px; } }
+@media (min-width: 1181px) {
+  .ladder.two:has(.csys:not(.placed)) col.c4 { width: 220px; }
+}
+@media (max-width: 1320px) and (min-width: 761px) {
+  .ladder.two col.c4 { width: 216px; }
+  .ladder.two col.c5 { width: 184px; }
+}
+@media (max-width: 1320px) and (min-width: 761px) {
+  .ladder.two .lht :is(th, td) { white-space: normal; }
+}
+/* a narrower window: the proved rate's unit and the replies a proof covers under their numbers, so the two
+   multiples' columns keep their words apart */
+@media (max-width: 1180px) and (min-width: 761px) {
+  .ladder.two col.c3 { width: 190px; }
+  .ladder.two col.c4 { width: 170px; }
+  .ladder.two col.c5 { width: 160px; }
+  .ladder.two .lad .rts { white-space: normal; }
+  .ladder.two .lad .rts .ru { display: block; }
+  .lad .bat { white-space: normal; }
+  .lad .nsp { line-height: 18px; }
+}
+@media (max-width: 1060px) and (min-width: 761px) {
+  .ladder.two col.c3 { width: 170px; }
+  .ladder.two col.c4 { width: 136px; }
+  .ladder.two col.c5 { width: 112px; }
+  .ladder.two .lad :is(.cc, .ct) .fig { flex-wrap: wrap; }
+  .ladder.two .lad :is(.cc, .ct) .fig .u { flex-basis: 100%; margin-top: 4px; }
+}
+/* a phone: the proving part opens the list under the row, at a step under the total's size, the replies one
+   proof covers under it at the line's end */
+@media (max-width: 760px) {
+  .ladder.two .lad .cv { grid-row: 3; margin-top: 14px; }
+  .ladder.two .lad .cc { grid-row: 4; margin-top: 0; }
+  .ladder.two .lad .ct { grid-row: 5; }
+  .ladder.two .lad .ck { grid-row: 6; }
+  .lad .cv { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; min-height: 32px; padding: 7px 0; box-shadow: inset 0 1px 0 var(--line); }
+  .lad .cv .lbl { display: block; margin: 0; font: 400 12px/16px var(--mono); color: var(--muted); white-space: nowrap; }
+  .lad .cv .lbl a { color: var(--muted); }
+  .lad .cv .fig .n { font-size: 14px; letter-spacing: -.02em; }
+  .lad .cv .fig .u.x { font: 400 12px/14px var(--mono); margin-left: -.15em; }
+  .lad .cv .cmx { flex-basis: 100%; text-align: right; }
+  .lad .cv .bat { margin-top: 2px; }
+  .lad .cv .nsp { line-height: 18px; }
+}
+/* the system page's band: the two multiples side by side, each under its name, what they counted once under both */
+.sbm.two { display: grid; grid-template-columns: auto auto; column-gap: 48px; max-width: none; }
+.sbm.two > .sbx { display: flex; flex-direction: column; align-items: flex-end; }
+.sbm.two > .sub { grid-column: 1 / -1; justify-self: end; }
+.sbm.two .bat { display: block; margin-top: var(--s4); font: 400 12px/18px var(--mono); }
+.sbm.two .nsp { font-size: 24px; line-height: 1; }
+@media (max-width: 860px) {
+  .sbm.two { justify-content: start; align-items: start; }
+  .sbm.two > .sbx { align-items: flex-start; }
+  .sbm.two .rts { margin-left: 0; }
+  .sbm.two > .sub { justify-self: start; }
+}
+@media (max-width: 560px) {
+  .sysb .sbm.two { display: grid; grid-template-columns: auto auto; column-gap: 28px; row-gap: 8px; }
+  .sysb .sbm.two .sbl { margin-bottom: 6px; }
+  .sysb .sbm.two .fig .n { font-size: 34px; }
+  .sysb .sbm.two .fig .u.x { font-size: 20px; }
+}
+/* the proving multiple leads the band at its size, on the right where a band's one figure stands; the total beside
+   it, smaller */
+.sbm.two > .lead { order: 2; }
+.sbm.two > .lead > .cmx { display: block; align-self: stretch; text-align: right; }
+.sbm.two > .side { order: 1; align-self: end; }
+.sbm.two > .sub { order: 3; }
+.sbm.two > .side .fig .n { font-size: clamp(26px, 2.6vw, 40px); line-height: 1; }
+.sbm.two > .side .fig .u.x { font-size: clamp(16px, 1.5vw, 22px); }
+/* the model's serving rate stands under the head Serving: its own label is for a phone, which shows no such head */
+@media (min-width: 761px) { .ladder.two .dvs .dl { display: none; } }
+@media (max-width: 760px) {
+  /* a phone's one head names the row's lead figure: on this board the proving multiple */
+  .ladder.two .lht .h-multiple { display: none; }
+  .ladder.two .lht .h-proving { display: block; line-height: 16px; }
+}
+/* the Cost block's sentence on the two routes the pair reads for, and the one-time work's mark */
+.cmn { margin-top: var(--s4); max-width: 72ch; font: var(--f-meta); color: var(--muted); }
+.otm { display: block; margin-top: var(--s3); font: 400 12px/18px var(--mono); color: var(--muted); }
+.tiles .otm .fig .n { font-size: 14px; letter-spacing: 0; color: var(--paper); }
+.tiles .otm .fig .u { font-size: 12px; }
 /* the five tabs keep to a phone's window: each takes its word's width and a share of what is left, and the
    room beside a word and between its letters steps down with the window */
 @media (max-width: 760px) {
@@ -1518,6 +1617,120 @@ a.pvd:hover { text-decoration: underline 2px; text-underline-offset: 4px; }
 .tiles .pbar { height: 14px; margin-top: 18px; }
 .ptk:before { content: ""; display: inline-block; width: 12px; height: 6px; margin: 0 8px 2px 0; background: var(--paper); vertical-align: middle; }
 .ptk.pg:before { background: var(--rule); }
+/* the Cost block's drawing of a further-reply board (RFC-0018 CO-9, Q55): the one-time work and a further reply, each a
+   figure over its place on one strip of GPU time to scale (the one-time work a solid block, a cell a reply, up to the
+   one-time work's mark); two lines open the first reply to the full width, where its two parts stand end to end with a
+   served reply's GPU time marked on them; the three figures under the bar, each after the mark that draws it */
+.otr { padding: 28px 24px 34px 13px; border-bottom: 1px solid var(--rule); }
+.oths { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 72px; }
+.oth { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: calc(var(--stick) + 16px); }
+.otk { margin-bottom: var(--s3); font: var(--f-label); letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); }
+.otk a { color: inherit; }
+.oth .fig { flex-wrap: wrap; }
+.oth .fig .n { font-size: 44px; line-height: 40px; letter-spacing: -.04em; }
+.oth .fig .u { font-size: 14px; }
+.oth .sub { margin-top: var(--s2); }
+.ots { display: block; max-width: 36ch; margin-top: var(--s1); font: var(--f-meta); color: var(--muted); }
+.ots .fig { display: inline-flex; }
+.ots .fig .n { font-size: 13px; line-height: 20px; letter-spacing: 0; color: var(--paper); }
+.ots .fig .u { font-size: 12px; }
+.scope .fig { display: inline-flex; }
+.scope .fig .n { font-size: 13px; line-height: 20px; letter-spacing: 0; color: var(--paper); }
+.scope .fig .u { font-size: 12px; }
+.otcap { display: flex; justify-content: space-between; align-items: baseline; column-gap: 24px; margin: 36px 0 10px; font: var(--f-label); letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); }
+.otcap .otmk { text-align: right; }
+.otcap .fig { display: inline-flex; }
+.otcap .fig .n { font-size: 12px; letter-spacing: 0; color: var(--paper); }
+.otcap .fig .u { font-size: 11px; color: var(--paper); }
+.otst { display: block; overflow: visible; }
+.otst .otb { fill: var(--paper); }
+.otst .otw { fill: var(--ground); font: 600 11px/1 var(--mono); font-stretch: 87.5%; letter-spacing: var(--track); text-transform: uppercase; }
+@media (max-width: 1000px) { .otst .otw { display: none; } }
+.otst .otc { fill: var(--line); stroke: var(--ground); stroke-width: 1px; }
+.otst .otcs { fill: var(--line); }
+.otst .otc.ot1 { fill: var(--muted); }
+.otst .fan { stroke: var(--rule); stroke-width: 1px; }
+.hb.rbar { height: 28px; }
+.hb.rbar .tk { display: none; }
+.hb .srv { stroke: var(--paper); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.otkey { display: grid; grid-template-columns: repeat(3, max-content); column-gap: 64px; row-gap: var(--s4); margin: 26px 0 0; }
+.otkey > div { min-width: 0; }
+.otkey dt { margin-bottom: var(--s2); font: 400 12px/18px var(--mono); color: var(--muted); }
+.otkey dt a { color: inherit; }
+.otkey dd { margin: 0; }
+.otkey .fig { flex-wrap: wrap; }
+.otkey .fig .n { font-size: 22px; }
+.otkey .fig .u { font-size: 13px; }
+.otkey .sub { margin-top: var(--s1); }
+.otkey .na { display: block; max-width: 44ch; font: 400 13px/20px var(--mono); }
+.otr > .mean { display: block; margin-top: var(--s4); font: 400 12px/18px var(--mono); color: var(--muted); }
+.ptk.ptv:before { width: 1px; height: 14px; margin: 0 13px 2px 6px; }
+.ptk.ptu:before { background: none; box-shadow: inset 0 0 0 1.5px var(--paper); }
+.otr + .cmn { margin: 0; padding: var(--s4) 24px var(--s5) 13px; max-width: none; border-bottom: 1px solid var(--rule); }
+/* CO-10 (proposed): Proving vs serving on the prompt side, on the reply side and for the whole
+   reply, one row each: the side, its multiple, the two GPU times it divides, and the two as marks
+   on one decade axis (plots.pair_svg), the line between them the multiple. On a narrower screen
+   each plot takes the block's width under its figures. */
+.sdr { padding: 28px 24px 32px 13px; border-bottom: 1px solid var(--rule); scroll-margin-top: calc(var(--stick) + 16px); }
+.sdv { display: grid; grid-template-columns: max-content max-content max-content minmax(0, 1fr); column-gap: 44px; row-gap: 14px; align-items: center; }
+.sdvh { grid-column: 1 / 4; align-self: start; font: var(--f-label); letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); }
+.sdvh a { color: inherit; }
+.sdvr { display: contents; }
+.sdvn { font: var(--f-label); letter-spacing: var(--track); text-transform: uppercase; color: var(--paper); }
+.sdg { display: block; color: var(--muted); }
+.sdvm { display: flex; flex-direction: column; }
+.sdvm .fig .n { font-size: 34px; line-height: 34px; letter-spacing: -.04em; }
+.sdvm .fig .u.x { font-size: 20px; }
+.sdvm .sub { margin-top: 2px; }
+.sdvk { display: grid; grid-template-columns: max-content max-content; column-gap: 12px; align-items: baseline; }
+.sdvw { font: 400 12px/22px var(--mono); color: var(--muted); }
+.sdvw:before { content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 9px 0 0; }
+.sdvw.me:before { background: var(--paper); }
+.sdvw.ref:before { box-shadow: inset 0 0 0 1.5px var(--muted); }
+.sdvk .fig .n { font-size: 15px; }
+.sdvk .fig .u { font-size: 12px; }
+.dpl .pr { stroke: var(--paper); stroke-width: 2px; }
+.sdr > .mean { display: block; margin-top: var(--s4); font: 400 12px/18px var(--mono); color: var(--muted); }
+@media (max-width: 1100px) {
+  .sdv { grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 32px; row-gap: 0; }
+  .sdvh, .sdva, .sdv .dpl { grid-column: 1 / -1; }
+  .sdvh { padding-bottom: var(--s3); }
+  .sdvr > span { padding-top: 22px; }
+}
+@media (max-width: 560px) {
+  .sdr { padding: 22px 0 26px; }
+  .sdv { grid-template-columns: minmax(0, 1fr) max-content; column-gap: 16px; }
+  .sdvm { align-items: flex-end; text-align: right; }
+  .sdvm .fig .n { font-size: 28px; line-height: 28px; }
+  .sdvm .fig .u.x { font-size: 17px; }
+  .sdvk { grid-column: 1 / -1; padding-top: 8px; }
+  .sdvr > .sdvk { padding-top: 8px; }
+}
+@media (forced-colors: active) {
+  .sdvw:before { forced-color-adjust: none; }
+  .sdvw.me:before { background: CanvasText; }
+  .sdvw.ref:before { box-shadow: inset 0 0 0 1.5px CanvasText; }
+  .dpl .pr { stroke: CanvasText; }
+}
+}
+@media (max-width: 880px) {
+  .oths { column-gap: 40px; }
+  .oth .fig .n { font-size: 34px; line-height: 32px; }
+  .otkey { grid-template-columns: repeat(2, max-content); column-gap: 40px; }
+}
+@media (max-width: 560px) {
+  .otr { padding: 22px 0 28px; }
+  .oths { grid-template-columns: minmax(0, 1fr); row-gap: var(--s5); }
+  .otcap { flex-direction: column; row-gap: 2px; margin-top: 28px; }
+  .otcap .otmk { text-align: left; }
+  .otkey { grid-template-columns: minmax(0, 1fr); }
+  .otr + .cmn { padding-left: 0; padding-right: 0; }
+}
+@media (forced-colors: active) {
+  .otst .otb, .otst .otc.ot1 { fill: CanvasText; }
+  .otst :is(.otc, .otcs) { fill: GrayText; stroke: Canvas; }
+  .otst .fan, .hb .srv { stroke: CanvasText; }
+}
 .lrt { display: grid; grid-template-columns: 22ch minmax(0, 1fr); column-gap: 16px; align-items: center; }
 .lrt .lbar { height: 8px; }
 @media (max-width: 760px) {

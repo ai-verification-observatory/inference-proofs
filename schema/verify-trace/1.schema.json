@@ -48,7 +48,7 @@
     },
     "gpu_devices_opened": {
       "items": {
-        "pattern": "^/dev/nvidia[0-9]+$",
+        "pattern": "^/dev/(nvidia.*|dri/renderD[0-9]+)$",
         "type": "string"
       },
       "type": "array"

@@ -20,6 +20,7 @@ from fixtures.board import (
     session,
     three_sessions,
 )
+from fixtures.serving_baseline import serving_baseline_run
 from iproofs.board import (
     NO_LEVEL_STATEMENT,
     NO_SECURITY_LEVEL,
@@ -190,11 +191,7 @@ def test_board_multiple_and_unsteady_rows(tree: Tree, monkeypatch: pytest.Monkey
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serve.mkdir(parents=True)
-    (serve / "run.json").write_text(json.dumps({"run_id": serve.name, "system": "ref-serve"}))
-    (serve / "manifest.json").write_text(json.dumps({
-        "serving_model": {"id": "llama-3.1-8b-instruct-bf16"},
-        "level": {"digest": tree.digest}}))  # fmt: skip
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())
@@ -286,11 +283,7 @@ def test_board_split_multiples(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> N
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serve.mkdir(parents=True)
-    (serve / "run.json").write_text(json.dumps({"run_id": serve.name, "system": "ref-serve"}))
-    (serve / "manifest.json").write_text(json.dumps({
-        "serving_model": {"id": "llama-3.1-8b-instruct-bf16"},
-        "level": {"digest": tree.digest}}))  # fmt: skip
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())
@@ -323,11 +316,7 @@ def test_board_session_split_without_steady_state(
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serve.mkdir(parents=True)
-    (serve / "run.json").write_text(json.dumps({"run_id": serve.name, "system": "ref-serve"}))
-    (serve / "manifest.json").write_text(json.dumps({
-        "serving_model": {"id": "llama-3.1-8b-instruct-bf16"},
-        "level": {"digest": tree.digest}}))  # fmt: skip
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())
@@ -479,3 +468,17 @@ def test_board_lists_an_ineligible_session_with_its_reason(tree: Tree) -> None:
     ]
     assert late.name not in [s["run_id"] for s in r["sessions"]]
     assert r["steady_gpu_seconds_per_reply"]["stats"]["n"] == 3
+
+
+def test_a_session_that_reused_a_setup_gives_no_session_figure(tree: Tree) -> None:
+    """CO-1 times a session from the start of its commit; a session that reused a setup only
+    checked the setup's state there, so the board gives no session cost for it."""
+    for path in three_sessions(tree):
+        doc = json.loads((path / "run.json").read_text())
+        doc["setup"] = {"setup_id": "2026-12-01-setup-x-1"}
+        (path / "run.json").write_text(json.dumps(doc))
+    fidelity(tree, {SYSTEM: fidelity_row()})
+    board = build_board(tree.root, RELEASE, tree.level)
+    (r,) = board["rungs"][1]["rows"]  # type: ignore[index]
+    assert r["session_gpu_seconds_per_reply"]["value"] is None
+    assert math.isclose(r["steady_gpu_seconds_per_reply"]["value"], 10.0)  # replies still count
