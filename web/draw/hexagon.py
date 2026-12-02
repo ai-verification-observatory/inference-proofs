@@ -3,9 +3,12 @@ glyph). The turnstile with one arm per petal: an accent stem, and each arm the p
 ground ink on the ink of its state. The site's logo is the turnstile itself (mark.py).
 """
 
+from iproofs.site.criteria.words import (
+    e,
+)
+
 from . import state as S
 from .inks import ACCENT, GROUND, MUTED, ON_ACCENT
-from .words import e
 
 # ------------------------------------------------------------------ the glyph: a stem and its arms
 # Drawn on the mark's own units (mark.py: stem 3, cell 5, gap 1): the stem 3 units wide, an arm 5

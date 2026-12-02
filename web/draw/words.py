@@ -6,12 +6,13 @@ stored value at four significant digits in a reading unit; it never changes the 
 The check definitions are RFC-0018's table in short. Nothing here reads the view.
 """
 
-import html
-import math
 import re
 from pathlib import Path
 
 from iproofs.site.content import checks
+from iproofs.site.criteria.words import (
+    sig,
+)
 from iproofs.site.names import names
 
 # the names of the records' ids (web/learn/names.yaml), the one source the cards' data reads too
@@ -26,39 +27,10 @@ def _step(key):
     return None if step == "none" else (step, cause) if cause else step
 
 
-def e(s):
-    return html.escape(str(s), quote=True)
-
-
-SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):")
-
-
-def safe_href(url):
-    """A link's address from the records: an http(s) URL, a relative path or a fragment. Any
-    other scheme (javascript:, data:) stops the build. Browsers drop tabs, newlines and leading
-    blanks before they read the scheme, so they are dropped here too before it is read."""
-    url = str(url)
-    m = SCHEME.match(re.sub(r"[\x00-\x20]", "", url))
-    if m and m[1].lower() not in {"http", "https"}:
-        raise ValueError(f"the address {url!r} is not http(s), relative or a fragment")
-    return url
-
-
 def css_url(s):
     """A value set in an unquoted CSS url() inside <style>: each character outside a plain path's
     set as a CSS hex escape, so it can neither close the url() nor the style element."""
     return re.sub(r"[^A-Za-z0-9/._?=&-]", lambda m: f"\\{ord(m[0]):x} ", str(s))
-
-
-def curly(text):
-    """Straight double quotes curly: opening at the start or after a space or bracket, closing
-    elsewhere."""
-    return re.sub(r'(?:^|(?<=[\s(\[{]))"', "“", text).replace('"', "”")
-
-
-def quoted(text):
-    """A publisher's words as the card stores them: escaped, quotes curly, `code` set as code."""
-    return re.sub(r"`([^`]+)`", r"<code>\1</code>", e(curly(str(text))).replace("&quot;", '"'))
 
 
 # ------------------------------------------------------------------ the six checks (RFC-0018)
@@ -138,7 +110,6 @@ KEPT_CHANGE = {"reply_token": "changing one reply token at every reply position 
 KEPT_MEANS = {"other_session_commitment": "Rejecting a modified weights' commitment does not on "
               "its own prove that the verifier distinguishes weights, because it also rejects a "
               "separate commitment generated from the same weights."}  # fmt: skip
-KEPT_TIME = "the trial script's wall clock"
 STATEMENT_WORD = {
     "stated": "the publisher explicitly states that an accepted proof means the reply is the "
     "committed model's greedy output for the prompt",
@@ -152,22 +123,9 @@ READ_AS = "our reading"  # before ACCEPT_STATE["read"], linked to the checks pag
 # ------------------------------------------------------------------ the five petals (RFC-0018 §The glyph)
 # the display names (RFC-0018 §The glyph, amended 2026-11-16, Q37); the ids stay
 PETAL_NAME = dict(NAMES.criterion)
-# each petal's field term, in the title of its name's link on a system page and under its name on
-# the checks page (depths 2 to 4): the plain name for the policy reader, the term for the expert
-PETAL_TERM = {"unforgeable": "soundness",
-              "weights_hidden": "zero knowledge of the weights",
-              "faithful_model": "quantization error, in matched leading tokens",
-              "machine_checked": "machine-checked soundness proof",
-              "no_trusted_party": "trusted setup or party"}  # fmt: skip
-# the title of a criterion's name on a system page, which the probe shows beside it: its field term
-FIELD_TERMS_TITLE = "in the field's terms: {term}"
 # each petal in plain words: a question, what it grades, whom it protects, what Met means. The
 # name's title at depths 1 and 2; printed on the checks page
 PETAL_PLAIN = {k: c["lead"] for k, c in CHECKS_WORDS["criteria"].items()}
-# whom each petal protects (the "Protects" line on the checks page and in an opened criterion)
-PETAL_PROTECTS = {"unforgeable": "the customer", "weights_hidden": "the provider",
-                  "faithful_model": "the customer", "machine_checked": "the customer",
-                  "no_trusted_party": "the customer"}  # fmt: skip
 # a petal's stored (step, cause) in words (RFC-0018 §The glyph, step table, amended 2026-11-16):
 # one word set for all five petals, keyed by the step, and by the cause where red splits; the
 # inks are drawn, never printed (SI-6)
@@ -186,13 +144,6 @@ def petal_step(p):
     return STEP_WORD[step_key(p["step"], p["cause"])]
 
 
-# why a petal is red or hollow (GL-1, GL-3); the checks page defines each at #cause-<id>
-CAUSE_WORD = {"not_stated": "not stated",
-              "stated": "below Partly met, as the publisher states it",
-              "check_failed": "a check failed, or the proof build failed",
-              "not_read": "not read yet",
-              "not_decided": "Fidelity check not decided or not recorded",
-              "proof_build_not_run": "waits on our finished build of the publisher's machine-checked proof"}  # fmt: skip
 # each cause in a line, on the checks page (#cause-<id>), opened by its word and how it is drawn:
 # the checks page draws that opening as the chip a system page prints for the petal
 # (PETAL_CAUSE_DRAW), the words kept for a screen reader
@@ -230,46 +181,8 @@ READING_RULE = (
     "on our reading, links the supporting quotes, and caps the grade at Mostly met for every "
     "system equally. We never infer claims simply from the name of a cryptographic construction."
 )
-# Machine-checked's scope card: what is machine-checked, for which program (printed, sets no state)
-SCOPE_ROW_WORD = {"soundness": "Soundness", "zero_knowledge": "Zero knowledge",
-                  "completeness": "Completeness"}  # fmt: skip
-SCOPE_COL_WORD = {"protocol": "Protocol", "verifier_run": "The verifier we run",
-                  "prover_run": "The prover we run"}  # fmt: skip
-# "tested" is the publisher's word for its own tests ("tested, not proved"), never ours: our runs are
-# the Completeness line above the card
-SCOPE_VALUE_WORD = {"machine_checked": "machine-checked", "paper": "on paper",
-                    "tested": "tested by the publisher, not proved",
-                    "not_stated": "not stated", "does_not_apply": "does not apply"}  # fmt: skip
-# the scope card's bound column head, and the three lines over the card (MC-6, amended
-# 2026-11-15): what the publisher states and what we test, for the row
-SCOPE_BOUND_HEAD = "Bound, as stated"
 # beside the claim card's link, while web/_data/errata.json corrects the card ({fields}, {says})
 CARD_ERRATUM = "Erratum: the card's {fields} describe {says}. At Level 1:"
-SCOPE_CARD_HEAD = (
-    "What is verified, and for which code, as the publisher states it. It sets no state."
-)
-# the one line under the five criteria (RFC-0018, the paragraph after MC-7, amended 2026-11-17, owner
-# decision): the three properties a proof system is read for, in priority order, each its
-# glossary entry, then where it is graded or tested; what each means and whom it protects is the
-# glossary's. (glossary id, name, the petal that grades it or None)
-SCOPE_TERMS = (("soundness", "Soundness", "unforgeable"),
-               ("zero-knowledge", "Zero knowledge", "weights_hidden"),
-               ("completeness", "Completeness", None))  # fmt: skip
-SCOPE_TESTED = "{n} of {n} replies accepted, our {run}"
-SCOPE_CARD_WORD = "scope card"  # with the stated security, behind one disclosure under the line
-STATED_SECURITY = "Stated security"
-NOTION_HEAD = "Its notion, as the publisher names it"
-# Weights hidden: what kind of value a proof leaves visible (only fitted_to_weights sets a step)
-VISIBLE_TAG_WORD = {"statement_io": "the statement's input or output", "shape": "shape",
-                    "side_channel": "side channel",
-                    "fitted_to_weights": "depends on the weights"}  # fmt: skip
-# the head of the visible values not tagged fitted, after those that are: "8 others" (an untagged
-# item's quote does not say it is fitted; that does not show it is not, AGENTS.md rule 9)
-VISIBLE_OTHERS = "others"
-# the kinds, in plain words (RFC-0018 WH facts: `side_channel`, `shape`, `statement_io`)
-VISIBLE_KINDS = ("side channel: seen around a proof, such as time, lengths, failures or volume \u00b7 "
-                 "shape: the architecture and sizes \u00b7 the statement's input or output: the prompt, the reply, "
-                 "served or refused")  # fmt: skip
 # each petal's question in the field's terms, RFC-0018's petal table ("rung" said "model"): on the
 # checks page under the plain sentence, and its search line
 PETAL_QUESTION = {
@@ -289,8 +202,10 @@ PETAL_QUESTION = {
 # tables); 128, 100 and 80 are RFC-0018's cut points, 0.05 the level's fidelity.alpha. A petal
 # lists only the steps it can take: Fidelity has no Not met or Not stated (it is a test), Trust
 # assumptions no Failed (no check lowers it)
-PETAL_RULE = {p: tuple((_step(k), r if isinstance(r, str) else tuple(r)) for k, r in c["steps"])
-              for p, c in CHECKS_WORDS["criteria"].items()}
+PETAL_RULE = {
+    p: tuple((_step(k), r if isinstance(r, str) else tuple(r)) for k, r in c["steps"])
+    for p, c in CHECKS_WORDS["criteria"].items()
+}
 # a petal's terms, defined under its steps, as (label, words)
 PETAL_MORE = {
     "unforgeable": (
@@ -365,175 +280,13 @@ PETAL_NOT_GRADED = {
 }
 # once for the checks page's glyph section, after the steps
 PETAL_STEPS_FOOT = "Each system page shows what every petal still needs for Met and who must act, computed directly from these rules."
-# Formally verified: what is verified, by `formal.reach` (§3, amended 2026-11-16); glyph.py's
-# _REACH_WORDS holds the same words for the reasons
-REACH_LABEL = {"verifier_run": "the verifier we run",
-               "protocol_and_statement": "the protocol, model included",
-               "protocol": "an abstraction of the protocol (the protocol without the model, or "
-               "the model without the protocol)",
-               "part": "part of the protocol",
-               "none": "nothing, as the publisher states", "not_stated": "not stated"}  # fmt: skip
 # a petal's next step (GL-11), at depth 3 under its reason
 NEXT_HEAD = {"up": "Next step, {to}", "decide": "To decide", "repair": "Next step"}
 NEXT_BY = {("publisher",): "By the publisher.", ("us",): "By us.",
            ("publisher", "us"): "By the publisher and us."}  # fmt: skip
 # ------------------------------------------------------------------ a criterion on a system page (RFC-0018 SI-3, GL-11,
-# amended 2026-11-17 and 2026-11-22, owner decisions): what full marks need, what the system has, what it misses
-# and who acts, and where to check. Every line is worded here from the board's keys; nothing is typed per system.
-# the grade scale, one click down at the Criteria section's title (amended 2026-11-22, owner
-# decision): each grade in its ink, best first, linked to its definition in the glossary
-GRADE_SCALE = (("green", "Met", "met-mostly-met-partly-met"),
-               ("amber", "Mostly met", "met-mostly-met-partly-met"),
-               ("amber cut", "Partly met", "met-mostly-met-partly-met"),
-               ("red", "Not met", "not-met"), ("red open", "Not stated", "not-stated"),
-               ("red", "Failed", "failed"), ("hollow", "Not decided", "not-decided"))  # fmt: skip
-GRADE_SCALE_HEAD = "Grades"
-# between two grades on the scale line: an angle quote (U+203A) where the left one is higher, a
-# slash between the three reds, which are not ranked among themselves, a middle dot before Not
-# decided, which is on no rank
-GRADE_SCALE_SEP = ("\u203a", "\u203a", "\u203a", "/", "/", "\u00b7")
 # each petal's plain question, under its name in its row
 PETAL_ASK = dict(NAMES.ask)
-# what a grade comes from (the board's `sources`), beside the grade
-CAME_FROM = {
-    "test": "our test",
-    "statement": "the publisher's words",
-    "statement_reading": "the publisher's words and our reading",
-    "build": "the publisher's words and our rebuild",
-    "build_reading": "the publisher's words, our rebuild, and our reading",
-}
-FROM_WORD = "from"
-# an opened row's three lines under its question, in this order
-PROTECTS_HEAD, NEEDS_HEAD, HAS_HEAD = "Protects", "Met needs", "Has"
-# beside the grade, where a reading of ours sets it (GL-10), linked to the checks page's #reading
-READING_MARK = "our reading"
-# the row's one control: how many items Met lacks; with none, the evidence alone
-MISSING_TAG = "{n} missing"
-EVIDENCE_TAG = "Evidence"
-# who acts on an opened row's items: under each item where both act, else once under them all
-WHO_HEAD = "Who acts"
-WHO_TAG = {"publisher": "publisher", "us": "us"}
-# the track in words, for a screen reader (the drawing is hidden from it): each grade the row
-# holds, and for each it does not how many items it lacks, or that the board lists none for it
-# yet (a grade past the last one listed, drawn dashed); a decision or a repair before any grade
-TRACK_SAID = {"held": "{grade}: held", "open": "{grade}: {n} missing",
-              "unlisted": "{grade}: items not listed", "lead": "{grade}: {n} missing"}  # fmt: skip
-# Fidelity's opened row: its mean, what each grade needs and the runs those thresholds are
-# halfway between (and the bar's copy), as bars from zero to the reply's length; the axis says
-# the measure and n
-CHART_CAPTION = "matched leading tokens, mean, n\u00a0=\u00a0{n} prompts"
-CHART_NEEDS = "{grade} needs"  # a grade's threshold, as the "Met needs" line names it
-CHART_NOT_SHOWN = ", not shown"  # a threshold the mean is above, not shown above by the test
-CHART_BAR = "the bar"  # after the pass bar's copy, linked to its glossary entry
-# the one more click down in an opened row: this system's own facts in full
-IN_FULL = "Why this grade"
-# what full marks need, per petal, in a few words for the opened row ({green}: Fidelity's Met
-# threshold)
-NEEDS_TINY = {
-    "unforgeable": "a proved bound of 2^-128 for {run}",
-    "weights_hidden": "a zero-knowledge theorem for the exact setup we run",
-    "faithful_model": "an average shown above {green} tokens, one request at a time",
-    "machine_checked": "a rebuilt formal proof covering {run}",
-    "no_trusted_party": "an explicit publisher statement: cryptography only, no setup secret",
-}
-# the row's one sentence: the first item missing for Met, in plain words (amended 2026-11-17),
-# by the item's `need`; GAP_ANY words an item with no sentence of its own
-GAP = {
-    "none": "Nothing missing.",
-    "decide": "To decide: {need}.",
-    "repair": "To repair: {need}.",
-    "program_proved": "The bound is proved for {stated}, not for {run}.",
-    "program_stated": "The bound is stated for {stated}, not for {run}.",
-    "program_none": "The stated bound does not name a verifier.",
-    "zk_batch": "The theorem covers one request per proof, not our {n}-reply batches.",
-    "zk_run": "The theorem does not cover the exact setup we run.",
-    "above": "Our test has not shown an average above {value} matched tokens, as {to} requires.",
-    "one_at_a_time": "Our fidelity run did not execute one request at a time.",
-    "reach_stated": "The formal proof stops at {stated} and does not cover {run}.",
-    "reach_none": "No formal proof covers {run}, the verifier we run.",
-    "rests_sentence": "No single publisher sentence says checking rests on cryptography alone.",
-    "no_setup_secret": "The setup produced a secret in an open ceremony.",
-    "hide_statement": "We read {docs} and found no claim about hiding the weights.",
-    "zk_theorem": "The publisher does not prove a zero-knowledge theorem.",
-    "named_theorem": "We found no machine-checked theorem named in the {docs} we read.",
-    "basis_conjectured": "The bound rests on an unproven conjecture rather than a theorem.",
-    "basis": "The documentation we read does not say whether the bound is proved.",
-    "exponent": "At least one term in the bound is weaker than 2^-{floor}.",
-    "reading": "Met requires explicit publisher wording {topics}, whereas today we rely on our reading.",
-}
-GAP_ANY = "Missing: {need}."
-# what full marks need, per petal, in one line, one click down under "Why this grade" ({green}:
-# Fidelity's Met threshold)
-NEEDS_SHORT = {
-    "unforgeable": "a proved bound of at most 2^-128 on a fake reply passing the verifier we run",
-    "weights_hidden": "a theorem proving that proofs of the exact setup we run reveal nothing "
-    "about the weights",
-    "faithful_model": "an average shown above {green} matched leading tokens in a one-at-a-time "
-    "fidelity run",
-    "machine_checked": "a machine-checked theorem, rebuilt by us, proving that the verifier we "
-    "run rejects fake replies",
-    "no_trusted_party": "an explicit statement from the publisher that verification needs no "
-    "setup secret and no trusted party",
-}
-# the blocks one click down in an opened row (IN_FULL), in order: this system's own facts
-PETAL_BLOCK = {"needs": "Met needs, in full", "has": "What this system has",
-               "missing": "Where each item stands today",
-               "records": "Our records", "terms": "In the field's terms",
-               "limits": "Limits stated by the publisher (not graded)"}  # fmt: skip
-# who acts on an item, one click down where both act ("for the publisher")
-WHO = {"publisher": "for the publisher", "us": "for us"}
-# the word over a track's first cell, where a row lacks items before any grade: a Not decided
-# row's decision, a Failed row's repair
-MISSING_STEP = {"decide": "To decide", "repair": "To repair"}
-# the topics our reading covers, per fact: (subject, predicate), so two that share a subject
-# read "that the limit holds ... and is ..."
-READING_TOPIC = {
-    "adversary": ("the bound", "holds against any cheating prover"),
-    "parameters": ("the bound", "applies to the settings we run"),
-    "unit": ("the bound", "covers a whole reply"),
-    "batch": ("the bound", "covers each reply checked individually"),
-    "conditions_shown": ("its preconditions", "hold for our files"),
-    "program": ("the bound", "covers the verifier we run"),
-    "basis": ("the bound", "is mathematically proved"),
-    "stated": ("a proof", "hides the weights"),
-    "proof": ("the theorem", "covers the setup we run"),
-    "programs": ("its compiled programs", "keep the weights secret"),
-    "visible_listed": ("its list of visible values", "is complete"),
-    "verifier_gets_weights": ("the verifier", "never receives the weights"),
-    "reach": ("the theorem", "covers the model's computation"),
-    "conclusion": ("its conclusion", "is about the model"),
-    "rests_on": ("soundness", "rests solely on cryptographic assumptions"),
-}  # fmt: skip
-# the opened row's evidence lines, then the heads one click down
-EVIDENCE = {
-    "quotes": "Publisher's quotes at {pin} ({n})",
-    "notes": "Our reading notes ({n})",
-    "docs": "Documents checked ({n})",
-    "forms": "Zero knowledge, as stated ({n})",
-    "visible": "What stays visible ({n})",
-    "head": "Evidence",
-    "from": "From {src}",
-    "points": " ({n} points)",
-    "checks_short": "Our {names} check{s}: {state} ↓",
-    "rebuild_short": "Our rebuild: exit code {code}",
-    "fidelity_short": "Our fidelity run, {n} ↓",
-    "none_short": "no harness test bears on this property",
-    "rebuild": "Our rebuild:",
-    "outside": "Outside the grade:",
-    "used": "This grade uses our reading {this}.",
-    "not_used": "This grade does not rely on our reading {this}, though Met still requires explicit publisher wording there.",
-}  # fmt: skip
-# what each petal's tests do, under Evidence
-RECORDS = {
-    "unforgeable": "in our Model, Prompt, and Reply checks, we hand the verifier proofs with an "
-    "altered weight, prompt token, or reply token. {state}",
-    "weights_hidden": "in our Verify without weights check, we confirm every verdict ran with no "
-    "model files on disk and no GPU visible. {state}",
-    "machine_checked": "our Model, Prompt, and Reply checks {state}.",
-    "no_trusted_party": "no harness test bears on this property.",
-}
-RECORD_LINK = "Record ↗"
-SCOPE_LINK = "the scope table further down this page ↓"
 # ------------------------------------------------------------------ the figures (RFC-0018 §Cost, FI-7)
 # The figures the checks page defines: the anchor on the checks page, the figure's name, and the
 # definition as (label, words) lines, a line with no label its figure's own. {slots}, {gap} (the
@@ -620,12 +373,6 @@ COPY_WORD = {"q8_0": "8-bit copy", "q4_k_m": "4-bit copy"}
 # a copy's Fidelity figure on the ladder: what it is, first in its title ({copy}: CONTROL_NAME's)
 COPY_FIG_TITLE = ("Fidelity of the {copy}, run unproved on the same prompts: the share of reply "
                   "positions where its top token is the original's reply token")  # fmt: skip
-# what the row proves, on its system page (the Fidelity block's Proved line and the Fidelity
-# criterion): the weight bits (the workload record) and the number format (the properties file,
-# the publisher's words), one word per recorded value
-FORMAT_WORD = {"integer": "integer", "fixed_point": "fixed-point",
-               "floating_point": "floating-point"}  # fmt: skip
-PROVED_HEAD = "proved"
 FORMAT_HEAD = "number format"  # the depth-3 Proved line's words where none is stated
 # the Cost section's Serving line points to the Proved line at the head of Fidelity
 PROVED_LINK = ("the copy this row proves", " is under Fidelity")
@@ -1183,11 +930,6 @@ def session_count(k):
 # 4-bit), the id kept in parentheses at this depth; a quarter of the blocks, both models; the
 # smaller model is named in the level file
 PREFIX = "Fidelity check: matched leading tokens, mean"
-CONTROL_NAME = {"reference-2": "the original, run again",
-                "q8_0": "8-bit copy (Q8_0)", "q4_k_m": "4-bit copy (Q4_K_M)",
-                "q3_k_s": "3-bit copy (Q3_K_S)", "q2_k": "2-bit copy (Q2_K)",
-                "drop-every-4th-block": "a quarter of blocks cut",
-                "smaller-model": "a smaller model"}  # fmt: skip
 # the table's first two heads: whose replies a row holds, and whether it is the system, an honest
 # copy or a damaged one (FI-2)
 FID_WHO = "Replies"
@@ -1243,14 +985,6 @@ TF_KL_SUB = "n\u00a0=\u00a0{n:,}"  # under a KL figure whose n is not the block'
 
 
 # ------------------------------------------------------------------ numbers (display only)
-def sig(v, d=4):
-    """v at d significant digits, thousands separated."""
-    if v == 0:
-        return "0"
-    places = d - 1 - math.floor(math.log10(abs(v)))
-    if places >= 0:
-        return f"{v:,.{places}f}"
-    return f"{round(v, places):,.0f}"
 
 
 # a stored unit -> how its value reads: (number, unit words). One unit per quantity, whatever the

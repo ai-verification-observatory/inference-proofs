@@ -12,6 +12,8 @@ from typing import Any
 
 import pytest
 
+from iproofs.site.criteria.words import safe_href
+
 WEB = Path(__file__).resolve().parent
 
 
@@ -45,13 +47,12 @@ def test_a_link_from_the_records_with_another_scheme_stops_the_build(
     board_site: Any, url: str
 ) -> None:
     with pytest.raises(ValueError, match="not http"):
-        board_site.build.draw.words.safe_href(url)
+        safe_href(url)
     with pytest.raises(ValueError, match="not http"):
         board_site.build.draw.pages.proved_html(precision("measured", url))
 
 
 def test_http_relative_and_fragment_links_pass(board_site: Any) -> None:
-    safe_href = board_site.build.draw.words.safe_href
     for url in ("https://example.org/a?b=c#d", "http://example.org", "/sash#ck-run", "#x", "a/b"):
         assert safe_href(url) == url
 

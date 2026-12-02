@@ -35,6 +35,10 @@ import re
 import sys
 import types
 
+from iproofs.site.criteria import shared
+from iproofs.site.criteria import state as criteria_state
+from iproofs.site.criteria.words import e
+
 PARTS = ("state", "words", "inks", "hexagon", "mark", "plots", "chrome", "ladder", "pages",
          "overview", "figures", "learn", "outputs", "app")  # fmt: skip
 
@@ -95,6 +99,7 @@ def setup(view, out):
     S.OG = S.HERE / "og"
     S.V = view
     S.REPO_URL, S.LINK_REF = view["repository"], view["link_ref"]
+    criteria_state.setup(view, draw.words.NAMES)  # the criteria (iproofs.site.criteria) read it too
     S.ROWS = [row for rung in view["rungs"] for row in rung["rows"]]
     S.PAGE = {row["page"]: row for row in S.ROWS}
     assert len(S.PAGE) == len(S.ROWS), "two rows share a page"
@@ -148,7 +153,7 @@ def render(view, out, *, write_json, write_text):
     pages = {file_of("/"): draw.ladder.build_index()}
     for pid in S.PAGE:
         pages[file_of(f"/{pid}")] = draw.pages.build_system(pid)
-    pages[file_of(draw.chrome.CHECKS_PAGE)] = draw.pages.build_checks()
+    pages[file_of(shared.CHECKS_PAGE)] = draw.pages.build_checks()
     pages[file_of(draw.chrome.MANDATE_PAGE)] = draw.pages.build_mandate()
     pages[file_of(draw.chrome.OVERVIEW_PAGE)] = draw.overview.build_overview()
     pages[file_of(draw.chrome.AUTORESEARCH_PAGE)] = draw.learn.build_autoresearch()
@@ -170,7 +175,7 @@ def render(view, out, *, write_json, write_text):
         S.HERE / "sitemap.xml",
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"<url><loc>{draw.words.e(url)}</loc></url>\n" for url in urls)
+        + "".join(f"<url><loc>{e(url)}</loc></url>\n" for url in urls)
         + "</urlset>\n",
     )
     write_text(
@@ -206,8 +211,8 @@ def render(view, out, *, write_json, write_text):
             "## Records",
             "",
             f"- [Source repository]({S.REPO_URL})",
-            f"- [Level rules]({draw.chrome.link('levels/L1.yaml')})",
-            f"- [Specification]({draw.chrome.link('docs/SPEC.md')})",
+            f"- [Level rules]({shared.link('levels/L1.yaml')})",
+            f"- [Specification]({shared.link('docs/SPEC.md')})",
             f"- [Sitemap]({draw.chrome.SITE_URL}/sitemap.xml)",
             "",
         ]

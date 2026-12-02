@@ -8,11 +8,24 @@ import hashlib
 import re
 from urllib.parse import urlsplit
 
+from iproofs.site.criteria.glossary import (
+    glossary,
+    glossary_entries,
+)
+from iproofs.site.criteria.shared import (
+    CHECKS_PAGE,
+    name_of,
+    rung_of,
+)
+from iproofs.site.criteria.words import (
+    PETAL_TERM,
+    e,
+)
+
 from . import state as S
 from .chrome import (
     CARD_H,
     CARD_W,
-    CHECKS_PAGE,
     HEAD_SCRIPT,
     LEARN_PAGE,
     MANDATE_PAGE,
@@ -25,7 +38,6 @@ from .chrome import (
     further,
     mark_shape,
     only_run,
-    rung_of,
     standing,
 )
 from .hexagon import glyph_svg
@@ -36,11 +48,12 @@ from .ladder import (
     filled,
     href,
     lead_fig,
-    name_of,
     proving_html,
     states,
 )
-from .learn import glossary, glossary_entries, sections
+from .learn import (
+    sections,
+)
 from .mark import lockup_svg, mark_svg, stacked_svg, tile_svg
 from .overview import overview_words
 from .words import (
@@ -53,9 +66,7 @@ from .words import (
     MANDATE_DESC,
     PETAL_NAME,
     PETAL_QUESTION,
-    PETAL_TERM,
     architecture,
-    e,
     release_tail,
 )
 

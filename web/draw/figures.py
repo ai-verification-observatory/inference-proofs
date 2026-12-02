@@ -16,22 +16,41 @@ what a reader operates; the state inks stay with the states of a check (words.cs
 
 import re
 
+from iproofs.site.criteria.glossary import term
+from iproofs.site.criteria.shared import (
+    CHECKS_PAGE,
+    name_of,
+    rung_of,
+)
+from iproofs.site.criteria.words import (
+    e,
+    safe_href,
+)
+
 from . import state as S
-from .chrome import CHECKS_PAGE, counted, has, lead_figure, rung_of, standing
-from .glossary import term
+from .chrome import (
+    counted,
+    has,
+    lead_figure,
+    standing,
+)
 from .ladder import (
     BARE,
     baseline_html,
     fig_html,
     href,
     multiple_html,
-    name_of,
     serving_words,
     whole_line,
     whole_note,
 )
 from .pages import STATEMENT_HEAD, gpus_words, statement_given
-from .words import CHECK_NAME, FIGURE_HEAD, SEP, e, release_tail, safe_href
+from .words import (
+    CHECK_NAME,
+    FIGURE_HEAD,
+    SEP,
+    release_tail,
+)
 
 FIGURES: dict = {}
 EXPLORERS: dict = {}

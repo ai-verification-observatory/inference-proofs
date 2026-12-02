@@ -10,13 +10,23 @@ import html
 import json
 import re
 
+from iproofs.site.criteria.shared import (
+    CHECKS_PAGE,
+    link,
+    rung_of,
+)
+from iproofs.site.criteria.words import (
+    CAUSE_WORD,
+    e,
+    safe_href,
+)
+
 from . import state as S
 from .inks import GROUND
 from .mark import lockup_svg
 from .words import (
     BATCH,
     BATCH_MANY,
-    CAUSE_WORD,
     CHECK_NAME,
     FIGURE_HEAD,
     FIGURE_NAME,
@@ -29,10 +39,8 @@ from .words import (
     STATE_WORD,
     WHOLE_SESSIONS,
     css_url,
-    e,
     petal_step,
     release_tail,
-    safe_href,
     shown,
 )
 
@@ -43,7 +51,6 @@ LEVEL_ANCHOR = "level"  # the mandate's line on the level, where the footer's le
 MANDATE_PAGE = (
     "/mandate"  # what the site is for, what it does and does not do, who runs it (under Learn)
 )
-CHECKS_PAGE = "/checks"  # what each of the six checks tests, the order rule, what is not tested
 LEARN_PAGE = "/learn"  # the hub of the Learn pages (learn.py), when the tree holds their words
 OVERVIEW_PAGE = "/overview"  # every system on one drawing (overview.py); "/scale" until 2026-11-20
 AUTORESEARCH_PAGE = "/autoresearch"  # announced, not open yet: "Coming soon", then what it plans
@@ -217,11 +224,6 @@ def search_box(here):
     )
 
 
-def link(path):
-    """A file of the repository, linked at the branch the site is built from."""
-    return f"{S.REPO_URL}/blob/{S.LINK_REF}/{path}"
-
-
 def credit_words(linked=True):
     """Who builds the site and who convenes it, from the facts file (`credit`), as one sentence."""
     c = S.V["credit"]
@@ -393,10 +395,6 @@ def card_alt(card):
     stand = f"{head} ({rest})" if colon else head
     return (f"{name} on {rung_of(row)['model']}. {lead}. Standing: {stand}. {cells}. "
             f"{states}.")  # fmt: skip
-
-
-def rung_of(row):
-    return next(r for r in S.V["rungs"] if r["id"] == row["rung"])
 
 
 # ------------------------------------------------------------------ a row's figures and standing

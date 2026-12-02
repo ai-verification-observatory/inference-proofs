@@ -9,10 +9,24 @@ screen reader still hears it. Also the figure cells the system pages use.
 """
 
 from iproofs.site import content
+from iproofs.site.criteria.glossary import term
+from iproofs.site.criteria.shared import (
+    CHECKS_PAGE,
+    bits_words,
+    name_of,
+    rung_of,
+)
+from iproofs.site.criteria.words import (
+    CAUSE_WORD,
+    CONTROL_NAME,
+    PROVED_HEAD,
+    e,
+    safe_href,
+    sig,
+)
 
 from . import state as S
 from .chrome import (
-    CHECKS_PAGE,
     MANDATE_PAGE,
     ONLY_RUN,
     batch_words,
@@ -30,18 +44,15 @@ from .chrome import (
     page,
     proving_figure,
     rate_pair,
-    rung_of,
     serving_gpu,
     version,
 )
-from .glossary import term
 from .hexagon import glyph_svg
 from .words import (
     BASIS_BITS,
-    CAUSE_WORD,
     CHECK_NAME,
     CHECK_PLAIN,
-    CONTROL_NAME,
+    CHECKS_WORDS,
     COPY_FIG_TITLE,
     COPY_WORD,
     FIDELITY_AGAINST,
@@ -53,23 +64,20 @@ from .words import (
     FIGURE_ASK,
     FIGURE_ASK_FURTHER,
     FIGURE_HEAD,
-    FORMAT_WORD,
     FULL_LOAD_WORD,
     FURTHER,
     GRADE_WORD,
     LADDER_COLS,
     LADDER_HEAD_FURTHER,
+    NAMES,
     NOT_SPLIT,
     NULL_WORD,
     PETAL_NAME,
     PETAL_PLAIN,
-    PROVED_HEAD,
     RATE_HOW,
     RATE_IS,
     RATE_PER,
     RATE_PROVED,
-    CHECKS_WORDS,
-    NAMES,
     SCALE_NOT_RUN,
     SCOPE_WORD,
     SEP,
@@ -80,16 +88,13 @@ from .words import (
     WHY_HEAD,
     WHY_TOP_TOKEN,
     css_url,
-    e,
     labels,
     number,
     params,
     petal_step,
     range_words,
-    safe_href,
     session_count,
     shown,
-    sig,
     sub_words,
 )
 
@@ -125,10 +130,6 @@ def states_words(row):
     row's header reads the name and standing only."""
     return "; ".join(f'<span data-plain="{e(PETAL_PLAIN[p["id"]])}"><b>{e(PETAL_NAME[p["id"]])}'
                      f"</b>: {e(petal_words(p))}</span>" for p in row["glyph"])  # fmt: skip
-
-
-def name_of(row):
-    return S.V["systems"][row["system"]]["name"]
 
 
 def href(row):
@@ -402,39 +403,6 @@ def fidelity_row(row):
     if tie is not None and tie["agreeing"] != tie["positions"]:
         return None
     return mine
-
-
-def bits_words(bits):
-    """Weight bits at 3 significant digits, whole when integral ("4.84", "8")."""
-    return f"{bits:,.0f}" if float(bits).is_integer() else sig(bits, 3)
-
-
-def proved_words(row):
-    """What the row proves (RFC-0018 SI-9, amended 2026-11-16): its weight bits from the workload
-    record and its number format from the properties file, where that records one (never
-    inferred from a format's name), then its activations, the part of the weights the bits cover
-    where they cover a part, and "number format not stated" where the publisher states none:
-    "proved: 4.84-bit integer weights, integer activations". Printed on the system page (the
-    Fidelity block's Proved line, the Fidelity criterion), not on the ladder since 2026-11-23
-    (Q54). "" where the row has no precision record."""
-    p = row.get("precision") or {}
-    if not p:
-        return ""
-    fmt = p.get("number_format") or {}
-    w, a = (
-        FORMAT_WORD.get((fmt.get(k) or {}).get("value", "")) for k in ("weights", "activations")
-    )
-    bits = p.get("bits")
-    head = f"{bits_words(bits)}-bit " if isinstance(bits, int | float) else ""
-    said = f"{PROVED_HEAD}: {head}{w + ' ' if w else ''}weights"
-    if a:
-        said += f", {a} activations"
-    if p.get("bits_covers") == "part":
-        said += ", for part of the weights"
-    if fmt and not (w and a):  # recorded, and the publisher states no format for a part
-        said += ("; number format not stated" if not (w or a)
-                 else f"; {'activations' if w else 'weights'}' format not stated")  # fmt: skip
-    return said
 
 
 def proved_title(row):
