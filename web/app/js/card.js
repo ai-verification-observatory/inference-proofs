@@ -7,10 +7,19 @@
        kind 'prover' | 'model' | 'notrun' | 'pile'      opts {size:'hand'|'table'|'mini'|'plate', side:'front'|'back', live:true}
    Card.flip(el [, side])            a real turn
    Card.update(el, data)             the same card, another record: numerals roll, the ink changes
-   Card.flight(el, fromRect [, o])   the element is already at its new place: it travels there from fromRect
-   Card.deal(els, fromRect [, {stagger}])     Card.reorder(parent, elsInNewOrder [, {stagger}])
+   Card.flight(el, fromRect [, o])   the element is already at its new place: it travels there from fromRect.
+                                     o {delay, duration, z, guard, entrance}: z stays between 40 and 50 (under the bar);
+                                     entrance: true marks a flight that is an arrival, not a move: it does not play while
+                                     App.still is true (Back, Forward, a reload, a resize)
+   Card.deal(els, fromRect [, {stagger}])     an arrival: does nothing while App.still is true
+   Card.reorder(parent, elsInNewOrder [, {stagger}])
+   Card.fonts                        a promise: the two faces are really loaded (App.fonts is the same)
    Card.size(el, size)               the same element at another size
-   Card.sizes  Card.ratio  Card.ink(rung)  Card.standing(system)
+   Card.sizes  Card.ratio  Card.ink(rung)
+   Card.standing(system)             {word, passed, detail, long, mid, short, ...}: the standing in words, with the fullest
+                                     form that fits a card in hand (long), on the table from 280 px (mid), at 256 px (short)
+   A card lies flat on the page at rest and is seen in perspective only while it is off the table: the classes is-lit,
+   is-raised, is-turning, is-flying are set here and read by card.css. No shadow under a card.
    Card.fmt                          the units a card prints, for every view: mb(bytes) s(seconds) gpuh(GPU-seconds, in GPU-h)
                                      gpus(GPU-seconds; .ms is its old name and prints GPU-s too) pct(percent, one decimal)
                                      rate(tokens per GPU-second: an integer from 10,000) x(multiple)
@@ -23,7 +32,10 @@
    Card.mark(el, name [, {turn}])    point at a part: corner brackets and a rule in the model's ink are laid around it,
                                      the rest of the print stays as it is; Card.mark(el, null) lets go
    Card.show(el, names | null)       print only these parts (others stay unprinted); a part that arrives is wiped in
-   el.addEventListener('ipc:part', e => e.detail.part)     the part under the pointer, or null (bubbles)
+   el.addEventListener('ipc:part', e => e.detail.part)     the part under the pointer, or null (bubbles). Sent only after
+                                     the pointer has really moved over the card since it was made or stopped flying: a card
+                                     that lands under a resting pointer tells nothing
+   A turn button outside the card carries aria-pressed (the view sets it); the card's own aria-label names the side that is up.
    Parts: name standing model position proving replies-per-proof proof-size verify-time fidelity criteria criterion:<id> imprint
           total one-time checks check:<id> pin */
 (function () {
@@ -69,7 +81,10 @@
   /* ---------- type: widths in em, so a name, a numeral or a line is set to fit ---------- */
   const ADV = { '1': .274, '.': .25, ',': .251, ' ': .2 };
   let ctx = null;
-  const fontsIn = () => !!(document.fonts && document.fonts.check('900 20px "Big Shoulders Display"'));
+  /* true once the faces are really loaded (Card.fonts, below): document.fonts.check alone answers true too early in WebKit */
+  let fontsOk = false;
+  const fontsIn = () => fontsOk;
+  const still = () => !!(window.App && window.App.still);
   function em(text, weight) {
     if (fontsIn()) { ctx = ctx || document.createElement('canvas').getContext('2d'); ctx.font = `${weight || 900} 100px "Big Shoulders Display"`; return ctx.measureText(text).width / 100; }
     return [...text].reduce((a, c) => a + (ADV[c] != null ? ADV[c] : /\d/.test(c) ? .5 : .4), 0);
@@ -111,16 +126,18 @@
     return INKS[i % INKS.length];
   }
   /* the standing in words, with what is missing counted from the record's checks. `detail` is the full sentence;
-     `long` and `short` are the fullest forms that fit beside the chip on a card in hand and on a card on the table.
-     A check not decided says whose move it is when the record does: "not run" is ours, and is said as "we", "by us". */
+     `long`, `mid` and `short` are the fullest forms that fit beside the chip on a card in hand, on a card on the table
+     (280 px and up) and on the narrowest card on the table (256 px).
+     A check not decided says whose move it is when the record does: "not run" is ours, and is said "not run yet",
+     with "our" where the line has room for the noun ("4 of our 6 checks not run yet"). */
   const checkName = c => c.id === 'fidelity' ? 'Fidelity check' : c.name;       /* the criterion is Fidelity; the check says it is a check */
   function standing(s) {
     const n = s.checks.length, by = st => s.checks.filter(c => c.state === st);
     const held = by('held'), failed = by('failed'), und = s.checks.filter(c => c.state !== 'held' && c.state !== 'failed');
     const causes = [...new Set(und.map(c => c.cause).filter(Boolean))];
     const cause = und.length && causes.length === 1 && und.every(c => c.cause) ? causes[0] : null;
-    const ours = cause === 'not run', open = ours ? 'not run by us yet' : 'not decided';
-    const openOf = c => c.cause === 'not run' ? 'not run by us yet' : 'not decided';
+    const ours = cause === 'not run', open = ours ? 'not run yet' : 'not decided';
+    const openOf = c => c.cause === 'not run' ? 'not run yet' : 'not decided';
     const passedForm = `${held.length} of ${n} checks passed`;
     let forms;
     if (s.passed) forms = [passedForm];
@@ -128,10 +145,10 @@
       /* one or two checks are named; more are counted */
       const few = failed.length + und.length <= 2;
       const named = few ? [...failed.map(c => `${checkName(c)} failed`), ...und.map(c => `${checkName(c)} ${openOf(c)}`)].join(', ') : null;
-      const one = failed.length + und.length === 1 ? (failed[0] ? `${failed[0].name} check failed` : ours ? `${und[0].name} check: we have not run it yet` : `${und[0].name} check not decided`) : null;
+      const one = failed.length + und.length === 1 ? (failed[0] ? `${failed[0].name} check failed` : ours ? `${und[0].name} check not run yet` : `${und[0].name} check not decided`) : null;
       if (failed.length && und.length) forms = [named, `${failed.length} of ${n} checks failed, ${und.length} ${open}`, `${failed.length} failed, ${und.length} ${open}`, passedForm, `${held.length} of ${n} passed`];
       else if (failed.length) forms = [one, named, `${failed.length} of ${n} checks failed`, `${failed.length} of ${n} failed`, `${failed.length} failed`];
-      else if (ours) forms = [one, `${und.length} of ${n} checks: we have not run them yet`, `${und.length} of ${n} checks not run by us yet`, `${und.length} of ${n} not run by us yet`, `${und.length} not run by us yet`, `${und.length} not run by us`];
+      else if (ours) forms = [one, `${und.length} of our ${n} checks not run yet`, `${und.length} checks not run yet`, `${und.length} not run yet`];
       else forms = [one, named, `${und.length} of ${n} checks not decided`, `${und.length} of ${n} not decided`, `${und.length} not decided`];
       forms = forms.filter(Boolean);
     }
@@ -147,7 +164,7 @@
       const tails = [`of ${passed} passed`, `of ${passed}`];
       rank = { n: s.position, of: passed, word, long: tails[0], short: tails.find(t => onW + 8 + box + line(t, 700, .035) * 14.5 <= TABLE_MIN * .888) || tails[1] };
     } else if (s.passed && s.position == null) rank = { n: null, of: passed, word: '', long: 'not ranked', short: 'not ranked' };
-    return { word: s.standing, passed: !!s.passed, detail: forms[0], long: fit(88.8 - chipU - 2.6, SMALL.hand), short: fit(TABLE_MIN * .888 - chipPx - 8, 14.5),
+    return { word: s.standing, passed: !!s.passed, detail: forms[0], long: fit(88.8 - chipU - 2.6, SMALL.hand), mid: fit(280 * .888 - chipPx - 8, 14.5), short: fit(TABLE_MIN * .888 - chipPx - 8, 14.5),
       failed: failed.length, held, und, failedList: failed, cause, open, ours, rank };
   }
   const gradeInk = c => c.ink === 'green' ? 'is-green' : c.ink === 'amber' ? 'is-amber' + (c.step === 'amber_lower' ? ' is-lower' : '') : c.ink === 'red' ? 'is-red' + (c.grade === 'Not stated' ? ' is-open' : '') : 'is-hollow';
@@ -159,8 +176,10 @@
   /* a numeral is one run of text at rest, so the face keeps its own spacing; it is cut into columns only while it rolls */
   const roll = (key, t) => `<span class="ipc-roll" data-roll="${key}" data-t="${esc(t)}" aria-label="${esc(t)}">${esc(t)}</span>`;
   const ts = (cls, fill) => `<svg class="${cls}" viewBox="0 0 30 20" aria-hidden="true"><path fill="${fill}" d="M0 0h3.4v20H0zM7 6.4h6v7.2H7zM15 6.4h6v7.2h-6zM23 6.4h6v7.2h-6z"/></svg>`;
-  /* the imprint, the one line of the card set in the mono: the release and the day its runs go up to, then what the card rests on */
-  const foot = (right, date) => `<span class="ipc-foot" data-part="imprint"><span class="ipc-lab">${ts('ipc-ts', 'currentColor')}${esc(IP.release.id)}${date === false ? '' : `<span class="ipc-date">runs to ${esc(IP.release.date)}</span>`}</span><span class="ipc-lab">${right}</span></span>`;
+  /* the imprint, the one line of the card set in the mono: the release and the day its runs go up to, then what the card
+     rests on. A build that carries a note (a preview) prints the note's tag in place of the release its figures are not. */
+  const edition = () => (window.NOTE && window.NOTE.tag) || IP.release.id;
+  const foot = (right, date) => `<span class="ipc-foot" data-part="imprint"><span class="ipc-lab">${ts('ipc-ts', 'currentColor')}${esc(edition())}${date === false ? '' : `<span class="ipc-date">runs to ${esc(IP.release.date)}</span>`}</span><span class="ipc-lab">${right}</span></span>`;
   const commit = s => `<span class="ipc-cw">commit </span>${esc((s.commit || '').slice(0, 7))}`;
   const nameHTML = (name, max, room, two) => { const f = nameSize(name, max, room, two); return `<span class="ipc-name${f.long ? ' is-long' : ''}" data-k="name" data-part="name" style="--ns:${f.ns}">${esc(name)}</span>`; };
   const chip = st => `<span class="ipc-chip ${st.passed ? 'is-green' : 'is-hollow'}">${esc(st.word)}</span>`;
@@ -188,19 +207,19 @@
     const asks = Math.min(3.3, 83 / Math.max(...s.criteria.map(c => em(c.ask || '', 600) + (c.ask || '').length * .02))).toFixed(2);
     const figs = [val(s.proof_bytes) == null ? null : fmt.mb(val(s.proof_bytes)), val(s.verify_s) == null ? null : fmt.s(val(s.verify_s)), fid == null ? null : fmt.pct(fid)];
     return `<span class="ipc-id">${nameHTML(s.name, 13.4, 88.8, 6.2)}
-        <span class="ipc-st" data-k="st" data-part="standing">${chip(st)}<span class="ipc-det ipc-d is-long">${esc(st.long)}</span><span class="ipc-det ipc-d is-short">${esc(st.short)}</span></span>
+        <span class="ipc-st" data-k="st" data-part="standing">${chip(st)}<span class="ipc-det ipc-d is-long">${esc(st.long)}</span><span class="ipc-det ipc-d is-mid">${esc(st.mid)}</span><span class="ipc-det ipc-d is-short">${esc(st.short)}</span></span>
         <span class="ipc-on"><span class="ipc-onl ipc-d" data-k="on" data-part="model">on ${esc(r ? shortModel(r.model) : s.rung)}</span>${st.rank ? `<span class="ipc-rank ipc-d" data-k="rank" data-part="position">${st.rank.word ? `<b>${st.rank.word}</b>` : ''}<span class="ipc-full">${st.rank.long}</span><span class="ipc-brief">${st.rank.short}</span></span>` : ''}</span></span>
       <span class="ipc-field${st.passed ? '' : ' is-open'}" data-part="proving">${sentence('lead', 'Proving one reply costs', s.proving_x, 'serving it', 26.5, noBase(r), perProof(s), 'Proving one reply, times serving it')}</span>
       <span class="ipc-figs" style="--fs:${figSize(figs, 24, 8.6, size)}">${figure('size', 'Proof size', figs[0], nil(s.proof_bytes), 'proof-size')}${figure('verify', 'To check it', figs[1], nil(s.verify_s), 'verify-time')}${figure('fid', 'Same tokens', figs[2], 'not measured', 'fidelity')}</span>
-      <span class="ipc-crit is-asks" data-k="crit" data-part="criteria" style="--as:${asks}"><span class="ipc-lab ipc-ch"><span class="ipc-full">${s.criteria.length} criteria, from what the publisher states</span><span class="ipc-brief">${s.criteria.length} criteria, as stated</span></span>${s.criteria.map(c => `<span class="ipc-cr" data-part="criterion:${esc(c.id)}"><span class="ipc-cn ipc-d">${esc(c.name)}</span><span class="ipc-gr ipc-d">${reading(s, c.id) ? '<span class="ipc-rd">our reading</span>' : ''}${esc(c.grade)}</span><i class="ipc-cell ${gradeInk(c)}"></i>${c.ask ? `<span class="ipc-ask">${esc(c.ask)}</span>` : ''}</span>`).join('')}</span>
+      <span class="ipc-crit is-asks" data-k="crit" data-part="criteria" style="--as:${asks}"><span class="ipc-lab ipc-ch">${s.criteria.length} criteria</span>${s.criteria.map(c => `<span class="ipc-cr" data-part="criterion:${esc(c.id)}"><span class="ipc-cn ipc-d">${esc(c.name)}</span><span class="ipc-gr ipc-d">${reading(s, c.id) ? '<span class="ipc-rd">our reading</span>' : ''}${esc(c.grade)}</span><i class="ipc-cell ${gradeInk(c)}"></i>${c.ask ? `<span class="ipc-ask">${esc(c.ask)}</span>` : ''}</span>`).join('')}</span>
       ${foot(commit(s))}`;
   }
 
-  /* a check is passed, failed or not decided; "not run" is our move and is said with its subject */
-  const checkForms = c => c.cause === 'not run' ? ['Not decided: we have not run it', 'We have not run it'] : c.cause ? [`Not decided: ${c.cause}`, c.cause] : ['Not decided'];
+  /* a check is passed, failed or not decided; "not run" is our move: the head of the list says whose ("Our 6 checks,
+     4 not run yet"), the row says "Not run yet" */
+  const checkForms = c => c.cause === 'not run' ? ['Not run yet'] : c.cause ? [`Not decided: ${c.cause}`, c.cause] : ['Not decided'];
   /* [on a card in hand, on the table]. The rows of one card that are not decided share one form: the fullest that
-     fits beside the longest of their names. On the table a row has room for "not run yet" only: the head of the list
-     carries the subject ("Our 6 checks, 4 not run by us yet"). */
+     fits beside the longest of their names. */
   function checkWords(s) {
     const und = s.checks.filter(c => c.state !== 'held' && c.state !== 'failed'), longest = Math.max(0, ...und.map(c => line(checkName(c), 800, .03)));
     const room = (88.8 - 2.7 - 2.2 - 2.2) / SMALL.hand, nForms = Math.max(1, ...und.map(c => checkForms(c).length));
@@ -211,7 +230,7 @@
   /* the line on a changed pin, when the site's view of the board is loaded */
   function pinLine(s) {
     const v = VIEW(), pin = v && v.systems && v.systems[s.id] && v.systems[s.id].pin; if (!pin || pin.pull == null) return '';
-    return `<span class="ipc-pin" data-part="pin">PR #${esc(pin.pull)}${pin.by_owner ? ', written by this site’s owner' : ''}${pin.merged ? '' : `, not merged by ${esc(s.name)}`}</span>`;
+    return `<span class="ipc-pin" data-part="pin">PR #${esc(pin.pull)}${pin.by_owner ? ', written by this project’s owner' : ''}${pin.merged ? '' : `, not merged by ${esc(s.name)}`}</span>`;
   }
   function proverBack(s, size) {
     const r = rungOf(s), st = standing(s), once = s.once && s.once.gpu_s, rp = s.replies_per_proof, wordsOf = checkWords(s), notRun = s.checks.filter(c => c.state !== 'held' && c.state !== 'failed' && c.cause === 'not run').length;
@@ -220,7 +239,7 @@
         <span class="ipc-on"><span class="ipc-onl ipc-d" data-k="on" data-part="model">on ${esc(r ? shortModel(r.model) : s.rung)}</span><span data-k="st" data-part="standing">${chip(st)}</span></span></span>
       <span class="ipc-field is-b${st.passed ? '' : ' is-open'}" data-part="total">${sentence('total', 'Writing a reply this prover’s way, then proving it, costs', s.total_x, 'serving it', 17, noBase(r), null, 'Writing it, then proving it, times serving it')}</span>
       <span class="ipc-figs is-2" style="--fs:${figSize(figs, 38, 8.6, size)}">${figure('rpp', rp === 1 ? 'Reply per proof' : 'Replies per proof', figs[0], 'not stated', 'replies-per-proof')}${figure('once', 'One-time work', figs[1], nil(once), 'one-time')}</span>
-      <span class="ipc-crit" data-k="chk" data-part="checks"><span class="ipc-lab ipc-ch"><span class="ipc-full">Our ${plural(s.checks.length, 'check')}</span><span class="ipc-brief">Our ${plural(s.checks.length, 'check')}${notRun ? `, ${notRun} not run by us yet` : ''}</span></span>${s.checks.map(c => { const [l, sh] = wordsOf(c); return `<span class="ipc-cr" data-part="check:${esc(c.id)}"><span class="ipc-cn ipc-d">${esc(checkName(c))}</span><span class="ipc-det ipc-d is-long">${esc(l)}</span><span class="ipc-det ipc-d is-short">${esc(sh)}</span><i class="ipc-cell ${checkInk(c)}"></i></span>`; }).join('')}</span>
+      <span class="ipc-crit" data-k="chk" data-part="checks"><span class="ipc-lab ipc-ch">Our ${plural(s.checks.length, 'check')}${notRun ? `, ${notRun} not run yet` : ''}</span>${s.checks.map(c => { const [l, sh] = wordsOf(c); return `<span class="ipc-cr" data-part="check:${esc(c.id)}"><span class="ipc-cn ipc-d">${esc(checkName(c))}</span><span class="ipc-det ipc-d is-long">${esc(l)}</span><span class="ipc-det ipc-d is-mid is-short">${esc(sh)}</span><i class="ipc-cell ${checkInk(c)}"></i></span>`; }).join('')}</span>
       ${pinLine(s)}
       ${foot(`<span class="ipc-repo">${esc((s.repo || '').split('/').pop())} </span>${commit(s)}`, false)}`;
   }
@@ -246,14 +265,15 @@
     if (g == null) lead = `<span class="ipc-lab">Serving one reply</span><span class="ipc-lead is-nil" data-k="lead" style="--ls:${nilSize(nil(sv.gpu_s), 15)}">${esc(nil(sv.gpu_s))}</span><span class="ipc-lab is-wrap">${esc(sv.cause || '')}</span>`;
     else { const [num, u] = splitUnit(fmt.gpus(g)); lead = `<span class="ipc-lab">Serving one reply takes</span><span class="ipc-lead is-last" style="--ls:${leadSize(num, 28, .2 + em(u) * .44)}">${roll('lead', num)}<small>${esc(u)}</small></span>`; }
     const groups = [['Passed', shown.filter(s => s.passed)], ['Not passed yet', shown.filter(s => !s.passed)]];
+    /* the two sides of serving are printed when the board holds a figure for one of them (a model's page says "not measured" once) */
     const sides = [val(sv.prompt_gpu_s) == null ? null : fmt.gpus(val(sv.prompt_gpu_s)), val(sv.reply_gpu_s) == null ? null : fmt.gpus(val(sv.reply_gpu_s))];
     return `<span class="ipc-kind ipc-lab">Model, ${esc(r.publisher || '')}</span>
       <span class="ipc-id">${nameHTML(name, 13.4, 88.8, 6.2)}
         <span class="ipc-on"><span class="ipc-onl ipc-d">${esc(IP.params(r.parameters_total))} parameters</span><span class="ipc-d">${n ? `${plural(n, 'prover')}, ${p} passed` : 'No prover run yet'}</span></span></span>
       <span class="ipc-field">${lead}</span>
-      <span class="ipc-figs is-2" style="--fs:${figSize(sides, 38, 8.6, size)}">${figure('ps', `Reading the prompt`, sides[0], nil(sv.prompt_gpu_s))}${figure('rs', `Writing the reply`, sides[1], nil(sv.reply_gpu_s))}</span>
+      ${sides.some(x => x != null) ? `<span class="ipc-figs is-2" style="--fs:${figSize(sides, 38, 8.6, size)}">${figure('ps', `Reading the prompt`, sides[0], nil(sv.prompt_gpu_s))}${figure('rs', `Writing the reply`, sides[1], nil(sv.reply_gpu_s))}</span>` : ''}
       <span class="ipc-list">${groups.map(([word, list]) => list.length ? `<span class="ipc-lh ipc-lab">${word}</span>` + list.map(s => `<span class="ipc-li"><span class="ipc-cn ipc-d">${esc(s.name)}</span>${val(s.proving_x) == null ? `<span class="ipc-lv is-nil">${esc(nil(s.proving_x))}</span>` : `<span class="ipc-lv">${esc(IP.x(val(s.proving_x)))}</span>`}</span>`).join('') : '').join('')}${n > shown.length ? `<span class="ipc-li is-more"><span class="ipc-cn ipc-d">and ${n - shown.length} more</span></span>` : ''}${cp.length ? `<span class="ipc-lh ipc-lab">${COPIES}</span>` + cp.map(c => `<span class="ipc-li"><span class="ipc-cn ipc-d">${esc(c.name)}</span><span class="ipc-lv">${esc(fmt.pct(c.percent))}</span></span>`).join('') : ''}</span>
-      ${foot(esc(r.id), false)}`;
+      ${foot('', false)}`;
   }
   function modelBack(r) {
     const sv = r.serving, name = shortModel(r.model), tps = val(sv.tokens_per_gpu_s), cp = copiesFront(r, modelHand(r)).length ? [] : copies(r);
@@ -263,7 +283,7 @@
     return `<span class="ipc-bh">${nameHTML(name, 9.2, 88.8, 4.3)}<span class="ipc-on"><span class="ipc-onl ipc-d">${esc(IP.params(r.parameters_total))} parameters, ${esc(r.publisher || '')}</span></span></span>
       <span class="ipc-field is-b">${lead}</span>
       <span class="ipc-rows">${sv.concurrency ? row('Replies served at once', sv.concurrency, x => String(x)) : ''}${r.parameters_active ? row('Parameters active in a reply', r.parameters_active, x => IP.params(x)) : ''}${cp.length ? `<span class="ipc-lh ipc-lab">${COPIES}</span>` + cp.map(c => row(esc(c.name), c.percent, fmt.pct)).join('') : `<span class="ipc-row"><span class="ipc-rk ipc-d">${esc(r.model)}</span></span>`}</span>
-      ${foot(esc(r.id), false)}`;
+      ${foot('', false)}`;
   }
 
   /* the unprinted side of a card: flat dark stock, and the word that matters as its texture (card.css draws it) */
@@ -300,22 +320,36 @@
   /* the same sheet cut down, for a list and the chart. The lead figure is one size on every small card: the block
      is as wide as its figure needs. */
   const MINI_FIG = 15.5;
+  /* the field of every small prover card has one width, so that the names of a column share a left edge: what the widest
+     figure of the board needs, 62 px at least ("24,020×"; the body of a 172 px card then holds NOT PASSED YET) */
+  const miniNeed = t => Math.ceil(em(t) * MINI_FIG + em('×') * 12 + 1 + 12);                 /* 6 px each side of the figure */
+  let miniW = 0;
+  function miniWide() {
+    if (miniW) return miniW;
+    const w = Math.max(62, ...(IP.rungs || []).flatMap(r => r.systems || []).map(s => (val(s.proving_x) == null ? 0 : miniNeed(IP.sig(val(s.proving_x))))));
+    if (fontsIn()) miniW = w;
+    return w;
+  }
   function small(kind, d, size) {
     const plate = size === 'plate';
-    let name, chipH = '', open = false, tag = '', label, block = '', dark = false, wide = 58;
+    let name, chipH = '', open = false, tag = '', label, block = '', dark = false, wide = 62;
     if (kind === 'prover') {
       const st = standing(d), px = val(d.proving_x); name = d.name; open = !st.passed; chipH = chip(st); label = `${d.name}, ${st.word}`;
+      wide = miniWide();
       if (px == null) block = `<span class="ipc-mn is-nil">${esc(nil(d.proving_x))}</span>`;
-      else { const t = IP.sig(px); wide = Math.max(58, Math.ceil(em(t) * MINI_FIG + em('×') * 12 + 1 + 18));      /* 9 px each side of the figure */
-        block = `<span class="ipc-mn">${esc(t)}<small>×</small></span>`; label += `, proving one reply costs ${IP.x(px)} serving it`; }
+      else { const t = IP.sig(px); wide = Math.max(wide, miniNeed(t)); block = `<span class="ipc-mn">${esc(t)}<small>×</small></span>`; label += `, proving one reply costs ${IP.x(px)} serving it`; }
     }
     else if (kind === 'model') { name = shortModel(d.model); tag = `<span class="ipc-d">${esc(IP.params(d.parameters_total))} parameters</span>`; label = name; }
     else if (kind === 'notrun') { name = d.name; dark = true; label = `${d.name}, not run`; }
     else { name = `${d.count} ${d.label}`; dark = true; label = name; }
-    const room = plate ? 106 : kind === 'prover' ? 172 - wide - 20 : dark ? 116 : 150, max = plate ? 17 : 19;
-    const nm = `<span class="ipc-name" style="font-size:${Math.max(13, Math.min(max, room / em(String(name).toUpperCase()))).toFixed(1)}px">${esc(name)}</span>`;
+    const room = plate ? 106 : kind === 'prover' ? 172 - wide - 16 : dark ? 116 : 150, max = plate ? 17 : 19;
+    /* a name too long for one line at 13 px goes on two where the card has the height for it (a plate, a small card with
+       nothing under its name): it is never cut there */
+    const one = room / em(String(name).toUpperCase()), two = one < 13 && (plate || (!chipH && !tag)) ? fitTwo(name, 15, room, 12) : null;
+    const nm = two ? `<span class="ipc-name is-two" style="font-size:${two.size.toFixed(1)}px">${two.html}</span>`
+      : `<span class="ipc-name" style="font-size:${Math.max(13, Math.min(max, one)).toFixed(1)}px">${esc(name)}</span>`;
     if (plate) return { label, html: `<span class="ipc-edge${open ? ' is-open' : ''}${dark ? ' is-dark' : ''}"></span><span class="ipc-pb">${nm}${chipH}${tag}</span>` };
-    if (kind === 'prover') return { label, html: `<span class="ipc-mf${open ? ' is-open' : ''}"${wide > 58 ? ` style="width:${wide}px"` : ''}>${block}</span><span class="ipc-mb">${nm}${chipH}</span>` };
+    if (kind === 'prover') return { label, html: `<span class="ipc-mf${open ? ' is-open' : ''}"${wide !== 62 ? ` style="width:${wide}px"` : ''}>${block}</span><span class="ipc-mb">${nm}${chipH}</span>` };
     if (kind === 'model') return { label, html: `<span class="ipc-mf is-model"></span><span class="ipc-mb">${nm}${tag}</span>` };
     return { label, html: `${dark ? `<span class="ipc-mf is-dark">${ts('ipc-mmark', '#5b7bff')}</span>` : ''}<span class="ipc-mb">${nm}${chipH}${tag}</span>` };
   }
@@ -340,11 +374,12 @@
     if (kind === 'prover' || kind === 'model') el.style.setProperty('--m', ink(kind === 'model' ? data : rungOf(data)));
     if (size === 'mini' || size === 'plate') {
       const s = small(kind, data, size);
-      el.innerHTML = `<span class="ipc-sh"></span><span class="ipc-tilt"><span class="ipc-heave"><span class="ipc-turn"><span class="ipc-face ipc-front"><span class="ipc-print">${s.html}</span><span class="ipc-shade"></span></span></span></span></span>`;
+      /* a small card is flat ink: no light layer on it */
+      el.innerHTML = `<span class="ipc-tilt"><span class="ipc-heave"><span class="ipc-turn"><span class="ipc-face ipc-front"><span class="ipc-print">${s.html}</span></span></span></span></span>`;
       el.setAttribute('aria-label', s.label); return;
     }
     const [front, back] = FACES[kind];
-    const under = kind === 'pile' ? [[-2.4, 1.8, 1.7], [1.9, 1.3, 1], [-1, .6, .5]].map(([a, x, y]) => `<span class="ipc-under" style="transform:translate(calc(var(--u)*${x}),calc(var(--u)*${y})) rotate(${a}deg)"></span>`).join('') : '<span class="ipc-sh"></span>';
+    const under = kind === 'pile' ? [[-2.4, 1.8, 1.7], [1.9, 1.3, 1], [-1, .6, .5]].map(([a, x, y]) => `<span class="ipc-under" style="transform:translate(calc(var(--u)*${x}),calc(var(--u)*${y})) rotate(${a}deg)"></span>`).join('') : '';
     el.innerHTML = `${under}<span class="ipc-tilt"><span class="ipc-heave"><span class="ipc-turn">${back ? slabs : ''}
       <span class="ipc-face ipc-front"><span class="ipc-print">${front(data, size)}</span>${lights}</span>
       ${back ? `<span class="ipc-face ipc-back"><span class="ipc-print">${back(data, size)}</span>${lights}</span>` : ''}</span></span></span>`;
@@ -360,8 +395,8 @@
   }
 
   /* ---------- the answer to a pointer: one loop for every card that is being answered. A card on the table leans
-     2 degrees at most and comes up 6 px; a card in hand does not lean (it is being read): it comes up 4 px and its
-     shadow deepens. Everything settles in under 300 ms. The light is half what the lamp gives on a turn, and it falls
+     2 degrees at most and comes up 6 px; a card in hand does not lean (it is being read): it comes up 4 px. No shadow:
+     the hard cut edge of the stock grounds the card. Everything settles in under 300 ms. The light is half what the lamp gives on a turn, and it falls
      on stock and ink only: black type stays black (card.css). ---------- */
   const live = new Set(); let raf = 0;
   const POSE = ['rx', 'ry', 'z', 'gx', 'gy', 'gl', 'lie'];
@@ -376,14 +411,15 @@
     /* z is the lift, in px */
     tilt.style.transform = flat ? `translate3d(0,${(-c.z * .5).toFixed(2)}px,0)`
       : `translate3d(0,${(-c.z * .5).toFixed(2)}px,${c.z.toFixed(2)}px) rotate(${c.lie.toFixed(3)}deg) rotateX(${c.rx.toFixed(3)}deg) rotateY(${c.ry.toFixed(3)}deg)`;
-    const sh = el.querySelector('.ipc-sh');
-    if (sh) { sh.style.transform = flat ? `translate(0,${(3 + c.z * .5).toFixed(2)}px)` : `translate(${(-c.ry * .16 * u).toFixed(2)}px,${(1.2 * u + c.z * 1.1 + c.rx * .1 * u).toFixed(2)}px) scale(${(.986 + c.z * .0016).toFixed(4)}) rotate(${c.lie.toFixed(3)}deg)`; sh.style.opacity = (.6 + c.z * .016).toFixed(3); }
     if (flat) return;
     /* the cut edge of the stock shows on the side that is nearer the reader */
     const base = Math.max(1.5, u * .62);
     el.style.setProperty('--lx', (-c.ry * .085 * u).toFixed(2) + 'px'); el.style.setProperty('--ly', (base + c.rx * .085 * u).toFixed(2) + 'px');
     const back = el.dataset.side === 'back', lit = c.gl > .004;
     el.classList.toggle('is-lit', st.hot || lit);
+    /* off the table (lifted or leaning): the card is seen in perspective. At rest it is flat on the page, so its rules
+       and type fall on whole pixels (card.css) */
+    el.classList.toggle('is-raised', c.z > .01 || Math.abs(c.rx) > .001 || Math.abs(c.ry) > .001);
     /* the band's own light, under its type (card.css .ipc-field:before) */
     if (lit) { el.style.setProperty('--gl', c.gl.toFixed(3)); el.style.setProperty('--gx', (c.gx * (back ? -1 : 1)).toFixed(3)); el.style.setProperty('--gy', c.gy.toFixed(3)); } else if (el.style.getPropertyValue('--gl')) { el.style.removeProperty('--gl'); el.style.removeProperty('--gx'); el.style.removeProperty('--gy'); }
     for (const face of el.querySelectorAll('.ipc-face')) {
@@ -406,6 +442,9 @@
   const wake = st => { live.add(st); if (!raf) raf = requestAnimationFrame(tick); };
   function rest(st) { st.hot = false; Object.assign(st.t, { rx: 0, ry: 0, z: 0, gl: 0, lie: st.el._ipc.lie }); wake(st); }
   const LEAN = { table: 2 }, LIFT = { hand: 4, table: 6, mini: 4, plate: 4 }, GLOSS = .5;
+  /* where the pointer last was, for every card (one listener for the page) */
+  let ptr = null;
+  document.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') ptr = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true });
   function listen(el) {
     const amp = () => LEAN[el._ipc.size] || 0, lift = () => LIFT[el._ipc.size] || 4;
     el.addEventListener('pointermove', e => {
@@ -415,10 +454,19 @@
     });
     el.addEventListener('pointerleave', () => { if (el._st && !el.matches(':focus-visible')) rest(el._st); else if (el._st) focusPose(el); });
     /* which part the pointer is on: a view can answer (a prover's page lights the section that holds it) */
-    let over = null;
+    /* A part is told only once the pointer has really moved over the card: a card that lands under a resting pointer,
+       or is drawn under it, tells nothing. el._at is where the pointer was when the card was made, stopped flying or was
+       left; the first move away from there counts. */
+    let over = null, moved = false;
     const tell = p => { if (p === over) return; over = p; el.dispatchEvent(new CustomEvent('ipc:part', { bubbles: true, detail: { part: p, side: el.dataset.side, card: el } })); };
-    el.addEventListener('pointerover', e => { const n = e.target.closest && e.target.closest('[data-part]'); tell(n ? n.dataset.part : null); });
-    el.addEventListener('pointerleave', () => tell(null));
+    const partAt = e => { const n = e.target.closest && e.target.closest('[data-part]'); return n ? n.dataset.part : null; };
+    el._at = ptr && { x: ptr.x, y: ptr.y }; el._unmoved = () => { moved = false; el._at = ptr && { x: ptr.x, y: ptr.y }; tell(null); };
+    el.addEventListener('pointermove', e => {
+      if (!moved) { if (el._fly) return; if (!el._at) { el._at = { x: e.clientX, y: e.clientY }; return; } if (e.clientX === el._at.x && e.clientY === el._at.y) return; moved = true; }
+      tell(partAt(e));
+    });
+    el.addEventListener('pointerover', e => { if (moved) tell(partAt(e)); });
+    el.addEventListener('pointerleave', () => el._unmoved());
     el.addEventListener('pointerdown', () => { if (el._st && !calm()) { el._st.t.z = 1; wake(el._st); } });
     el.addEventListener('pointerup', () => { if (el._st && el._st.hot) { el._st.t.z = lift(); wake(el._st); } });
     el.addEventListener('focus', () => { if (el.matches(':focus-visible')) focusPose(el); });
@@ -448,20 +496,43 @@
     return el;
   }
 
-  /* the turn, in 420 ms: the card comes off the table, and each side is as bright as it faces the lamp. Nothing runs after it. */
+  /* the turn, in 420 ms: the card comes off the table, and each side is as bright as it faces the lamp. Nothing runs after it.
+     The turn is one number, --turn (0 the front, 1 the back), registered so that it can be moved: card.css turns the card
+     by it and dims each face by the same number, so a turn stopped half way and sent back dims exactly as far as it
+     went. A second gesture during a turn turns the card round from where it is; nothing starts again from zero. */
+  let TURNS = false;
+  try { CSS.registerProperty({ name: '--turn', syntax: '<number>', inherits: true, initialValue: '0' }); TURNS = true; document.documentElement.classList.add('ipc-turns'); } catch (e) { /* not supported: the turn of card.css without the number, the dim on its own clock (below) */ }
   function flip(el, side) {
     if (!el.querySelector('.ipc-back')) return el;
     const cur = el.dataset.side; side = side || (cur === 'back' ? 'front' : 'back'); if (side === cur) return el;
+    const turn = el.querySelector('.ipc-turn'), heave = el.querySelector('.ipc-heave');
+    if (TURNS && !calm()) getComputedStyle(turn).getPropertyValue('--turn');          /* where the turn is now: it leaves from there */
     el.dataset.side = side; sync(el);
     if (el._mark && sideOf(el, el._mark) !== side) mark(el, null);
     if (el._st) paint(el._st);
     if (calm()) return el;
-    const u = el.offsetWidth / 100, heave = el.querySelector('.ipc-heave'), sh = el.querySelector('.ipc-sh'), D = 420, ease = 'cubic-bezier(.3,.6,.3,1)', TURN = 'cubic-bezier(.42,.02,.18,1.16)';   /* as .ipc-turn in card.css */
+    const u = el.offsetWidth / 100, D = 420, ease = 'cubic-bezier(.3,.6,.3,1)', TURN = 'cubic-bezier(.42,.02,.18,1.16)';   /* as .ipc-turn in card.css */
+    const lift = () => heave.animate([{ transform: 'translateZ(0) rotateX(0)' }, { transform: `translateZ(${11 * u}px) rotateX(${side === 'back' ? 5 : -5}deg)`, offset: .4 }, { transform: `translateZ(${-.4 * u}px) rotateX(0)`, offset: .88 }, { transform: 'translateZ(0) rotateX(0)' }], { duration: D, easing: ease });
+    if (TURNS) {
+      el.classList.add('is-turning');
+      /* the lift: a turn sent back while it runs takes the lift back down the way it came */
+      /* the side turned away is back in sight for the turn (card.css .is-turning) and leaves when the turn and its lift are over */
+      const running = () => turn.getAnimations().some(a => a.transitionProperty === '--turn' && a.playState === 'running');
+      const settle = () => { if (!running() && !el._heave) el.classList.remove('is-turning'); };
+      const up = el._heave;
+      if (up && up.playState === 'running') up.reverse();
+      else { const an = el._heave = lift(), end = () => { if (el._heave === an) { el._heave = null; settle(); } }; an.onfinish = end; an.oncancel = end; }
+      if (turn._ipcEnd) { turn.removeEventListener('transitionend', turn._ipcEnd); turn.removeEventListener('transitioncancel', turn._ipcEnd); }
+      turn._ipcEnd = e => { if (e.target === turn && e.propertyName === '--turn') settle(); }; turn.addEventListener('transitionend', turn._ipcEnd); turn.addEventListener('transitioncancel', turn._ipcEnd);
+      /* a card that is not drawn (out of the page, display:none) does not turn: nothing will end, so nothing is waited for */
+      getComputedStyle(turn).getPropertyValue('--turn');
+      if (!running()) { if (el._heave) el._heave.cancel(); el.classList.remove('is-turning'); }
+      return el;
+    }
     (el._turn || []).forEach(a => a.cancel());
     const an = el._turn = [];
     el.classList.add('is-turning');
-    an.push(heave.animate([{ transform: 'translateZ(0) rotateX(0)' }, { transform: `translateZ(${11 * u}px) rotateX(${side === 'back' ? 5 : -5}deg)`, offset: .4 }, { transform: `translateZ(${-.4 * u}px) rotateX(0)`, offset: .88 }, { transform: 'translateZ(0) rotateX(0)' }], { duration: D, easing: ease }));
-    if (sh) an.push(sh.animate([{ scale: '1 1', translate: '0 0', opacity: .6 }, { scale: '.1 1.02', translate: `0 ${3.4 * u}px`, opacity: .34, offset: .42 }, { scale: '1 1', translate: '0 0', opacity: .6 }], { duration: D, easing: ease }));
+    an.push(lift());
     /* a face is as bright as it faces the lamp: the dim follows the turn's own timing, and is full when the card is edge on */
     const K = .64, dim = [[0, 0], [.15, .11], [.3, .41], [.42, .76], [.5, 1], [.58, .76], [.7, .41], [.85, .11], [1, 0]].map(([offset, v]) => ({ offset, opacity: v * K }));
     el.querySelectorAll('.ipc-dim').forEach(d => an.push(d.animate(dim, { duration: D, easing: TURN })));
@@ -518,28 +589,33 @@
      (a lean would report nothing). opts.guard: until 150 ms after it has landed the card takes no pointer click. */
   function flight(el, from, opts) {
     opts = opts || {};
-    if (el._fly) { el._fly.cancel(); el._fly = null; }
-    if (!from || calm()) return null;
+    if (el._fly) { el._fly.cancel(); el._fly = null; el.classList.remove('is-flying'); }
+    if (!from || calm() || (opts.entrance && still())) return null;
     const to = el.getBoundingClientRect(); if (!to.width) return null;
     const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2), s = from.width / to.width;
     const dist = Math.hypot(dx, dy); if (dist < 1 && Math.abs(s - 1) < .01) return null;
-    const dur = opts.duration || Math.round(Math.min(380, 220 + dist * .16)), u = to.width / 100;
-    const z = el.style.zIndex; el.style.zIndex = opts.z || 40;
+    const dur = opts.duration || Math.round(Math.min(opts.max || 380, 220 + dist * .16)), u = to.width / 100;
+    if (el._unmoved) el._unmoved();                           /* a part is told again only after the pointer moves on the landed card */
+    const z = el.style.zIndex; el.style.zIndex = Math.max(40, Math.min(50, opts.z || 40));           /* a card in flight: 40 to 50, under the bar */
+    el.classList.add('is-flying');
     const fly = el._fly = el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${s})` }, { transform: 'none' }],
       { duration: dur, delay: opts.delay || 0, easing: 'cubic-bezier(.22,.82,.24,1)', fill: 'backwards' });
     const heave = el.querySelector('.ipc-heave'), up = Math.min(15, 4 + dist / 40) * u;
     if (heave) heave.animate([{ transform: 'translateZ(0)' }, { transform: `translateZ(${up}px)`, offset: .4 }, { transform: `translateZ(${-.5 * u}px)`, offset: .9 }, { transform: 'translateZ(0)' }],
-      { duration: dur + 40, delay: opts.delay || 0, easing: 'ease-out' });
-    const sh = el.querySelector('.ipc-sh');
-    if (sh) sh.animate([{ opacity: .6 }, { opacity: .22, translate: `0 ${3.6 * u}px`, scale: '1.02 1.02', offset: .4 }, { opacity: .6 }], { duration: dur, delay: opts.delay || 0, easing: 'ease-out' });
+      { duration: dur, delay: opts.delay || 0, easing: 'ease-out' });
     if (opts.guard) { el.dataset.landing = '1'; clearTimeout(el._landT); }
-    const done = () => { if (el._fly === fly) { el._fly = null; el.style.zIndex = z; } if (opts.guard) { clearTimeout(el._landT); el._landT = setTimeout(() => { delete el.dataset.landing; }, 150); } };
+    const done = () => { if (el._fly === fly) { el._fly = null; el.style.zIndex = z; el.classList.remove('is-flying'); if (el._unmoved) el._unmoved(); } if (opts.guard) { clearTimeout(el._landT); el._landT = setTimeout(() => { delete el.dataset.landing; }, 150); } };
     fly.onfinish = done; fly.oncancel = done;
     return fly;
   }
 
   /* beside the contract: a hand dealt from one place, and a hand that changes order */
-  function deal(els, from, opts) { opts = opts || {}; return els.map((el, i) => flight(el, typeof from === 'function' ? from(el, i) : from, { delay: i * (opts.stagger == null ? 46 : opts.stagger), z: 40 + i, duration: opts.duration })); }
+  /* each flight 300 ms at most, the whole hand down within 500 ms of the gesture, whatever the caller asks */
+  function deal(els, from, opts) {
+    opts = opts || {}; if (still()) return els.map(() => null);
+    const step = Math.min(opts.stagger == null ? 46 : opts.stagger, 200 / Math.max(1, els.length));
+    return els.map((el, i) => flight(el, typeof from === 'function' ? from(el, i) : from, { delay: i * step, z: 40 + i, duration: opts.duration ? Math.min(300, opts.duration) : 0, max: 300 }));
+  }
   function reorder(parent, els, opts) {
     const first = new Map(els.map(el => [el, el.getBoundingClientRect()]));
     els.forEach(el => { if (el._fly) { el._fly.cancel(); el._fly = null; } });
@@ -549,8 +625,9 @@
 
   /* names and numerals are set to fit with the real face once it has loaded */
   const refit = el => { if (el._ipc && !el._fitted && fontsIn()) { el._fitted = 1; build(el); if (el._st) paint(el._st); } };
-  const fontsReady = document.fonts && document.fonts.load ? Promise.all([900, 800, 700, 600].map(w => document.fonts.load(`${w} 20px "Big Shoulders Display"`))).catch(() => {}) : Promise.resolve();
-  fontsReady.then(() => document.querySelectorAll('.ipc').forEach(refit));
+  /* Card.fonts: the two faces of the site, really loaded (the display face for the fit of a card, the mono for the frame) */
+  const fontsReady = document.fonts && document.fonts.load ? Promise.all([...[900, 800, 700, 600].map(w => document.fonts.load(`${w} 20px "Big Shoulders Display"`)), ...[400, 500].map(w => document.fonts.load(`${w} semi-condensed 13px "Martian Mono"`))]).catch(() => {}) : Promise.resolve();
+  fontsReady.then(() => { fontsOk = !document.fonts || !document.fonts.check || document.fonts.check('900 20px "Big Shoulders Display"'); document.querySelectorAll('.ipc').forEach(refit); });
 
   /* beside the contract: the same element at another size (a card picked up from the table) */
   function size(el, sz) { el.dataset.size = sz; el._ipc.size = sz; el._ipc.lie = 0; if (el._st) { el._st.t.lie = 0; el._st.c.lie = 0; } el.style.removeProperty('--lx'); el.style.removeProperty('--ly'); build(el); if (el._st) paint(el._st); return el; }
@@ -586,12 +663,21 @@
     let key = print.querySelector(':scope > .ipc-key'); const fresh = !key;
     if (fresh) { key = document.createElement('span'); key.className = 'ipc-key'; key.setAttribute('aria-hidden', 'true'); print.append(key); }
     key.classList.toggle('is-on-ink', !!target.closest('.ipc-field:not(.is-open)') || el._ipc.kind === 'model');
-    if (fresh || calm()) key.style.transition = 'none';
+    const quiet = fresh || still();                                    /* a screen put back, a window that changes size: no slide */
+    if (quiet || calm()) key.style.transition = 'none';
     key.style.width = `calc(var(--u)*${w.toFixed(2)})`; key.style.height = `calc(var(--u)*${h.toFixed(2)})`;
     key.style.transform = `translate(calc(var(--u)*${x.toFixed(2)}),calc(var(--u)*${y.toFixed(2)}))`;
-    if (fresh) { void key.offsetWidth; key.style.transition = ''; if (!calm()) key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); }
+    if (quiet) { void key.offsetWidth; if (!calm()) key.style.transition = ''; }
+    if (fresh && !calm() && !still()) key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
     return target;
   }
+  /* the place of a mark is written in the card's unit, which follows the window at once: the mark goes with it, it does not slide */
+  let keyT = 0;
+  addEventListener('resize', () => {
+    const keys = document.querySelectorAll('.ipc-key'); if (!keys.length) return;
+    keys.forEach(k => { k.style.transition = 'none'; }); cancelAnimationFrame(keyT);
+    keyT = requestAnimationFrame(() => { keyT = requestAnimationFrame(() => { if (!calm()) document.querySelectorAll('.ipc-key').forEach(k => { k.style.transition = ''; }); }); });
+  });
   /* print only some parts (Learn lays the figures one by one); a part that arrives is wiped in. Card.show(el, null) prints all. */
   function show(el, names) {
     const keep = names == null ? null : new Set(names);
@@ -603,5 +689,5 @@
     return el;
   }
 
-  window.Card = { create, flip, update, flight, sizes: SIZES, ratio: RATIO, deal, reorder, size, ink, standing, fmt, inks: INKS, part, sideOf, mark, show, reading, copies, nth };
+  window.Card = { create, flip, update, flight, sizes: SIZES, ratio: RATIO, deal, reorder, size, ink, standing, fmt, inks: INKS, part, sideOf, mark, show, reading, copies, nth, fonts: fontsReady };
 })();

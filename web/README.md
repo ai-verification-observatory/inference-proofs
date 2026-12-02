@@ -24,7 +24,7 @@ A second front on the same view, drafted for the release after v1.0. `app/index.
 
 The cards print the figures of the further-reply rule (RFC-0018 CO-9), so `iproofs site build` writes them only for a board built by that rule, into `<out>/app/`: the files of `app/` and `app/data/` (`draw/app.py`). `data/view.js` is the view the pages are drawn from, `data/ip.js` that view reduced to what a card prints (figures copied from the board, none computed), `data/prover.js`, `data/learn.js` and `data/rules.js` hold the site's own sentences, read from the pages the same build just wrote (`draw/app_prover.py`, `draw/app_rules.py`), so no sentence exists twice, and `data/note.js` says what the data is when it is not a release's.
 
-v1.0's board is built by the whole-session rule, so the build of the committed site writes no cards. The committed `app/data/` is the preview's: `preview/build.py` on the development sessions of the release after v1.0, with its note ("Preview", "Development sessions for the release after v1.0, not results."), which the cards print beside the lockup and in the foot. `test_app.py` holds it to that build byte for byte. To refresh it after a change to the records, the rule, the pages or the cards' data step, and to look at the result:
+v1.0's board is built by the whole-session rule, so the build of the committed site writes no cards. The committed `app/data/` is the preview's: `preview/build.py` on the development sessions of the release after v1.0, with its note ("Preview", "Development sessions for the release after v1.0, not results."). The cards print the tag beside the lockup, the sentence in the foot and, at 760 px of width and under, on a line under the bar; a card's imprint and the foot print the tag in place of the release's name. `test_app.py` holds it to that build byte for byte. To refresh it after a change to the records, the rule, the pages or the cards' data step, and to look at the result:
 
 ```
 uv run python preview/build.py OUT --cards web/app/data
@@ -33,7 +33,7 @@ cd OUT/site && python3 -I -m http.server 4440 --bind 127.0.0.1      # then http:
 
 Where they are served: on a Vercel preview deployment (any branch but production's) `assets.mjs` copies `app/` into the deployment and makes the address `/` lead to `/app/index.html`; the pages stay at their own addresses. Production gets neither: it serves the pages alone, and no page links to the cards. `vercel.json` gives `/app/` its own Content-Security-Policy (scripts from its own files only; `style` attributes and `data:` images allowed, which the cards' templates use) and `noindex`. `serve.py` serves what production does, so it does not serve the cards.
 
-Before they can replace the pages: RFC-0018 §Site and `DEPTH.md` describe the pages, not the cards; the Learn articles are listed by title and headings only; a prover is addressed by its system id, so a system on two models needs its row's page id instead; reading the site's sentences back from built pages is scaffolding; and they were checked in Chrome only.
+Before they can replace the pages: RFC-0018 §Site and `DEPTH.md` describe the pages, not the cards; the Learn articles are listed by title and headings only; a prover is addressed by its system id, so a system on two models needs its row's page id instead; reading the site's sentences back from built pages is scaffolding; and no test here opens them in a browser (they were walked by script in Chrome, WebKit and Firefox, at desktop and phone sizes, on 2026-11-30).
 
 ## Deploy
 

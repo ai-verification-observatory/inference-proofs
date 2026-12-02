@@ -12,7 +12,7 @@
   const val = o => (o && typeof o === 'object' && 'v' in o) ? o.v : o;
   const short = m => String(m).split(' ').slice(0, 3).join(' ');
   const clamp = (a, x, b) => Math.max(a, Math.min(b, x));
-  const phone = () => innerWidth <= 760;
+  const phone = () => App.is('phone');
   const H = (path, q) => { const s = new URLSearchParams(Object.entries(q || {}).filter(([, v]) => v != null && v !== '' && v !== false)).toString(); return '#/' + path + (s ? '?' + s : ''); };
   const fam = from => !!from && ['', 'axes', 'side', 'not-run', 'm', 'p'].includes(from.path[0] || '');
 
@@ -20,7 +20,8 @@
      "Level 1" is printed as "the ladder" at display; the stored text is the site's. ---------- */
   const SITE = {
     h1: 'Proved inference, by model size',
-    lede: 'A proof of inference lets anyone check, without seeing the model\'s weights, that the reply really came from a model committed in advance.',      /* web/learn.html: the plainer of the site's two openings */
+    /* web/learn.html: the site's own opening, whole, as the Learn hub prints it (VIEW.learn.lead) */
+    lede: (V.learn && V.learn.lead) || 'Suppose an AI provider sends back a reply to your prompt. A proof of inference lets anyone check, without seeing the model\'s weights, that the reply really came from a model committed in advance.',
     models: 'Systems are never ranked across models.',
     notRun: 'Systems without a row on the ladder are listed below with a single reason: the first criterion below that applies in their documentation, checked in order. Each entry cites and links the specific fact behind its classification.',
     reasons: [
@@ -30,20 +31,17 @@
       ['licence', 'No licence file at the repository root, or a licence granting no use rights. Licences permitting internal testing and evaluation cover our own runs, though they do not permit redistributing the software.'],
       ['no configuration at the request', 'No documented configuration proves a reply to Level 1\'s request on any Level 1 model.'],
     ],
-    copies: { q8_0: '8-bit copy', q4_k_m: '4-bit copy', q3_k_s: '3-bit copy', q2_k: '2-bit copy' },
   };
   const ladder = t => App.words(t);
-  /* on this page a system is a card, not a row, and "criterion" is one of the five graded properties: the site's sentence, two words changed at display */
-  const notRunLede = () => ladder(SITE.notRun).replace('without a row on', 'without a card on').replace('the first criterion below', 'the first below');
+  /* on this page a system is a card, not a row: the first clause of the site's sentence, cut at its colon (the rest is the
+     lede of the chapter of Rules the link under it opens) */
+  const notRunLede = () => SITE.notRun.split(':')[0].replace('without a row on the ladder', 'without a card') + '.';
 
   /* ---------- small pieces ---------- */
   const fig = (text, cls) => App.fig(text, cls);
   const nilFig = (word, cls) => `<span class="fig is-nil${cls ? ' ' + cls : ''}"><b>${esc(word || 'not measured')}</b></span>`;
-  const ICON = {
-    chev: '<svg class="provers-chev" viewBox="0 0 14 9" aria-hidden="true"><path d="M1.2 1.4 7 7.2l5.8-5.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
-    turn: '<svg viewBox="0 0 18 13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M3 5.2A6.2 5 0 0 1 14.6 4M15 7.8A6.2 5 0 0 1 3.4 9M14.9 1v3.2h-3.2M3.1 12V8.8h3.2"/></svg>',
-    out: '<svg viewBox="0 0 12 12" aria-hidden="true" style="width:11px;height:11px"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 1h7v7M11 1 1.5 10.5"/></svg>',
-  };
+  /* the chevron of a picker is this file's; the turn, the arrows and the way out are the frame's (App.icon) */
+  const ICON = { chev: '<svg class="provers-chev" viewBox="0 0 14 9" aria-hidden="true"><path d="M1.2 1.4 7 7.2l5.8-5.8" fill="none" stroke="currentColor" stroke-width="2"/></svg>' };
   /* the three layouts of the table, one control, always in the same place */
   let lastAxes = 'axes/size/proving';
   const sidePath = (a, b) => 'side' + (a || b ? '/' + (a || '-') : '') + (b ? '/' + b : '');
@@ -59,11 +57,11 @@
   /* a picker: a button that opens a list of options. Arrows, Enter, Esc; the button keeps the focus. */
   let pickN = 0;
   function picker(btn, getOptions, onPick, opts) {
-    opts = opts || {}; let list = null, items = [], at = -1; const uid = 'provers-pk' + (++pickN);
+    opts = opts || {}; let list = null, items = [], at = -1, off = null; const uid = 'provers-pk' + (++pickN);
     btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
     const setAt = i => { at = i; items.forEach((it, k) => { it.node.classList.toggle('is-on', k === i); it.node.setAttribute('aria-selected', k === i ? 'true' : 'false'); }); if (i >= 0) { btn.setAttribute('aria-activedescendant', items[i].node.id); items[i].node.scrollIntoView({ block: 'nearest' }); } else btn.removeAttribute('aria-activedescendant'); };
     const away = e => { if (list && !list.contains(e.target) && !btn.contains(e.target)) close(); };
-    function close() { if (!list) return; list.remove(); list = null; items = []; btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-activedescendant'); document.removeEventListener('pointerdown', away, true); }
+    function close() { if (!list) return; list.remove(); list = null; items = []; btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-activedescendant'); document.removeEventListener('pointerdown', away, true); if (off) { off(); off = null; } }
     function open() {
       if (list) return;
       list = el(`<div class="provers-list scroll${opts.cards ? ' is-cards' : ''}${opts.up ? ' is-up' : ''}" role="listbox" id="${uid}" aria-label="${esc(opts.label || btn.textContent.trim())}"></div>`);
@@ -77,10 +75,13 @@
         items.push({ o, node }); box.append(node);
       });
       (opts.host || btn.parentNode).append(list);
-      const b = list.getBoundingClientRect(); if (b.right > innerWidth - 8) list.style.left = Math.min(0, innerWidth - 8 - b.right) + 'px';
+      /* the list lies between the two gutters of the page: pulled left when it would pass the right one, never past the left one */
+      const b = list.getBoundingClientRect(), g = App.is('phone') ? 16 : 48; let dx = 0;
+      if (b.right > innerWidth - g) dx = innerWidth - g - b.right; if (b.left + dx < g) dx = g - b.left;
+      if (dx) list.style.left = ((parseFloat(getComputedStyle(list).left) || 0) + dx) + 'px';
       btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', uid);
       setAt(Math.max(0, items.findIndex(x => x.o.on)));
-      document.addEventListener('pointerdown', away, true);
+      document.addEventListener('pointerdown', away, true); off = App.onLayout(close);
       if (!App.reduced) list.animate([{ opacity: 0, transform: `translateY(${opts.up ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'cubic-bezier(.22,.82,.24,1)' });
     }
     btn.addEventListener('click', () => { if (list) close(); else open(); });
@@ -98,10 +99,11 @@
   /* the provers as options: small cards under their model */
   /* the models, the one of the prover already laid first: its neighbours on the same model are the ones a reader compares */
   const rungsFirst = id => { const s = id && App.system(id), R = App.board.rungs; return s ? [s.rungRef, ...R.filter(r => r !== s.rungRef)] : R; };
-  function proverOptions(skip, current) {
+  /* every prover but the one of this side (skip), the model of the other side (lead) first */
+  function proverOptions(skip, lead) {
     const out = [];
-    rungsFirst(skip).forEach(r => { const list = r.systems.filter(s => s.id !== skip); if (!list.length) return; out.push({ group: short(r.model) });
-      list.forEach(s => { const c = Card.create('prover', s, { size: 'mini', live: false }); c.tabIndex = -1; out.push({ id: s.id, node: c, on: s.id === current }); }); });
+    rungsFirst(lead || skip).forEach(r => { const list = r.systems.filter(s => s.id !== skip); if (!list.length) return; out.push({ group: short(r.model) });
+      list.forEach(s => { const c = Card.create('prover', s, { size: 'mini', live: false }); c.tabIndex = -1; out.push({ id: s.id, node: c }); }); });
     return out;
   }
   const refocus = (root, sel) => { const n = $(sel, root); if (n) { try { n.focus({ preventScroll: true }); } catch (e) { /* gone */ } } };
@@ -117,14 +119,19 @@
     return r.systems.map((s, i) => [s, i]).sort((a, b) => { const x = f(a[0]), y = f(b[0]); return ((x == null) - (y == null)) || (x - y) || (a[1] - b[1]); }).map(x => x[0]);
   }
   function home(stage, p, from) {
-    const B = App.board, GAP = 16; let cur = p, cw = 280, raised = null, rsz = 0;
+    const B = App.board, GAP = 16; let cur = p, cw = 280, raised = null;
     const many = B.rungs.some(r => r.systems.length > 1);
-    const root = el(`<div class="page provers provers-home">${top('home', `<h1 class="h1">${esc(SITE.h1)}</h1>`, `<p class="prose provers-lede">${esc(SITE.lede)}</p>`, from)}<div class="provers-table"></div></div>`);
+    const root = el(`<div class="page provers provers-home">${top('home', `<p class="label provers-eyebrow">Inference Proofs</p><h1 class="h1">${esc(SITE.h1)}</h1>`, `<p class="prose provers-lede">${esc(SITE.lede)}</p>`, from)}<div class="provers-table"></div></div>`);
     stage.append(root);
     const table = $('.provers-table', root), ctl = $('.provers-ctl', root), hands = [];
     if (many) ctl.append(el(`<div class="provers-order"><span class="label" id="provers-ol">Order</span><div class="seg" role="group" aria-labelledby="provers-ol">${Object.keys(ORDER).map(k => `<a class="btn" data-order="${k}" href="#/">${ORDER[k][0]}</a>`).join('')}</div></div>`));
     const q = over => { const o = Object.assign({ order: cur.order, open: cur.open }, over || {}); return H('', { order: o.order === 'board' ? null : o.order, open: o.open }); };
+    /* closing a hand: one step back when that is the table in the order shown; else this entry without the hand, so that
+       the order the reader chose while it was open stays (Back then never opens it again either) */
+    const closeHand = () => { const to = q({ open: null }); if (!App.prev || App.prev === to) App.up(to); else App.go(to, { replace: true }); };
     function controls() { $$('[data-order]', root).forEach(a => { const on = a.dataset.order === cur.order; a.setAttribute('href', q({ order: a.dataset.order })); if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); }
+    /* another order is the same screen: no step of the history */
+    $$('[data-order]', root).forEach(a => a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); e.stopPropagation(); App.go(a.getAttribute('href'), { replace: true }); }));
 
     B.rungs.forEach(r => {
       const g = val(r.serving.gpu_s);
@@ -134,7 +141,7 @@
           <div><dt class="label">Serving one reply,<br>no proof</dt><dd>${g == null ? nilFig('not measured') : fig(Card.fmt.ms(g))}</dd></div></dl></header>
         <div class="provers-hand"></div></section>`), r);
       const h = { r, sec, row: $('.provers-hand', sec), band: $('.provers-band', sec), all: $('.provers-all', sec), cards: new Map(), pile: null };
-      h.all.addEventListener('click', () => App.go(q({ open: cur.open === r.id ? null : r.id }), { from: h.all }));
+      h.all.addEventListener('click', () => { if (cur.open === r.id) closeHand(); else App.go(q({ open: r.id }), { from: h.all }); });
       /* a filed hand: the pointer run down a column draws each card out in turn */
       h.row.addEventListener('pointermove', e => {
         if (!h.row.classList.contains('is-filed') || e.pointerType === 'touch') return;
@@ -159,10 +166,11 @@
     }
 
     function measure() {
-      if (phone()) cw = Math.min(400, innerWidth - 32);
+      /* a phone: one card across; from two cards of 256 px (the narrowest a full card is drawn), two abreast */
+      if (phone()) { const W = table.clientWidth, two = Math.floor((W - GAP) / 2); cw = two >= 256 ? two : Math.min(400, W); }
       else { const W = table.clientWidth, fit = n => Math.floor((W - (n - 1) * GAP) / n);
         /* the card grows with the window; it steps down, to 256 px at least, when that keeps the largest hand it can on one row */
-        cw = Math.round(clamp(272, W * .22, 320));
+        cw = Math.round(clamp(272, W * .22, 340));
         const one = B.rungs.map(r => r.systems.length).filter(n => n > 1 && fit(n) >= 256); if (one.length) cw = Math.min(cw, fit(Math.max(...one))); }
       table.style.setProperty('--card-w', cw + 'px');
     }
@@ -190,8 +198,8 @@
       h.all.hidden = !stack; h.all.setAttribute('aria-pressed', open ? 'true' : 'false');
       h.sec.classList.toggle('is-wide', n > 1);
       if (had && had.isConnected) had.focus({ preventScroll: true }); else if (had && open && els.length) els[Math.min(els.length - 1, Math.max(1, per - 1))].focus({ preventScroll: true });
-      if (how === 'still' || App.reduced) return;
-      if (stack && how !== 'deal') {
+      if (how === 'still' || App.reduced || App.still) return;
+      if (stack) {
         /* a large hand opens, closes or changes order in 300 ms: the cards that were on the table slide to their places,
            flat; the others come up where they stand, in the order of the file */
         let k = 0;
@@ -203,20 +211,23 @@
         if (h.pile) h.pile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
         return;
       }
-      /* a hand is dealt in under half a second, however many cards it holds */
-      const head = h.band.getBoundingClientRect(), step = Math.min(how === 'deal' ? 46 : 16, 420 / Math.max(1, els.length));
-      els.forEach((c, i) => Card.flight(c, before.get(c) || pileRect || head, { delay: i * step, z: 40 + i }));
-      if (h.pile && how !== 'deal') h.pile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      /* a hand changes order in under half a second, however many cards it holds */
+      const head = h.band.getBoundingClientRect(), step = Math.min(16, 180 / Math.max(1, els.length));
+      els.forEach((c, i) => Card.flight(c, before.get(c) || pileRect || head, { delay: i * step, duration: 300, z: 40 + i }));
+      if (h.pile) h.pile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
     }
     measure(); controls();
     const dealt = !fam(from);
     hands.forEach(h => lay(h, 'still')); placePile();
-    if (dealt && !App.reduced) hands.forEach(h => { const head = h.band.getBoundingClientRect(), list = $$(':scope > .ipc', h.row), step = Math.min(46, 420 / Math.max(1, list.length)); list.forEach((c, i) => Card.flight(c, head, { delay: i * step, z: 40 + i })); });
-    if (dealt) App.reveal($$('.provers-ttl > *, .provers-ctl > *, .provers-mh', root));
+    /* the cards are dealt out of bands that are printed already (the heads of the models are in the first frame), each hand
+       within half a second: the last card has landed 480 ms after the first one left */
+    if (dealt && !App.reduced) hands.forEach(h => { const head = h.band.getBoundingClientRect(), list = $$(':scope > .ipc', h.row), step = Math.min(40, 200 / Math.max(1, list.length)); list.forEach((c, i) => Card.flight(c, head, { delay: i * step, duration: 280, z: 40 + i, entrance: true })); });
+    if (dealt) App.reveal($$('.provers-ttl > *, .provers-ctl > *', root));
     /* back from a model's card: its band is printed again, from the left (a card cannot shrink into a band without bending its type) */
-    if (from && from.path[0] === 'm' && !App.reduced) { const h = hands.find(x => x.r.id === from.path[1]); if (h) h.band.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 300, easing: 'cubic-bezier(.22,.82,.24,1)' }); }
-    const onResize = () => { clearTimeout(rsz); rsz = setTimeout(() => { measure(); hands.forEach(h => lay(h, 'still')); placePile(); }, 120); };
-    addEventListener('resize', onResize);
+    if (from && from.path[0] === 'm' && !App.reduced && !App.still) { const h = hands.find(x => x.r.id === from.path[1]); if (h) h.band.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 300, easing: 'cubic-bezier(.22,.82,.24,1)' }); }
+    /* the window changed size, or the faces landed: the table is laid again in the same frame, and nothing plays */
+    App.onLayout(() => { measure(); hands.forEach(h => lay(h, 'still')); placePile(); });
+    App.keys({ Escape: () => { if (cur.open) closeHand(); else App.back(); } });
     return {
       update(np) {
         const was = cur; cur = np; controls();
@@ -224,7 +235,6 @@
         hands.forEach(h => { if (was.order !== np.order || ((was.open === h.r.id) !== (np.open === h.r.id))) lay(h, was.order !== np.order ? 'move' : 'open'); });
         if (was.open !== np.open) placePile();
       },
-      unmount() { removeEventListener('resize', onResize); clearTimeout(rsz); },
     };
   }
 
@@ -233,10 +243,10 @@
      ===================================================================================================== */
   const MEAS = {
     size:     { name: 'Model size' },
-    proving:  { name: 'Proving cost', cap: 'Proving one reply, times serving it', get: s => val(s.proving_x), fmt: v => Card.fmt.x(v), tick: t => whole(t) + '×' },
+    proving:  { name: 'Proving vs serving', cap: 'Proving one reply, times serving it', get: s => val(s.proving_x), fmt: v => Card.fmt.x(v), tick: t => whole(t) + '×' },
     proof:    { name: 'Proof size', cap: 'Proof of one reply, MB', get: s => val(s.proof_bytes) == null ? null : val(s.proof_bytes) / 1e6, fmt: v => IP.sig(v) + ' MB', tick: t => whole(t) + ' MB' },
     verify:   { name: 'Time to check', cap: 'Checking one reply, seconds', get: s => val(s.verify_s), fmt: v => Card.fmt.s(v), tick: t => whole(t) + ' s' },
-    fidelity: { name: 'Fidelity', cap: 'Reply tokens that match the original model’s, %', get: s => (s.fidelity && s.fidelity.percent != null) ? s.fidelity.percent : null, fmt: v => Card.fmt.pct(v), tick: t => whole(t) + ' %', lin: true },
+    fidelity: { name: 'Same tokens', cap: 'Reply tokens that match the original model’s, %', get: s => (s.fidelity && s.fidelity.percent != null) ? s.fidelity.percent : null, fmt: v => App.pct(v), tick: t => whole(t) + ' %', lin: true },
   };
   function whole(t) { return t >= 1 ? Math.round(t).toLocaleString('en-US') : String(Number(Number(t).toPrecision(3))); }
   const YS = ['proving', 'proof', 'verify', 'fidelity'], XS = ['size', 'proving', 'proof', 'verify', 'fidelity'];
@@ -251,8 +261,9 @@
     return { pos: v => (Math.log10(v) - lo) / (hi - lo), ticks };
   }
   function axes(stage, p, from) {
-    let cur = p, rsz = 0; const B = App.board, pickers = [];
-    const root = el(`<div class="page provers provers-axes">${top('axes', `<h1 class="h1 provers-h1"><span class="provers-pick"><button type="button" class="provers-pb" data-pick="y"></button></span> <span class="provers-by">by</span> <span class="provers-pick"><button type="button" class="provers-pb" data-pick="x"></button></span></h1>`, '', from)}<div class="provers-cap"></div><div class="provers-plane"></div></div>`);
+    let cur = p; const B = App.board, pickers = [];
+    /* "by" never hangs at the end of a line: it stays with the measure it introduces */
+    const root = el(`<div class="page provers provers-axes">${top('axes', `<h1 class="h1 provers-h1"><span class="provers-pick"><button type="button" class="provers-pb" data-pick="y"></button></span> <span class="provers-nw"><span class="provers-by">by</span> <span class="provers-pick"><button type="button" class="provers-pb" data-pick="x"></button></span></span></h1>`, '', from)}<div class="provers-cap"></div><div class="provers-plane"></div></div>`);
     stage.append(root);
     const plane = $('.provers-plane', root), by = $('[data-pick="y"]', root), bx = $('[data-pick="x"]', root);
     const go = (x, y) => { if (x === y) x = 'size'; App.go(H(`axes/${x}/${y}`), { replace: false }); };
@@ -260,7 +271,8 @@
     picker(bx, () => XS.filter(k => k !== cur.y).map(k => ({ id: k, label: MEAS[k].name, sub: k === 'size' ? 'One column a model, largest first' : MEAS[k].cap, on: k === cur.x })), k => go(k, cur.y), { label: 'The measure going across' });
 
     function draw(prev) {
-      const X = cur.x, Y = cur.y, facet = X !== 'size', mY = MEAS[Y], mX = MEAS[X], ph = phone();
+      /* a column a model needs 300 px for a mark and its name: under that the plots stand one under the other, as on a phone */
+      const X = cur.x, Y = cur.y, facet = X !== 'size', mY = MEAS[Y], mX = MEAS[X], ph = phone() || (plane.clientWidth - (B.rungs.length - 1) * 24) / B.rungs.length < 300;
       lastAxes = `axes/${X}/${Y}`;
       pickers.splice(0).forEach(k => k.close());
       by.innerHTML = esc(mY.name) + ICON.chev; bx.innerHTML = esc(mX.name) + ICON.chev;
@@ -272,8 +284,10 @@
       const sy = scaleOf(mY, B.systems.map(mY.get).filter(v => v != null)), sx = facet ? scaleOf(mX, B.systems.map(mX.get).filter(v => v != null), true) : null;
       /* on a phone a column is as tall as its marks need: every small card gets its place */
       const most = Math.max(1, ...B.rungs.map(r => r.systems.filter(s => mY.get(s) != null && (!facet || mX.get(s) != null)).length));
-      const Hh = ph ? clamp(260, 80 + Math.min(most, 8) * 88, 640) : clamp(320, innerHeight - (facet ? 468 : 432), 660), PAD = 30, G = ph ? 62 : 60, n = B.rungs.length;
-      plane.className = 'provers-plane' + (facet ? ' is-facet' : ''); plane.style.setProperty('--n', n); plane.style.setProperty('--h', Hh + 'px'); plane.style.setProperty('--g', G + 'px');
+      const Hh = ph ? clamp(260, 80 + Math.min(most, 8) * 88, 640) : clamp(320, innerHeight - (facet ? 468 : 432), 660), PAD = 30, n = B.rungs.length;
+      /* the reader's text size: what is measured in characters below follows it */
+      const rem = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+      plane.className = 'provers-plane' + (facet ? ' is-facet' : '') + (ph ? ' is-stack' : ''); plane.style.setProperty('--n', n); plane.style.setProperty('--h', Hh + 'px');
       plane.replaceChildren();
       /* the foot of the scale is the foot of the plot; the room is above */
       const yAt = at => PAD + (1 - at) * (Hh - PAD), yOf = v => yAt(sy.pos(v));
@@ -285,23 +299,25 @@
         plane.append(head, plot, offp);
         return { r, plot, offp, yax: $('.provers-yax', plot), svg: $('svg', plot) };
       });
+      /* the labels of the scale end 12 px before the plot (8 px on a phone) and the longest starts at the page margin or after it */
+      const G = Math.max(ph ? 62 : 68, Math.ceil(Math.max(0, ...$$('.provers-yax span', plane).map(x => x.offsetWidth))) + (ph ? 8 : 12));
+      plane.style.setProperty('--g', G + 'px');
       const moved = [];
       cols.forEach(c => {
         const W = c.plot.clientWidth, svg = c.svg, r = c.r; svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`); svg.setAttribute('width', W); svg.setAttribute('height', Hh);
         /* by model, the marks stand on one line: in the middle when small cards fit on both sides of it, else to the left */
-        const lineX = Math.round(ph ? G + 14 : W >= G + 440 ? G + 220 : G + (W - G) * .4);
-        plane.style.setProperty('--tv', W / 2 < 226 ? '18px' : '22px');
+        let lineX = Math.round(ph ? G + 14 : W >= G + 440 ? G + 220 : G + (W - G) * .4);
+        plane.style.setProperty('--tv', W / 2 < 226 ? 'var(--d-xs)' : 'var(--d-s)');
         const xOf = v => facet ? G + sx.pos(v) * (W - G) : lineX;
         let lines = '';
-        if (!facet && r.systems.length) lines += `<line class="provers-ml" x1="${lineX}" x2="${lineX}" y1="0" y2="${Hh}"/>`;
         /* across a panel the scale runs from its left edge to its right edge: the first value starts at one, the last ends at the other,
            and a value between them is printed where it touches neither its neighbour nor the last */
-        if (facet) { const last = sx.ticks.length - 1, wide = s => s.length * 7.4 + 14; let free = -1e9;
+        if (facet) { const last = sx.ticks.length - 1, wide = s => s.length * 7.4 * rem + 14; let free = -1e9;
           sx.ticks.forEach((t, ti) => { const x = G + t.at * (W - G), w = wide(t.t), from = ti === 0 ? x : ti === last ? x - w : x - w / 2;
             lines += `<line class="provers-gx" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${Hh}"/>`;
             if (ti !== last && (from < free || from + w > W - wide(sx.ticks[last].t))) return; free = from + w;
             c.plot.append(el(`<span class="provers-xt${ti === last ? ' is-end' : ti ? '' : ' is-start'}" style="left:${x.toFixed(1)}px" aria-hidden="true">${esc(t.t)}</span>`)); }); }
-        if (!r.systems.length) { c.plot.classList.add('is-void'); c.plot.append(el('<div class="provers-void"><span class="d">No prover run yet</span></div>')); svg.innerHTML = lines; return; }
+        if (!r.systems.length) { c.plot.classList.add('is-void', 'is-none'); c.plot.append(el('<div class="provers-void"><span class="d">No prover run yet</span></div>')); svg.innerHTML = lines; return; }
         const on = [], out = [];
         r.systems.forEach(s => { const y = mY.get(s), x = facet ? mX.get(s) : 0; if (y == null || x == null) out.push({ s, x, y }); else on.push({ s, x, y, px: xOf(x), py: yOf(y) }); });
         if (!on.length) c.plot.classList.add('is-void');
@@ -344,6 +360,10 @@
         });
         /* the names. A card that would lie on another, or on a mark, is moved by steps, then set on the other side, then left to the pointer.
            In a column of more than twelve, the groups, the first and the last by value are named, and any other that fits on its own mark. */
+        /* by model: the line stands where the longest name still fits at its right, further left than its place when it must */
+        if (!facet && marks.length) { const need = Math.max(...marks.map(m => (m.group ? 20 : 16) + m.tag.offsetWidth)), fit = Math.max(G + 14, Math.min(lineX, Math.floor(W - need)));
+          if (fit !== lineX) { lineX = fit; marks.forEach(m => { m.px = fit; m.mk.style.left = fit + 'px'; }); } }
+        if (!facet) lines += `<line class="provers-ml" x1="${lineX}" x2="${lineX}" y1="0" y2="${Hh}"/>`;
         const byV = marks.slice().sort((a, b) => a.v - b.v), ends = new Set([byV[0], byV[byV.length - 1]]);
         const rank = m => m.group ? 0 : crowd ? (ends.has(m) ? 1 : 2) : 1;
         const order = marks.slice().sort((a, b) => (rank(a) - rank(b)) || (!!b.group - !!a.group) || (a.group ? b.group.length - a.group.length : (b.s.passed - a.s.passed) || ((a.s.position || 1e9) - (b.s.position || 1e9))));
@@ -386,7 +406,7 @@
       });
       /* the journey: each mark from where it was */
       if (prev && !App.reduced) moved.forEach((mk, i) => { const a = prev.get(mk.dataset.id); if (!a) { mk.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 }); return; } const b = $('.provers-dot', mk).getBoundingClientRect(), dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-        mk.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: Math.round(clamp(240, 200 + Math.hypot(dx, dy) * .3, 420)), delay: Math.min(i, 12) * 14, easing: 'cubic-bezier(.22,.82,.24,1)', fill: 'backwards' }); });
+        mk.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: Math.round(clamp(220, 180 + Math.hypot(dx, dy) * .3, 340)), delay: Math.min(i, 10) * 12, easing: 'cubic-bezier(.22,.82,.24,1)', fill: 'backwards' }); });
       return moved;
     }
     /* pointing at a mark on two measures: a line to each axis, and the value across at its foot */
@@ -394,18 +414,19 @@
       const g = $('.provers-guide', c.svg); $$('.provers-flag', c.plot).forEach(n => n.remove()); if (!g) return; g.innerHTML = '';
       if (!m) return; const Hh = c.plot.clientHeight, G = parseFloat(plane.style.getPropertyValue('--g')) || 0;
       g.innerHTML = `<line x1="${G}" x2="${m.px.toFixed(1)}" y1="${m.py.toFixed(1)}" y2="${m.py.toFixed(1)}"/><line x1="${m.px.toFixed(1)}" x2="${m.px.toFixed(1)}" y1="${m.py.toFixed(1)}" y2="${Hh}"/>`;
-      c.plot.append(el(`<span class="provers-flag" style="left:${clamp(G + 34, m.px, W - 34).toFixed(1)}px" aria-hidden="true">${esc(m.xt)}</span>`),
-        el(`<span class="provers-flag is-y" style="top:${m.py.toFixed(1)}px" aria-hidden="true">${esc(m.yt)}</span>`));
+      const fy = el(`<span class="provers-flag is-y" style="top:${m.py.toFixed(1)}px" aria-hidden="true">${esc(m.yt)}</span>`);
+      c.plot.append(el(`<span class="provers-flag" style="left:${clamp(G + 34, m.px, W - 34).toFixed(1)}px" aria-hidden="true">${esc(m.xt)}</span>`), fy);
+      if (fy.offsetWidth + 4 > G) fy.style.left = (fy.offsetWidth + 4) + 'px';             /* a long value: the flag starts at the page margin */
     }
     const dotsNow = () => { const out = new Map(); $$('.provers-mk', plane).forEach(mk => { const b = $('.provers-dot', mk).getBoundingClientRect(); (mk.dataset.ids || mk.dataset.id).split(' ').forEach(id => out.set(id, b)); }); return out; };
     const marks = draw(null);
     if (!fam(from) || (from.path[0] || '') === 'axes') App.reveal([...$$('.provers-ttl > *, .provers-cap, .provers-ch', root), ...marks], { stagger: 16, y: 6 });
-    else if (!App.reduced) { $$('.provers-dot, .provers-tv, .provers-lines, .provers-gl, .provers-yax, .provers-xt', root).forEach(n => n.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: 420 })); }
-    const onResize = () => { clearTimeout(rsz); rsz = setTimeout(() => draw(null), 120); };
-    addEventListener('resize', onResize);
+    else if (!App.reduced && !App.still) { $$('.provers-dot, .provers-tv, .provers-lines, .provers-gl, .provers-yax, .provers-xt', root).forEach(n => n.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: 420 })); }
+    /* the window changed size, or the faces landed: the plots are drawn again in the same frame, and nothing plays */
+    App.onLayout(() => draw(null));
     return {
-      update(np) { const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pick : null, prev = dotsNow(); cur = np; draw(prev); if (had) refocus(root, `[data-pick="${had}"]`); },
-      unmount() { removeEventListener('resize', onResize); clearTimeout(rsz); pickers.forEach(k => k.close()); },
+      update(np) { const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pick : null, prev = App.still ? null : dotsNow(); cur = np; draw(prev); if (had) refocus(root, `[data-pick="${had}"]`); },
+      unmount() { pickers.forEach(k => k.close()); },
     };
   }
 
@@ -429,24 +450,24 @@
       rows.push({ k: 'model', part: 'model', name: 'Model', ends: true, get: s => ({ html: `<a class="provers-chip inkband" style="--m:${App.ink(s.rungRef)}" href="${H('m/' + s.rungRef.id)}">${esc(short(s.rungRef.model))}</a>` }), under: `<a class="lnk" href="${H('rules/order')}">${esc(SITE.models)}</a>` });
       rows.push({ k: 'serving', name: 'Serving, GPU time', get: num(s => s.rungRef.serving.gpu_s, Card.fmt.ms) });
     } else if (any) rows.push({ k: 'model', part: 'model', name: '', whole: `<span class="label">${a && b ? 'Both on' : 'On'}</span> <a class="provers-chip inkband" style="--m:${App.ink(any.rungRef)}" href="${H('m/' + any.rungRef.id)}">${esc(short(any.rungRef.model))}</a>` });
-    rows.push({ k: 'standing', part: 'standing', name: `Our ${any ? any.checks.length : 6} checks`, get: s => ({ html: App.standing(s) }),
+    rows.push({ k: 'standing', part: 'standing', name: `Our ${any ? any.checks.length : Object.keys(IP.check_names).length} checks`, get: s => ({ html: App.standing(s) }),
       under: [a, b].filter(s => s && !s.passed).map(s => `<span class="provers-miss" data-cell="standing:u-${esc(s.id)}"><b>${esc(s.name)}</b> ${esc(missing(s))}</span>`).join('') });
     rows.push({ k: 'proving', part: 'proving', sep: true, name: 'Proving vs serving', get: num(s => s.proving_x, Card.fmt.x), bar: one });
     rows.push({ k: 'rpp', part: 'replies-per-proof', name: 'Replies per proof', get: s => s.replies_per_proof == null ? { nil: 'not stated' } : { t: String(s.replies_per_proof), n: s.replies_per_proof } });
     rows.push({ k: 'total', part: 'total', name: 'Cost vs serving', get: num(s => s.total_x, Card.fmt.x), bar: one });
     rows.push({ k: 'once', part: 'one-time', name: 'One-time work', get: num(s => s.once && s.once.gpu_s, Card.fmt.gpuh), bar: one });
     rows.push({ k: 'size', part: 'proof-size', name: 'Proof size', get: num(s => s.proof_bytes, Card.fmt.mb), bar: one });
-    rows.push({ k: 'verify', part: 'verify-time', name: 'To check it', get: num(s => s.verify_s, Card.fmt.s), bar: one });
-    rows.push({ k: 'fidelity', part: 'fidelity', name: 'Fidelity', get: s => (s.fidelity && s.fidelity.percent != null) ? { t: Card.fmt.pct(s.fidelity.percent), n: s.fidelity.percent } : { nil: 'not measured' } });
+    rows.push({ k: 'verify', part: 'verify-time', name: 'Time to check', get: num(s => s.verify_s, Card.fmt.s), bar: one });
+    rows.push({ k: 'fidelity', part: 'fidelity', name: 'Same tokens', get: s => (s.fidelity && s.fidelity.percent != null) ? { t: App.pct(s.fidelity.percent), n: s.fidelity.percent } : { nil: 'not measured' } });
     Object.entries(IP.criteria_names).forEach(([id, name], i) => rows.push({ k: 'c-' + id, part: 'criterion:' + id, name, sep: !i, get: s => { const c = s.criteria.find(x => x.id === id); return c ? { html: `<span class="provers-grade">${esc(c.grade)}</span>${cellOf(c)}`, word: c.grade } : { nil: 'not stated' }; } }));
     return rows;
   }
   function side(stage, p, from) {
-    let cur = p, timer = 0, lit = null, marked = false, narrow = false, rsz = 0; const slots = {}, cards = {}, picks = {};
+    let cur = p, timer = 0, lit = null, marked = false, narrow = false; const slots = {}, cards = {}, picks = {};
     const root = el(`<div class="page provers provers-sidev">${top('side', '<h1 class="h1">Side by side</h1>', '', from)}
       <div class="provers-pair"><div class="provers-slot" data-slot="a"></div><div class="provers-ledger" role="table" aria-label="The two provers, one quantity a row"></div><div class="provers-slot" data-slot="b"></div></div></div>`);
     stage.append(root);
-    const turnB = el(`<button type="button" class="btn provers-turn" hidden>${ICON.turn}<span>Turn both</span></button>`); turnB.addEventListener('click', () => turn());
+    const turnB = el(`<button type="button" class="btn provers-turn" hidden>${App.icon.turn}<span>Turn both</span></button>`); turnB.addEventListener('click', () => turn());
     $('.provers-ctl', root).prepend(turnB);
     const led = $('.provers-ledger', root); slots.a = $('[data-slot="a"]', root); slots.b = $('[data-slot="b"]', root);
     const sys = k => App.system(cur[k]) || null, other = k => (k === 'a' ? 'b' : 'a');
@@ -462,20 +483,29 @@
         $('.provers-open', box).setAttribute('href', H('p/' + s.id)); $('.provers-open', box).textContent = 'Open ' + s.name;
         return;
       }
-      box.replaceChildren(); cards[k] = null; box.classList.toggle('is-empty', !s);
+      box.replaceChildren(); cards[k] = null; picks[k] = null; box.classList.toggle('is-empty', !s);
       if (!s) {
-        const list = el(`<div class="provers-choose empty"><span class="d">${k === 'a' || sys(other(k)) ? 'A prover to lay here' : 'And another'}</span><div class="provers-lo scroll"></div></div>`), lo = $('.provers-lo', list);
+        /* the first place to fill takes the cards of the table: each one travels to its small card here, and home again
+           (the frame carries what keeps its data-key) */
+        const second = k === 'b' || !!sys(other(k)), keyed = k === 'a' || !!sys('a');
+        const list = el(`<div class="provers-choose empty"><span class="d">${second ? 'Choose a second prover' : 'Choose a prover'}</span><div class="provers-lo scroll"></div></div>`), lo = $('.provers-lo', list);
         rungsFirst(cur[other(k)]).forEach(r => { const l = r.systems.filter(x => x.id !== cur[other(k)]); if (!l.length) return; lo.append(el(`<div class="provers-lg label">${esc(short(r.model))}</div>`));
-          l.forEach(x => { const c = Card.create('prover', x, { size: 'mini' }); c.addEventListener('click', () => App.go(to(k, x.id), { from: c })); lo.append(c); }); });
-        box.append(list); return;
+          l.forEach(x => { const c = Card.create('prover', x, { size: 'mini' }); if (keyed) c.dataset.key = App.key('card', x.id); c.addEventListener('click', () => App.go(to(k, x.id), { from: c })); lo.append(c); }); });
+        box.append(list);
+        /* a small card out of sight in its list is no place to travel to */
+        if (keyed) { const b = lo.getBoundingClientRect(); $$('.ipc', lo).forEach(c => { const r = c.getBoundingClientRect(); if (r.top < b.top - 1 || r.bottom > b.bottom + 1) delete c.dataset.key; }); }
+        return;
       }
       const c = App.card(s, { size: narrow ? 'mini' : 'hand', side: narrow ? 'front' : wantSide(), open: false }); cards[k] = c;
       if (narrow) c.addEventListener('click', () => App.open(s.id, c)); else c.addEventListener('click', () => turn());
       c.addEventListener('ipc:part', e => light(e.detail.part));
-      const acts = el(`<div class="provers-acts"><a class="btn provers-open" href="${H('p/' + s.id)}">Open ${esc(s.name)}</a><span class="provers-pick"><button type="button" class="btn provers-change" data-pick="${k}">Another${ICON.chev}</button></span></div>`);
+      /* the list holds every prover but the one of this side; the other side's is in it (picking it swaps the two).
+         With one prover on the whole board there is nothing to change to: no button */
+      const acts = el(`<div class="provers-acts"><a class="btn provers-open" href="${H('p/' + s.id)}">Open ${esc(s.name)}</a>${App.board.systems.length > 1 ? `<span class="provers-pick"><button type="button" class="btn provers-change" data-pick="${k}">Change prover${ICON.chev}</button></span>` : ''}</div>`);
       $('.provers-open', acts).addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); e.stopPropagation(); App.open(cur[k], cards[k]); });
       box.append(c, acts);
-      picks[k] = picker($('.provers-change', acts), () => proverOptions(cur[other(k)], cur[k]), id => App.go(to(k, id)), { cards: true, up: !narrow, label: 'Another prover for this side' });
+      const change = $('.provers-change', acts);
+      if (change) picks[k] = picker(change, () => proverOptions(cur[k], cur[other(k)]), id => App.go(to(k, id)), { cards: true, up: !narrow, label: 'Change the prover on this side' });
       if (animate && !App.reduced) Card.flight(c, box.getBoundingClientRect().width ? { left: box.getBoundingClientRect().left + (k === 'a' ? -60 : 60), top: box.getBoundingClientRect().top + 20, width: c.offsetWidth, height: c.offsetHeight } : null);
     }
     function cellHTML(v, bar) {
@@ -487,27 +517,22 @@
     function ledger() {
       const a = sys('a'), b = sys('b'), old = new Map($$('[data-roll]', led).map(n => [n.closest('[data-cell]').dataset.cell, n.dataset.t || n.textContent]));
       const oldWords = new Map($$('[data-cell]', led).map(n => [n.dataset.cell, n.textContent]));
-      led.classList.toggle('is-none', !a && !b); turnB.hidden = true;
-      if (!a && !b) { led.replaceChildren(); return; }
+      /* no card laid yet: the names of the rows stand on their rules, their values come with the cards */
+      const none = !a && !b; led.classList.toggle('is-none', none); turnB.hidden = true;
+      if (none) led.setAttribute('aria-hidden', 'true'); else led.removeAttribute('aria-hidden');
       const rows = ledgerRows(a, b);
       if (a && b && a.rungRef === b.rungRef) App.inked(led, a.rungRef); else led.style.removeProperty('--m');
       led.innerHTML = rows.map((r, i) => {
         if (r.whole) return `<div class="provers-row is-whole" role="row" data-part="${r.part || ''}" data-k="${r.k}"><span role="cell">${r.whole}</span></div>`;
         const va = a ? r.get(a) : null, vb = b ? r.get(b) : null, mx = r.bar && va && vb && va.n != null && vb.n != null ? Math.max(va.n, vb.n) : 0;
-        return `<div class="provers-row${r.ends ? ' is-ends' : ''}${r.sep ? ' is-sep' : ''}" role="row" tabindex="${i === 1 ? 0 : -1}" data-part="${r.part || ''}" data-k="${r.k}"><span class="provers-va" role="cell" data-cell="${r.k}:a">${cellHTML(va, mx ? va.n / mx : null)}</span><span class="provers-k label" role="rowheader">${esc(r.name)}</span><span class="provers-vb" role="cell" data-cell="${r.k}:b">${cellHTML(vb, mx ? vb.n / mx : null)}</span>${r.under ? `<span class="provers-under">${r.under}</span>` : ''}</div>`;
+        return `<div class="provers-row${r.ends ? ' is-ends' : ''}${r.sep ? ' is-sep' : ''}" role="row"${none ? '' : ` tabindex="${i === 1 ? 0 : -1}"`} data-part="${r.part || ''}" data-k="${r.k}"><span class="provers-va" role="cell" data-cell="${r.k}:a">${cellHTML(va, mx ? va.n / mx : null)}</span><span class="provers-k label" role="rowheader">${esc(r.name)}</span><span class="provers-vb" role="cell" data-cell="${r.k}:b">${cellHTML(vb, mx ? vb.n / mx : null)}</span>${r.under ? `<span class="provers-under">${r.under}</span>` : ''}</div>`;
       }).join('');
-      quiet();
-      turnB.hidden = !(a || b) || narrow; turnB.setAttribute('aria-pressed', cur.back ? 'true' : 'false'); turnB.lastChild.textContent = a && b ? 'Turn both' : 'Turn';
+      turnB.hidden = !(a || b) || narrow; turnB.setAttribute('aria-pressed', cur.back ? 'true' : 'false'); turnB.lastChild.textContent = a && b ? 'Turn both' : 'Turn over';
       const first = $('.provers-row[tabindex]', led); $$('.provers-row[tabindex]', led).forEach(r => r.tabIndex = -1); if (first) first.tabIndex = 0;
       /* what changed says so: numerals roll, words come up */
-      if (!App.reduced) $$('[data-cell]', led).forEach(c => { const k = c.dataset.cell, n = $('[data-roll]', c), was = old.get(k);
+      if (!App.reduced && !App.still) $$('[data-cell]', led).forEach(c => { const k = c.dataset.cell, n = $('[data-roll]', c), was = old.get(k);
         if (n && was != null && was !== n.textContent) { const now = n.textContent; n.textContent = was; App.roll(n, now); }
         else if (oldWords.has(k) && oldWords.get(k) !== c.textContent && c.firstElementChild) c.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.22,.82,.24,1)' }); });
-    }
-    /* what the side that is up already prints steps back; what only the ledger has stands out */
-    function quiet() {
-      const c = !narrow && (cards.a || cards.b), up = wantSide();
-      $$('.provers-row', led).forEach(r => { const part = r.dataset.part; r.classList.toggle('is-quiet', !!c && !!part && part !== 'model' && part !== 'standing' && Card.sideOf(c, part) === up); });
     }
     /* a row is the same thing as a part of both cards: pointing at one marks the other */
     function mark(part, now) {
@@ -528,40 +553,43 @@
     function turn() { App.go(H(sidePath(cur.a, cur.b), { back: cur.back ? null : 1 }), { replace: true }); }
     /* two cards in hand and a ledger between need room: when the ledger would have under 440 px (a window narrow for its
        height), the cards go above it in their small form. base.css: --card-hand, --gut 48 px, --bar-h 56 px */
-    const tight = () => innerWidth < 1180 || root.clientWidth - 2 * Math.max(320, Math.min(460, innerWidth - 96, (innerHeight - 284) / 1.52)) - 64 < 440;
+    /* the ledger's 440 px are 27.5rem: they follow the reader's text size */
+    const tight = () => innerWidth < 1180 || root.clientWidth - 2 * Math.min(460, innerWidth - 96, Math.max(256, (innerHeight - 284) / 1.52)) - 64 < 27.5 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
     function all(animate) {
       narrow = tight(); root.classList.toggle('is-narrow', narrow);
       slot('a', animate); slot('b', animate); ledger();
     }
     all(false);
     App.keys({ f: () => { if (sys('a') || sys('b')) turn(); } });
-    if (!fam(from)) App.reveal($$('.provers-ttl > *, .provers-row, .provers-acts', root), { stagger: 14, y: 6 });
-    else if (!App.reduced) App.reveal($$('.provers-row, .provers-acts', root), { stagger: 12, y: 6 });
-    const onResize = () => { clearTimeout(rsz); rsz = setTimeout(() => { if (tight() !== narrow) { cards.a = cards.b = null; all(false); } }, 120); };
-    addEventListener('resize', onResize);
+    if (!fam(from)) App.reveal($$('.provers-ttl > *, .provers-choose, .provers-row, .provers-acts', root), { stagger: 14, y: 6 });
+    else App.reveal($$('.provers-choose, .provers-row, .provers-acts', root), { stagger: 12, y: 6 });
+    /* the window changed size: the two forms of this screen change over in the same frame */
+    App.onLayout(() => { if (tight() !== narrow) { cards.a = cards.b = null; all(false); } });
     return {
       update(np) {
         const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pick : null, turned = document.activeElement && document.activeElement.classList.contains('provers-turn');
         const same = np.a === cur.a && np.b === cur.b; cur = np; mark(null, true);
-        if (same) { both().forEach(c => Card.flip(c, wantSide())); turnB.setAttribute('aria-pressed', cur.back ? 'true' : 'false'); quiet(); return; }
-        all(true);
+        if (same) { both().forEach(c => Card.flip(c, wantSide())); turnB.setAttribute('aria-pressed', cur.back ? 'true' : 'false'); return; }
+        all(!App.still);
         if (had) refocus(root, `[data-pick="${had}"]`); else if (turned) refocus(root, '.provers-turn');
         else { const f = $('.provers-slot:not(.is-empty) .ipc, .provers-choose .ipc', root); if (f && !root.contains(document.activeElement)) f.focus({ preventScroll: true }); }
       },
-      unmount() { clearTimeout(timer); clearTimeout(rsz); removeEventListener('resize', onResize); },
+      unmount() { clearTimeout(timer); },
     };
   }
 
   /* =====================================================================================================
      the systems not run: small dark cards under their reason; one drawn at a time turns to its reason and its cited fact
      ===================================================================================================== */
-  function notRun(stage, p, from) {
+  /* where "Put back" leads: the address the card was drawn from when that is this list (so Back never draws it again), else its reason */
+  const putBack = p => (App.prev && /^#\/not-run(\/|\?|$)/.test(App.prev) && !/[?&]s=/.test(App.prev) ? App.prev : H('not-run' + (p.reason ? '/' + p.reason : '')));
+  function notRun(stage, p, from, how) {
     let cur = p, held = null; const B = App.board, minis = new Map();
     const by = new Map(); B.notRun.forEach(n => { if (!by.has(n.reason)) by.set(n.reason, []); by.get(n.reason).push(n); });
     const reasons = [...SITE.reasons.filter(([k]) => by.has(k)), ...[...by.keys()].filter(k => !SITE.reasons.some(r => r[0] === k)).map(k => [k, ''])];
     const order = reasons.flatMap(([k]) => by.get(k));
     const root = el(`<div class="page provers provers-nr"><a class="crumb" href="#/">Provers</a>
-      <div class="provers-nrg"><div class="provers-nrl"><h1 class="h1" tabindex="-1" data-autofocus>Systems not run</h1><p class="prose provers-lede">${esc(notRunLede())}</p><p class="provers-more"><a class="lnk" href="${H('rules/not-run')}">Rules: systems not run</a></p><div class="provers-reasons"></div></div>
+      <div class="provers-nrg"><div class="provers-nrl"><h1 class="h1" tabindex="-1" data-autofocus>Systems not run</h1><p class="prose provers-lede">${esc(notRunLede())}</p><p class="provers-more"><a class="lnk" href="${H('rules/not-run')}">Rules: why a system is not run</a></p><div class="provers-reasons"></div></div>
       <aside class="provers-deck hand-size" aria-label="The card drawn"><div class="provers-deckc"></div><div class="provers-decka"></div></aside></div></div>`);
     stage.append(root);
     const box = $('.provers-reasons', root), deck = $('.provers-deck', root), deckc = $('.provers-deckc', root), decka = $('.provers-decka', root);
@@ -569,7 +597,7 @@
       const list = by.get(reason), id = App.slug(reason);
       const sec = el(`<section class="provers-reason" data-reason="${esc(id)}"><header><h2 class="h3"><a href="${H('not-run/' + id)}">${esc(reason)}</a></h2><span class="label">${list.length} of ${B.notRun.length}</span></header>
         <p class="provers-def">${esc(ladder(def))}</p><div class="provers-minis"></div></section>`);
-      list.forEach(n => { const c = Card.create('notrun', n, { size: 'mini' }); c.addEventListener('click', () => App.go(H('not-run/' + id, { s: cur.s === n.id ? null : n.id }), { from: c })); minis.set(n.id, c); $('.provers-minis', sec).append(c); });
+      list.forEach(n => { const c = Card.create('notrun', n, { size: 'mini' }); c.addEventListener('click', () => { if (cur.s === n.id) App.up(putBack(cur)); else App.go(H('not-run/' + id, { s: n.id }), { from: c, replace: !!cur.s }); }); minis.set(n.id, c); $('.provers-minis', sec).append(c); });
       box.append(sec);
     });
     const pile = Card.create('pile', { count: B.notRun.length, label: 'systems not run' }, { size: 'hand', live: false }); pile.dataset.key = 'pile:not-run'; pile.tabIndex = -1; pile.setAttribute('aria-hidden', 'true');
@@ -579,17 +607,17 @@
     function actions(n) {
       const src = (V.not_run || []).find(x => x.id === n.id), url = src && src.source && src.source.url;
       if (!decka.firstChild) {
-        decka.innerHTML = `<div class="seg"><button type="button" class="btn" data-step="-1" aria-label="The system before">←</button><button type="button" class="btn" data-step="1" aria-label="The next system">→</button></div>
-          <a class="btn provers-src" target="_blank" rel="noopener noreferrer">Source${ICON.out}</a><button type="button" class="btn provers-put">Put back</button>`;
+        decka.innerHTML = `<div class="seg"><button type="button" class="btn" data-step="-1" aria-label="The system before">${App.icon.back}</button><button type="button" class="btn" data-step="1" aria-label="The next system">${App.icon.arrow}</button></div>
+          <a class="btn provers-src" target="_blank" rel="noopener noreferrer">Source${App.icon.out}</a><button type="button" class="btn provers-put">Put back</button>`;
         $$('[data-step]', decka).forEach(bn => bn.addEventListener('click', () => step(+bn.dataset.step)));
-        $('.provers-put', decka).addEventListener('click', () => App.go(H('not-run/' + (cur.reason || ''))));
+        $('.provers-put', decka).addEventListener('click', () => App.up(putBack(cur)));
       }
       const a = $('.provers-src', decka); a.hidden = !url; if (url) a.setAttribute('href', url); else a.removeAttribute('href');
     }
     /* drawing a system is one move: the card leaves its small card and turns on the way, and lands on its reason.
        The next system is the same card with another record: its text changes in place. */
     function draw(animate) {
-      const n = cur.s ? B.notRun.find(x => x.id === cur.s) : null, was = held, quiet = App.reduced || !animate;
+      const n = cur.s ? B.notRun.find(x => x.id === cur.s) : null, was = held, quiet = App.reduced || App.still || !animate;
       minis.forEach((c, id) => c.classList.toggle('is-out', !!n && id === n.id));
       if (n && was && was.isConnected) { Card.update(was, n); actions(n); return; }
       const gone = () => { if (was) was.remove(); if (!held) deck.classList.remove('has-card'); };
@@ -610,22 +638,27 @@
         setTimeout(() => c.classList.remove('is-quick'), T + 40);
       }
       actions(n);
+      /* the buttons come when the card has landed: none is drawn under a card in flight */
+      if (!quiet) decka.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 340, fill: 'backwards' });
     }
     function step(d) { const i = order.findIndex(x => x.id === cur.s); if (i < 0) return; const n = order[(i + d + order.length) % order.length]; App.go(H('not-run/' + App.slug(n.reason), { s: n.id }), { replace: true }); }
     reasonLit(); draw(false);
-    if (cur.reason && !cur.s) { const s = $(`.provers-reason[data-reason="${CSS.escape(cur.reason)}"]`, root); if (s) setTimeout(() => s.scrollIntoView({ block: 'center', behavior: 'auto' }), 0); }
-    /* the pile opens: its cards are dealt to their reasons */
-    if (!App.reduced && !cur.s) { const pr = pile.getBoundingClientRect(); let i = 0; minis.forEach(c => { const b = c.getBoundingClientRect(); Card.flight(c, { left: pr.left + pr.width / 2 - b.width / 2, top: pr.top + pr.height * .3 - b.height / 2, width: b.width, height: b.height }, { delay: 120 + i++ * 16, duration: 300 }); }); }
-    App.reveal($$('.provers-lede, .provers-reason > header, .provers-def', root), { stagger: 18, y: 6 });
+    /* the reason of the address is brought in sight, unless the frame puts the reader back where they were */
+    if (cur.reason && !cur.s && !(how && (how.pop || (how.first && how.y != null)))) { const s = $(`.provers-reason[data-reason="${CSS.escape(cur.reason)}"]`, root); if (s) setTimeout(() => App.scrollTo(s, false, { block: 'center' }), 0); }
+    /* the pile opens: its cards are dealt to their reasons, in reading order, with the page (the last has landed within
+       half a second). Where no pile is on screen (a narrow window) there is nothing to deal from: they come with their rows */
+    const pr = pile.getBoundingClientRect(), dealt = pr.width > 0 && !cur.s;
+    if (dealt && !App.reduced) { const step = Math.min(14, 220 / Math.max(1, minis.size)); let i = 0; minis.forEach(c => { const b = c.getBoundingClientRect(); Card.flight(c, { left: pr.left + pr.width / 2 - b.width / 2, top: pr.top + pr.height * .3 - b.height / 2, width: b.width, height: b.height }, { delay: i++ * step, duration: 260, entrance: true }); }); }
+    App.reveal($$(`.provers-lede, .provers-more, .provers-reason > header, .provers-def${dealt ? '' : ', .provers-minis'}`, root), { stagger: 18, y: 6 });
     App.keys({ ArrowRight: () => { if (cur.s) step(1); else return false; }, ArrowLeft: () => { if (cur.s) step(-1); else return false; }, f: () => { if (held) Card.flip(held); else return false; } });
     return {
-      update(np) {
+      update(np, route, how) {
         const was = cur, at = document.activeElement, onAct = decka.contains(at); cur = np; reasonLit();
         if (was.s !== np.s) { draw(true);
           /* the keys follow the eye: the card drawn, or, once it is put back, its small card */
           if (np.s && held && !onAct) held.focus({ preventScroll: true });
           else if (!np.s && was.s && minis.get(was.s)) minis.get(was.s).focus({ preventScroll: true }); }
-        if (np.reason && np.reason !== was.reason && !np.s) { const s = $(`.provers-reason[data-reason="${CSS.escape(np.reason)}"]`, root); if (s) App.scrollTo(s, true, { block: 'center' }); } },
+        if (np.reason && np.reason !== was.reason && !np.s && !(how && how.pop)) { const s = $(`.provers-reason[data-reason="${CSS.escape(np.reason)}"]`, root); if (s) App.scrollTo(s, true, { block: 'center' }); } },
     };
   }
 
@@ -634,19 +667,22 @@
      ===================================================================================================== */
   function model(stage, p, from) {
     let cur = p, card = null; const B = App.board;
+    /* no model at this address: the frame's page for it, in one column; another address mounts the view again */
+    if (!App.rung(p.id)) { stage.append(App.lost('No model at this address', '#/m/' + (p.id || ''))); return { update() { return false; } }; }
     const root = el(`<div class="page provers provers-mv"><a class="crumb" href="#/">Provers</a><div class="provers-mg"><div class="provers-mheld hand-size"></div><div class="provers-mbody"></div></div></div>`);
     stage.append(root);
+    const list = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : String(a[0]));
+    const turnM = () => { Card.flip(card); const b = $('.provers-mturn', root); if (b) b.setAttribute('aria-pressed', card.dataset.side === 'back' ? 'true' : 'false'); };
     const heldBox = $('.provers-mheld', root), body = $('.provers-mbody', root);
     const near = d => { const i = B.rungs.findIndex(r => r.id === cur.id); return i < 0 ? null : B.rungs[i + d] || null; };
     function draw(first) {
       const r = App.rung(cur.id);
-      if (!r) { heldBox.replaceChildren(); card = null; body.innerHTML = `<h1 class="h1" tabindex="-1" data-autofocus>No model at this address</h1><p class="label">${esc('#/m/' + (cur.id || ''))}</p>`; return; }
       App.inked(root, r);
-      if (card && card.isConnected) { Card.update(card, r); Card.flip(card, 'front'); card.dataset.key = 'model:' + r.id; }
-      else { card = Card.create('model', r, { size: 'hand' }); card.dataset.key = 'model:' + r.id; card.addEventListener('click', () => Card.flip(card));
-        const acts = el(`<div class="provers-acts"><button type="button" class="btn provers-mturn">${ICON.turn}Turn</button><div class="seg"><a class="btn" data-near="-1" href="#/"></a><a class="btn" data-near="1" href="#/"></a></div></div>`);
-        $('.provers-mturn', acts).addEventListener('click', () => Card.flip(card)); heldBox.append(card, acts); }
-      [-1, 1].forEach(d => { const a = $(`[data-near="${d}"]`, heldBox), o = near(d); a.hidden = !o; if (o) { a.setAttribute('href', H('m/' + o.id)); a.innerHTML = d < 0 ? `← ${esc(short(o.model))}` : `${esc(short(o.model))} →`; a.setAttribute('aria-label', (d < 0 ? 'The larger model, ' : 'The smaller model, ') + short(o.model)); } });
+      if (card && card.isConnected) { Card.update(card, r); Card.flip(card, 'front'); card.dataset.key = 'model:' + r.id; $('.provers-mturn', heldBox).setAttribute('aria-pressed', 'false'); }
+      else { card = Card.create('model', r, { size: 'hand' }); card.dataset.key = 'model:' + r.id; card.addEventListener('click', turnM);
+        const acts = el(`<div class="provers-acts"><button type="button" class="btn provers-mturn" aria-pressed="false">${App.icon.turn}<span>Turn over</span></button><div class="seg"><a class="btn" data-near="-1" href="#/"></a><a class="btn" data-near="1" href="#/"></a></div></div>`);
+        $('.provers-mturn', acts).addEventListener('click', turnM); heldBox.append(card, acts); }
+      [-1, 1].forEach(d => { const a = $(`[data-near="${d}"]`, heldBox), o = near(d); a.hidden = !o; if (o) { a.setAttribute('href', H('m/' + o.id)); a.innerHTML = d < 0 ? `${App.icon.back}<span>${esc(short(o.model))}</span>` : `<span>${esc(short(o.model))}</span>${App.icon.arrow}`; a.setAttribute('aria-label', (d < 0 ? 'The larger model, ' : 'The smaller model, ') + short(o.model)); } });
       const sv = r.serving, g = val(sv.gpu_s), pg = val(sv.prompt_gpu_s), rg = val(sv.reply_gpu_s), cause = sv.cause || 'not measured';
       let html = `<h1 class="h1" tabindex="-1" data-autofocus>${esc(r.model)}</h1><p class="label provers-mmeta">${esc(r.publisher || '')}, ${esc(IP.params(r.parameters_total))} parameters${r.parameters_active && r.parameters_active !== r.parameters_total ? `, ${esc(IP.params(r.parameters_active))} active in a reply` : ''}</p>`;
       /* one reply; where the board holds them, its two sides to scale; a side with no record says so */
@@ -657,38 +693,39 @@
         html += `<p class="label">GPU time, ${IP.request.prompt_tokens} prompt tokens and ${IP.request.output_tokens} reply tokens</p>`;
         if (split) html += `<div class="provers-two" aria-hidden="true"><i style="${fa}"></i><i style="${fb}"></i></div>`;
         else html += `<p class="provers-nilp">${fig(Card.fmt.gpus(g))}</p>`;
-        html += `<dl class="provers-split"><div style="${fa}"><dt class="label">Reading the prompt</dt><dd>${pg == null ? nilFig('not measured') : fig(Card.fmt.gpus(pg))}</dd></div>
+        /* the two sides of serving: to scale when the board holds both; one line when it holds neither */
+        if (pg == null && rg == null) html += `<p class="label provers-nos">Reading the prompt, writing the reply: not measured</p>`;
+        else html += `<dl class="provers-split"><div style="${fa}"><dt class="label">Reading the prompt</dt><dd>${pg == null ? nilFig('not measured') : fig(Card.fmt.gpus(pg))}</dd></div>
           <div style="${fb}"><dt class="label">Writing the reply</dt><dd>${rg == null ? nilFig('not measured') : fig(Card.fmt.gpus(rg))}</dd></div></dl>`;
       }
       html += `</section>`;
-      /* the serving ladder: replies per GPU-second by replies served at once */
-      html += `<section class="provers-sec"><h2 class="h3">Replies served at once</h2>`;
-      if (!sv.ladder || !sv.ladder.length) html += `<p class="provers-nilp">${nilFig('not measured')}<span class="label">${esc(cause)}</span></p>`;
-      else { const mx = Math.max(...sv.ladder.map(l => l.replies_per_gpu_s));
-        html += `<p class="label">Replies per GPU-second${sv.gpus ? `, on ${esc(sv.gpus)} × ${esc(sv.gpu_model)}` : ''}</p><ol class="provers-lad" style="--n:${sv.ladder.length}">${sv.ladder.map(l => { const on = l.concurrency === sv.concurrency;
-          return `<li class="${on ? 'is-on' : ''}"${on ? ' aria-current="true"' : ''}><span class="provers-lv">${esc(IP.sig(l.replies_per_gpu_s))}</span><i style="--f:${(l.replies_per_gpu_s / mx).toFixed(4)}"></i><span class="provers-lc">${esc(whole(l.concurrency))}</span>${on ? '<span class="provers-lf label">full load</span>' : ''}</li>`; }).join('')}</ol>`; }
-      html += `</section>`;
-      /* fidelity: the standard copies, and the provers run on this model, on one line each */
-      const copies = (r.fidelity_copies || []).filter(c => SITE.copies[c.id] && c.percent != null).map(c => ({ name: SITE.copies[c.id], pct: c.percent }));
+      /* the serving ladder: replies per GPU-second by replies served at once. Drawn when the board holds it */
+      if (sv.ladder && sv.ladder.length) { const mx = Math.max(...sv.ladder.map(l => l.replies_per_gpu_s));
+        html += `<section class="provers-sec"><h2 class="h3">Replies served at once</h2><p class="label">Replies per GPU-second${sv.gpus ? `, on ${esc(sv.gpus)} × ${esc(sv.gpu_model)}` : ''}</p><ol class="provers-lad" style="--n:${sv.ladder.length}">${sv.ladder.map(l => { const on = l.concurrency === sv.concurrency;
+          return `<li class="${on ? 'is-on' : ''}"${on ? ' aria-current="true"' : ''}><span class="provers-lv">${esc(IP.sig(l.replies_per_gpu_s))}</span><i style="--f:${(l.replies_per_gpu_s / mx).toFixed(4)}"></i><span class="provers-lc">${esc(whole(l.concurrency))}</span>${on ? '<span class="provers-lf label">full load</span>' : ''}</li>`; }).join('')}</ol></section>`; }
+      /* the share of same tokens: the model's standard copies, and the provers run on it, on one line each. Drawn when one has a figure */
+      const copies = Card.copies(r).map(c => ({ name: c.name, pct: c.percent, bits: c.bits }));
       const provs = r.systems.filter(s => s.fidelity && s.fidelity.percent != null).map(s => ({ name: s.name, pct: s.fidelity.percent, s })), nof = r.systems.filter(s => !(s.fidelity && s.fidelity.percent != null));
-      html += `<section class="provers-sec"><h2 class="h3">Fidelity, beside the standard copies</h2>`;
-      if (!copies.length && !provs.length) html += `<p class="provers-nilp">${nilFig('not measured')}</p>`;
-      else { const rowsF = [...copies, ...provs].sort((a, b) => b.pct - a.pct), lo = Math.min(60, Math.floor(Math.min(...rowsF.map(x => x.pct)) / 10) * 10), at = v => ((v - lo) / (100 - lo) * 100).toFixed(2), ticks = []; for (let v = lo; v <= 100; v += 10) ticks.push(v);
+      if (copies.length || provs.length) { const rowsF = [...copies, ...provs].sort((a, b) => b.pct - a.pct), lo = Math.min(60, Math.floor(Math.min(...rowsF.map(x => x.pct)) / 10) * 10), at = v => ((v - lo) / (100 - lo) * 100).toFixed(2), ticks = []; for (let v = lo; v <= 100; v += 10) ticks.push(v);
+        html += `<section class="provers-sec"><h2 class="h3">Same tokens as the original${copies.length ? `, beside ${copies.length > 1 ? 'copies' : 'a copy'} at ${esc(list(copies.map(c => c.bits)))} bits` : ''}</h2>`;
         /* the drawing of a prover's page: a square on a dotted line, the prover's full in the model's ink, the copies hollow */
-        html += `<p class="label">Reply tokens that match the original model’s, from ${lo} % to 100 %</p><ul class="provers-fid" style="--ticks:${ticks.length - 1}"><li class="provers-fax" aria-hidden="true"><span></span><span></span><span class="provers-ft">${ticks.map((v, i) => `<em class="${i === 0 ? 'is-start' : i === ticks.length - 1 ? 'is-end' : ''}" style="left:${at(v)}%">${v} %</em>`).join('')}</span></li>${rowsF.map(x => `<li class="${x.s ? 'is-prover' : ''}">${x.s ? `<a class="provers-fn" href="${H('p/' + x.s.id + '/fidelity')}">${esc(x.name)}</a>` : `<span class="provers-fn">${esc(x.name)}</span>`}${fig(Card.fmt.pct(x.pct))}<span class="provers-ft"><i style="left:${at(x.pct)}%"></i></span></li>`).join('')}</ul>`;
-        if (nof.length) html += `<p class="label provers-nof">Not measured: ${nof.map(s => esc(s.name)).join(', ')}</p>`; }
-      html += `</section>`;
+        html += `<p class="label">Reply tokens that match the original model’s, from ${lo} % to 100 %</p><ul class="provers-fid" style="--ticks:${ticks.length - 1}"><li class="provers-fax" aria-hidden="true"><span></span><span></span><span class="provers-ft">${ticks.map((v, i) => `<em class="${i === 0 ? 'is-start' : i === ticks.length - 1 ? 'is-end' : ''}" style="left:${at(v)}%">${v} %</em>`).join('')}</span></li>${rowsF.map(x => `<li class="${x.s ? 'is-prover' : ''}">${x.s ? `<a class="provers-fn" href="${H('p/' + x.s.id + '/fidelity')}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${esc(x.name)}</a>` : `<span class="provers-fn">${esc(x.name)}</span>`}${fig(App.pct(x.pct))}<span class="provers-ft"><i style="left:${at(x.pct)}%"></i></span></li>`).join('')}</ul>`;
+        if (nof.length) html += `<p class="label provers-nof">Not measured: ${nof.map(s => esc(s.name)).join(', ')}</p>`;
+        html += `</section>`; }
       html += `<section class="provers-sec"><h2 class="h3">${r.systems.length ? 'Provers run on it' : 'No prover run yet'}</h2><div class="provers-on"></div></section>`;
       body.innerHTML = html;
       r.systems.forEach(s => { const c = Card.create('prover', s, { size: 'mini' }); c.dataset.key = App.key('card', s.id); c.addEventListener('click', () => App.open(s.id, c)); $('.provers-on', body).append(c); });
-      if (!first) { App.reveal($$('.provers-mbody > *', root), { stagger: 20, y: 6 }); if (!App.reduced) $$('.provers-lad i', body).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 320, delay: 60 + i * 18, easing: 'cubic-bezier(.22,.82,.24,1)', fill: 'backwards' })); }
+      if (!first) { App.reveal($$('.provers-mbody > *', root), { stagger: 20, y: 6 }); grow(); }
     }
+    /* the bars of the serving ladder grow from their foot, all within 370 ms */
+    const grow = () => { if (!App.reduced && !App.still) $$('.provers-lad i', body).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 260, delay: i * 12, easing: 'cubic-bezier(.22,.82,.24,1)', fill: 'backwards' })); };
     draw(true);
     App.reveal($$('.provers-mbody > *, .provers-acts', root), { stagger: 22, y: 8 });
-    if (!App.reduced) $$('.provers-lad i', body).forEach((b, i) => b.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 340, delay: 160 + i * 20, easing: 'cubic-bezier(.22,.82,.24,1)', fill: 'backwards' }));
+    grow();
     const stepTo = d => { const o = near(d); if (o) App.go(H('m/' + o.id), { replace: true }); else return false; };
-    App.keys({ f: () => { if (card) Card.flip(card); }, ArrowLeft: () => stepTo(-1), ArrowRight: () => stepTo(1) });
+    App.keys({ f: () => { if (card) turnM(); }, ArrowLeft: () => stepTo(-1), ArrowRight: () => stepTo(1) });
     return { update(np) {
+      if (!App.rung(np.id)) return false;
       const at = document.activeElement, k = at && at.dataset ? at.dataset.near : null, lost = !at || at === document.body || body.contains(at) || at === stage; cur = np; draw(false);
       if (k) { const a = $(`[data-near="${k}"]`, heldBox); if (a && !a.hidden) a.focus({ preventScroll: true }); else if (card) card.focus({ preventScroll: true }); }
       else if (lost) { const h = $('h1', body); if (h) h.focus({ preventScroll: true }); }       /* the title was drawn again: the keys stay on it */
@@ -700,7 +737,8 @@
      ===================================================================================================== */
   App.view('provers', {
     place: 'provers',
-    match(route) { if (route.path.length) return null; const o = route.q.get('order'); return { order: ORDER[o] ? o : 'board', open: route.q.get('open') || null }; },
+    match(route) { if (route.path.length) return null; const o = route.q.get('order'), m = route.q.get('open'); return { order: ORDER[o] ? o : 'board', open: m && App.rung(m) ? m : null }; },
+    canon(p) { return H('', { order: p.order === 'board' ? null : p.order, open: p.open }); },
     mount: home,
     title() { return 'Provers'; },
     up(p) { return p.open ? H('', { order: p.order === 'board' ? null : p.order }) : null; },
@@ -728,10 +766,13 @@
   });
   App.view('provers-not-run', {
     place: 'provers',
-    match(route) { if (route.path[0] !== 'not-run') return null; const s = route.q.get('s'), n = s && App.board.notRun.find(x => x.id === s); return { reason: route.path[1] || (n ? App.slug(n.reason) : null), s: n ? n.id : null }; },
+    /* a card drawn is under its own reason; a reason the board does not hold is dropped */
+    match(route) { if (route.path[0] !== 'not-run') return null; const s = route.q.get('s'), n = s && App.board.notRun.find(x => x.id === s), r = route.path[1];
+      return { reason: n ? App.slug(n.reason) : r && App.board.notRun.some(x => App.slug(x.reason) === r) ? r : null, s: n ? n.id : null }; },
+    canon(p) { return H('not-run' + (p.reason ? '/' + p.reason : ''), { s: p.s }); },
     mount: notRun,
     title(p) { const n = p.s && App.board.notRun.find(x => x.id === p.s); return n ? `${n.name}, not run` : 'Systems not run'; },
-    up(p) { return p.s ? H('not-run/' + (p.reason || '')) : H(''); },
+    up(p) { return p.s ? putBack(p) : H(''); },
   });
   App.view('provers-model', {
     place: 'provers',

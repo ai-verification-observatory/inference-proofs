@@ -2,23 +2,38 @@
    One grid for the whole place: names | text at a measure | a margin | the mark that opens.
    In a section of rules the margin says how the provers stand: two columns of --rules-col, headed by their plates in the band,
    while the board holds two provers at most. An opened rule starts, in the text column, with one row a prover on the board:
-   its name, how it stands, and why (.rules-hb).
-   Type: 56 (the section), 22 (a rule's name, a figure), 17 (a state, a grade), 15 (text), 13 and 12 (notes, labels). */
+   its name, how it stands, and why (.rules-hb); with more provers than that, they follow the rule's text in a grid (.is-many).
+   Three layouts: the grid above (over 1180 px), the margin under the text (1180 px and under), a name over its text
+   (1099 px and under: no two columns of text side by side).
+   Type: the frame's tokens, in rem (--d-l the section, --d-s a rule's name and a figure, --d-xs a state and a grade,
+   --m-l text, --m-m and --m-s notes and labels). Every :hover sits under @media (hover:hover). */
 
 .rules{--rules-names:248px;--rules-gap:40px;--rules-col:160px;--rules-colgap:12px;--rules-margin:calc(2*var(--rules-col) + var(--rules-colgap));--rules-pm:36px;--rules-band:80px;
   --rules-grid:var(--rules-names) var(--rules-gap) minmax(0,1fr) var(--rules-gap) var(--rules-margin) var(--rules-colgap) var(--rules-pm);
-  --rules-top:calc(var(--bar-h) + var(--rules-band));padding-top:0}
+  --rules-top:calc(var(--stick) + var(--rules-band));padding-top:0}
 @media (min-width:1700px){.rules{--rules-names:300px;--rules-gap:56px}}
+@media (min-width:1560px){.rules-row,.rules-secs{gap:24px}}      /* beside the two plates the row of chapters is whole from 1440 px; wider, it breathes */
+/* who runs it and Autoresearch have no row of chapters */
+.rules[data-sec=about],.rules[data-sec=autoresearch]{--rules-band:0px;padding-top:var(--s6)}
+.rules[data-sec=about] .rules-band{display:none}
+.rules[data-sec=about] .rules-main,.rules[data-sec=autoresearch] .rules-main{padding-top:0}
 
 
-/* ---------- the band: the eight sections, and the provers as the heads of two columns ---------- */
-.rules-band{position:sticky;top:var(--bar-h);z-index:40;display:flex;align-items:stretch;justify-content:space-between;gap:var(--s5);height:var(--rules-band);background:var(--night);border-bottom:1px solid var(--hair)}
+/* ---------- the band: the way back to Rules, the chapters, and the provers as the heads of two columns ---------- */
+.rules-band{position:sticky;top:var(--stick);z-index:30;display:flex;align-items:stretch;justify-content:space-between;gap:var(--s5);height:var(--rules-band);background:var(--night);border-bottom:1px solid var(--hair)}
 .rules-band:before{content:"";position:absolute;inset:0 -12px;background:var(--night);z-index:-1}
-.rules-secs{position:relative;display:flex;align-items:stretch;gap:24px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.rules-row{display:flex;align-items:stretch;gap:16px;min-width:0;flex:1 1 auto}
+.rules-row>.crumb{flex:none;height:auto;margin-bottom:0;padding-top:1px}
+.rules-row>.crumb:after{content:"";align-self:center;width:1px;height:18px;margin-left:15px;background:var(--rule)}
+.rules[data-sec=index] .rules-row>.crumb{display:none}
+.rules-secs{position:relative;display:flex;align-items:stretch;gap:16px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .rules-secs::-webkit-scrollbar{display:none}
 .rules-secs a{display:flex;align-items:center;white-space:nowrap;color:var(--muted);padding-top:1px;transition:color var(--d1)}
-.rules-secs a:hover,.rules-secs a[aria-current]{color:var(--white)}
+.rules-secs a[aria-current],.rules-secs a:active{color:var(--white)}
 .rules-secs a:focus-visible{outline-offset:-10px}
+/* a link of the sticky row is in sight wherever the page is: taking the focus never moves the page (the frame's scroll-padding
+   starts 16 px under the sticky line) */
+.rules-row a{scroll-margin-top:-16px}
 .rules-secs-on{position:absolute;left:0;bottom:0;width:100px;height:2px;background:var(--blue);transform-origin:0 50%;opacity:0;transition:transform var(--d3) var(--e-io),opacity var(--d2)}
 .rules-heads{position:relative;flex:none;display:grid;grid-template-columns:var(--rules-col) var(--rules-col) var(--rules-pm);column-gap:var(--rules-colgap);align-items:stretch}
 .rules-col{position:relative;display:grid;align-content:center;min-width:0}
@@ -27,31 +42,32 @@
 .rules-col .ipc{--card-w:var(--rules-col);display:block}
 
 /* a model's ink, flat, black type on it: a prover's or a model's name */
-.rules-tag{display:inline-block;background:var(--m);color:var(--night);font:800 15px/1 var(--disp);font-stretch:100%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;padding:.3em .5em .22em}
-a.rules-tag:hover{box-shadow:0 0 0 1.5px var(--white)}
+.rules-tag{display:inline-block;background:var(--m);color:var(--night);font:700 var(--d-xs)/1 var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:.26em .45em .2em}
+
+a.rules-tag{position:relative}
+a.rules-tag:after{content:"";position:absolute;inset:-8px -4px}      /* a taller target than the tag */
 
 /* ---------- the head of a section ---------- */
 .rules-main{padding-top:var(--s7)}
 .rules-head{display:grid;grid-template-columns:var(--rules-grid);row-gap:var(--s5);align-items:start;padding-bottom:var(--s7)}
 .rules-head>.h1{grid-column:1 / -1;grid-row:1}
-.rules-headside{grid-column:1;grid-row:2;font:500 var(--m-s)/24px var(--mono);font-stretch:87.5%}
+.rules-headside{grid-column:1;grid-row:2;font:500 var(--m-s)/var(--lh-l) var(--mono);font-stretch:87.5%}
 .rules-lead{grid-column:3;grid-row:2;display:grid;gap:var(--s4);min-width:0}
-.rules-across{position:relative;grid-column:5 / -1;grid-row:2;color:var(--white);line-height:24px;letter-spacing:.04em;background:var(--night);padding:6px 0 6px 8px;margin-top:-6px}
+.rules-lead>.rules-def{margin-top:0}
+.rules-across{position:relative;grid-column:5 / -1;grid-row:2;color:var(--white);line-height:var(--lh-l);background:var(--night);padding:6px 0 6px 8px;margin-top:-6px}
 .rules-headcols{grid-column:5;grid-row:1 / span 3;align-self:stretch;display:grid;grid-template-columns:repeat(2,var(--rules-col));column-gap:var(--rules-colgap);margin-block:calc(-1*var(--s7))}
 .rules-headcols i{border-left:2px solid var(--m)}
 .rules-headcols i[data-col="1"]{grid-column:2}
-.rules-head.is-auto>.crumb{grid-column:1 / -1;grid-row:1;justify-self:start}
-.rules-head.is-auto>.h1{grid-row:2}
-.rules-head.is-auto>.rules-headside,.rules-head.is-auto>.rules-lead{grid-row:3}
-.rules-head.is-auto .tag{color:var(--white);border-color:var(--white)}
-.rules-scale{display:flex;flex-wrap:wrap;gap:10px 22px;padding-top:var(--s2)}
+/* the grades in their one order: the scale, then the three that are off it */
+.rules-scale{display:flex;flex-wrap:wrap;gap:10px var(--s6);padding-top:var(--s2)}
+.rules-scale>span{display:flex;flex-wrap:wrap;gap:10px var(--s4)}
+.rules-v>.rules-scale{padding:0 0 12px}
 .rules-letters{display:flex;flex-wrap:wrap;gap:6px 0;margin-left:-9px;padding-top:var(--s2)}
 .rules-letters a{min-width:30px;height:32px;display:grid;place-items:center;padding:1px 9px 0;font-size:var(--d-s);color:var(--muted);transition:color var(--d1)}
-.rules-letters a:hover{color:var(--white)}
+.rules-letters a:active{color:var(--white)}
 
-/* a grade or a state: a cell of ink and its word, as on the card */
 /* a grade or a state is the frame's .mark and .cell */
-.rules .mark{height:24px}
+.rules .mark{height:var(--lh-l)}
 .rules-gsp{display:inline-block;width:.6em}
 
 /* ---------- a list of rules ---------- */
@@ -59,35 +75,37 @@ a.rules-tag:hover{box-shadow:0 0 0 1.5px var(--white)}
 .rules-item{position:relative;isolation:isolate;display:grid;grid-template-columns:var(--rules-grid);align-items:start;padding-block:18px 20px;border-bottom:1px solid var(--hair);scroll-margin-top:calc(var(--rules-top) + 12px)}
 .rules-nm{position:relative;grid-column:1;display:grid;gap:8px;min-width:0}
 .rules-item.is-flat>.rules-nm,.rules-item.is-open>.rules-nm{position:sticky;top:calc(var(--rules-top) + 18px)}
-.rules-nm .h3{line-height:24px;padding-top:1px;text-wrap:balance}
-.rules-nm .label{line-height:16px}
-.rules-oncard{font:400 var(--m-s)/16px var(--mono);font-stretch:87.5%;color:var(--soft);max-width:32ch;text-wrap:pretty}
+.rules-nm .h3{line-height:var(--lh-l);padding-top:1px;text-wrap:balance}
+.rules-nm .label{line-height:var(--lh-s)}
+.rules-oncard{font:400 var(--m-s)/var(--lh-s) var(--mono);font-stretch:87.5%;color:var(--soft);max-width:32ch;text-wrap:pretty}
 .rules-rest{position:relative;grid-column:3 / -1;display:grid;grid-template-columns:subgrid;row-gap:14px;align-items:start;min-width:0}
 .rules-say,.rules-r{position:relative;grid-column:1;min-width:0}
 .rules-cells,.rules-on{grid-column:3;min-width:0}
-.rules-pmb{grid-column:5;justify-self:end;display:grid;place-items:center;width:var(--rules-pm);height:24px}
+.rules-pmb{grid-column:5;justify-self:end;display:grid;place-items:center;width:var(--rules-pm);height:var(--lh-l)}
 .rules-say,.rules-cells,.rules-pmb{grid-row:1}
 .rules-r.is-wide{grid-column:1 / 4}
 .rules-list.has-cols .rules-r.is-wide{grid-column:1}
-.rules-say p,.rules-v p,.rules-v li,.rules-note p{font:400 var(--m-l)/24px var(--mono);font-stretch:87.5%;max-width:68ch;text-wrap:pretty}
-.rules-v p+p,.rules-v p+ul,.rules-note p+p{margin-top:12px}
-.rules-kl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin-bottom:2px;min-height:24px}
-.rules-k{line-height:24px}
+.rules-say p,.rules-v p,.rules-v li,.rules-note p{font:400 var(--m-l)/var(--lh-l) var(--mono);font-stretch:87.5%;max-width:68ch;text-wrap:pretty}
+.rules-v p+p,.rules-v p+ul,.rules-note p+p,.rules-def+p,.rules-def+ul{margin-top:12px}
+.rules-kl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin-bottom:2px;min-height:var(--lh-l)}
+.rules-k{line-height:var(--lh-l)}
 .rules-k a{color:inherit}
 
 /* the whole row opens a rule; when it is open the name and the mark close it */
 .rules-item.is-fold:not(.is-open){cursor:pointer}
 .rules-item.is-fold:before{content:"";position:absolute;z-index:-1;inset:0 -12px;background:var(--lift);opacity:0;transition:opacity var(--d1);pointer-events:none}
-.rules-item.is-fold:not(.is-open):hover:before,.rules-item.is-open:before{opacity:1}
+.rules-item.is-open:before,.rules-item.is-fold:not(.is-open):active:before{opacity:1}
 .rules-item.is-fold:not(.is-open)>.rules-nm{position:static}
 .rules-item.is-fold:not(.is-open) .rules-tg:after{content:"";position:absolute;inset:0 -12px;z-index:1}
+.rules-item.is-open .rules-tg:after{content:"";position:absolute;inset:-18px 0 auto -12px;height:56px}      /* opened: the line of the name closes it */
 .rules-tg:focus-visible{outline:0}
 .rules-item:has(.rules-tg:focus-visible):after{content:"";position:absolute;inset:0 -12px;border:2px solid var(--blue);pointer-events:none}
-.rules-pm{display:block;width:13px;height:13px;background:linear-gradient(var(--white),var(--white)) center/100% 1.6px no-repeat,linear-gradient(var(--white),var(--white)) center/1.6px 100% no-repeat;transition:transform var(--d2) var(--e-out)}
-.rules-item.is-open .rules-pm{background:linear-gradient(var(--white),var(--white)) center/100% 1.6px no-repeat;transform:rotate(180deg)}
+/* the plus and the minus: two strokes of --stroke on whole pixels */
+.rules-pm{display:block;width:14px;height:14px;background:linear-gradient(var(--white),var(--white)) center/100% var(--stroke) no-repeat,linear-gradient(var(--white),var(--white)) center/var(--stroke) 100% no-repeat;transition:transform var(--d2) var(--e-out)}
+.rules-item.is-open .rules-pm{background:linear-gradient(var(--white),var(--white)) center/100% var(--stroke) no-repeat;transform:rotate(180deg)}
 .rules-item.is-open{padding-bottom:var(--s6)}
 .rules-item.is-at:after{content:"";position:absolute;left:-14px;top:18px;bottom:20px;width:2px;background:var(--blue)}
-.rules-onward{display:grid;gap:6px;padding-top:8px;font:500 var(--m-s)/22px var(--mono);font-stretch:87.5%}
+.rules-onward{display:grid;gap:6px;padding-top:8px;font:500 var(--m-s)/1.375rem var(--mono);font-stretch:87.5%}
 
 /* ---------- how a prover stands on a rule ---------- */
 .rules-cells{display:grid;grid-template-columns:repeat(2,var(--rules-col));column-gap:var(--rules-colgap);align-items:start;align-self:start}
@@ -99,52 +117,53 @@ a.rules-tag:hover{box-shadow:0 0 0 1.5px var(--white)}
 .rules-item.is-open .rules-c{margin-bottom:calc(-1*var(--s6));padding-bottom:var(--s6)}
 .rules-c[data-col="1"]{grid-column:2}
 .rules-who{display:none}
-.rules-c small,.rules-hw small{display:block;font:400 var(--m-s)/16px var(--mono);font-stretch:87.5%;color:var(--muted);overflow-wrap:anywhere}
+.rules-c small,.rules-hw small,.rules-hc small{display:block;font:400 var(--m-s)/var(--lh-s) var(--mono);font-stretch:87.5%;color:var(--muted);overflow-wrap:anywhere}
 .rules-c small.is-more{color:var(--white)}
 .rules-c .mark+small.is-more,.rules-c .mark+small+small.is-more{margin-top:5px}
-.rules-c .fig{height:24px;align-items:center;line-height:1}
-.rules-c .fig b{padding-top:2px}
-.rules-c .fig+small,.rules-hw .fig+small{margin-top:5px}
-.rules .fig.is-u{flex-wrap:wrap;height:auto;min-height:24px;row-gap:1px;white-space:normal}
-.rules .fig.is-u b{line-height:24px;padding:0;margin-right:.24em}
-.rules .fig.is-u i{margin-left:0;line-height:16px;white-space:nowrap}
-.rules-nil{display:inline-block;font:700 var(--d-xs)/24px var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding-top:1px}
-.rules-count{display:inline-flex;align-items:baseline;gap:7px;height:24px;font:500 var(--m-s)/24px var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.rules-count b{font:800 var(--d-s)/24px var(--disp);font-stretch:100%;letter-spacing:0;color:var(--white)}
-.rules-to{font:500 var(--m-s)/20px var(--mono);font-stretch:87.5%;margin-top:8px}
+.rules-c .fig,.rules-hw .fig,.rules-hc .fig{height:var(--lh-l);align-items:center;line-height:1}
+.rules-c .fig b,.rules-hw .fig b,.rules-hc .fig b{padding-top:2px}
+.rules-c .fig+small,.rules-hw .fig+small,.rules-hc .fig+small{margin-top:5px}
+.rules .fig.is-u{flex-wrap:wrap;height:auto;min-height:var(--lh-l);row-gap:1px;white-space:normal}
+.rules .fig.is-u b{line-height:var(--lh-l);padding:0;margin-right:.24em}
+.rules .fig.is-u i{margin-left:0;line-height:var(--lh-s);white-space:nowrap}
+.rules-nil{display:inline-block;font:700 var(--d-xs)/var(--lh-l) var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding-top:1px}
+.rules-count{display:inline-flex;align-items:baseline;gap:7px;height:var(--lh-l);font:500 var(--m-s)/var(--lh-l) var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.rules-count b{font:800 var(--d-s)/var(--lh-l) var(--disp);font-stretch:100%;letter-spacing:0;color:var(--white)}
+.rules-to{font:500 var(--m-s)/var(--lh-m) var(--mono);font-stretch:87.5%;padding-block:10px;margin-block:-2px -10px}      /* 40 px to the finger, 20 px to the eye */
 /* a link under a reason may take two lines: its cobalt line follows the words, not the box */
-.rules-to{box-shadow:none;padding-bottom:0;text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:2px;text-underline-offset:4px;transition:text-decoration-color var(--d1)}
-.rules-to:hover{box-shadow:none;text-decoration-color:var(--white)}
+.rules-to{box-shadow:none;text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:2px;text-underline-offset:4px;transition:text-decoration-color var(--d1)}
 .rules-c .standing{margin-top:3px}
 /* an opened rule: how each prover on the board stands on it. One row a prover: its name on its model's ink and its state, grade or
    figure; then the reason, the rule's other figures and the way to its page, at a measure a sentence can be read at */
-.rules-hb{grid-column:1;display:grid;min-width:0;font:400 var(--m-l)/24px var(--mono);font-stretch:87.5%;max-width:68ch;margin-block:2px 4px;border-top:1px solid var(--rule)}
+.rules-hb{grid-column:1;display:grid;min-width:0;font:400 var(--m-l)/var(--lh-l) var(--mono);font-stretch:87.5%;max-width:68ch;margin-block:2px 4px;border-top:1px solid var(--rule)}
 .rules-hr{display:grid;grid-template-columns:152px minmax(0,1fr);column-gap:20px;align-items:start;padding:13px 0 15px;border-bottom:1px solid var(--hair)}
 .rules-hw{display:grid;gap:3px;justify-items:start;min-width:0}
-.rules-hw .rules-tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
-.rules-hw .fig{height:24px;align-items:center;line-height:1}
-.rules-hw .fig b{padding-top:2px}
+.rules-hw .rules-tag,.rules-hc .rules-tag{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.06;margin-bottom:6px}
 .rules-ht{display:grid;gap:7px;justify-items:start;min-width:0;padding-top:2px}
-.rules-ht p{font:400 var(--m-m)/20px var(--mono);font-stretch:87.5%;max-width:60ch;text-wrap:pretty;overflow-wrap:anywhere}
-.rules-hp{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 20px;margin:0;font:400 var(--m-m)/20px var(--mono);font-stretch:87.5%;font-variant-numeric:tabular-nums}
+.rules-ht p{font:400 var(--m-m)/var(--lh-m) var(--mono);font-stretch:87.5%;max-width:60ch;text-wrap:pretty;overflow-wrap:anywhere}
+.rules-hp{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 20px;margin:0;font:400 var(--m-m)/var(--lh-m) var(--mono);font-stretch:87.5%;font-variant-numeric:tabular-nums}
 .rules-hp>div{display:contents}
 .rules-hp dt{color:var(--muted)}
 .rules-hp dd{margin:0}
-.rules-ht .rules-to{margin-top:1px}
+.rules-ht .rules-to{margin-top:-9px}
+/* more provers than the margin has columns for: they follow the rule's text, in a grid across the text and the margin */
+.rules-hb.is-many{grid-column:1 / 4;max-width:none;margin-top:10px}
+.rules-hb.is-many>.label{padding:14px 0 0;line-height:var(--lh-s)}
+.rules-hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));column-gap:var(--s5)}
+.rules-hg+.label{margin-top:var(--s2)}
+.rules-hc{display:grid;gap:3px;justify-items:start;align-content:start;min-width:0;padding:13px 0 15px;border-bottom:1px solid var(--hair)}
+.rules-hc .rules-to{margin-top:-4px}
 /* the grade a prover stands at: a tick of its model's ink at the left edge of that grade's rule */
 .rules-ticks{position:absolute;right:calc(100% + 9px);top:3px;bottom:3px;display:flex;gap:2px}
 .rules-ticks i{width:2px;background:var(--m)}
-/* a rule that closes: its body stays over the row for the time of the move, clipped away from below (rules.js setItem) */
-.rules-ghost{position:absolute!important;box-sizing:border-box;left:0;right:0;top:0;z-index:3;margin:0;border-bottom:0;pointer-events:none}
 .rules-on.is-cards{display:grid;grid-template-columns:repeat(2,var(--rules-col));gap:var(--rules-colgap);--card-w:var(--rules-col);padding-top:3px;align-self:start}
 
 /* ---------- text ---------- */
 .rules-ref{border-bottom:1px solid var(--rule);padding-bottom:1px;transition:border-color var(--d1)}
-.rules-ref:hover{border-bottom-color:var(--white)}
 .rules-src:after{content:"";display:inline-block;width:.56em;height:.56em;margin-left:.34em;background:currentColor;opacity:.7;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' d='M2 1h7v7M9 1 1 9'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' d='M2 1h7v7M9 1 1 9'/%3E%3C/svg%3E") center/contain no-repeat}
-.rules-src{font:400 var(--m-s)/24px var(--mono);font-stretch:87.5%;color:var(--muted);white-space:nowrap;transition:color var(--d1)}
-.rules-src:hover{color:var(--white)}
+.rules-src{font:400 var(--m-s)/var(--lh-l) var(--mono);font-stretch:87.5%;color:var(--muted);white-space:nowrap;padding-block:8px;margin-block:-8px;transition:color var(--d1)}
+.rules-ref:active,.rules-src:active{color:var(--white);border-bottom-color:var(--white)}
 .rules-nw{white-space:nowrap}
 .rules-v code,.rules-def code{font:inherit;background:var(--lift2);padding:1px 5px}
 .rules-v sup{font-size:max(12px,.8em);line-height:0}
@@ -153,42 +172,47 @@ a.rules-tag:hover{box-shadow:0 0 0 1.5px var(--white)}
 .rules .term[aria-expanded=true]{border-bottom:1px solid var(--white)}
 .rules-ul{display:grid;gap:8px}
 .rules-ul li{position:relative;padding-left:20px}
-.rules-ul li:before{content:"";position:absolute;left:0;top:9px;width:6px;height:6px;background:var(--rule)}
+.rules-ul li:before{content:"";position:absolute;left:0;top:calc(var(--lh-l)/2 - 3px);width:6px;height:6px;background:var(--rule)}
 .rules-ul.is-names{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px}
 .rules-ul.is-names li{padding-left:0}.rules-ul.is-names li:before{display:none}
-.rules-sys{display:block;line-height:24px;margin-bottom:2px}
+.rules-sys{display:block;line-height:var(--lh-l);margin-bottom:2px}
 .rules-note{border-left:2px solid var(--rule);padding:2px 0 2px 18px;display:grid;gap:6px}
-.rules-n{font:800 var(--d-s)/24px var(--disp);font-stretch:100%;color:var(--muted)}
+.rules-n{font:800 var(--d-s)/var(--lh-l) var(--disp);font-stretch:100%;color:var(--muted)}
 .rules-r.is-step .rules-kl{gap:12px;margin-bottom:6px}
-.rules-r.is-step .d{line-height:24px;padding-top:2px}
-table.rules-tb td{font:400 var(--m-m)/20px var(--mono);font-stretch:87.5%;vertical-align:top}
+.rules-r.is-step .d{line-height:var(--lh-l);padding-top:2px}
+table.rules-tb td{font:400 var(--m-m)/var(--lh-m) var(--mono);font-stretch:87.5%;vertical-align:top}
 table.rules-tb td:first-child{width:46%}
-table.rules-tb td:last-child{color:var(--muted);width:24%}
+table.rules-tb td:last-child{color:var(--soft);width:24%}
 
 /* a term opened in place */
-.rules-def{position:relative;display:grid;gap:6px;justify-items:start;margin-top:14px;padding:14px 44px 15px 16px;background:var(--lift2);border-left:2px solid var(--white);max-width:68ch;text-transform:none;letter-spacing:0}
-.rules-def p{font:400 var(--m-m)/20px var(--mono)!important;font-stretch:87.5%!important;color:var(--white)}
-.rules-def .lnk{font:500 var(--m-s)/20px var(--mono);font-stretch:87.5%}
-.rules-def .d{line-height:20px}
-.rules-def .d.is-letter{font:500 var(--m-l)/20px var(--mono);font-stretch:87.5%;text-transform:none;letter-spacing:0}
-.rules-defx{position:absolute;right:8px;top:8px;width:28px;height:28px;display:grid;place-items:center;color:var(--muted)}
-.rules-defx svg{width:9px;height:9px}.rules-defx:hover{color:var(--white)}
+.rules-def{position:relative;display:grid;gap:6px;justify-items:start;margin-top:14px;padding:14px 44px 15px 16px;background:var(--lift2);border-left:2px solid var(--white);max-width:68ch;text-transform:none;letter-spacing:0;text-align:left;white-space:normal}
+.rules-def p{font:400 var(--m-m)/var(--lh-m) var(--mono)!important;font-stretch:87.5%!important;color:var(--white)}
+.rules-def .lnk{font:500 var(--m-s)/var(--lh-m) var(--mono);font-stretch:87.5%}
+/* a link on a line of its own: 40 px to the finger, its cobalt line stays under its words */
+.rules-def .lnk,.rules-onward a,.rules-headside a{position:relative}
+.rules-def .lnk:after,.rules-onward a:after,.rules-headside a:after{content:"";position:absolute;inset:-9px 0}
+.rules-def .d{line-height:var(--lh-m)}
+.rules-def .d.is-letter{font:500 var(--m-l)/var(--lh-m) var(--mono);font-stretch:87.5%;text-transform:none;letter-spacing:0}
+.rules-defx{position:absolute;right:2px;top:2px;width:40px;height:40px;display:grid;place-items:center;color:var(--muted)}
+.rules-defx .ico{width:10px;height:10px}
+.rules-defx:active{color:var(--white)}
 
 /* figures an article draws from the board */
 table.rules-bt{margin-top:10px}
-table.rules-bt th[scope=rowgroup]{width:calc(var(--rules-col) + 16px);vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--hair)}
+table.rules-bt th[scope=rowgroup]{width:calc(var(--rules-col) + 16px);vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--hair);white-space:normal}
 table.rules-bt td{height:48px;padding-block:8px 7px;vertical-align:middle}
-table.rules-bt th.n,table.rules-bt td.n{width:188px}
+table.rules-bt td[data-l=Prover]{white-space:normal}
+table.rules-bt th.n,table.rules-bt td.n{width:188px;white-space:nowrap}
 table.rules-bt thead a{color:inherit}
-table.rules-bt thead a:hover{color:var(--white)}
 table.rules-bt td[data-l=Prover]>*{vertical-align:middle}
+table.rules-bt th[scope=rowgroup] .rules-tag{white-space:normal;line-height:1.06}
 .rules-bn{margin-right:12px;transition:color var(--d1)}
-.rules-bn:hover{color:var(--blue)}
+.rules-bn:active{color:var(--blue)}
 .rules-serv .rules-tag{justify-self:start}
-.rules-morep{font:500 var(--m-s)/20px var(--mono);font-stretch:87.5%}
+.rules-morep{font:500 var(--m-s)/var(--lh-m) var(--mono);font-stretch:87.5%}
 .rules-serv{margin-top:10px}
 .rules-serv dt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;color:var(--white)}
-.rules-serv dt span:last-child{color:var(--muted)}
+.rules-serv dt span:last-child{color:var(--soft)}
 .rules-serv>div{align-items:center}
 
 /* ---------- the glossary ---------- */
@@ -199,20 +223,19 @@ table.rules-bt td[data-l=Prover]>*{vertical-align:middle}
 /* ---------- the contents: a section a row, its rules beside its name ---------- */
 .rules-item.is-ix{padding-block:17px 19px}
 .rules-item.is-ix>.rules-nm{position:relative;top:auto}
-.rules-item.is-ix .h2{line-height:32px;padding-top:2px}
+.rules-item.is-ix .h2{line-height:2rem;padding-top:2px}
 .rules-item.is-ix .h2 a{transition:color var(--d1)}
 .rules-ixu{grid-column:1 / 4;display:flex;flex-wrap:wrap;gap:0 0;margin:0 0 0 -26px;clip-path:inset(-4px -4px -4px 22px)}
 .rules-ixu li{display:flex;align-items:center}
 .rules-ixu li:before{content:"";width:4px;height:4px;margin-inline:11px;background:var(--rule);flex:none}
-.rules-ixu a{display:block;font:400 var(--m-l)/32px var(--mono);font-stretch:87.5%;transition:color var(--d1)}
-.rules-ixu a:hover,.rules-ixl a:hover,.rules-item.is-ix .h2 a:hover{color:var(--blue)}
+.rules-ixu a{display:block;font:400 var(--m-l)/var(--lh-l) var(--mono);font-stretch:87.5%;padding-block:4px;transition:color var(--d1)}      /* a name on two lines stays one link */
+.rules-ixu a:active,.rules-ixl a:active,.rules-item.is-ix .h2 a:active{color:var(--blue)}
 .rules-ixl{grid-column:1 / 2;display:flex;flex-wrap:wrap;margin-left:-8px}
 .rules-ixl a{min-width:30px;height:32px;display:grid;place-items:center;padding:2px 8px 0;font:700 var(--d-s)/1 var(--disp);font-stretch:100%;transition:color var(--d1)}
-.rules-ixn{grid-column:3;grid-row:1;line-height:32px}
+.rules-ixn{grid-column:3;grid-row:1;line-height:2rem}
 .rules-ixn:empty{display:none}
 
 /* ---------- Autoresearch: the mock-up, as the site draws it ---------- */
-.rules[data-sec=autoresearch] .rules-main{padding-top:var(--s6)}
 .rules-mock{margin:0 0 var(--s7);padding:0}
 .rules-mock-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:12px 18px 11px;border-bottom:1px solid var(--hair)}
 .rules-mock-bar .tag{margin-left:auto}
@@ -220,32 +243,46 @@ table.rules-bt td[data-l=Prover]>*{vertical-align:middle}
 .rules-mock-in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 .rules-mock-task,.rules-mock-loop{padding:20px 18px 22px;display:grid;gap:10px;align-content:start;min-width:0}
 .rules-mock-loop{border-left:1px solid var(--hair)}
-.rules-mock-st{font:400 var(--m-l)/24px var(--mono);font-stretch:87.5%;margin-bottom:8px}
-.rules-code{margin:0 0 8px;padding:14px 16px;background:var(--night);border:1px solid var(--hair);font:400 var(--m-m)/22px var(--mono);font-stretch:87.5%;white-space:pre}
-.rules-mock-cells{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
-.rules-mock-cells i{width:14px;height:14px;box-shadow:inset 0 0 0 1.5px var(--rule)}
+.rules-mock-st{font:400 var(--m-l)/var(--lh-l) var(--mono);font-stretch:87.5%;margin-bottom:8px}
+.rules-code{margin:0 0 8px;padding:14px 16px;background:var(--night);border:1px solid var(--hair);font:400 var(--m-m)/1.375rem var(--mono);font-stretch:87.5%;white-space:pre}
+/* the strip of tries: a square a try; the squares that are rows of the table carry that row's number */
+.rules-mock-cells{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 4px;margin-bottom:6px}
+.rules-mock-cells span{display:grid;justify-items:center;gap:5px;min-width:1.25rem}
+.rules-mock-cells i{width:14px;height:14px;box-shadow:inset 0 0 0 var(--stroke) var(--rule)}
 .rules-mock-cells i.is-yes{background:var(--white);box-shadow:none}
 .rules-mock-cells i.is-kept{background:var(--blue);box-shadow:none}
-.rules-mock-cells i.is-run{box-shadow:inset 0 0 0 1.5px var(--blue)}
+.rules-mock-cells i.is-run{box-shadow:inset 0 0 0 var(--stroke) var(--blue)}
+.rules-mock-cells b{font:500 var(--m-s)/1 var(--mono);font-stretch:87.5%;font-variant-numeric:tabular-nums;color:var(--muted)}
 table.rules-mock-t td{white-space:nowrap}
-table.rules-mock-t tr.is-refused td{color:var(--muted)}
 table.rules-mock-t tr.is-running .rules-verdict{color:var(--blue)}
-table.rules-mock-t .rules-nil{font:400 var(--m-s)/20px var(--mono);font-stretch:87.5%;letter-spacing:0;text-transform:none;color:var(--muted);padding:0}
+table.rules-mock-t .rules-nil{font:400 var(--m-s)/var(--lh-m) var(--mono);font-stretch:87.5%;letter-spacing:0;text-transform:none;color:var(--muted);padding:0}
+
+/* ---------- a pointer over a thing that can be acted on ---------- */
+@media (hover:hover){
+  .rules-secs a:hover,.rules-letters a:hover,.rules-src:hover,table.rules-bt thead a:hover,.rules-defx:hover{color:var(--white)}
+  a.rules-tag:hover{box-shadow:0 0 0 var(--stroke) var(--white)}
+  .rules-item.is-fold:not(.is-open):hover:before{opacity:1}
+  .rules-to:hover{box-shadow:none;text-decoration-color:var(--white)}
+  .rules-ref:hover{border-bottom-color:var(--white)}
+  .rules-bn:hover,.rules-ixu a:hover,.rules-ixl a:hover,.rules-item.is-ix .h2 a:hover{color:var(--blue)}
+}
 
 /* ---------- narrower: the margin goes under the text, each state says whose it is ---------- */
 @media (max-width:1180px){
   .rules{--rules-names:200px;--rules-gap:32px;--rules-grid:var(--rules-names) var(--rules-gap) minmax(0,1fr);--rules-band:48px}
-  /* the page is one column in this order: the sections, the head of the section, the provers' plates, the rules */
+  /* the page is one column in this order: the chapters, the head of the section, the provers' plates, the rules */
   .rules{display:flex;flex-direction:column}
   .rules-band,.rules-main{display:contents}
   .rules-head{order:1;margin-top:var(--s6)}
+  .rules[data-sec=about] .rules-head,.rules[data-sec=autoresearch] .rules-head{margin-top:0}
   .rules-heads{order:2}
   .rules-mock,.rules-list{order:3}
   .rules-band:before{display:none}
-  .rules-secs{position:sticky;top:var(--bar-h);z-index:40;height:48px;background:var(--night);border-bottom:1px solid var(--hair);margin-inline:calc(-1*var(--gut));padding-inline:var(--gut);gap:22px}
+  .rules-row{position:sticky;top:var(--stick);z-index:30;flex:none;height:48px;background:var(--night);border-bottom:1px solid var(--hair);margin-inline:calc(-1*var(--gut));padding-left:var(--gut);gap:22px}
+  .rules-secs{gap:22px;flex:1 1 auto;padding-right:var(--gut)}
   .rules-heads{grid-template-columns:repeat(2,minmax(0,172px));row-gap:12px;padding-bottom:var(--s5);justify-content:start}
   .rules-head{padding-bottom:var(--s5)}
-  .rules-item.is-open:has(.rules-hb) .rules-cells{display:none}      /* the band says it, with each prover's name */
+  .rules-item.is-open:has(.rules-hb:not(.is-many)) .rules-cells{display:none}      /* the band says it, with each prover's name */
   .rules-hb{max-width:none}
   .rules-col .ipc{--card-w:100%;width:100%}
   .rules-across{grid-column:3;grid-row:3;padding:0;margin:0}
@@ -255,37 +292,44 @@ table.rules-mock-t .rules-nil{font:400 var(--m-s)/20px var(--mono);font-stretch:
   .rules-rest{display:flex;flex-direction:column;gap:12px;align-items:stretch;padding-right:calc(var(--rules-pm) + 8px)}
   .rules-pmb{position:absolute;right:0;top:0}
   .rules-cells{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--s4);align-self:stretch}
-  .rules-who{display:inline-block;background:var(--m);color:var(--night);font:800 13px/1 var(--disp);font-stretch:100%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;padding:.3em .45em .22em;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+  .rules-who{display:inline-block;background:var(--m);color:var(--night);font:700 var(--d-xs)/1 var(--disp);font-stretch:100%;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:.26em .45em .2em;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
   .rules-on.is-cards{grid-template-columns:repeat(auto-fill,minmax(136px,172px));align-self:stretch;--card-w:100%}
   .rules-on.is-cards .ipc{width:100%}
-  .rules-ixs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rules-mock-in{grid-template-columns:minmax(0,1fr)}
   .rules-mock-loop{border-left:0;border-top:1px solid var(--hair)}
+  table.rules-bt th.n,table.rules-bt td.n{width:1%;padding-left:var(--s4)}
 }
-@media (max-width:760px){
+/* ---------- compact: no two columns of text side by side. A rule's name stands over its text ---------- */
+@media (max-width:1099px){
   .rules{--rules-grid:minmax(0,1fr)}
   .rules-head{row-gap:var(--s4)}
-  .rules-hr{grid-template-columns:minmax(0,1fr);row-gap:10px}
+  .rules-head>*{grid-column:1!important;grid-row:auto!important}
+  .rules-item{row-gap:8px;padding-block:16px 18px}
+  .rules-nm{position:static!important;padding-right:calc(var(--rules-pm) + 4px)}
+  .rules-item.is-bare>.rules-nm{display:none}
+  .rules-rest{grid-column:1;padding-right:0;position:static}      /* the mark that opens stands on the line of the name, whatever stands under the name */
+  .rules-pmb{top:-10px;right:-4px;width:44px;height:44px}      /* its place is the row of the name (the item's grid area): 44 px to the finger, centred on the name's line */
+  .rules-item.is-open .rules-tg:after{inset:0 -8px auto;height:48px}
+  .rules-item.is-fold:before,.rules-item.is-fold:not(.is-open) .rules-tg:after,.rules-item:has(.rules-tg:focus-visible):after{inset:0 -8px}
+  .rules-item.is-at:after{left:-9px}
   .rules-ticks{right:calc(100% + 5px)}
+}
+@media (max-width:760px){
+  .rules-hr{grid-template-columns:minmax(0,1fr);row-gap:10px}
+  .rules-hg{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));column-gap:var(--s4)}
   table.rules-bt,table.rules-bt tbody,table.rules-bt tr,table.rules-bt td,table.rules-bt th[scope=rowgroup]{display:block;width:auto!important;height:auto}
   table.rules-bt thead{display:none}
   table.rules-bt tbody{padding:12px 0;border-bottom:1px solid var(--hair)}
   table.rules-bt th[scope=rowgroup],table.rules-bt td{border:0;padding:0}
   table.rules-bt tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;padding-top:10px}
   table.rules-bt tr>th[scope=rowgroup],table.rules-bt td[data-l=Prover],table.rules-bt td[colspan]{grid-column:1 / -1}
-  table.rules-bt td.n{text-align:left}
-  table.rules-bt td.n:before{content:attr(data-l);display:block;font:500 var(--m-s)/16px var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
-  .rules-head>*{grid-column:1!important;grid-row:auto!important}
-  .rules-item{row-gap:8px;padding-block:16px 18px}
-  .rules-nm{position:static!important;padding-right:calc(var(--rules-pm) + 4px)}
-  .rules-rest{grid-column:1;padding-right:0}
-  .rules-rest{position:static}      /* the mark that opens stands on the line of the name, whatever stands under the name */
-  .rules-pmb{top:0}
-  .rules-item.is-fold:before,.rules-item.is-fold:not(.is-open) .rules-tg:after,.rules-item:has(.rules-tg:focus-visible):after{inset:0 -8px}
-  .rules-say p,.rules-v p,.rules-v li,.rules-note p{font-size:14px;line-height:22px}
-  .rules-letters a{min-width:34px;height:36px}
-  .rules-item.is-at:after{left:-9px}
-  .rules-ixu a{line-height:30px}
+  table.rules-bt td.n{text-align:left;padding-left:0}
+  table.rules-bt td.n:before{content:attr(data-l);display:block;white-space:normal;font:500 var(--m-s)/var(--lh-s) var(--mono);font-stretch:87.5%;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .rules-letters a{min-width:40px;height:40px}
+  .rules-letters{margin-left:-12px}
+  .rules-ixu a{padding-block:8px}
+  .rules-ixl a{min-width:40px;height:40px}
+  .rules-ixl{margin-left:-13px}
   .rules-ixu{margin-left:-16px;clip-path:inset(-4px -4px -4px 13px)}
   .rules-ixu li:before{margin-inline:6px}
   table.rules-tb,table.rules-tb tbody,table.rules-tb tr,table.rules-tb td{display:block;width:auto!important}
@@ -293,4 +337,11 @@ table.rules-mock-t .rules-nil{font:400 var(--m-s)/20px var(--mono);font-stretch:
   table.rules-tb tr{padding:10px 0;border-bottom:1px solid var(--hair)}
   table.rules-tb td{border:0;padding:0 0 4px}
   .rules-mock-bar .tag{margin-left:0}
+}
+@media (max-width:560px){
+  .rules-ul.is-names{grid-template-columns:minmax(0,1fr)}      /* a name a line: none is broken in three */
+}
+/* a short window: the row of chapters is the one sticky part (it sticks at the top, the bar scrolls away) */
+@media (max-height:560px){
+  .rules-item.is-flat>.rules-nm,.rules-item.is-open>.rules-nm{position:static}
 }
