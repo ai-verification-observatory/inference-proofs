@@ -4,7 +4,7 @@
    serving when the board holds one (ps, rs) and its imprint; a system not run its imprint, and its name on the back. A
    small card and a pile have no parts. */
 import { assertNever } from '../../lib/assert';
-import { perProof, pinLine, val } from './read';
+import { leadOf, perProof, pinLine, val } from './read';
 import { standing } from './standing';
 import {
   type Item,
@@ -22,7 +22,7 @@ import {
 
 const NONE: Parts = { front: [], back: [] };
 const hasPerProof = (it: Item): boolean =>
-  it.kind === 'prover' && val(it.data.proving_x) != null && !!perProof(it.data);
+  it.kind === 'prover' && val(leadOf(it.data).figure) != null && !!perProof(it.data);
 
 export function parts(w: World, it: Item, size: Size = 'table'): Parts {
   if (isSmall(size)) return NONE;

@@ -10,6 +10,7 @@ import {
   checkName,
   checksHead,
   gradeInk,
+  leadOf,
   noBase,
   onModel,
   perProof,
@@ -52,19 +53,20 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     formatted(s.verify_s, fmt.s),
     formatted(s.fidelity.percent, fmt.pct),
   ] as const;
+  const head = leadOf(s);
   return {
     name: frontName(s.name),
     standing: st,
     on: onModel(w, s),
     place: place(st),
     proving: sentence({
-      before: 'Proving one reply',
-      figure: s.proving_x,
+      before: head.whole ? 'Generating and proving one reply' : 'Proving one reply',
+      figure: head.figure,
       after: 'vs. plain serving',
       max: 26.5,
-      cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
+      cause: causeOf(head.figure, noBase(rungOf(w, s))),
       note: perProof(s),
-      noun: 'Proving cost vs. serving',
+      noun: head.whole ? 'Total cost vs. serving' : 'Proving cost vs. serving',
     }),
     /* the share of same tokens holds no cause of its own in the record */
     figs: figRow(
