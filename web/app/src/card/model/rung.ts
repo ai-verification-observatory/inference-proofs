@@ -2,10 +2,11 @@
 import type { Rung, System } from '../../data/ip';
 import { fmt, params, plural, times } from '../../lib/format';
 import { em } from '../../lib/measure';
-import { type Fig, formatted, value } from './figure';
-import { figSize, leadSize, nilSize } from './fit';
+import { formatted } from './figure';
+import { leadSize, nilSize } from './fit';
 import { backName, type FittedName, frontName } from './prover';
 import { COPIES, type Copy, causeOf, copies, NIL, shortModel, splitUnit, val } from './read';
+import { type FigRow, figRow } from './row';
 import type { Size } from './types';
 
 /* a model's hand, by standing, as many as the sheet holds: a heading takes a line, the rest is counted */
@@ -49,7 +50,7 @@ type ModelFrontView = {
   params: string;
   count: string;
   lead: ServingLead;
-  sides: { size: number; items: Fig[] } | null;
+  sides: FigRow | null;
   /* the provers by standing, then how many more there are, then the copies */
   groups: ListGroup[];
   more: string | null;
@@ -92,13 +93,14 @@ export function modelFront(r: Rung, size: Size): ModelFrontView {
     count: n ? `${plural(n, 'prover')}, ${p} passed` : 'No prover run yet',
     lead,
     sides: texts.some((x) => x != null)
-      ? {
-          size: figSize(texts, 38, 8.6, size),
-          items: [
-            { k: 'ps', part: 'ps', label: 'Reading the prompt', value: value(texts[0]) },
-            { k: 'rs', part: 'rs', label: 'Writing the reply', value: value(texts[1]) },
+      ? figRow(
+          [
+            { k: 'ps', part: 'ps', label: 'Reading the prompt', text: texts[0], cause: causeOf(sv.prompt_gpu_s, null) },
+            { k: 'rs', part: 'rs', label: 'Writing the reply', text: texts[1], cause: causeOf(sv.reply_gpu_s, null) },
           ],
-        }
+          38,
+          size,
+        )
       : null,
     groups: groups.filter((x) => x.rows.length),
     more: n > shown.length ? `and ${n - shown.length} more` : null,

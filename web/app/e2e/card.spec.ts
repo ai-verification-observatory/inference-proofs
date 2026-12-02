@@ -248,6 +248,92 @@ for (const c of CARDS)
       });
     }
 
+/* A figure missing from a row (no board holds one today, and the old card printed no cause): the new card alone, at
+   every size, on the data with FlashProve's proof size and one-time work missing for a reason. "Not measured" stays in
+   its column and every word of the row clear of the next column; the cause stands under the row on one line, inside the print; the
+   list under it keeps every row's words inside the row; the imprint stays on the sheet. A small card prints no row.
+   Its pictures are written to the run's output (e2e/.out), to be looked at. */
+const CAUSE = 'a number it is calculated from is missing';
+const NONE = { v: null, unit: 'B', n: null, min: null, max: null, reason: 'missing_input', why: CAUSE };
+function missingOn(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(missingOn);
+  if (!x || typeof x !== 'object') return x;
+  const o = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, missingOn(v)]));
+  if (o['id'] !== 'flashprove') return o;
+  const once = o['once'];
+  return { ...o, proof_bytes: NONE, once: once && typeof once === 'object' ? { ...once, gpu_s: NONE } : once };
+}
+type RowLook = { cause: { text: string; lines: number; spill: number } | null; cells: number; out: string[] };
+for (const z of SIZES)
+  for (const side of SIDES) {
+    if ((z.size === 'mini' || z.size === 'plate') && side === 'back') continue;
+    const at = `${z.size}${z.w ? `-${z.w}` : ''}-${side}`;
+    test(`a figure missing from a row: prover flashprove, ${at}`, async ({ browser }, info) => {
+      const b = await browser.newPage();
+      const errors = await openNew(b, missingOn(ownIp()));
+      const drawn = await drawNew(b, { kind: 'prover', id: 'flashprove', ...z, side });
+      expect(drawn.styles).toBe(0);
+      expect(drawn.errors).toEqual([]);
+      const look = await b.evaluate((side): RowLook => {
+        const face = document.querySelector(`#host .ipc-${side === 'back' ? 'back' : 'front'}`);
+        if (!face) return { cause: null, cells: 0, out: ['no face'] };
+        const out: string[] = [];
+        /* where an element prints: across, its words as laid out; down, its own box (a line of the card is a box of
+           line-height .8 that hugs its capitals) */
+        const ink = (el: Element): DOMRect => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          const w = r.getBoundingClientRect();
+          const e = el.getBoundingClientRect();
+          return new DOMRect(w.left, e.top, w.width, e.height);
+        };
+        const inside = (what: string, a: DOMRect, b: DOMRect): void => {
+          if (a.width === 0) return;
+          if (a.left < b.left - 0.5 || a.right > b.right + 0.5 || a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5)
+            out.push(
+              `${what}: ${a.left.toFixed(1)}-${a.right.toFixed(1)} x ${a.top.toFixed(1)}-${a.bottom.toFixed(1)}`,
+            );
+        };
+        /* a cell's words end before the next cell's rule; the last cell's may run into the print's margin (as "Same
+           tokens" does at 256 px on any board), never off the sheet */
+        const cells = [...face.querySelectorAll('.ipc-figs > .ipc-fig')];
+        cells.forEach((c, i) => {
+          const box = c.getBoundingClientRect();
+          const next = cells[i + 1]?.getBoundingClientRect().left ?? face.getBoundingClientRect().right;
+          const room = new DOMRect(box.left, box.top, next - box.left, box.height);
+          for (const t of c.children) inside(`words of ${c.getAttribute('data-part')}`, ink(t), room);
+        });
+        for (const r of face.querySelectorAll('.ipc-cr'))
+          for (const t of r.querySelectorAll('.ipc-cn, .ipc-ask, .ipc-det, .ipc-gr'))
+            if (getComputedStyle(t).display !== 'none') inside('a row of the list', ink(t), r.getBoundingClientRect());
+        const sheet = face.getBoundingClientRect();
+        const foot = face.querySelector('.ipc-foot');
+        if (foot) inside('the imprint', foot.getBoundingClientRect(), sheet);
+        const c = face.querySelector('.ipc-cause');
+        const figs = face.querySelector('.ipc-figs');
+        if (!c || !figs) return { cause: null, cells: cells.length, out };
+        const r = document.createRange();
+        r.selectNodeContents(c);
+        const lines = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+        const spill = Math.max(0, r.getBoundingClientRect().right - figs.getBoundingClientRect().right);
+        return {
+          cause: { text: c.textContent, lines, spill },
+          cells: cells.length,
+          out,
+        };
+      }, side);
+      await b.evaluate(() => document.fonts.ready);
+      await b.locator('#host').screenshot({ path: info.outputPath(`missing-${at}.png`) });
+      if (z.size === 'mini' || z.size === 'plate') expect(look).toEqual({ cause: null, cells: 0, out: [] });
+      else {
+        expect(look.cause).toEqual({ text: CAUSE, lines: 1, spill: 0 });
+        expect(look.out).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+      await b.close();
+    });
+  }
+
 /* the turn. Its ends look as the old card's; its course is a spring of the new app's engine (the owner let
    the time of a move change), held to the contract of every move: at rest within 500 ms, transform and opacity only,
    no jump when it starts, sent back from where it is with no jump, quiet under reduced motion */

@@ -1,8 +1,8 @@
 /* What a prover's card prints on each side, read from the record: the words, the figures and the sizes they are set
    at. The faces (card/faces) lay it out. */
 import { fmt } from '../../lib/format';
-import { type Fig, formatted, type Sentence, sentence, value } from './figure';
-import { askSize, figSize, type NameFit, nameSize } from './fit';
+import { formatted, type Sentence, sentence } from './figure';
+import { askSize, type NameFit, nameSize } from './fit';
 import {
   ask,
   causeOf,
@@ -17,6 +17,7 @@ import {
   reading,
   rungOf,
 } from './read';
+import { type FigRow, figRow } from './row';
 import { checkWords, type Standing, standing } from './standing';
 import type { Size, Sys, World } from './types';
 
@@ -33,9 +34,6 @@ function place(st: Standing): Place | null {
     ? { word: st.rank.word, long: st.rank.long, short: st.rank.short }
     : { word: null, long: 'not ranked', short: 'not ranked' };
 }
-/* a row of figures, set at one size */
-export type FigRow = { size: number; items: Fig[] };
-
 type CriterionRow = { id: string; name: string; grade: string; reading: boolean; ink: string; ask: string };
 export type ProverFrontView = {
   name: FittedName;
@@ -68,14 +66,16 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
       note: perProof(s),
       noun: 'Proving one reply, times serving it',
     }),
-    figs: {
-      size: figSize(texts, 24, 8.6, size),
-      items: [
-        { k: 'size', part: 'proof-size', label: 'Proof size', value: value(texts[0]) },
-        { k: 'verify', part: 'verify-time', label: 'To check it', value: value(texts[1]) },
-        { k: 'fid', part: 'fidelity', label: 'Same tokens', value: value(texts[2]) },
+    /* the share of same tokens holds no cause of its own in the record */
+    figs: figRow(
+      [
+        { k: 'size', part: 'proof-size', label: 'Proof size', text: texts[0], cause: causeOf(s.proof_bytes, null) },
+        { k: 'verify', part: 'verify-time', label: 'To check it', text: texts[1], cause: causeOf(s.verify_s, null) },
+        { k: 'fid', part: 'fidelity', label: 'Same tokens', text: texts[2], cause: '' },
       ],
-    },
+      24,
+      size,
+    ),
     criteria: {
       head: `${s.criteria.length} criteria`,
       askSize: askSize(s.criteria.map(ask)),
@@ -121,18 +121,22 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
       note: '',
       noun: 'Writing it, then proving it, times serving it',
     }),
-    figs: {
-      size: figSize(texts, 38, 8.6, size),
-      items: [
+    /* replies per proof missing are "not stated": the words are the cause */
+    figs: figRow(
+      [
         {
           k: 'rpp',
           part: 'replies-per-proof',
           label: rp === 1 ? 'Reply per proof' : 'Replies per proof',
-          value: value(texts[0], 'not stated'),
+          text: texts[0],
+          missing: 'not stated',
+          cause: '',
         },
-        { k: 'once', part: 'one-time', label: 'One-time work', value: value(texts[1]) },
+        { k: 'once', part: 'one-time', label: 'One-time work', text: texts[1], cause: causeOf(s.once.gpu_s, null) },
       ],
-    },
+      38,
+      size,
+    ),
     checks: {
       head: checksHead(s),
       rows: s.checks.map((c) => {

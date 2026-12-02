@@ -1,20 +1,8 @@
-/* A figure as a card prints it: a numeral and its unit, or the words that stand where it would. */
+/* A figure as a card prints it in a field: the numeral in its sentence, or the words that stand where it would. */
 import type { Figure } from '../../data/ip';
 import { sig } from '../../lib/format';
 import { leadSize, nilSize } from './fit';
-import { NIL, splitUnit, val } from './read';
-import type { PartName } from './types';
-
-export type Value = { at: 'nil'; words: string } | { at: 'figure'; numeral: string; unit: string };
-/* a value of a row of figures: its key (what rolls when it changes), its part, its name */
-export type Fig = { k: string; part: PartName; label: string; value: Value };
-
-/* a formatted figure ('18.78 MB'), or the words for a missing one */
-export function value(text: string | null, missing: string = NIL): Value {
-  if (text == null) return { at: 'nil', words: missing };
-  const [numeral, unit] = splitUnit(text);
-  return { at: 'figure', numeral, unit };
-}
+import { NIL, val } from './read';
 export const formatted = (o: Figure | number | null, f: (x: number) => string): string | null => {
   const x = val(o);
   return x == null ? null : f(x);

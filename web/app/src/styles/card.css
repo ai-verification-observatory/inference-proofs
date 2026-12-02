@@ -555,8 +555,9 @@
   margin-left: 0.24em;
   letter-spacing: 0.02em;
 }
+/* the words of a missing figure: at the small size, or smaller where it would run into the next column (--nw) */
 .ipc-v.is-nil {
-  font: 800 var(--fd) / 0.8 var(--font-disp);
+  font: 800 min(var(--fd), calc(var(--u) * var(--nw))) / 0.8 var(--font-disp);
   letter-spacing: 0.035em;
   text-transform: uppercase;
 }
@@ -566,6 +567,14 @@
   text-transform: uppercase;
   white-space: nowrap;
   margin-top: calc(var(--u) * 1.9);
+}
+/* why the figures missing are: one line under the whole row, set as the field's cause, at the small size or at its own
+   (--cs) where the small size would not hold it on the sheet (the narrower cards on the table). It never wraps: the
+   sheet keeps the height of the list under it */
+.ipc-figs > .ipc-cause {
+  grid-column: 1 / -1;
+  font-size: min(var(--fd), calc(var(--u) * var(--cs)));
+  margin-top: calc(var(--u) * 2.4);
 }
 /* the narrowest card on the table: a column is as wide as its words need, so a label never ends on the next rule */
 @container (max-width: 279.9px) {
