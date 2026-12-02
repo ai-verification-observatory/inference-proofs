@@ -15,7 +15,8 @@ interface Shot {
   /* a long page: also one capture of the whole page at 1440 by 900 */
   whole?: boolean;
   /* what is left out of the capture (drawn unseen, in its place): an address as the page prints it, which the two forms
-     of address write apart ('#/p/nobody', '/p/nobody'), and whose width follows its text */
+     of address write apart ('#/p/nobody', '/p/nobody'), and whose width follows its text; what the old app printed
+     wrong and the new one prints otherwise */
   hide?: string;
 }
 
@@ -48,7 +49,8 @@ const SHOTS: Shot[] = [
   { name: 'learn-hub', address: '/learn', whole: true },
   { name: 'learn-step', address: '/learn/proving?prover=flashprove', whole: true },
   { name: 'learn-step-check', address: '/learn/model-check?prover=sash' },
-  { name: 'learn-step-rule-open', address: '/learn/integrity?prover=flashprove&open=rule' },
+  /* the foot beside the small card: the old app ran "our reading" into the grade ("our readingPartly met") */
+  { name: 'learn-step-rule-open', address: '/learn/integrity?prover=flashprove&open=rule', hide: '.learn-slot' },
   { name: 'learn-last-step', address: '/learn/card?prover=sash' },
   { name: 'article', address: '/learn/read/method', whole: true },
   { name: 'rules', address: '/rules', whole: true },

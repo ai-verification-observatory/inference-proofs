@@ -133,6 +133,15 @@ test('the last step names each line in its own case, set in capitals by the styl
   expect(errors).toEqual([]);
 });
 
+test('on a phone, the foot says a grade is our reading apart from the grade', async ({ page, errors }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, '/learn/integrity?prover=flashprove');
+  /* the criterion, its grade, and "our reading" on a line of its own under the grade */
+  await expect(page.locator('#stage .learn-slot b')).toHaveText('Partly met');
+  await expect(page.locator('#stage .learn-slot small')).toHaveText(['Integrity', 'our reading']);
+  expect(errors).toEqual([]);
+});
+
 /* what stands over the drawing keeps 6 px clear of the head above it: the drawing starts lower when a caption asks
    for it, the cross over the model taken away included */
 for (const width of [390, 700, 1440])

@@ -112,10 +112,14 @@ export function sources(
   return rows.filter((r) => printed.includes(r.part));
 }
 
-/* what a step printed, beside the card's small form on a phone: the part's label and its figure, its state or grade */
+/* what a step printed, beside the card's small form on a phone: the part's label and its figure, its state or grade
+   (and whether the grade is our reading) */
 export type Slot = {
   label: string;
-  v: { k: 'fig'; num: string; unit: string } | { k: 'none' } | { k: 'mark'; ink: string; text: string };
+  v:
+    | { k: 'fig'; num: string; unit: string }
+    | { k: 'none' }
+    | { k: 'mark'; ink: string; text: string; reading: boolean };
 };
 
 export function slot(w: World, c: Ctx, part: string): Slot | null {
@@ -131,12 +135,16 @@ export function slot(w: World, c: Ctx, part: string): Slot | null {
   if (part === 'verify-time') return fig('To check it', of(cval(s.verify_s), fmt.s));
   if (part === 'fidelity') return fig('Same tokens', of(s.fidelity.percent, fmt.pct));
   const ck = part.startsWith('check:') ? s.checks.find((x) => `check:${x.id}` === part) : undefined;
-  if (ck) return { label: checkName(ck), v: { k: 'mark', ink: cardCheckInk(ck), text: checkWords(s)(ck)[1] } };
+  if (ck)
+    return {
+      label: checkName(ck),
+      v: { k: 'mark', ink: cardCheckInk(ck), text: checkWords(s)(ck)[1], reading: false },
+    };
   const cr = part.startsWith('criterion:') ? s.criteria.find((x) => `criterion:${x.id}` === part) : undefined;
   if (cr)
     return {
       label: cr.name,
-      v: { k: 'mark', ink: cardGradeInk(cr), text: `${reading(w, s, cr.id) ? 'our reading' : ''}${cr.grade}` },
+      v: { k: 'mark', ink: cardGradeInk(cr), text: cr.grade, reading: reading(w, s, cr.id) },
     };
   return null;
 }
