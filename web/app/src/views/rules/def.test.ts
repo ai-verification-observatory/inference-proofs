@@ -17,7 +17,7 @@ const d = { board: board(read('ip')), view: read('view'), note: read('note') };
 
 const OURS = /^\/(rules|about|glossary)(\/|\?|$)/;
 /* an address as the router hands it to the loader: the path's parts and the query */
-function paramsOf(address: string): RulesParams | null {
+function paramsOf(address: string): RulesParams {
   const r = parseAddr(address);
   const q: { term?: string; at?: string } = {};
   const t = r.q.get('term');
@@ -26,10 +26,7 @@ function paramsOf(address: string): RulesParams | null {
   if (a != null) q.at = a;
   return params(d, W, r.path, q);
 }
-const canonOf = (address: string): string | null => {
-  const p = paramsOf(address);
-  return p ? canon(d, W, p) : null;
-};
+const canonOf = (address: string): string => canon(d, W, paramsOf(address));
 
 describe('every address of these views, as the old app titled it', () => {
   const list = Object.entries(TITLES).filter(([a]) => OURS.test(a));
@@ -39,12 +36,6 @@ describe('every address of these views, as the old app titled it', () => {
   for (const [address, title] of list) {
     it(address, () => {
       const p = paramsOf(address);
-      if (title === 'Nothing here, Inference Proofs') {
-        expect(p).toBeNull();
-        return;
-      }
-      expect(p).not.toBeNull();
-      if (!p) return;
       expect(canon(d, W, p)).toBe(address);
       expect(`${meta(d, W, p).title}, Inference Proofs`).toBe(title);
     });
@@ -58,6 +49,9 @@ describe('every address of these views, as the old app titled it', () => {
 describe('an address written one way', () => {
   const REWRITES: [string, string][] = [
     ['/rules/glyph', '/rules/criteria'],
+    /* an unknown chapter is the contents (D1.6) */
+    ['/rules/nowhere', '/rules'],
+    ['/rules/nowhere/model', '/rules'],
     ['/rules/about', '/about'],
     ['/rules/glossary', '/glossary'],
     ['/rules/checks/nope', '/rules/checks'],
@@ -82,10 +76,7 @@ describe('an address written one way', () => {
 });
 
 describe('the way back and the place lit', () => {
-  const upOf = (a: string): string | null => {
-    const p = paramsOf(a);
-    return p ? meta(d, W, p).up : null;
-  };
+  const upOf = (a: string): string | null => meta(d, W, paramsOf(a)).up;
   it('goes up one level', () => {
     expect(upOf('/rules')).toBe('/');
     expect(upOf('/rules/checks')).toBe('/rules');
@@ -97,10 +88,7 @@ describe('the way back and the place lit', () => {
     expect(upOf('/about/ties')).toBe('/');
   });
   it('lights Who runs it on its own page only', () => {
-    const placeOf = (a: string) => {
-      const p = paramsOf(a);
-      return p ? meta(d, W, p).place : null;
-    };
+    const placeOf = (a: string) => meta(d, W, paramsOf(a)).place;
     expect(placeOf('/about')).toBe('about');
     expect(placeOf('/about/ties')).toBe('about');
     expect(placeOf('/rules/checks')).toBe('rules');
@@ -148,8 +136,7 @@ describe('the addresses written for the prerender', () => {
     for (const a of list) if (a !== '/autoresearch') expect(canonOf(a)).toBe(a);
   });
   it('hold every address of the old app without a query', () => {
-    for (const a of Object.keys(TITLES))
-      if (OURS.test(a) && !a.includes('?') && TITLES[a] !== 'Nothing here, Inference Proofs') expect(list).toContain(a);
+    for (const a of Object.keys(TITLES)) if (OURS.test(a) && !a.includes('?')) expect(list).toContain(a);
     expect(list).toContain('/autoresearch');
   });
 });

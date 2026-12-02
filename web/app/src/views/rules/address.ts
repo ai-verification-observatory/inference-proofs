@@ -13,8 +13,8 @@ import { plain } from './text';
 export type Params = { sec: SecId | null; item: string | null; term: string | null; at: string | null };
 
 export type Addresses = {
-  /* null: a chapter these places do not have (the frame's page of nothing) */
-  read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params | null;
+  /* a chapter these places do not have is the contents (D1.6: the valid parent) */
+  read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params;
   /* an item, a term, a part or a letter these places do not have is dropped (the chapter stays), a rule answers to
      its own id, Who runs it is /about, the glossary /glossary */
   canon(p: Params): string;
@@ -33,21 +33,18 @@ export function addresses(ref: Reference): Addresses {
   const T = ref.terms;
   const secOf = (p: Params) => (p.sec ? ref.sec(p.sec) : null);
 
-  function read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params | null {
+  function read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params {
     const [a, b, c] = path;
     const { term, at } = q;
     switch (a) {
-      case 'rules': {
-        if (!b) return { sec: null, item: null, term, at: null };
-        const s = ref.findSec(b);
-        return s ? { sec: s.id, item: c || null, term, at } : null;
-      }
       case 'about':
         return { sec: 'about', item: b || null, term, at: null };
       case 'glossary':
         return { sec: 'glossary', item: b || null, term, at };
-      default:
-        return null;
+      default: {
+        const s = ref.findSec(b);
+        return s ? { sec: s.id, item: c || null, term, at } : { sec: null, item: null, term, at: null };
+      }
     }
   }
   function canon(p: Params): string {

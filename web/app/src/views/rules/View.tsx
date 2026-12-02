@@ -9,7 +9,7 @@ import { addressOf, back, go, here } from '../../app/nav';
 import type { RulesWords } from '../../data/rules';
 import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
-import { Crumb, Lost } from '../../frame/pieces';
+import { Crumb } from '../../frame/pieces';
 import type { Params } from './address';
 import { Before } from './Before';
 import { Index } from './Index';
@@ -26,14 +26,14 @@ export { Autoresearch } from './AutoresearchView';
 const rootApi = getRouteApi('__root__');
 
 /* the data of the leaf route: rules, about or glossary */
-function useRulesData(): { p: Params | null; words: RulesWords; address: string } | null {
+function useRulesData(): { p: Params; words: RulesWords } | null {
   return useMatches({
     select: (ms) => {
       const m = ms[ms.length - 1];
       if (!m) return null;
       if (m.routeId === '/rules/{-$a}/{-$b}/$' || m.routeId === '/about/{-$a}/$' || m.routeId === '/glossary/{-$a}/$') {
         const d = m.loaderData;
-        return d ? { p: d.p, words: d.words, address: m.pathname } : null;
+        return d ? { p: d.p, words: d.words } : null;
       }
       return null;
     },
@@ -46,7 +46,6 @@ export function View() {
   const words = data?.words ?? null;
   const m = useMemo(() => (words ? model(board, view, words) : null), [board, view, words]);
   if (!data || !m) return null;
-  if (!data.p) return <Lost address={data.address} />;
   return <Rules m={m} p={data.p} />;
 }
 

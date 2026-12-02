@@ -447,5 +447,4 @@ export const TITLES: Record<string, string> = {
   '/nothing-here': 'Nothing here, Inference Proofs',
   '/p/nobody': 'No such prover, Inference Proofs',
   '/m/nobody': 'No model at this address, Inference Proofs',
-  '/rules/nowhere': 'Nothing here, Inference Proofs',
 };

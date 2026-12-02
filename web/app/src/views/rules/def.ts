@@ -17,16 +17,16 @@ export type RulesParams = Params;
 
 const addr = (d: Shared, w: RulesWords) => addressesOf(reference(d.board.ip, w));
 
-/* the address read: null when the chapter is one this place does not have (the frame's page of nothing) */
+/* the address read: a chapter these places do not have is the contents */
 export function params(
   d: Shared,
   w: RulesWords,
   path: ReadonlyArray<string | undefined>,
   q: { term?: string | undefined; at?: string | undefined },
-): RulesParams | null {
+): RulesParams {
   return addr(d, w).read(path, { term: q.term ?? null, at: q.at ?? null });
 }
-export function canon(d: Shared, w: RulesWords, p: RulesParams): string | null {
+export function canon(d: Shared, w: RulesWords, p: RulesParams): string {
   return model(d.board, d.view, w).canon(p);
 }
 export function meta(d: Shared, w: RulesWords, p: RulesParams): Meta {
