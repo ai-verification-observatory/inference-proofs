@@ -1,7 +1,7 @@
 /* The card's reading of the record: every word, figure and size a card prints, as pure functions of the data. Nothing
    here touches the DOM; the widths are lib/measure.ts's, so the server and the browser set a card alike. */
 export { figSize, fitTwo, leadSize, miniWide, nameSize, nilSize, smallName } from './fit';
-export { label } from './label';
+export { cardName, label } from './label';
 export { notRunBack, notRunFront, pileFront } from './notrun';
 export { check, criterion, markOf, nested, partSide, parts, printed } from './parts';
 export { proverBack, proverFront } from './prover';

@@ -24,7 +24,7 @@ interface Way {
   crumb: { to: string; back: boolean } | null;
   /* where Esc leads, and whether it is one step back, a move, or the entry replaced */
   esc: { to: string; back: boolean } | { to: string; replace: true };
-  /* the element that holds the focus after the crumb, when the view names one */
+  /* the element that holds the focus after the crumb (or whose control does), when the view names one */
   focus?: string;
 }
 
@@ -213,7 +213,7 @@ test.describe('the way back', () => {
               await page
                 .locator(way.focus)
                 .first()
-                .evaluate((n) => n === document.activeElement),
+                .evaluate((n) => n.contains(document.activeElement)),
             ).toBe(true);
           }
           expect(errors).toEqual([]);

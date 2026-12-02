@@ -68,7 +68,10 @@ function morph(node: HTMLElement, was: Was, wait: number): void {
   const dy = to.top - from.top;
   const dist = Math.hypot(dx, dy);
   g.removeAttribute('data-key');
-  g.removeAttribute('data-autofocus');
+  for (const n of g.querySelectorAll('[data-autofocus], [id]')) {
+    n.removeAttribute('data-autofocus');
+    n.removeAttribute('id');
+  }
   g.inert = true;
   g.setAttribute('aria-hidden', 'true');
   g.style.cssText = `position:fixed;left:${from.left}px;top:${from.top}px;margin:0;z-index:55;pointer-events:none;--card-w:${from.width}px;transform-origin:0 0`;

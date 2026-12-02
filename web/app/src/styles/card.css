@@ -48,20 +48,36 @@
   flex: none;
   width: var(--w);
   aspect-ratio: 50 / 76;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--ink);
-  font: inherit;
   text-align: left;
   cursor: pointer;
   perspective: none;
-  -webkit-tap-highlight-color: transparent;
-  outline: 0;
   border-radius: var(--r);
   user-select: none;
   -webkit-user-select: none;
+}
+/* the card's control: a button laid over the whole card, square to the page and above the print (it comes after it),
+   so the card is clicked and focused where it is drawn. It prints nothing: its name is the card's name */
+.ipc-hit {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  cursor: inherit;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+/* what the side up says, in one sentence: the control's description, read and not seen */
+.ipc-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .ipc[data-size="hand"] {
   --w: var(--card-w, 460px);
@@ -1116,7 +1132,7 @@
   }
 }
 
-/* ---- plate: a mark on a chart ---- */
+/* ---- plate: a mark on a chart. Its print is laid in the flow, centred in the plate's height ---- */
 .ipc[data-size="plate"] {
   --w: var(--card-w, 124px);
   --r: 5px;
@@ -1125,6 +1141,9 @@
   height: auto;
   min-height: 48px;
   perspective: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 .ipc[data-size="plate"] .ipc-tilt,
 .ipc[data-size="plate"] .ipc-heave,
@@ -1235,7 +1254,7 @@
 }
 
 /* the ring of the keys, around the face up */
-.ipc:focus-visible .ipc-face {
+.ipc:has(> .ipc-hit:focus-visible) .ipc-face {
   outline: max(2px, calc(var(--u) * 0.6)) solid var(--color-blue);
   outline-offset: max(3px, calc(var(--u) * 1));
 }

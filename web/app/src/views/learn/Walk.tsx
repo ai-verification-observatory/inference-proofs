@@ -229,7 +229,7 @@ export function Walk() {
             mark={mv.mark}
             onPart={(pp) => point(pp, true)}
             onClick={(e) => {
-              const part = printedPartAt(e.target);
+              const part = printedPartAt(e);
               const to = part ? S.partStep(part) : null;
               if (to && sc.k !== 'final' && !(sc.k === 'step' && sc.st.id === to)) {
                 go(stepHref(to, { prover: sys.id }));

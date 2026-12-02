@@ -1,19 +1,22 @@
-/* The card of the site: a <button> that prints a prover, a model, a system not run or a pile, at one of four sizes,
-   front or back. Everything it prints is read from its record and the world above it (<CardWorld value={world(...)}>);
-   what it does once drawn runs in its hooks (./motion): the turn when `side` changes, the roll of a numeral and the
+/* The card of the site: it prints a prover, a model, a system not run or a pile, at one of four sizes, front or back.
+   Its control is a button laid over the whole card, named by the name the card prints and described by the sentence
+   of what the side up says (./control.ts); the print is seen, and that sentence is what assistive technology reads.
+   Everything it prints is read from its record and the world above it (<CardWorld value={world(...)}>); what it does
+   once drawn runs in its hooks (./motion): the turn when `side` changes, the roll of a numeral and the
    change of ink when the record changes, the brackets around the part named by `mark`, the wipe of a part that `show`
    prints again, the answer to the pointer and the part under it (`onPart`). */
-import { type ReactNode, useImperativeHandle, useRef } from 'react';
+import { type ReactNode, useId, useImperativeHandle, useRef } from 'react';
 import { assertNever } from '../lib/assert';
 import { cx } from '../lib/cx';
 import { vars } from '../lib/vars';
 import { useCardWorld } from './context';
+import { focusCard } from './control';
 import { Face } from './faces/Face';
 import type { Print } from './faces/Part';
 import { PileFront } from './faces/PileFront';
 import { SmallPrint } from './faces/Small';
 import { Key } from './Key';
-import { type Item, ink, label, rungOf, type Side, small, type World } from './model';
+import { cardName, type Item, ink, label, rungOf, type Side, small, type World } from './model';
 import { useAnswer, useMotion } from './motion/hooks';
 import { partEl, useRecordChange } from './motion/print';
 import type { Flags } from './motion/registry';
@@ -45,10 +48,11 @@ function Under() {
   ));
 }
 
-/* the layers every card is drawn in: it leans (tilt), comes off the table (heave) and turns (turn) */
+/* the layers every card is drawn in: it leans (tilt), comes off the table (heave) and turns (turn). What they print is
+   seen, not read: the control's description says it */
 function Layers({ children }: { children: ReactNode }) {
   return (
-    <span className="ipc-tilt">
+    <span className="ipc-tilt" aria-hidden="true">
       <span className="ipc-heave">
         <span className="ipc-turn">{children}</span>
       </span>
@@ -74,7 +78,7 @@ function Body({ w, sheet }: { w: World; sheet: Sheet }) {
         <>
           <Under />
           <Layers>
-            <span className="ipc-face ipc-front" aria-hidden={false}>
+            <span className="ipc-face ipc-front">
               <span className="ipc-print">
                 <PileFront pile={sheet.pile} />
               </span>
@@ -91,7 +95,7 @@ function Body({ w, sheet }: { w: World; sheet: Sheet }) {
         <Layers>
           <Slabs />
           {(['front', 'back'] as const).map((s) => (
-            <span key={s} className={`ipc-face ipc-${s}`} aria-hidden={sheet.side !== s}>
+            <span key={s} className={`ipc-face ipc-${s}`}>
               <span className="ipc-print">
                 <Face p={printOf(s)} />
                 {keyOn(s) ? <Key /> : null}
@@ -123,17 +127,35 @@ const labelOf = (w: World, sheet: Sheet): string => {
       return assertNever(sheet);
   }
 };
+/* the card's name: what its control is called */
+const nameOf = (sheet: Sheet): string =>
+  cardName(sheet.form === 'pile' ? { kind: 'pile', data: sheet.pile } : sheet.item);
 const idOf = (it: Item): string | undefined => (it.kind === 'pile' ? undefined : it.data.id || undefined);
 const flagClasses = (f: Flags): string =>
   cx(f.lit && 'is-lit', f.raised && 'is-raised', f.turning && 'is-turning', f.flying && 'is-flying');
 
 export function Card(props: CardProps) {
   const w = useCardWorld();
-  const { kind, data, size, side, show, mark, live = true, onPart, ref, className, ...button } = props;
+  const {
+    kind,
+    data,
+    size,
+    side,
+    show,
+    mark,
+    live = true,
+    onPart,
+    ref,
+    className,
+    tabIndex,
+    'data-autofocus': autofocus,
+    ...host
+  } = props;
   const sheet = sheetOf(w, props, { size, side, show, mark });
   const up: Side = sheet.form === 'sided' ? sheet.side : 'front';
   const color = inkOf(w, props);
-  const el = useRef<HTMLButtonElement>(null);
+  const el = useRef<HTMLSpanElement>(null);
+  const said = useId();
   const flags = useMotion(el, sheet.size, up);
   useAnswer(el, live, onPart);
   useRecordChange(el, kind, data, color, sheet.form === 'sided');
@@ -143,6 +165,9 @@ export function Card(props: CardProps) {
       get el() {
         return el.current;
       },
+      focus() {
+        focusCard(el.current);
+      },
       part(name, anySide = false) {
         return el.current ? partEl(el.current, name, up, anySide) : null;
       },
@@ -151,9 +176,8 @@ export function Card(props: CardProps) {
   );
   const marked = sheet.form === 'sided' && sheet.mark.at === 'part';
   return (
-    <button
+    <span
       ref={el}
-      type="button"
       className={cx(
         'ipc',
         `ipc-${kind}`,
@@ -165,11 +189,20 @@ export function Card(props: CardProps) {
       data-size={sheet.size}
       data-side={up}
       data-id={idOf(props)}
-      aria-label={labelOf(w, sheet)}
-      tabIndex={live ? undefined : -1}
-      {...button}
+      {...host}
     >
       <Body w={w} sheet={sheet} />
-    </button>
+      <button
+        type="button"
+        className="ipc-hit"
+        aria-label={nameOf(sheet)}
+        aria-describedby={said}
+        tabIndex={live ? tabIndex : -1}
+        data-autofocus={autofocus}
+      />
+      <span className="ipc-said" id={said}>
+        {labelOf(w, sheet)}
+      </span>
+    </span>
   );
 }

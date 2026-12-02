@@ -2,7 +2,7 @@
    new one (CARDS_TARGET=old or new). Everything on the page replaces the address; Back, Forward and a reload put the
    card on its side and the folds open as they were. */
 import type { Page } from '@playwright/test';
-import { at, expect, settled, test, visit } from './site';
+import { at, clickPart, expect, settled, test, visit } from './site';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -26,7 +26,7 @@ test('a reader on a prover’s page: rail, folds, criteria, the turn, the way ba
   const length = await page.evaluate(() => history.length);
 
   /* a part of the card leads to its row on the page; the rail follows */
-  await page.click('.prover-held .ipc-front [data-part="verify-time"]');
+  await clickPart(page, '.prover-held .ipc-front [data-part="verify-time"]');
   await expect.poll(() => at(page)).toBe('/p/flashprove/cost');
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect.poll(() => at(page)).toBe('/p/flashprove');

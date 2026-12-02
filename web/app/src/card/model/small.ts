@@ -2,7 +2,8 @@
 import { assertNever } from '../../lib/assert';
 import { params, sig, times } from '../../lib/format';
 import { miniNeed, type SmallName, smallName } from './fit';
-import { shortModel, val } from './read';
+import { cardName } from './label';
+import { val } from './read';
 import { standing } from './standing';
 import type { Item, SmallSize, World } from './types';
 
@@ -25,12 +26,12 @@ function body(w: World, it: Item): { label: string; text: string; body: SmallBod
       const cost = px == null ? '' : `, proving one reply costs ${times(px)} serving it`;
       return {
         label: `${d.name}, ${st.word}${cost}`,
-        text: d.name,
+        text: cardName(it),
         body: { at: 'prover', passed: st.passed, word: st.word, figure, wide },
       };
     }
     case 'model': {
-      const name = shortModel(it.data.model);
+      const name = cardName(it);
       return {
         label: name,
         text: name,
@@ -38,9 +39,9 @@ function body(w: World, it: Item): { label: string; text: string; body: SmallBod
       };
     }
     case 'notrun':
-      return { label: `${it.data.name}, not run`, text: it.data.name, body: { at: 'dark' } };
+      return { label: `${it.data.name}, not run`, text: cardName(it), body: { at: 'dark' } };
     case 'pile': {
-      const name = `${it.data.count} ${it.data.label}`;
+      const name = cardName(it);
       return { label: name, text: name, body: { at: 'dark' } };
     }
     default:

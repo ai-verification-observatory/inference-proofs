@@ -74,8 +74,8 @@ export function NotRunView() {
   const { focus, s } = deck;
   useLayoutEffect(() => {
     if (!focus) return;
-    if (s && !focus.onAct) held.current?.el?.focus({ preventScroll: true });
-    else if (!s && focus.was) minis.current.get(focus.was)?.el?.focus({ preventScroll: true });
+    if (s && !focus.onAct) held.current?.focus();
+    else if (!s && focus.was) minis.current.get(focus.was)?.focus();
   }, [focus, s]);
 
   /* the first drawing: the reason of the address in sight (unless the frame puts the reader back where they were), the

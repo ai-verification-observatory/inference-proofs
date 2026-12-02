@@ -4,7 +4,7 @@
 import { reveal, roll } from '../../app/motion';
 import { arrive, FADE } from '../../app/spring';
 import { frame } from '../../app/store';
-import { type CardHandle, flight } from '../../card';
+import { type CardHandle, flight, focusCard } from '../../card';
 import { reduced } from '../../lib/media';
 import type { SideParams } from './def';
 import { displayed } from './measure';
@@ -93,7 +93,8 @@ export function playSide(o: {
   const focus = (sel: string): void => root.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
   if (b.pick) focus(`[data-pick="${b.pick}"]`);
   else if (b.turned) focus('.provers-turn');
-  else if (!root.contains(document.activeElement)) focus('.provers-slot:not(.is-empty) .ipc, .provers-choose .ipc');
+  else if (!root.contains(document.activeElement))
+    focusCard(root.querySelector('.provers-slot:not(.is-empty) .ipc, .provers-choose .ipc'));
 }
 
 /* a small card out of sight in its list is no place for a card to travel to: it loses its key */

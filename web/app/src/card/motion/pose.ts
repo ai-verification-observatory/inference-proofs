@@ -7,6 +7,7 @@
    lands under a resting pointer, or is drawn under it, tells nothing. */
 import { POINT, release, spring } from '../../app/spring';
 import { reduced } from '../../lib/media';
+import { controlOf, partUnder } from '../control';
 import { isSmall, type Size } from '../model';
 import { type Answer, FLAT, type Motion, type Pose, pointerAt } from './registry';
 
@@ -131,11 +132,10 @@ export function unmoved(m: Motion): void {
   m.told.from = pointerAt();
   tell(m, null);
 }
-const partAt = (e: Event): string | null => {
-  const t = e.target;
-  const n = t instanceof Element ? t.closest<HTMLElement>('[data-part]') : null;
-  return n?.dataset['part'] ?? null;
-};
+const partAt = (m: Motion, e: PointerEvent): string | null =>
+  partUnder(m.el, e.clientX, e.clientY)?.dataset['part'] ?? null;
+/* the card's control holds the keyboard's focus */
+const keyed = (m: Motion): boolean => !!controlOf(m.el)?.matches(':focus-visible');
 
 /* a live card answers the pointer and tells the part under it; the returned function stops it */
 export function listen(m: Motion): () => void {
@@ -163,7 +163,7 @@ export function listen(m: Motion): () => void {
     },
     on,
   );
-  el.addEventListener('pointerleave', () => (el.matches(':focus-visible') ? focusPose(m) : rest(m)), on);
+  el.addEventListener('pointerleave', () => (keyed(m) ? focusPose(m) : rest(m)), on);
   el.addEventListener(
     'pointermove',
     (e) => {
@@ -177,11 +177,11 @@ export function listen(m: Motion): () => void {
         if (e.clientX === t.from.x && e.clientY === t.from.y) return;
         t.moved = true;
       }
-      tell(m, partAt(e));
+      tell(m, partAt(m, e));
     },
     on,
   );
-  el.addEventListener('pointerover', (e) => m.told.moved && tell(m, partAt(e)), on);
+  el.addEventListener('pointerover', (e) => m.told.moved && tell(m, partAt(m, e)), on);
   el.addEventListener('pointerleave', () => unmoved(m), on);
   el.addEventListener(
     'pointerdown',
@@ -197,8 +197,8 @@ export function listen(m: Motion): () => void {
     },
     on,
   );
-  el.addEventListener('focus', () => el.matches(':focus-visible') && focusPose(m), on);
-  el.addEventListener('blur', () => rest(m), on);
+  el.addEventListener('focusin', () => keyed(m) && focusPose(m), on);
+  el.addEventListener('focusout', () => rest(m), on);
   return () => {
     ac.abort();
     release(el, 'point');

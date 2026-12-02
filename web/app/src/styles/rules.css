@@ -161,7 +161,6 @@
 }
 .rules-col .ipc {
   --card-w: var(--rules-col);
-  display: block;
 }
 
 /* a model's ink, flat, black type on it: a prover's or a model's name */

@@ -1,27 +1,16 @@
 /* Accessibility: axe (axe-core, the engine of @axe-core/playwright) on one address of every kind of screen, as a reader
-   who types it, at 1440 by 900 and at 390 by 844. A violation of impact 'serious' or 'critical' fails the screen. A rule
-   the hand-written app already breaks on a screen is kept as it is for parity: it is left out for that kind of screen
-   only, with the bug it is filed as (BUGS.md).
+   who types it, at 1440 by 900 and at 390 by 844. A violation of impact 'serious' or 'critical' fails the screen; every
+   rule runs on every screen.
 
    axe is run in the page as @axe-core/playwright runs it (its source evaluated, then axe.run), not through AxeBuilder:
    that package types its page against another copy of playwright-core than @playwright/test's. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { AxeResults } from 'axe-core';
-import { byKind, KINDS, type Kind } from './addresses';
+import { byKind, KINDS } from './addresses';
 import { expect, test, visit } from './site';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-
-/* rules the hand-written app breaks (axe 4.14, the same nodes in both apps), the kinds of screen it breaks them on, and
-   the bug each is filed as in BUGS.md. With `nodes`, the rule still runs and only the nodes under that selector are
-   left out. */
-const KNOWN: ReadonlyArray<{ rule: string; kinds: readonly Kind[] | 'all'; bug: string; nodes?: string }> = [
-  /* BUGS.md 24: a card (its name is its aria-label, its print is more): the visible text is not part of the
-     accessible name */
-  { rule: 'label-content-name-mismatch', kinds: 'all', bug: '24', nodes: '.ipc' },
-];
-const knownOn = (kind: Kind) => KNOWN.filter((k) => k.kinds === 'all' || k.kinds.includes(kind));
 
 const SIZES = [
   { name: 'desktop', width: 1440, height: 900 },
@@ -38,29 +27,12 @@ for (const size of SIZES)
         await visit(page, first.address, 900);
         /* the page's own errors; axe's own (WebKit's canvas, read for contrast) are not the page's */
         expect(errors).toEqual([]);
-        const known = knownOn(kind);
-        const off = Object.fromEntries(known.filter((k) => !k.nodes).map((k) => [k.rule, { enabled: false }]));
-        const skip = Object.fromEntries(known.flatMap((k) => (k.nodes ? [[k.rule, k.nodes]] : [])));
         await page.evaluate(AXE);
-        const found = await page.evaluate<
-          AxeResults['violations'],
-          { rules: Record<string, { enabled: boolean }>; skip: Record<string, string> }
-        >(
-          async ({ rules, skip }) =>
-            (await window.axe.run(document, { rules })).violations.map((v) => {
-              const sel = skip[v.id];
-              if (!sel) return v;
-              const kept = v.nodes.filter((n) => {
-                const t = n.target[0];
-                const el = typeof t === 'string' ? document.querySelector(t) : null;
-                return !el?.closest(sel);
-              });
-              return { ...v, nodes: kept };
-            }),
-          { rules: off, skip },
+        const found = await page.evaluate<AxeResults['violations']>(
+          async () => (await window.axe.run(document)).violations,
         );
         const bad = found
-          .filter((v) => (v.impact === 'serious' || v.impact === 'critical') && v.nodes.length > 0)
+          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
           .map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
         expect(bad, `axe on ${first.address}`).toEqual([]);
       });

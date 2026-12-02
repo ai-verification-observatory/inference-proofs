@@ -21,7 +21,7 @@ import { useKeys } from '../../app/keys';
 import { reveal, scrollTo } from '../../app/motion';
 import { go, here } from '../../app/nav';
 import { frame, useFrame } from '../../app/store';
-import { ink, useCardWorld } from '../../card';
+import { ink, partClicked, useCardWorld } from '../../card';
 import { A } from '../../frame/link';
 import { Crumb, Standing } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
@@ -35,7 +35,7 @@ import { atTop, focusHeading, landing, useHeight, useLines, useReading, useSeen,
 import { FoldsData } from './Fold';
 import { Held } from './Held';
 import { useMark } from './mark';
-import { partClicked, partOn } from './pointing';
+import { partOn } from './pointing';
 import { RailData } from './Rail';
 import { LitData, SeenData } from './Sec';
 import { Sheet } from './Sheet';
@@ -200,8 +200,8 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
     focusHeading(k);
   };
   /* a click on a part of the card that is on the page leads there and lights it once there; on plain stock it turns */
-  const onCard = (e: MouseEvent<HTMLButtonElement>): void => {
-    const part = partClicked(e);
+  const onCard = (e: MouseEvent<HTMLElement>): void => {
+    const part = partClicked(e)?.dataset['part'] ?? null;
     const to = part && sheet.current ? partOn(sheet.current, part) : null;
     if (!part || !to) {
       onTurn();

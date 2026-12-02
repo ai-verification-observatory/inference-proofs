@@ -5,10 +5,10 @@
 
    One press a mounted walk (usePress): it keeps what it added to the page and takes it all away when the screen
    changes (settle) and when the walk goes away. */
-import { useEffect, useState } from 'react';
+import { type MouseEvent, useEffect, useState } from 'react';
 import { roll } from '../../app/motion';
 import { arrive, FADE, hold, release, SWAP, spring, wipe as wipeOpen } from '../../app/spring';
-import type { CardHandle } from '../../card';
+import { type CardHandle, partClicked } from '../../card';
 import { reduced } from '../../lib/media';
 import { type Box, type Flight, flightOf, fly, restRect } from './fly';
 import { oneColumn } from './focus';
@@ -201,8 +201,8 @@ function createPress(): Press {
 }
 
 /* the part of the card a click landed on, when the step has printed it */
-export function printedPartAt(target: EventTarget | null): string | null {
-  const part = target instanceof Element ? target.closest<HTMLElement>('[data-part]') : null;
+export function printedPartAt(e: MouseEvent<HTMLElement>): string | null {
+  const part = partClicked(e);
   return part && !part.classList.contains('is-unprinted') ? (part.dataset['part'] ?? null) : null;
 }
 

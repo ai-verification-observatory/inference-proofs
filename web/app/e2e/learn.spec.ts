@@ -4,7 +4,7 @@
    an article's contents move the page, not the address. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { at, expect, historyLength, scrollY, settled, TARGET, test, visit, WEB } from './site';
+import { at, clickPart, expect, historyLength, scrollY, settled, TARGET, test, visit, WEB } from './site';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -85,7 +85,7 @@ test('the rule opens and closes in place, the address replaced', async ({ page, 
 
 test('a printed part of the card leads to its step', async ({ page, errors }) => {
   await visit(page, '/learn/fidelity?prover=flashprove');
-  await page.locator('#stage .learn-cardbox [data-part="proof-size"]').click();
+  await clickPart(page, '#stage .learn-cardbox [data-part="proof-size"]');
   await expect.poll(() => at(page)).toBe('/learn/proof-size?prover=flashprove');
   expect(errors).toEqual([]);
 });

@@ -42,6 +42,21 @@ function prover(w: World, d: Sys, side: Side): string {
   return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(st.rank)}. ${cost}.`;
 }
 
+/* what a card is called, at every size: the name it prints */
+export function cardName(it: Item): string {
+  switch (it.kind) {
+    case 'prover':
+    case 'notrun':
+      return it.data.name;
+    case 'model':
+      return shortModel(it.data.model);
+    case 'pile':
+      return `${it.data.count} ${it.data.label}`;
+    default:
+      return assertNever(it);
+  }
+}
+
 /* a full card, on the side that is up */
 export function label(w: World, it: Item, side: Side): string {
   switch (it.kind) {

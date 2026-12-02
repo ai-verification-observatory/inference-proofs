@@ -11,7 +11,7 @@ import type { CardRef } from './markup';
 
 const rootApi = getRouteApi('__root__');
 const opens = (to: string) => ({
-  onClick: (e: MouseEvent<HTMLButtonElement>) => go(to, { from: e.currentTarget }),
+  onClick: (e: MouseEvent<HTMLElement>) => go(to, { from: e.currentTarget }),
 });
 
 export function SmallCard({ x }: { x: CardRef }) {

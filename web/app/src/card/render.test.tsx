@@ -68,11 +68,16 @@ describe('a card drawn on the server', () => {
     const html = draw({ kind: 'prover', data: fp, size: 'hand', side: 'front', mark: 'one-time' });
     expect(html).not.toMatch(/is-marked|ipc-key|has-mark/);
   });
-  it('names itself by what the side up says', () => {
+  it('names its control by the name it prints, and describes it by what the side up says', () => {
     const fp = B.systems[0];
     if (!fp) throw new Error('no prover');
-    expect(draw({ kind: 'prover', data: fp, size: 'table' })).toContain(
-      'aria-label="FlashProve on Llama 4 Maverick. Passed, 6 of 6 checks passed. Proving one reply costs 40.85× serving it."',
+    const html = draw({ kind: 'prover', data: fp, size: 'table' });
+    const hit = html.match(/<button type="button" class="ipc-hit" aria-label="([^"]*)" aria-describedby="([^"]+)"/);
+    expect(hit?.[1]).toBe('FlashProve');
+    expect(html).toContain(
+      `id="${hit?.[2]}">FlashProve on Llama 4 Maverick. Passed, 6 of 6 checks passed. Proving one reply costs 40.85× serving it.</span>`,
     );
+    /* the print is seen, not read: the sentence says it */
+    expect(html).toMatch(/^<span class="ipc [^>]*><span class="ipc-tilt" aria-hidden="true">/);
   });
 });

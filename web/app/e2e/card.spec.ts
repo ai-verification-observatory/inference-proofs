@@ -592,7 +592,8 @@ const SIZE_OFF = 0.02;
 type Fit = { sizes: { what: string; px: number | null }[]; text: string };
 async function fitOf(page: Page): Promise<Fit> {
   return page.evaluate(() => {
-    const card = document.querySelector('#host .ipc');
+    /* the print: the layers the card is drawn in (its control and the sentence that describes it print nothing) */
+    const card = document.querySelector('#host .ipc > .ipc-tilt');
     if (!card) throw new Error('no card');
     const sizes: { what: string; px: number | null }[] = [];
     for (const el of card.querySelectorAll('*')) {
@@ -668,6 +669,7 @@ test('every text of a card is set at its geometric widths, as the table measures
     await drawNew(b, s);
     const other = await b.evaluate(() =>
       [...document.querySelectorAll('#host .ipc, #host .ipc *')]
+        .filter((e) => [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim()))
         .map((e) => getComputedStyle(e).textRendering.toLowerCase())
         .filter((t) => t !== 'geometricprecision'),
     );

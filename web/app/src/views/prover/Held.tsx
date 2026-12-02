@@ -1,5 +1,5 @@
 /* The card held beside the data sheet, with its two buttons: turn it over, see it side by side. The card is the landing
-   place of a card's flight from the table (<button data-key="card:<id>">, in place from the page's first drawing);
+   place of a card's flight from the table (data-key="card:<id>", in place from the page's first drawing);
    pointing at a part of it lights that part's rows on the page (onPart), a click on a part leads there (onClick). */
 import type { MouseEvent, Ref } from 'react';
 import { side as sideAddr } from '../../app/addr';
@@ -22,7 +22,7 @@ export function Held({
   back: boolean;
   mark: string | null;
   onPart: (part: string | null) => void;
-  onCard: (e: MouseEvent<HTMLButtonElement>) => void;
+  onCard: (e: MouseEvent<HTMLElement>) => void;
   onTurn: () => void;
   acts: Ref<HTMLDivElement>;
   /* another prover on the board: side by side has someone to show */

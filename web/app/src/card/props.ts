@@ -1,7 +1,7 @@
 /* What a view asks of a card, as types that hold only the cards there are: a small card (mini, plate) has one face and
    no parts, so no side, nothing shown or marked and no part to tell; a pile has a front only; a picture of a card
    (live false) tells no part. The card reads the props as a Sheet: what it prints, at which size, on which side. */
-import type { ButtonHTMLAttributes, Ref } from 'react';
+import type { HTMLAttributes, Ref } from 'react';
 import type { CardHandle } from './handle';
 import {
   type FullSize,
@@ -19,7 +19,14 @@ import {
   type World,
 } from './model';
 
-type Button = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'style' | 'children' | 'type' | 'ref'> & {
+/* What a view sets on the card beside its print. The card itself takes its classes, its data-* attributes (data-key
+   and the view's own), the clicks and the pointer (a click on the control reaches the card), aria-hidden (a card
+   shown only as a picture) and inert (a card on its way out). Its control takes the place in the tab order (-1 leaves it out) and data-autofocus (the
+   frame's first focus on a screen, frame/arrival.ts). */
+type Host = Pick<HTMLAttributes<HTMLElement>, 'className' | 'onClick' | 'onPointerDown' | 'onAuxClick' | 'inert'> & {
+  'aria-hidden'?: 'true';
+  tabIndex?: -1;
+  'data-autofocus'?: '';
   ref?: Ref<CardHandle>;
 };
 /* the part under the pointer, or null; told only after the pointer has really moved over the card */
@@ -44,7 +51,7 @@ type Shape<I extends Item> =
   | ({ size: SmallSize } & NoPrint & Quiet);
 
 /* the props of a card of one kind, without its record (a view that draws one kind: frame/ProverCard.tsx) */
-export type CardOptions<K extends Kind> = Button & Shape<Extract<Item, { kind: K }>>;
+export type CardOptions<K extends Kind> = Host & Shape<Extract<Item, { kind: K }>>;
 export type CardProps = { [K in Kind]: Extract<Item, { kind: K }> & CardOptions<K> }[Kind];
 
 /* the card as it prints: small, a pile, or a card printed on both sides */

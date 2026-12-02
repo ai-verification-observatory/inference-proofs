@@ -5,6 +5,7 @@ import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { key as keyOf } from '../app/addr';
 import { dataKey, stopScroll } from '../app/motion';
 import { frame, useFrame } from '../app/store';
+import { controlOf } from '../card';
 import { nextFrame } from '../lib/time';
 import type { Leaf } from './meta';
 import { landScreen } from './screens';
@@ -20,9 +21,10 @@ const seen = (n: Element | null): n is HTMLElement => {
 function focusArrival(stage: HTMLElement, prev: Leaf, leaf: Leaf): void {
   const from = prev.view === 'prover' && leaf.view !== 'prover' ? prev.path.split('/')[2] : undefined;
   const home = from
-    ? ([...stage.querySelectorAll<HTMLElement>('[data-key]')].find(
-        (n) => dataKey(n) === keyOf('card', from) && n.tabIndex >= 0 && n.getClientRects().length > 0,
-      ) ?? null)
+    ? ([...stage.querySelectorAll<HTMLElement>('[data-key]')]
+        .filter((n) => dataKey(n) === keyOf('card', from))
+        .map(controlOf)
+        .find((c) => c !== null && c.tabIndex >= 0 && c.getClientRects().length > 0) ?? null)
     : null;
   const auto = stage.querySelector('[data-autofocus]');
   if (seen(home)) home.focus({ preventScroll: true });

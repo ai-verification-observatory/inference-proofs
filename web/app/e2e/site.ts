@@ -190,6 +190,14 @@ export async function settled(page: Page, ms = 700): Promise<void> {
   await page.waitForTimeout(ms);
 }
 
+/* a click where a part of a card's print is drawn, as a reader clicks it: the card's control lies over its print and
+   takes the click (a locator's click refuses an element something lies over) */
+export async function clickPart(page: Page, selector: string): Promise<void> {
+  const box = await page.locator(selector).first().boundingBox();
+  if (!box) throw new Error(`${selector} is not drawn`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 /* go to an address as a reader who types it */
 export async function visit(page: Page, address: string, ms?: number, target: Target = TARGET): Promise<void> {
   await page.goto(url(address, target), { waitUntil: 'load' });

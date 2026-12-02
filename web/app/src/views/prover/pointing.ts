@@ -1,6 +1,5 @@
 /* The card and the page point at each other (with dom.ts, the only modules of the prover page that read the DOM): the
-   part of the card a pointer or the keyboard's focus is on in the sheet, the part a click on the card lands on and
-   where it is drawn on the page, a pointer that really moved, a scroll. */
+   part of the card a pointer or the keyboard's focus is on in the sheet, where a part of the card is drawn on the page, a pointer that really moved, a scroll. */
 import { type RefObject, useEffect, useEffectEvent } from 'react';
 import type { Section } from './def';
 import { secOf } from './dom';
@@ -23,11 +22,6 @@ export function partOn(
   if (!el) return null;
   const sec = el.closest<HTMLElement>('.prover-sec');
   return { el, section: sec ? secOf(sec) : null, whole: sec === el };
-}
-/* the part of the card a click on it lands on (none for plain stock, or a click from the keyboard) */
-export function partClicked(e: { detail: number; target: EventTarget | null; currentTarget: Element }): string | null {
-  const n = e.detail && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-part]') : null;
-  return n && e.currentTarget.contains(n) ? (n.dataset['part'] ?? null) : null;
 }
 /* a focus the keyboard gave (a mark is shown for it, not for a click) */
 export const byKeyboard = (target: EventTarget | null): boolean =>

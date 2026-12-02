@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import { reveal } from '../../app/motion';
 import { arrive, DEAL, FADE, wipe } from '../../app/spring';
 import { frame } from '../../app/store';
-import { type CardHandle, flight } from '../../card';
+import { type CardHandle, flight, focusCard } from '../../card';
 import { reduced } from '../../lib/media';
 import { displayed } from './measure';
 import { type Form, famOf } from './model';
@@ -87,7 +87,7 @@ export function layHand(o: {
   const els = cardsOf(row).filter((c) => !c.classList.contains('ipc-pile') && displayed(c));
   const pile = cardsOf(row).find((c) => c.classList.contains('ipc-pile') && displayed(c)) ?? null;
   if (o.focus && o.form.kind === 'filed' && !row.contains(document.activeElement))
-    els[Math.min(els.length - 1, o.focus.spot)]?.focus({ preventScroll: true });
+    focusCard(els[Math.min(els.length - 1, o.focus.spot)]);
   if (quiet()) return;
   if (o.form.kind !== 'flat') {
     /* a large hand opens, closes or changes order: the cards that were on the table slide to their places, flat; the
@@ -131,7 +131,7 @@ export function layHand(o: {
 export function keepPileFocus(aside: HTMLElement): void {
   const f = document.activeElement;
   if (!(f instanceof HTMLElement) || !aside.contains(f) || displayed(f)) return;
-  [...aside.querySelectorAll<HTMLElement>('.provers-pilei > .ipc')].find(displayed)?.focus({ preventScroll: true });
+  focusCard([...aside.querySelectorAll<HTMLElement>('.provers-pilei > .ipc')].find(displayed));
 }
 
 /* ---------- a model's page ---------- */

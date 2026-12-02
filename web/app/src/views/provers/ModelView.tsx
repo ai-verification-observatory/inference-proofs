@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useKeys } from '../../app/keys';
 import { reveal } from '../../app/motion';
 import { go, url } from '../../app/nav';
-import { Card, ink, type Side, useCardWorld } from '../../card';
+import { Card, type CardHandle, ink, type Side, useCardWorld } from '../../card';
 import { shortModel } from '../../card/model';
 import type { Rung } from '../../data/ip';
 import { Arrow, Crumb, Lost, TurnIcon } from '../../frame/pieces';
@@ -38,7 +38,7 @@ function ModelPage({ r }: { r: Rung }) {
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const h1 = useRef<HTMLHeadingElement>(null);
-  const card = useRef<HTMLElement | null>(null);
+  const card = useRef<CardHandle | null>(null);
   const nearEls = useRef(new Map<Near, HTMLAnchorElement>());
   const i = B.rungs.findIndex((x) => x.id === r.id);
   const near = (d: Near): Rung | null => (i < 0 ? null : (B.rungs[i + d] ?? null));
@@ -62,7 +62,7 @@ function ModelPage({ r }: { r: Rung }) {
     if (f.near) {
       const a = nearEls.current.get(f.near);
       if (a && !a.hidden) a.focus({ preventScroll: true });
-      else card.current?.focus({ preventScroll: true });
+      else card.current?.focus();
     } else if (f.lost) h1.current?.focus({ preventScroll: true });
   }, [change]);
 
@@ -89,17 +89,7 @@ function ModelPage({ r }: { r: Rung }) {
       <Crumb to="/">Provers</Crumb>
       <div className="provers-mg">
         <div className="provers-mheld hand-size">
-          <Card
-            kind="model"
-            data={r}
-            size="hand"
-            side={side}
-            data-key={`model:${r.id}`}
-            onClick={turn}
-            ref={(h) => {
-              card.current = h?.el ?? null;
-            }}
-          />
+          <Card kind="model" data={r} size="hand" side={side} data-key={`model:${r.id}`} onClick={turn} ref={card} />
           <div className="provers-acts">
             <button
               type="button"

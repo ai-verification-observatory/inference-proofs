@@ -1,4 +1,4 @@
-/* The card's hooks into its motion: what Card.tsx calls, each with one concern. The card holds a ref to its button and
+/* The card's hooks into its motion: what Card.tsx calls, each with one concern. The card holds a ref to its element and
    gives each hook what it draws; the hooks keep the card's record in the engine (./registry.ts) and run its moves. */
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { release } from '../../app/spring';
@@ -9,12 +9,12 @@ import { listen, resized } from './pose';
 import { attach, detach, type Flags, flagStore, motionOf } from './registry';
 import { turned } from './turn';
 
-type Button = RefObject<HTMLButtonElement | null>;
+type CardRef = RefObject<HTMLElement | null>;
 
 /* The card's record in the engine, from its first commit to its last, and the flags its moves set (read as a store:
    a change of them draws the card again, with its classes). While it is drawn it refuses a mouse click for a moment
    after it has landed (flight.ts guard). */
-export function useMotion(ref: Button, size: Size, side: Side): Flags {
+export function useMotion(ref: CardRef, size: Size, side: Side): Flags {
   const [store] = useState(flagStore);
   const flags = useSyncExternalStore(store.subscribe, store.get, store.get);
   /* the shape of the last commit: the record starts from it, and a change of it is a move */
@@ -56,7 +56,7 @@ export function useMotion(ref: Button, size: Size, side: Side): Flags {
 }
 
 /* a live card answers the pointer, and tells `onPart` the part under it */
-export function useAnswer(ref: Button, live: boolean, onPart: PartListener | undefined): void {
+export function useAnswer(ref: CardRef, live: boolean, onPart: PartListener | undefined): void {
   const tell = useEffectEvent((part: string | null, side: Side) => onPart?.(part, side));
   useLayoutEffect(() => {
     const m = ref.current && motionOf(ref.current);
