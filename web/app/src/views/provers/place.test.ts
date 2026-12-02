@@ -72,7 +72,7 @@ function lay(c: Case): { f: Frame; placed: Placed[]; sizes: Sizes; facet: boolea
   });
   const cols = B.rungs.map((r, i) => column(B, w, r, i, f, sc));
   const facet = sc.mX != null;
-  const sizes = firstSizes(cols, f, facet);
+  const sizes = firstSizes(cols, facet);
   return { f, placed: cols.map((col) => place(col, f, sizes, facet)), sizes, facet };
 }
 
@@ -124,5 +124,26 @@ describe('the names on the axes', () => {
     const long = place(col, f, { [key]: { w: 400, h: 63 } }, false);
     expect(wide.lineX).toBe(col.lineX);
     expect(long.lineX).toBe(Math.max(f.G + 14, Math.floor(col.W - 16 - 400)));
+  });
+});
+
+describe('the value beside a small card, by model', () => {
+  it('is set by the width of its own plot, not by the last plot', () => {
+    const b = crowded(6);
+    const B = board(b);
+    const w = world({ ip: b });
+    const sc = scales(B, 'size', 'proving');
+    const f = firstFrame(B, { x: 'size', y: 'proving' }, sc);
+    /* every plot 600 px wide, then the first narrowed under 452 px and the others as they were */
+    const cols = B.rungs.map((r, i) => ({ ...column(B, w, r, i, f, sc), W: 600 }));
+    const ones = cols[0]?.marks.filter((m) => m.kind === 'one') ?? [];
+    if (!ones.length || cols.length < 2) throw new Error('the first plot has no prover of its own');
+    const wide = firstSizes(cols, false);
+    const narrow = firstSizes(
+      cols.map((c, i) => (i === 0 ? { ...c, W: 440 } : c)),
+      false,
+    );
+    for (const m of ones) expect(narrow[m.key]?.w ?? 0, m.key).toBeLessThan(wide[m.key]?.w ?? 0);
+    for (const c of cols.slice(1)) for (const m of c.marks) expect(narrow[m.key], m.key).toEqual(wide[m.key]);
   });
 });

@@ -8,6 +8,7 @@ import { shortModel } from '../../card/model';
 import { ProverCard } from '../../frame/ProverCard';
 import { Fig } from '../../frame/pieces';
 import { vars } from '../../lib/vars';
+import { smallValues } from './first';
 import { lowInWindow } from './measure';
 import type { Tick } from './measures';
 import { clamp } from './model';
@@ -57,7 +58,8 @@ export function Plot({
           onBlur: () => setGuide(null),
         }
       : {};
-  const cls = `provers-plot${c.void ? ' is-void' : ''}${c.none ? ' is-none' : ''} ${vars({ '--i': i })} ${inked(ink(w, c.r))}`;
+  const tv = smallValues(W) ? 'var(--text-d-xs)' : 'var(--text-d-s)';
+  const cls = `provers-plot${c.void ? ' is-void' : ''}${c.none ? ' is-none' : ''} ${vars({ '--i': i, '--tv': tv })} ${inked(ink(w, c.r))}`;
   return (
     <figure className={cls} aria-label={shortModel(c.r.model)}>
       <div className="provers-yax" aria-hidden="true">
