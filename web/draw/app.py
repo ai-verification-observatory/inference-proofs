@@ -25,10 +25,9 @@ sessions of the release after v1.0: a preview deployment serves the cards from i
 production never does.
 """
 
-import html
-import re
+from pathlib import Path
 
-from iproofs.site import cards
+from iproofs.site import cards, learn
 from iproofs.site.cards import RULE, as_json
 
 from . import app_prover, app_rules
@@ -36,51 +35,7 @@ from . import state as S
 from .chrome import font_faces
 from .words import NAMES
 
-GRADES = NAMES.grades
-CHECKS = tuple(NAMES.check)
-CRITERIA = tuple(NAMES.criterion)
-
-
-def plain(markup):
-    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", markup))).strip()
-
-
-def learn_words(checks_page):
-    """What Learn prints from the Checks page: each check's sentence and rule, the causes of a
-    check not decided, how three figures are taken, the cost rule, each criterion's paragraph
-    and grade rules."""
-    blocks = {}
-    for found in re.finditer(r'<div class="chk" id="([^"]+)">(.*?)</dl>', checks_page, flags=re.S):
-        body = found[2]
-        says = re.search(r'<p class="ckp">(.*?)</p>', body, flags=re.S)
-        term = re.search(r'<p class="cterm">(.*?)</p>', body, flags=re.S)
-        rows = [(plain(a), plain(b)) for a, b in
-                re.findall(r"<div[^>]*><dt>(.*?)</dt><dd>(.*?)</dd></div>", body, flags=re.S)]  # fmt: skip
-        blocks[found[1]] = {"says": plain(says[1]) if says else "",
-                            "term": plain(term[1]) if term else "",
-                            "lead": next((b for a, b in rows if a == ""), ""),
-                            "rows": {a: b for a, b in rows if a}}  # fmt: skip
-
-    def passage(ident):
-        return plain(
-            re.search(rf'<p class="rd" id="{ident}">(.*?)</p>', checks_page, flags=re.S)[1]
-        )
-
-    return {
-        "source": "web/checks.html",
-        "passages": {"passed": passage("passed"), "not_tested": passage("not-tested"),
-                     "binding": passage("binding")},
-        "checks": {k: {"says": blocks[k]["says"], "passes": blocks[k]["rows"].get("passes", ""),
-                       "fails": blocks[k]["rows"].get("fails", "")} for k in CHECKS},
-        "undecided": {"lead": blocks["undecided"]["lead"], "causes": blocks["undecided"]["rows"]},
-        "figures": {k: blocks[k]["lead"] for k in ("check-time", "proof-size", "fidelity-figure")},
-        "cost": blocks["multiple"]["rows"],
-        "criteria": {k: {"term": blocks[k]["term"], "lead": blocks[k]["lead"],
-                         "protects": blocks[k]["rows"].get("protects", ""),
-                         "question": blocks[k]["rows"].get("question", ""),
-                         "grades": {g: blocks[k]["rows"][g] for g in GRADES
-                                    if g in blocks[k]["rows"]}} for k in CRITERIA},
-    }  # fmt: skip
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def write(pages):
@@ -100,7 +55,7 @@ def write(pages):
         "ip.json": as_json(cards.summary(S.V, NAMES)),
         "prover.json": as_json({system: app_prover.words(built[page], S.PAGE[page])
                              for page, system in provers.items()}),
-        "learn.json": as_json(learn_words(built["checks"])),
+        "learn.json": as_json(learn.learn_words(ROOT, S.V, NAMES)),
         "rules.json": as_json(app_rules.words(built, provers)),
         "note.json": as_json(None),
     }  # fmt: skip

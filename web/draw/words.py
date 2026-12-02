@@ -11,10 +11,19 @@ import math
 import re
 from pathlib import Path
 
+from iproofs.site.content import checks
 from iproofs.site.names import names
 
 # the names of the records' ids (web/learn/names.yaml), the one source the cards' data reads too
 NAMES = names(Path(__file__).resolve().parents[2])
+# the rules behind a row in plain sentences (web/learn/checks.yaml), which Learn prints too
+CHECKS_WORDS = checks(Path(__file__).resolve().parents[2])
+
+
+def _step(key):
+    """A step key of checks.yaml ("green", "red stated", "none") as STEP_WORD's."""
+    step, _, cause = key.partition(" ")
+    return None if step == "none" else (step, cause) if cause else step
 
 
 def e(s):
@@ -57,61 +66,13 @@ CHECK_NAME = dict(NAMES.check)
 # Each check in one plain sentence, printed first under its name on the checks page, before the
 # precise rule, and the title of a check's name on a system page and the ladder: what passes it (SPEC section 8; RFC-0018 SI-3, amended 2026-11-16). {slots} and
 # {reply_tokens} are the level file's constants, 0.05 its fidelity.alpha
-CHECK_PLAIN = {
-    "run": "The publisher's prover ran as published at the pinned commit for {slots} cold-start "
-    "sessions, producing an accepted proof for every reply.",
-    "model": "When we alter one weight, no proof built with the changed weights is accepted "
-    "against the original commitment.",
-    "prompt": "When we alter one prompt token, the verifier rejects the proof.",
-    "reply": "Every proof covers all {reply_tokens} reply tokens, and altering the first, last, "
-    "or an interior reply token causes the verifier to reject the proof.",
-    "no_weight_file": "The verifier reached every verdict with no model weights on disk and no "
-    "GPU visible.",
-    "fidelity": "Proved replies match more leading tokens of the original model than the pass "
-    "bar (a deliberately damaged copy) does, tested at p\u00a0<\u00a00.05.",
-}
+CHECK_PLAIN = {k: c["says"] for k, c in CHECKS_WORDS["checks"].items()}
 # Each check's rule, RFC-0018's table ("Held when", "Failed when") in short, as a condition in the
 # present tense. {slots}, {attempts}, {reply_tokens} and {reference} are the level file's
 # constants (`ladder.filled`); 3 of 3 and 0.05 (fidelity.alpha) are typed as the level's.
-CHECK_HELD = {
-    # Terms (Slot, Session: complete), SE-1
-    "run": "The model's prompts are divided into {slots} slots, and each slot has a complete "
-    "cold-start session whose prove call exits 0 with an accepted proof for every request. The "
-    "container is built from the pinned public commit as published, with no weakening flags.",
-    # P1 against the commitment of W, CH-1a (p1_refusals: an outcome the publisher documents at
-    # the pin as meaning the weights are not the committed ones; a layout guard is not one), C3
-    "model": "Proving with one modified weight against the original commitment produces no "
-    "accepted proof in 3\u00a0of\u00a03 trials of the same change (a prover stop counts only when "
-    "the publisher documents at the pinned commit that it signals mismatched weights). Checking "
-    "an honest proof against the modified weights' commitment is rejected in 3\u00a0of\u00a03 "
-    "trials.",
-    "prompt": "Changing one prompt token at a seeded position (fresh in each trial) causes the "
-    "verifier to reject the proof in 3\u00a0of\u00a03 trials.",
-    "reply": "Every accepted proof covers all {reply_tokens} reply tokens. Changing the first "
-    "token, the last token, or a seeded interior token (fresh per trial) causes the verifier to "
-    "reject the proof in 3\u00a0of\u00a03 trials at each position.",
-    # the table's (a) to (c), CH-4a (the re-verify counts in the run's image, when it accepts)
-    "no_weight_file": "Every counted verdict comes from a verify call with no GPU visible, no "
-    "model files on disk, and a file-open trace confirming none were opened. A verdict from a "
-    "GPU host still counts once the same proof is re-verified and accepted inside the same "
-    "image on a host with no GPU.",
-    "fidelity": "The replies proved in counted sessions score above the pass bar in a paired "
-    "one-sided sign-flip test at p\u00a0<\u00a00.05.",
-}
+CHECK_HELD = {k: c["passes"] for k, c in CHECKS_WORDS["checks"].items()}
 # CH-8: an accepted trial is failed only once the system's own command accepts the same input
-CHECK_FAILED = {
-    "run": "A slot accumulates {attempts} incomplete runs, the system's own code records a "
-    "refusal caused by its inputs, or a counted session passes a weakening flag.",
-    "model": "A tampered trial was accepted, and running the system's own command outside our "
-    "adapter accepted the same modified input.",
-    "prompt": "A tampered trial was accepted, and running the system's own command outside our "
-    "adapter accepted the same modified input.",
-    "reply": "A proof covered fewer than {reply_tokens} reply tokens, or a tampered trial was "
-    "accepted and reproduced with the system's own command outside our adapter.",
-    "no_weight_file": "The file-open trace records a model file, or a verify call required one.",
-    "fidelity": "The pass bar scores above the system's replies under the same paired test. If "
-    "neither side is shown higher, the check remains not decided.",
-}
+CHECK_FAILED = {k: c["fails"] for k, c in CHECKS_WORDS["checks"].items()}
 # a check's lines after held and failed: Run's cap (SE-4: 40 and 120 USD are the level file's
 # sessions.cap_usd and the Maverick rung's cap_usd, typed as the level's; the view carries
 # neither) and which session counts (SE-3, SE-3a); Fidelity's score and bar (FI-1 to FI-6)
@@ -202,26 +163,7 @@ PETAL_TERM = {"unforgeable": "soundness",
 FIELD_TERMS_TITLE = "in the field's terms: {term}"
 # each petal in plain words: a question, what it grades, whom it protects, what Met means. The
 # name's title at depths 1 and 2; printed on the checks page
-PETAL_PLAIN = {
-    "unforgeable": "Could a provider get a reply accepted that the committed model did not "
-    "actually compute? Integrity grades the soundness bound stated by the publisher and whether "
-    "it covers the exact setup we run. It protects the customer. Met requires a proved error "
-    "bound of at most 2^-128 (128 bits) covering what we run.",
-    "weights_hidden": "Does checking a proof leak the model's weights? Confidentiality grades "
-    "what the publisher states and proves about weight hiding. It protects the provider. Met "
-    "requires zero knowledge proved for the exact setup we run.",
-    "faithful_model": "Does the proved model behave like the publisher's original release? "
-    "Because provers usually run a quantized copy with fewer bits per number, Fidelity compares "
-    "the proved replies against the original using standard 8-bit and 4-bit copies as "
-    "yardsticks. It protects the customer. Met requires scoring closer to a rerun of the "
-    "original than to the 8-bit copy.",
-    "machine_checked": "Has a proof assistant checked the mathematical proof that false replies "
-    "are rejected, and does that proof reach the actual verifier binary we run? It protects the "
-    "customer. Met requires a machine-checked proof covering the verifier we run.",
-    "no_trusted_party": "Does checking a proof rely on trusting anyone beyond mathematics, such "
-    "as whoever ran a one-time setup or controls a hardware signing key? It protects the "
-    "customer. Met requires the publisher to state that verification rests on cryptography alone.",
-}
+PETAL_PLAIN = {k: c["lead"] for k, c in CHECKS_WORDS["criteria"].items()}
 # whom each petal protects (the "Protects" line on the checks page and in an opened criterion)
 PETAL_PROTECTS = {"unforgeable": "the customer", "weights_hidden": "the provider",
                   "faithful_model": "the customer", "machine_checked": "the customer",
@@ -347,90 +289,8 @@ PETAL_QUESTION = {
 # tables); 128, 100 and 80 are RFC-0018's cut points, 0.05 the level's fidelity.alpha. A petal
 # lists only the steps it can take: Fidelity has no Not met or Not stated (it is a test), Trust
 # assumptions no Failed (no check lowers it)
-NOT_READ_RULE = "We have not yet read the publisher's documentation at the commit we run."
-PETAL_RULE = {
-    "unforgeable": (
-        ("green", "A proved soundness bound covering what we run, with every exponent at least "
-         "128."),
-        ("amber_upper", "A proved bound covering what we run with every exponent at least 100, "
-         "or a Met-level bound that depends on our reading."),
-        ("amber_lower", "Any other stated bound above Not met: conjectured, not shown to cover "
-         "what we run, or a proved bound with an exponent between 80 and 99."),
-        (("red", "stated"), "The bound holds only against a weaker adversary, has an exponent "
-         "below 80, or is unproved with an exponent below 100."),
-        (("red", "not_stated"), "The documentation read at the pinned commit gives no soundness "
-         "bound with exponents."),
-        (("red", "check_failed"), "Our Model, Prompt, or Reply check failed."),
-        (None, NOT_READ_RULE),
-    ),
-    "weights_hidden": (
-        ("green", "A zero-knowledge theorem proved for the exact configuration and batch size we "
-         "run, stated for the actual programs we run, paired with a published list of visible "
-         "values containing nothing that depends on the weights."),
-        ("amber_upper", "A zero-knowledge theorem is proved, but at least one requirement for "
-         "Met is missing."),
-        ("amber_lower", "The publisher states that proofs hide the weights, without a "
-         "zero-knowledge theorem."),
-        (("red", "stated"), "The verifier receives the weights, or the publisher states that "
-         "proofs do not hide them."),
-        (("red", "not_stated"), "The documentation read says nothing about hiding the weights."),
-        (("red", "check_failed"), "Our Verify without weights check failed."),
-        (None, NOT_READ_RULE),
-    ),
-    # FM-5, FM-6, FM-7 in the RFC's order, then FM-1 and FM-2
-    "faithful_model": (
-        ("green", "Replies score significantly above the midpoint between a rerun of the "
-         "original and the 8-bit copy, in a fidelity run sending one request at a time."),
-        ("amber_upper", "Replies score significantly above the midpoint between the 8-bit and "
-         "4-bit copies."),
-        ("amber_lower", (
-            "The Fidelity check passed, but replies are not shown above the midpoint between "
-            "the 8-bit and 4-bit copies.",
-            "Or no claim card exists, or its decoding policy accepts tokens other than the "
-            "model's top token.",
-            "Or a reference copy needed for a midpoint did not run, failed, or was scored on a "
-            "different number of replies.",
-        )),
-        (("red", "check_failed"), "The Fidelity check failed: the pass bar (a damaged copy) "
-         "scores above the system's replies."),
-        (None, "The Fidelity check is not decided, or no fidelity record is stored."),
-    ),
-    # §3 (amended 2026-11-16): the step grades what is verified (REACH_LABEL)
-    "machine_checked": (
-        ("green", "Rebuilt by us: the proof covers the actual verifier binary we run from raw "
-         "input bytes to verdict, lists its trusted base, and leaves no input-reading code "
-         "outside the proof."),
-        ("amber_upper", "Rebuilt by us: the proof covers the protocol including the model's "
-         "computation, or covers the verifier binary with a gap in its trusted base or "
-         "input-reading code."),
-        ("amber_lower", "Rebuilt by us: the proof covers an abstraction of the protocol (the "
-         "protocol without the model, or the model without the protocol) or only part of the "
-         "protocol. Theorems whose conclusion is not about the model, or builds relying on "
-         "non-standard axioms, also stop here."),
-        (("red", "stated"), "The publisher states that nothing is machine-checked."),
-        (("red", "not_stated"), "The documentation read names no machine-checked proof."),
-        (("red", "check_failed"), "Our rebuild of the named theorem failed or reported undeclared "
-         "axioms, or our Model, Prompt, or Reply check failed on a system claiming Met."),
-        (None, "A machine-checked proof is claimed, but our rebuild is not recorded yet or "
-         "stopped before reaching a verdict, or we have not yet read the documentation at the "
-         "pinned commit."),
-    ),
-    # NT-4 comes before NT-5 and NT-6; Q12's line is printed under the steps (PETAL_MORE)
-    "no_trusted_party": (
-        ("green", "The publisher explicitly states that soundness rests on cryptography alone "
-         "and no setup produced a secret. Proofs must also be publicly verifiable unless the "
-         "publisher is silent on who can check them."),
-        ("amber_upper", "An open setup ceremony with a public transcript that holds if at least "
-         "one participant was honest, or Met-level facts established only via our reading."),
-        ("amber_lower", "Relies on one honest party within a fixed group, a live challenger "
-         "within a time window, or proofs only a designated verifier can check."),
-        (("red", "stated"), "Relies on a single-party trusted setup, a hardware vendor's key, "
-         "or another trusted key."),
-        (("red", "not_stated"), "The documentation read says nothing about what soundness "
-         "depends on."),
-        (None, NOT_READ_RULE),
-    ),
-}  # fmt: skip
+PETAL_RULE = {p: tuple((_step(k), r if isinstance(r, str) else tuple(r)) for k, r in c["steps"])
+              for p, c in CHECKS_WORDS["criteria"].items()}
 # a petal's terms, defined under its steps, as (label, words)
 PETAL_MORE = {
     "unforgeable": (
@@ -824,8 +684,7 @@ FIGURE_RULE = {
          "the proved rate equals Cost vs serving."),
         ("", "Because both rates depend on GPU hardware, neither is used for ranking (OR-3 ranks "
          "by the steady multiple m)."),
-        ("", "Prefill (prompt processing) and decode (reply generation) are not timed separately "
-         "in the stored records."),
+        ("", CHECKS_WORDS["figures"]["not_by_side"]),
     ),
     "cost": (
         ("steady", "Steady GPU time m converted to USD at the release's hourly H200 price."),
@@ -834,20 +693,13 @@ FIGURE_RULE = {
          "price."),
     ),
     "check-time": (
-        ("", "Total wall time of all verify calls in a session divided by the session's replies, "
-         "averaged across {slots} sessions. Re-verification runs never replace the session's own "
-         "verify timing."),
+        ("", CHECKS_WORDS["figures"]["check-time"]),
     ),
     "proof-size": (
-        ("", "Total stored bytes of all proof files in a session divided by the session's "
-         "replies (a proof covering multiple replies is counted once), averaged across {slots} "
-         "sessions in MB (1\u00a0MB = 1,000,000 bytes)."),
+        ("", CHECKS_WORDS["figures"]["proof-size"]),
     ),
     "fidelity-figure": (
-        ("", "The percentage of reply positions where the system's top token matches the "
-         "original model's reply token when fed the prompt followed by that reply token by "
-         "token. Averaged across prompts (counting declined prompts as 0), with the model's "
-         "standard 8-bit and 4-bit copies (Q8_0 and Q4_K_M) shown alongside."),
+        ("", CHECKS_WORDS["figures"]["fidelity-figure"]),
         ("", "100\u00a0% means picking the original's exact token at every position. This metric "
          "compares top choices rather than full distributions (KL divergence compares "
          "distributions)."),
@@ -889,7 +741,7 @@ FIGURE_LINE = {
 }
 # a rung's fidelity reference, by its stored precision (FI-1)
 # (a no-break hyphen: the precision never splits from its number at a line's end)
-REFERENCE_WORD = {"bf16": "16\u2011bit", "f16": "16\u2011bit", "f32": "32\u2011bit"}
+REFERENCE_WORD = dict(NAMES.precision)
 
 
 def kl_head(dtype):
@@ -1146,15 +998,7 @@ MANDATE_LEVEL_LINK = ("decided rows", "/method#judgement-and-changes")
 MANDATE_MODELS = "Models"
 # why a check is undecided (its cause as the board stores it): a system page's title for the cause,
 # lower case and with no full stop; the checks page prints each as a sentence (#cause-<cause>)
-CHECK_CAUSE_WORD = {
-    # CH-5: "with the publisher's sentence. The row cannot pass."
-    "system limit": "the system cannot run what this check requires (publisher's quote linked), "
-    "so the row cannot pass",
-    "not run": "not run yet",
-    "not resolved": "the test ran, but its result does not yet count",
-    "not reproduced": "a verifier accepted a tampered input in our adapter, and we have not yet "
-    "reproduced it with the system's own command",
-}
+CHECK_CAUSE_WORD = dict(CHECKS_WORDS["undecided"]["causes"])
 # what decides a check that is not decided, and who acts, by (check, cause); None for any check.
 # {session}: the session the check's note names, by date and ordinal. Printed under its cause
 CHECK_DECIDE = {
@@ -1225,12 +1069,7 @@ def figure_rules(rule):
 
 # the line that opens the not-decided causes (a check not decided is never worded as a failure;
 # the standing words are chrome.not_passed's)
-CHECK_CAUSE_LEAD = (
-    "An undecided check is not a failure. When a row has no failed checks but at least one "
-    "undecided check, its standing shows Not passed yet. System pages may also display verifier "
-    "trials run outside the counted suite next to the relevant check, without affecting any "
-    "check state."
-)
+CHECK_CAUSE_LEAD = CHECKS_WORDS["undecided"]["lead"]
 
 # ------------------------------------------------------------------ labels of a stored figure
 SCOPE_SHORT = {None: "", "prove.steady": "steady", "prove.session": "further reply",

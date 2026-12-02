@@ -42,6 +42,7 @@ from .hexagon import glyph_svg
 from .ladder import (
     BARE,
     BINDING_GAP,
+    CHECKS_WORDS,
     NOT_TESTED,
     PARTNERS_ID,
     RATE_ANCHOR,
@@ -60,7 +61,6 @@ from .ladder import (
     proved_words,
     proving_html,
     rate_html,
-    request_words,
     serving_words,
     standing_html,
     states,
@@ -2628,11 +2628,7 @@ def build_checks():
         for f in figs
     )
     # the request's one home on the site (SI-8), and what passed means
-    gate = (
-        f"Every runnable system pinned to a public commit receives the exact same request: "
-        f"{request_words()}. Generation never stops early on an end-of-sequence token. A system "
-        "passes on a model when all six checks pass."
-    )
+    gate = filled(CHECKS_WORDS["passages"]["passed"])
     # what the glyph is and what its petals rest on, at the head of their rules (§The glyph, GL-1,
     # GL-2, GL-8, FM-2, MC-5, §Reading the tables)
     summary = (

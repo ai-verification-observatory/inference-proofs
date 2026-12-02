@@ -2,6 +2,7 @@
 board's own figures, states and steps, and a board of another rule has no cards."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ import pytest
 
 from iproofs.board import build_board
 from iproofs.site import cards
+from iproofs.site.learn import learn_words
 from iproofs.site.names import names
 from iproofs.site.view import site_view
 
@@ -29,6 +31,15 @@ def further(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], d
     path = tmp_path_factory.mktemp("further") / "board.json"
     path.write_text(json.dumps(board))
     return board, cards.summary(site_view(ROOT, path), names(ROOT))
+
+
+def test_no_slot_is_left_in_learns_words(further: tuple[dict[str, Any], dict[str, Any]]) -> None:
+    """Every level constant a sentence names is filled: no `{slot}` reaches a reader."""
+    board, _ = further
+    path = ROOT / "releases/v1.0/board.json"
+    words = json.dumps(learn_words(ROOT, site_view(ROOT, path), names(ROOT)), ensure_ascii=False)
+    assert board["rungs"]
+    assert not re.search(r"\{[a-z_]+\}", words)
 
 
 def same(card: dict[str, Any] | None, stored: dict[str, Any]) -> bool:

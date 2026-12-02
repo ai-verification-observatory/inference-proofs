@@ -8,6 +8,8 @@ a position's count, "Passed" beside a position, "proved" on the rate under the m
 screen reader still hears it. Also the figure cells the system pages use.
 """
 
+from iproofs.site import content
+
 from . import state as S
 from .chrome import (
     CHECKS_PAGE,
@@ -66,7 +68,8 @@ from .words import (
     RATE_IS,
     RATE_PER,
     RATE_PROVED,
-    REFERENCE_WORD,
+    CHECKS_WORDS,
+    NAMES,
     SCALE_NOT_RUN,
     SCOPE_WORD,
     SEP,
@@ -91,19 +94,9 @@ from .words import (
 )
 
 # what the checks do not test (the checks page, #not-tested; RFC-0018 Non-Goals)
-NOT_TESTED = (
-    "None of our checks try to forge a proof. Soundness and weight secrecy are not tested by "
-    "our harness; instead, the glyph grades what each publisher states and proves."
-)
+NOT_TESTED = CHECKS_WORDS["passages"]["not_tested"]
 # the binding-only gap (RFC-0018 SI-4, SI-4a), on the checks page beside NOT_TESTED
-BINDING_GAP = (
-    "Three checks alter one input that the verifier must reject, and the other three test "
-    "honest runs. A trivial system whose proof is just a keyed hash of the commitment, prompt, "
-    "and reply computed from the weights would pass all six checks and appear on the ladder as "
-    "Passed. However, it would receive no ranking position: ranking requires a recorded "
-    "publisher statement (or our reading of one) that an accepted proof guarantees the "
-    "committed model's own greedy reply."
-)
+BINDING_GAP = CHECKS_WORDS["passages"]["binding"]
 ROW_GLYPH = 3  # a glyph's unit in px where its arms carry their names (159 by 87 px)
 # the ladder row's glyph, at every width (amended 2026-11-23, Q54): its arms without their names
 # (50 by 62 px); each arm's name and grade are one hover away (words.js, from `states_words`) and
@@ -559,26 +552,12 @@ def standing_html(row, page=None):
 
 def reference_words():
     """Each model's reference precision (FI-1): "16-bit for A and B, 32-bit for C"."""
-    by: dict[str, list[str]] = {}
-    for rung in S.V["rungs"]:
-        by.setdefault(REFERENCE_WORD[rung["reference_dtype"]], []).append(rung["model"])
-    return ", ".join(f"{word} for {' and '.join(models)}" for word, models in by.items())
+    return content.reference_words(S.V, NAMES)
 
 
 def filled(text):
-    """A rule of `words` with the level file's constants in it."""
-    r, c = S.V["request"], S.V["constants"]
-    return text.format(
-        gap=f"{c['group_gap_s']:g}\u202fs",
-        reference=reference_words(),
-        slots=c["slots"],
-        attempts=c["attempts_per_slot"],
-        reply_tokens=f"{r['output_tokens']:,}",
-        full=f"{(1 - c['plateau']) * 100:g}\u202f%",
-        top=f"{c['ladder_top']:,}",
-        margin=f"{S.V['order_margin'] * 100:g}\u202f%",
-        request=request_words().capitalize(),
-    )
+    """A rule of `words` with the level file's constants in it (iproofs.site.content)."""
+    return content.fill(text, S.V, NAMES)
 
 
 # the figure columns, in the row's order (SI-1, amended 2026-11-16: proof size in the place of
@@ -725,9 +704,7 @@ def model_html(rung):
 
 
 def request_words():
-    r = S.V["request"]
-    return (f"{r['prompt_tokens']:,} prompt tokens, {r['output_tokens']:,} reply tokens, "
-            f"{r['decoding']}, every reply token checked")  # fmt: skip
+    return content.request_words(S.V)
 
 
 def engine_words():
