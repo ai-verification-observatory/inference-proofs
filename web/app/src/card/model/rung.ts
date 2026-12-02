@@ -5,7 +5,7 @@ import { em } from '../../lib/measure';
 import { formatted } from './figure';
 import { leadSize, nilSize } from './fit';
 import { backName, type FittedName, frontName } from './prover';
-import { COPIES, type Copy, causeOf, copies, NIL, shortModel, splitUnit, val } from './read';
+import { COPIES, type Copy, causeOf, copies, leadOf, NIL, shortModel, splitUnit, val } from './read';
 import { type FigRow, figRow } from './row';
 import type { Size } from './types';
 
@@ -78,7 +78,7 @@ export function modelFront(r: Rung, size: Size): ModelFrontView {
   /* the two sides of serving are printed when the board holds a figure for one of them */
   const texts = [formatted(sv.prompt_gpu_s, fmt.gpus), formatted(sv.reply_gpu_s, fmt.gpus)] as const;
   const row = (s: System): ListRow => {
-    const x = val(s.proving_x);
+    const x = val(leadOf(s).figure);
     return { id: s.id, name: s.name, value: x == null ? NIL : times(x), nil: x == null };
   };
   const groups: ListGroup[] = [

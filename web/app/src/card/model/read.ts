@@ -30,6 +30,13 @@ export function val(o: Figure | number | null | undefined): number | null {
   if (o == null) return null;
   return typeof o === 'number' ? o : o.v;
 }
+/* the cost a card leads with: proving one reply alone; where the record cannot tell proving from generating (its
+   proving figure does not apply) but holds the whole, generating and proving one reply, said as such */
+export type Lead = { figure: Figure | null; whole: boolean };
+export function leadOf(s: { proving_x: Figure | null; total_x: Figure | null }): Lead {
+  const whole = s.proving_x?.reason === 'not_applicable' && val(s.total_x) != null;
+  return whole ? { figure: s.total_x, whole } : { figure: s.proving_x, whole };
+}
 /* a figure missing, in the card's words; its cause follows where the card has room for it (causeOf) */
 export const NIL = 'not measured';
 export const shortModel = (m: string): string => m.split(' ').slice(0, 3).join(' ');

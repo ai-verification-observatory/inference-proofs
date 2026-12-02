@@ -3,7 +3,7 @@
 import type { IP } from '../../data/ip';
 import { sig } from '../../lib/format';
 import { em } from '../../lib/measure';
-import { splitUnit, val } from './read';
+import { leadOf, splitUnit, val } from './read';
 import type { Size } from './types';
 
 /* a line of small display type, tracked: its width in em of its own size */
@@ -83,7 +83,7 @@ export function miniWide(ip: IP): number {
     ...ip.rungs
       .flatMap((r) => r.systems)
       .map((s) => {
-        const x = val(s.proving_x);
+        const x = val(leadOf(s).figure);
         return x == null ? 0 : miniNeed(sig(x));
       }),
   );

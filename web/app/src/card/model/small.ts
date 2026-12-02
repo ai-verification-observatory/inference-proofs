@@ -3,7 +3,7 @@ import { assertNever } from '../../lib/assert';
 import { params, sig, times } from '../../lib/format';
 import { miniNeed, type SmallName, smallName } from './fit';
 import { cardName } from './label';
-import { val } from './read';
+import { leadOf, val } from './read';
 import { standing } from './standing';
 import type { Item, SmallSize, World } from './types';
 
@@ -20,10 +20,12 @@ function body(w: World, it: Item): { label: string; text: string; body: SmallBod
     case 'prover': {
       const d = it.data;
       const st = standing(w, d);
-      const px = val(d.proving_x);
+      const head = leadOf(d);
+      const px = val(head.figure);
       const figure = px == null ? null : sig(px);
       const wide = figure == null ? w.miniWide : Math.max(w.miniWide, miniNeed(figure));
-      const cost = px == null ? '' : `, proving costs ${times(px)} plain serving`;
+      const what = head.whole ? 'generating and proving' : 'proving';
+      const cost = px == null ? '' : `, ${what} costs ${times(px)} plain serving`;
       return {
         label: `${d.name}, ${st.word}${cost}`,
         text: cardName(it),

@@ -3,7 +3,7 @@
 import type { Figure } from '../../data/ip';
 import { assertNever } from '../../lib/assert';
 import { params, times } from '../../lib/format';
-import { causeOf, NIL, noBase, rungOf, shortModel, val } from './read';
+import { causeOf, leadOf, NIL, noBase, rungOf, shortModel, val } from './read';
 import { type Rank, standing } from './standing';
 import type { Item, Side, Sys, World } from './types';
 
@@ -34,11 +34,10 @@ function prover(w: World, d: Sys, side: Side): string {
         : `Generating and proving one reply costs ${times(tx)} plain serving`;
     return `${d.name} (back). ${cost}. Checks: ${st.detail}.`;
   }
-  const px = val(d.proving_x);
-  const cost =
-    px == null
-      ? `Proving one reply vs. serving: ${miss(d.proving_x)}`
-      : `Proving one reply costs ${times(px)} plain serving`;
+  const head = leadOf(d);
+  const what = head.whole ? 'Generating and proving one reply' : 'Proving one reply';
+  const px = val(head.figure);
+  const cost = px == null ? `${what} vs. serving: ${miss(head.figure)}` : `${what} costs ${times(px)} plain serving`;
   return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(st.rank)}. ${cost}.`;
 }
 
