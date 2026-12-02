@@ -157,7 +157,7 @@ export function Axes() {
   return (
     <div className="page provers provers-axes" ref={root}>
       <Top
-        at="axes"
+        at={{ k: 'axes', address: axesCanon(p) }}
         from={from}
         title={(h1) => (
           <h1 {...h1} className="h1 provers-h1" aria-label={`${mY.name} by ${xName.toLowerCase()}`}>

@@ -1,7 +1,7 @@
 /* The pieces the five Provers views share: the head of the place with its three layouts, a model's band, a figure
    missing, the chevron of a picker. */
-import { type ReactNode, useState } from 'react';
-import { frame } from '../../app/store';
+import type { ReactNode } from 'react';
+import { useFrame } from '../../app/store';
 import { shortModel } from '../../card/model';
 import { A } from '../../frame/link';
 import { vars } from '../../lib/vars';
@@ -40,6 +40,8 @@ export const inked = (m: string): string => vars({ '--m': m });
 
 /* ---------- the three layouts of the table: one control, always in the same place ---------- */
 export type Seg = 'home' | 'axes' | 'side';
+/* the layout a view shows; the axes with the address of the two measures drawn */
+export type Shown = { k: 'home' } | { k: 'side' } | { k: 'axes'; address: string };
 type H1Props = { tabIndex: -1; 'data-autofocus'?: '' };
 function SegLink({ k, at, here, to, children }: { k: Seg; at: Seg; here: boolean; to: string; children: string }) {
   return (
@@ -62,7 +64,7 @@ export function Top({
   before,
   after,
 }: {
-  at: Seg;
+  at: Shown;
   /* the address left when the view was mounted */
   from: string | null;
   /* the title, given the h1's own attributes */
@@ -74,8 +76,9 @@ export function Top({
   /* the reader came by this control: the focus stays on it */
   const f = famOf(from);
   const here = f === '' || f === 'axes' || f === 'side';
-  /* the axes as they were last drawn when this view was mounted */
-  const [axes] = useState(() => frame().axes ?? axesCanon({ x: 'size', y: 'proving' }));
+  /* "On two axes" leads to the axes shown, else to the axes last drawn, else to the first */
+  const last = useFrame((s) => s.axes);
+  const axes = at.k === 'axes' ? at.address : (last ?? axesCanon({ x: 'size', y: 'proving' }));
   return (
     <header className="provers-top">
       <div className="provers-ttl">
@@ -85,13 +88,13 @@ export function Top({
       <div className="provers-ctl">
         {before}
         <nav className="seg provers-seg" aria-label="The table, laid three ways">
-          <SegLink k="home" at={at} here={here} to="/">
+          <SegLink k="home" at={at.k} here={here} to="/">
             By model
           </SegLink>
-          <SegLink k="axes" at={at} here={here} to={axes}>
+          <SegLink k="axes" at={at.k} here={here} to={axes}>
             On two axes
           </SegLink>
-          <SegLink k="side" at={at} here={here} to="/side">
+          <SegLink k="side" at={at.k} here={here} to="/side">
             Side by side
           </SegLink>
         </nav>
