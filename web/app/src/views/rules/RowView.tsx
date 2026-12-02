@@ -8,6 +8,7 @@ import { assertNever } from '../../lib/assert';
 import { gridRow } from './grid';
 import { GRADE_INK } from './markup';
 import { Rich, RichList } from './Opened';
+import { PartnerGrid } from './Partners';
 import type { Para, Row, RowHead } from './rows';
 
 function Head({ head }: { head: RowHead }) {
@@ -42,6 +43,23 @@ function Head({ head }: { head: RowHead }) {
 function Items({ items }: { items: Para[] }) {
   return items.map((p) => <Html key={p.slot} as="li" html={p.html} />);
 }
+/* a row's list: the partners' marks (their names while none has one), else its items */
+function List({ list }: { list: NonNullable<Extract<Row, { t: 'text' }>['list']> }) {
+  if (list.names) return <PartnerGrid fallback={<Names slot={list.slot} items={list.items} />} />;
+  return (
+    <RichList slot={list.slot} className="rules-ul">
+      <Items items={list.items} />
+    </RichList>
+  );
+}
+/* the partners' names, where none has a mark */
+function Names({ slot, items }: { slot: string; items: Para[] }) {
+  return (
+    <RichList slot={slot} className="rules-ul is-names">
+      <Items items={items} />
+    </RichList>
+  );
+}
 
 export function RowView({ row, gr }: { row: Row; gr: number }) {
   const at = gridRow(gr);
@@ -52,11 +70,7 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
         row.head?.label?.t === 'k' &&
         row.head.label.text.toLowerCase() === 'corrections' &&
         (row.list?.items.length ?? 0) > 3;
-      const listNode = row.list ? (
-        <RichList slot={row.list.slot} className={row.list.names ? 'rules-ul is-names' : 'rules-ul'}>
-          <Items items={row.list.items} />
-        </RichList>
-      ) : null;
+      const listNode = row.list ? <List list={row.list} /> : null;
       return (
         <div className={`${cls} ${at}`}>
           {row.head ? <Head head={row.head} /> : null}

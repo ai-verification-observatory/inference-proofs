@@ -63,6 +63,10 @@
 .rules-row a {
   scroll-margin-top: -16px;
 }
+/* the way back stands alone in the row: no rule after it */
+.rules-row > .crumb.is-row:after {
+  display: none;
+}
 
 /* ---------- the head of a section ---------- */
 .rules-main {
@@ -751,4 +755,41 @@ table.rules-mock-t .rules-nil {
   .rules-item.is-flat > .rules-nm {
     position: static;
   }
+}
+
+/* Who runs it's partners (Partners.tsx): a ruled grid of their marks in the row that names them, as the old home page
+   drew them; every mark in the paper's colour, its cell taking the accent in hand */
+.rules-ptn-g {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 50%), 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-rule);
+  border-left: 1px solid var(--color-rule);
+}
+.rules-ptn-i {
+  min-width: 0;
+  border-right: 1px solid var(--color-rule);
+  border-bottom: 1px solid var(--color-rule);
+}
+.rules-ptn-c {
+  display: grid;
+  place-items: center;
+  height: 104px;
+  padding: 0 var(--spacing-s4);
+  transition: background-color 120ms;
+}
+.rules-ptn-m {
+  display: block;
+  max-width: min(136px, 100%);
+  max-height: 40px;
+  filter: brightness(0) invert(1);
+}
+.rules-ptn-c:is(:hover, :focus-visible) {
+  background: var(--color-blue);
+}
+.rules-ptn-c:focus-visible {
+  outline: 2px solid var(--color-white);
+  outline-offset: -2px;
 }

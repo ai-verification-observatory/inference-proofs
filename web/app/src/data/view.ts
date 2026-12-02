@@ -17,6 +17,10 @@ export const View = z.object({
   repository: z.string(),
   link_ref: z.string(),
   licence: z.string(),
+  /* Who runs it (views/rules/Partners.tsx): the partners, each with its mark */
+  credit: z.object({
+    members: z.array(z.object({ name: z.string(), url: z.string(), mark: z.optional(z.nullable(z.string())) })),
+  }),
   /* the card (src/card): whether a criterion's grade rests on our reading of the publisher's words */
   rungs: z.array(
     z.object({

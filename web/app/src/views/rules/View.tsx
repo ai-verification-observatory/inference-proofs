@@ -7,11 +7,13 @@ import { canonical, parse } from '../../app/addr';
 import { useKeys } from '../../app/keys';
 import { addressOf, back, go, here } from '../../app/nav';
 import type { RulesWords } from '../../data/rules';
+import type { View as ViewData } from '../../data/view';
 import { Crumb } from '../../frame/pieces';
 import type { Params } from './address';
 import { Before } from './Before';
 import { type Model, model } from './model';
 import { DefContext, type Opened } from './Opened';
+import { PartnersContext } from './Partners';
 import { firstSpot, type Spot } from './page';
 import { focusTerm, linkAt, termAt, useOn, useRefs, walk } from './place';
 import { Section } from './Section';
@@ -38,14 +40,14 @@ function useRulesData(): { p: Params; words: RulesWords } | null {
 
 export function View() {
   const data = useRulesData();
-  const { board } = rootApi.useLoaderData();
+  const { board, view } = rootApi.useLoaderData();
   const words = data?.words ?? null;
   const m = useMemo(() => (words ? model(board, words) : null), [board, words]);
   if (!data || !m) return null;
-  return <Rules m={m} p={data.p} />;
+  return <Rules m={m} p={data.p} members={view.credit.members} />;
 }
 
-function Rules({ m, p }: { m: Model; p: Params }) {
+function Rules({ m, p, members }: { m: Model; p: Params; members: ViewData['credit']['members'] }) {
   const r = useRefs();
   const screen = useMemo(() => m.screen(p.sec, p.item), [m, p.sec, p.item]);
   const { sec, item, spots } = screen;
@@ -128,9 +130,11 @@ function Rules({ m, p }: { m: Model; p: Params }) {
           </div>
         </div>
         <DefContext value={opened}>
-          <div className="rules-main" ref={r.main}>
-            <Section vm={screen.page} />
-          </div>
+          <PartnersContext value={members}>
+            <div className="rules-main" ref={r.main}>
+              <Section vm={screen.page} />
+            </div>
+          </PartnersContext>
         </DefContext>
       </Before>
     </div>
