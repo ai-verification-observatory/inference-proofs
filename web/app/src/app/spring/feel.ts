@@ -18,9 +18,9 @@ export const SWAP: Feel = { frequency: 0.08, damping: 1 };
 export const TURN: Feel = { frequency: 0.3, damping: 0.75 };
 /* a column of a numeral rolling to its new figure */
 export const ROLL: Feel = { frequency: 0.25, damping: 0.85 };
-/* a card answering the pointer: it follows the pointer at once and closes 30 % of the way a frame (60 Hz)
-   (overdamped: its slow time is 47 ms, its fast one 3 ms) */
-export const POINT: Feel = { frequency: 0.0788, damping: 2 };
+/* a card answering the pointer: it follows the pointer closely, and when it comes up or settles it passes its mark by
+   a few percent and comes back, the give of a sheet of stock */
+export const POINT: Feel = { frequency: 0.13, damping: 0.72 };
 
 /* the time a spring takes to come to rest from `distance` away, in ms: react-spring's own integration (1 ms steps),
    so a caller that waits for a move (a scroll) knows how long it is */

@@ -137,15 +137,6 @@ export const perProof = (s: Sys): string =>
 export const edition = (w: World): string => w.note?.tag || w.ip.release.id;
 
 /* ---------- a system not run ---------- */
-/* the unprinted side of a card: the word that matters as its texture, in rows (card.css draws data-t) */
-export function texture(word: string): string {
-  const unit = `${word.toUpperCase()} `;
-  const n = Math.ceil(34 / unit.length) + 1;
-  const a = unit.repeat(n);
-  const h = Math.ceil(unit.length / 2);
-  const b = unit.repeat(n + 1).slice(h, h + a.length);
-  return Array.from({ length: 18 }, (_, i) => (i % 2 ? b : a)).join('\n');
-}
 /* where a cited fact is: the repository, or the host; nothing for an address that does not parse */
 function sourceOf(url: string): string {
   if (!URL.canParse(url)) return '';

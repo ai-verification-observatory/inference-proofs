@@ -46,7 +46,7 @@ describe('the springs', () => {
     expect(wait + 17 + settles(feel, d, p)).toBeLessThan(500);
   });
 
-  it('a card turned comes back by less than 4 % of a turn; the others do not pass their mark', () => {
+  it('a card turned, or answering the pointer, comes back by less than 4 %; the others do not pass their mark', () => {
     const past = (feel: Feel): number => {
       const k = ((2 * Math.PI) / feel.frequency) ** 2;
       const c = (4 * Math.PI * feel.damping) / feel.frequency;
@@ -60,12 +60,14 @@ describe('the springs', () => {
       }
       return most;
     };
-    expect(past(TURN)).toBeGreaterThan(0.01);
-    expect(past(TURN)).toBeLessThan(0.04);
-    for (const f of [MOVE, DEAL, FADE, SWAP, POINT]) expect(past(f)).toBeLessThan(1e-6);
+    for (const f of [TURN, POINT]) {
+      expect(past(f)).toBeGreaterThan(0.01);
+      expect(past(f)).toBeLessThan(0.04);
+    }
+    for (const f of [MOVE, DEAL, FADE, SWAP]) expect(past(f)).toBeLessThan(1e-6);
   });
 
-  it('a card answering the pointer closes 30 % of the way in a frame, as the hand-written card did', () => {
+  it('a card answering the pointer is most of the way there within three frames', () => {
     const k = ((2 * Math.PI) / POINT.frequency) ** 2;
     const c = (4 * Math.PI * POINT.damping) / POINT.frequency;
     let x = 1;
@@ -74,8 +76,7 @@ describe('the springs', () => {
       v += -k * 1e-6 * x - c * 1e-3 * v;
       x += v;
     }
-    /* after three frames (50 ms) the hand-written card had 0.7 ** 3 = 34 % of the way left */
-    expect(x).toBeGreaterThan(0.3);
-    expect(x).toBeLessThan(0.38);
+    /* after three frames (50 ms) a fifth of the way at most is left: the card keeps up with the pointer */
+    expect(Math.abs(x)).toBeLessThan(0.2);
   });
 });

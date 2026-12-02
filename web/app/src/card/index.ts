@@ -9,6 +9,7 @@ export {
   copies,
   type Item,
   ink,
+  type MarkLook,
   partSide,
   parts,
   reading,

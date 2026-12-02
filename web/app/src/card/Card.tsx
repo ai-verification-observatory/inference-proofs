@@ -16,7 +16,7 @@ import type { Print } from './faces/Part';
 import { PileFront } from './faces/PileFront';
 import { SmallPrint } from './faces/Small';
 import { Key } from './Key';
-import { cardName, type Item, ink, label, rungOf, type Side, small, type World } from './model';
+import { cardName, type Item, ink, label, type MarkLook, rungOf, type Side, small, type World } from './model';
 import { useAnswer, useMotion } from './motion/hooks';
 import { partEl, useRecordChange } from './motion/print';
 import type { Flags } from './motion/registry';
@@ -90,19 +90,25 @@ function Body({ w, sheet }: { w: World; sheet: Sheet }) {
     case 'sided': {
       const { item, size, keep, mark } = sheet;
       const printOf = (side: Side): Print => ({ w, item, size, side, keep, mark });
-      const keyOn = (s: Side): boolean => sheet.mark.at === 'part' && sheet.mark.side === s;
+      const m = sheet.mark;
+      const lookOn = (s: Side): MarkLook | null => (m.at === 'part' && m.side === s ? m.look : null);
       return (
         <Layers>
           <Slabs />
-          {(['front', 'back'] as const).map((s) => (
-            <span key={s} className={`ipc-face ipc-${s}`}>
-              <span className="ipc-print">
-                <Face p={printOf(s)} />
-                {keyOn(s) ? <Key /> : null}
+          {(['front', 'back'] as const).map((s) => {
+            const look = lookOn(s);
+            return (
+              <span key={s} className={`ipc-face ipc-${s}`}>
+                <span className="ipc-print">
+                  <Face p={printOf(s)} />
+                  {/* brackets slide from part to part; a foil is the part's own: it comes with the part and goes with it */}
+                  {look === 'key' ? <Key look="key" /> : null}
+                  {look === 'holo' && m.at === 'part' ? <Key key={m.part} look="holo" /> : null}
+                </span>
+                <Lights />
               </span>
-              <Lights />
-            </span>
-          ))}
+            );
+          })}
         </Layers>
       );
     }
@@ -143,6 +149,7 @@ export function Card(props: CardProps) {
     side,
     show,
     mark,
+    markLook,
     live = true,
     onPart,
     ref,
@@ -151,7 +158,7 @@ export function Card(props: CardProps) {
     'data-autofocus': autofocus,
     ...host
   } = props;
-  const sheet = sheetOf(w, props, { size, side, show, mark });
+  const sheet = sheetOf(w, props, { size, side, show, mark, markLook });
   const up: Side = sheet.form === 'sided' ? sheet.side : 'front';
   const color = inkOf(w, props);
   const el = useRef<HTMLSpanElement>(null);

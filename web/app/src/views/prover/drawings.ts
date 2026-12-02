@@ -25,23 +25,14 @@ export type OnceScale = {
 };
 /* one reply alone: the one-time work in words (its figure in GPU-h, or why there is none) */
 export type OnceWords = { kind: 'reply'; once: { n: string } | { nil: string } };
-/* a leader from a part of the reply to the column of its figure: straight down, or by an elbow at y */
-export type Lead = { col: 1 | 2; elbow: { mid: number; y: number; lo: number; hi: number } | null };
 export type Reply = {
   label: string;
   served: boolean;
   /* proving's share of the reply, and writing's after it */
   prov: number | null;
   gen: { x: number; w: number } | null;
-  leads: Lead[];
 };
 export type OnceView = { top: OnceScale | OnceWords; reply: Reply };
-
-/* a leader goes straight down where the figure's column starts under its part, and by an elbow where it does not */
-const lead = (col: 1 | 2, a: number, w: number, y: number): Lead =>
-  a <= col / 3 && col / 3 <= a + w
-    ? { col, elbow: null }
-    : { col, elbow: { mid: a + w / 2, y, lo: Math.min(a + w / 2, col / 3), hi: Math.max(a + w / 2, col / 3) } };
 
 function topOf(c: Ctx, per: number): OnceScale | OnceWords {
   const { s } = c;
@@ -78,9 +69,6 @@ export function onceView(c: Ctx): OnceView | null {
     prov != null ? `proving ${num(prov, 'gpus')}, ` : '',
     gen != null ? `writing ${num(gen, 'gpus')} ` : '',
   ].join('');
-  const leads: Lead[] = [];
-  if (prov != null) leads.push(lead(1, 0, wp, 46));
-  if (gen != null) leads.push(lead(2, wp, wg, 52));
   return {
     top: topOf(c, per),
     reply: {
@@ -88,7 +76,6 @@ export function onceView(c: Ctx): OnceView | null {
       served: served != null,
       prov: prov != null ? wp : null,
       gen: gen != null ? { x: wp, w: wg } : null,
-      leads,
     },
   };
 }

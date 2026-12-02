@@ -1,9 +1,11 @@
 /* The card held beside the data sheet, with its two buttons: turn it over, see it side by side. The card is the landing
    place of a card's flight from the table (data-key="card:<id>", in place from the page's first drawing);
-   pointing at a part of it lights that part's rows on the page (onPart), a click on a part leads there (onClick). */
+   pointing at a part of it that is on the page lays a foil over it and lights that part's rows there (onPart), a click
+   on it leads there (onClick); pointing at a row of the page brackets its part on the card (mark). */
 import type { MouseEvent, Ref } from 'react';
 import { side as sideAddr } from '../../app/addr';
 import type { BoardSystem } from '../../app/board';
+import type { MarkLook } from '../../card';
 import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
 import { TurnIcon } from '../../frame/pieces';
@@ -12,6 +14,7 @@ export function Held({
   s,
   back,
   mark,
+  markLook,
   onPart,
   onCard,
   onTurn,
@@ -21,6 +24,7 @@ export function Held({
   s: BoardSystem;
   back: boolean;
   mark: string | null;
+  markLook: MarkLook;
   onPart: (part: string | null) => void;
   onCard: (e: MouseEvent<HTMLElement>) => void;
   onTurn: () => void;
@@ -38,6 +42,7 @@ export function Held({
         open={false}
         side={back ? 'back' : 'front'}
         mark={mark}
+        markLook={markLook}
         onPart={onPart}
         onClick={onCard}
         data-autofocus=""

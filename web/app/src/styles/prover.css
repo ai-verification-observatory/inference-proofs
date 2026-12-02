@@ -125,12 +125,46 @@
   color: var(--color-white);
 }
 
-/* a block of the page that is a part of the card: the card's pointer lights it */
-.prover [data-part] {
-  transition: box-shadow var(--duration-d2) var(--ease-arrive);
+/* a block of the page that is a part of the card (a section is not: the page travels to it): pointing at the part on
+   the card lays the card's foil over it (card.css .ipc-key.is-holo), and a click on the part leads to it and lays the
+   foil once there. On the night ground the foil lightens (screen): white type stays white. Laid, its band of light
+   crosses it once; let go, it fades out. It stands a little out from the block's print, square. */
+.prover [data-part]:not(.prover-sec) {
+  position: relative;
 }
-.prover [data-part].is-lit {
-  box-shadow: -13px 0 0 -10px var(--m);
+.prover [data-part]:not(.prover-sec):after {
+  content: "";
+  position: absolute;
+  inset: -6px -10px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(105deg, rgb(255 255 255 / 0) 40%, rgb(255 255 255 / 0.22) 50%, rgb(255 255 255 / 0) 60%) 120% 0 /
+    300% 100% no-repeat,
+    linear-gradient(
+      118deg,
+      rgb(255 110 200 / 0.2),
+      rgb(255 210 110 / 0.2) 20%,
+      rgb(110 255 180 / 0.2) 40%,
+      rgb(100 190 255 / 0.2) 60%,
+      rgb(180 130 255 / 0.2) 80%,
+      rgb(255 110 200 / 0.2)
+    )
+    0 50% / 260% 100%;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-arrive);
+}
+.prover [data-part]:not(.prover-sec).is-lit:after {
+  opacity: 1;
+  transition-duration: var(--duration-d2);
+  animation: prover-foil 1100ms var(--ease-arrive) both;
+}
+@keyframes prover-foil {
+  to {
+    background-position:
+      -20% 0,
+      100% 50%;
+  }
 }
 
 /* ================= the site's own words (extracted): its class names ride in data-c ================= */
@@ -581,9 +615,6 @@
     height: 2px;
     background: var(--m);
   }
-  .prover-claim.is-lead.is-lit {
-    box-shadow: none;
-  }
 }
 
 /* ================= the rail: where the reader is ================= */
@@ -812,11 +843,10 @@
 .prover-four :where(.prover-cell) .label {
   align-items: flex-start;
 }
-/* the hairline between two cells stands in the middle of the gutter; lit, it is the model's ink on that same line */
+/* the hairline between two cells stands in the middle of the gutter */
 .prover-tiles > .prover-cell + .prover-cell,
 .prover-four > .prover-cell + .prover-cell {
   position: relative;
-  box-shadow: none;
 }
 .prover-tiles > .prover-cell + .prover-cell:before,
 .prover-four > .prover-cell + .prover-cell:before {
@@ -828,16 +858,6 @@
   width: 1px;
   background: var(--color-hair);
   transition: background-color var(--duration-d2) var(--ease-arrive);
-}
-.prover-tiles > .prover-cell + .prover-cell.is-lit,
-.prover-four > .prover-cell + .prover-cell.is-lit {
-  box-shadow: none;
-}
-.prover-tiles > .prover-cell + .prover-cell.is-lit:before,
-.prover-four > .prover-cell + .prover-cell.is-lit:before {
-  left: calc(var(--gg) / -2 - 1px);
-  width: 2px;
-  background: var(--m);
 }
 /* a GPU time restated as the card states it: = 40.85× serving it */
 .prover-eq {
@@ -1642,8 +1662,9 @@
 .prover-sheet.is-whole .prover-grow {
   transition: none;
 }
-/* GPU time to scale: one-time work is the hatched, dashed block of the Learn drawing; a reply is a tick; of one reply,
-   proving is the model's ink, generation a hatched outline, served a white tick */
+/* GPU time to scale: one-time work is the hatched, dashed block of the Learn drawing; a reply is a tick, the first in
+   the model's ink; from it a projection in that ink, flat and faint, widens to the reply enlarged. Of one reply,
+   proving is the model's ink, generation a hatched outline, served a white tick: the fills of the figures' keys */
 .prover-bar-n {
   display: flex;
   flex-wrap: wrap;
@@ -1671,15 +1692,20 @@
   shape-rendering: crispEdges;
 }
 .prover-reply-1 {
-  fill: var(--color-soft);
+  fill: var(--m);
+  stroke: var(--m);
+  stroke-width: 1;
   shape-rendering: crispEdges;
+} /* its edge keeps a reply among hundreds 2 px wide */
+.prover-proj {
+  fill: color-mix(in srgb, var(--m) 14%, transparent);
 }
-.prover-zoom {
-  stroke: var(--color-rule);
+.prover-proj-e {
+  stroke: color-mix(in srgb, var(--m) 55%, transparent);
   stroke-width: 1;
 }
 .prover-plot .prover-zoom-t {
-  fill: var(--color-muted);
+  fill: var(--color-soft);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -1696,16 +1722,13 @@
   stroke: var(--color-rule);
   stroke-width: 1;
 }
-.prover-part.is-served {
-  fill: var(--color-white);
-}
-.prover-leaders line {
+.prover-part.is-frame {
+  fill: none;
   stroke: var(--color-rule);
   stroke-width: 1;
-  shape-rendering: crispEdges;
 }
-.prover-plot.is-parts {
-  margin-top: 6px;
+.prover-part.is-served {
+  fill: var(--color-white);
 }
 .prover-key {
   flex: none;
@@ -2338,12 +2361,6 @@
     flex-direction: column;
     gap: 2px;
   }
-  .prover-leaders {
-    display: none;
-  }
-  .prover-plot.is-parts {
-    height: 40px;
-  }
   .prover-ck-r[data-l]:before {
     content: attr(data-l);
     display: block;
@@ -2445,5 +2462,9 @@
   }
   :where(details.prover-fold[open]) > .prover-fold-b > * {
     animation: none;
+  }
+  .prover [data-part]:not(.prover-sec):after {
+    animation: none;
+    transition: none;
   }
 }

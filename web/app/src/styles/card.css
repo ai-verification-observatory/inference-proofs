@@ -88,7 +88,7 @@
 .ipc.is-raised,
 .ipc.is-turning,
 .ipc.is-flying {
-  perspective: calc(var(--w) * 4.2);
+  perspective: calc(var(--w) * 3);
 }
 @supports (width: round(1.5px, 1px)) {
   .ipc {
@@ -173,7 +173,7 @@
 
 /* light. It falls on stock and ink, never on what is printed in black or in a state ink: the two layers lie under the
    print (the shade is the room's light across the sheet; the glint is the lamp, and shows only while a card answers
-   the pointer, at half strength), and the band of the model's ink has a light of its own, under its type, that
+   the pointer, at most of its strength), and the band of the model's ink has a light of its own, under its type, that
    brightens the ink in its own hue. The dim of a turn lies over everything: a face is as bright as it faces the lamp. */
 .ipc-shade,
 .ipc-glint,
@@ -216,18 +216,18 @@
   background: linear-gradient(
     104deg,
     rgba(255, 255, 255, 0) 41%,
-    rgba(255, 255, 255, 0.05) 45%,
-    rgba(255, 255, 255, 0.16) 48.6%,
-    rgba(255, 255, 255, 0.5) 49.5%,
-    rgba(255, 255, 255, 0.9) 49.75%,
-    rgba(255, 255, 255, 0.9) 50.05%,
-    rgba(255, 255, 255, 0.5) 50.3%,
-    rgba(255, 255, 255, 0.16) 51%,
-    rgba(255, 255, 255, 0.05) 53.6%,
+    rgb(255 255 255 / calc(0.05 * var(--gk, 1))) 45%,
+    rgb(255 255 255 / calc(0.16 * var(--gk, 1))) 48.6%,
+    rgb(255 255 255 / calc(0.5 * var(--gk, 1))) 49.5%,
+    rgb(255 255 255 / calc(0.9 * var(--gk, 1))) 49.75%,
+    rgb(255 255 255 / calc(0.9 * var(--gk, 1))) 50.05%,
+    rgb(255 255 255 / calc(0.5 * var(--gk, 1))) 50.3%,
+    rgb(255 255 255 / calc(0.16 * var(--gk, 1))) 51%,
+    rgb(255 255 255 / calc(0.05 * var(--gk, 1))) 53.6%,
     rgba(255, 255, 255, 0) 55.6%,
     rgba(255, 255, 255, 0) 57.3%,
-    rgba(255, 255, 255, 0.3) 57.6%,
-    rgba(255, 255, 255, 0.3) 57.85%,
+    rgb(255 255 255 / calc(0.3 * var(--gk, 1))) 57.6%,
+    rgb(255 255 255 / calc(0.3 * var(--gk, 1))) 57.85%,
     rgba(255, 255, 255, 0) 58.2%
   );
 }
@@ -867,8 +867,8 @@
   border-top: 0;
 } /* no rule under the band: the band's own edge is the line */
 
-/* ---- not run: the unprinted side faces up. Flat dark stock, a hard edge, and the word that matters as its texture:
-   no gradient, no blur. The cobalt mark is the one accent. The reason is printed on the other side. ---- */
+/* ---- not run: the unprinted side faces up, as the back of a playing card. Flat dark stock and a hard edge. The
+   cobalt turnstile is the one accent. The reason is printed on the other side. ---- */
 .ipc-notrun .ipc-front,
 .ipc-pile .ipc-front,
 .ipc-under,
@@ -891,33 +891,46 @@
 .ipc-pile[data-size="plate"] .ipc-face:after {
   box-shadow: inset 0 0 0 1px var(--dark-rule);
 }
-/* the word (NOT RUN), repeated edge to edge, one step lighter than the stock (white at 7 % on it, as a flat ink);
-   the rows are in data-t, so they are no text for a reader of the page or a count of its words */
-.ipc-tex {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: max-content;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-  color: var(--dark-tex);
-  font: 900 calc(var(--u) * 10) / 0.9 var(--font-disp);
-  letter-spacing: 0.01em;
-  white-space: pre;
-  padding-top: calc(var(--u) * 1.1);
+/* on the dark stock the lamp's glint is a faint sheen: at full strength it would cut the face in two */
+.ipc-notrun .ipc-front,
+.ipc-pile .ipc-front {
+  --gk: 0.16;
 }
-.ipc-tex:before {
-  content: attr(data-t);
-  display: block;
-  margin-left: calc(var(--u) * -1.4);
-}
-.ipc-tex ~ :not(.ipc-key) {
+/* the back of a playing card: inside a double frame, fine hatching one step lighter than the stock (a flat ink), and
+   the turnstile in cobalt on a plate of bare stock at its heart. No gradient, no blur. */
+.ipc-unp {
   position: relative;
-  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  margin: calc(var(--u) * 4.4) calc(var(--u) * 4.4) 0;
+  border-radius: calc(var(--u) * 2.4);
+  --fr: calc(var(--u) * 1.5);
+  box-shadow:
+    inset 0 0 0 var(--hair) var(--dark-side),
+    inset 0 0 0 var(--fr) var(--color-lift2),
+    inset 0 0 0 calc(var(--fr) + var(--hair)) var(--dark-side);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--dark-rule) 0 calc(var(--u) * 0.5),
+    transparent calc(var(--u) * 0.5) calc(var(--u) * 2.3)
+  );
 }
-.ipc-notrun .ipc-front .ipc-print > .ipc-id {
-  margin-top: auto;
+.ipc-unp-heart {
+  padding: calc(var(--u) * 3.6) calc(var(--u) * 4.4);
+  border-radius: calc(var(--u) * 1.6);
+  background: var(--color-lift2);
+  box-shadow: inset 0 0 0 var(--hair) var(--dark-side);
+}
+.ipc-unp-ts {
+  display: block;
+  width: calc(var(--u) * 18);
+  height: calc(var(--u) * 12);
+  color: var(--color-blue);
+}
+.ipc-notrun .ipc-front .ipc-id {
+  padding-top: calc(var(--u) * 4.6);
 }
 .ipc-notrun .ipc-front .ipc-name {
   height: auto;
@@ -926,14 +939,7 @@
   margin-bottom: calc(var(--u) * -0.6);
 }
 .ipc-notrun .ipc-front .ipc-foot {
-  border-top-color: var(--color-white);
-}
-/* the turnstile on the dark stock: the one accent, in cobalt */
-.ipc-mark {
-  color: var(--color-blue);
-  width: calc(var(--u) * 15.6);
-  height: calc(var(--u) * 10.4);
-  margin: calc(var(--u) * 5.6) var(--px) 0;
+  border-top-color: var(--dark-side);
 }
 .ipc-notrun .ipc-back .ipc-field {
   background: none;
@@ -999,7 +1005,7 @@
 .ipc-pile .ipc-count {
   font: 900 calc(var(--u) * 44) / 0.8 var(--font-disp);
   letter-spacing: -0.015em;
-  margin: auto var(--px) 0 calc(var(--px) - var(--u) * 1);
+  margin: calc(var(--u) * 5) var(--px) 0 calc(var(--px) - var(--u) * 1);
 }
 .ipc-pile .ipc-plab {
   font: 900 calc(var(--u) * 11.6) / 0.8 var(--font-disp);
@@ -1236,6 +1242,44 @@
 /* black where the part lies on the ink (the band of a prover that passed, a model's card) */
 .ipc-print:has(.ipc-field:not(.is-open) .is-marked, .ipc-field.is-marked:not(.is-open)) > .ipc-key {
   --kr: var(--ink);
+}
+/* the part under the pointer (look holo): a foil over it, no brackets. A pale spectrum, laid softly: the stock takes
+   its tints, the inks only lean towards them (the band, with more of it), black type stays black; and a band of light crosses
+   it. Both slide with the pointer (--gx, --gy, written while the card answers it: motion/pose.ts). It lies 1.6u out
+   from the part, inside the sheet, square; a row of the criteria and the band are covered edge to edge. */
+.ipc-key.is-holo {
+  --ky: calc(var(--u) * 0.9);
+  --ha: 0.42;
+  --hx: calc(50% + var(--gx, 0) * 45%);
+  --hy: calc(50% + var(--gy, 0) * 45%);
+  left: max(calc(var(--u) * 1.2), calc(anchor(left) - var(--u) * 1.6));
+  right: max(calc(var(--u) * 1.2), calc(anchor(right) - var(--u) * 1.6));
+  mix-blend-mode: soft-light;
+  background:
+    linear-gradient(
+      118deg,
+      rgb(255 110 200 / var(--ha)),
+      rgb(255 210 110 / var(--ha)) 20%,
+      rgb(110 255 180 / var(--ha)) 40%,
+      rgb(100 190 255 / var(--ha)) 60%,
+      rgb(180 130 255 / var(--ha)) 80%,
+      rgb(255 110 200 / var(--ha))
+    )
+    var(--hx) var(--hy) / 260% 260%;
+}
+.ipc-key.is-holo:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(105deg, rgb(255 255 255 / 0) 40%, rgb(255 255 255 / 0.7) 50%, rgb(255 255 255 / 0) 60%) var(--hx) 0
+    / 300% 100%;
+}
+.ipc-print:has(.ipc-field.is-marked) > .ipc-key.is-holo {
+  --ky: 0px;
+  --ha: 0.85;
+  left: 0;
+  right: 0;
 }
 /* a part not printed (the card's show) is bare stock: out of sight and out of reach */
 .ipc [data-part] {
