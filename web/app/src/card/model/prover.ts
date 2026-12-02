@@ -5,6 +5,7 @@ import { type Fig, formatted, type Sentence, sentence, value } from './figure';
 import { askSize, figSize, type NameFit, nameSize } from './fit';
 import {
   ask,
+  causeOf,
   checkInk,
   checkName,
   checksHead,
@@ -63,7 +64,7 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
       figure: s.proving_x,
       after: 'serving it',
       max: 26.5,
-      cause: noBase(rungOf(w, s)),
+      cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
       note: perProof(s),
       noun: 'Proving one reply, times serving it',
     }),
@@ -116,7 +117,7 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
       figure: s.total_x,
       after: 'serving it',
       max: 17,
-      cause: noBase(rungOf(w, s)),
+      cause: causeOf(s.total_x, noBase(rungOf(w, s))),
       note: '',
       noun: 'Writing it, then proving it, times serving it',
     }),

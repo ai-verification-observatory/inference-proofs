@@ -14,13 +14,17 @@ import {
   figSize,
   fitTwo,
   ink,
+  label,
   leadSize,
   miniWide,
+  modelFront,
   nameSize,
   nilSize,
   partSide,
   parts,
   printed,
+  proverBack,
+  proverFront,
   reading,
   type Sys,
   smallName,
@@ -52,6 +56,32 @@ const words = (s: Sys) => {
   const st = standing(W, s);
   return { detail: st.detail, long: st.long, mid: st.mid, short: st.short };
 };
+
+describe('a figure missing', () => {
+  /* flashprove with no multiple, its reason "the step that records it failed" (NULL_WORD step_failed) */
+  const failed = { v: null, unit: 'ratio', n: null, min: null, max: null, reason: 'step_failed' };
+  const why = 'the step that records it failed';
+  const noX = { ...fp, proving_x: { ...failed, why }, total_x: { ...failed, why } };
+  it("prints the figure's own reason after not measured", () => {
+    expect(proverFront(W, noX, 'hand').proving).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
+    expect(proverBack(W, noX, 'hand').total).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
+    expect(label(W, { kind: 'prover', data: noX }, 'front')).toContain(`against serving it: not measured, ${why}.`);
+  });
+  it("prints the model's serving cause where the serving is what is missing", () => {
+    const gpt2 = ip.rungs.find((r) => r.id === 'gpt-2');
+    if (!gpt2) throw new Error('no GPT-2');
+    expect(modelFront(gpt2, 'hand').lead).toMatchObject({ at: 'nil', cause: 'no baseline run stored' });
+    const r = fp.rungRef;
+    if (!r) throw new Error('no model');
+    const unserved = { ...r, serving: { ...r.serving, gpu_s: gpt2.serving.gpu_s, cause: 'no baseline run stored' } };
+    const both = { ...noX, rungRef: unserved };
+    expect(proverFront(W, both, 'hand').proving).toMatchObject({ cause: 'no baseline run stored' });
+    /* no cause of its own: the serving's reason, in the site's words */
+    expect(modelFront({ ...unserved, serving: { ...unserved.serving, cause: null } }, 'hand').lead).toMatchObject({
+      cause: 'a number it is calculated from is missing',
+    });
+  });
+});
 
 describe('standing', () => {
   it('a prover that passed', () => {

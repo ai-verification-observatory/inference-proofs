@@ -30,7 +30,7 @@ export function val(o: Figure | number | null | undefined): number | null {
   if (o == null) return null;
   return typeof o === 'number' ? o : o.v;
 }
-/* why a figure is missing, in the card's words: whatever the cause, "not measured" */
+/* a figure missing, in the card's words; its cause follows where the card has room for it (causeOf) */
 export const NIL = 'not measured';
 export const shortModel = (m: string): string => m.split(' ').slice(0, 3).join(' ');
 /* a figure's numeral and its unit: '18.78 MB' is ['18.78', 'MB'] */
@@ -128,6 +128,9 @@ export function pinLine(w: World, s: Sys): string | null {
 }
 /* why a multiple is missing: the model's serving baseline, when that is what is missing */
 export const noBase = (r: Rung | null): string | null => (r && val(r.serving.gpu_s) == null ? r.serving.cause : null);
+/* the cause printed after "not measured": the one the record names first (a model's serving baseline that is missing,
+   which is what a multiple is divided by), else the figure's own reason in the site's words, else none */
+export const causeOf = (f: Figure | null, first: string | null): string => first || f?.why || '';
 export const perProof = (s: Sys): string =>
   s.replies_per_proof == null ? '' : `${plural(s.replies_per_proof, 'reply')} per proof`;
 /* the imprint: the release, or the note's tag on a build that carries one (a preview) */

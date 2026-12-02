@@ -5,7 +5,7 @@ import { em } from '../../lib/measure';
 import { type Fig, formatted, value } from './figure';
 import { figSize, leadSize, nilSize } from './fit';
 import { backName, type FittedName, frontName } from './prover';
-import { COPIES, type Copy, copies, NIL, shortModel, splitUnit, val } from './read';
+import { COPIES, type Copy, causeOf, copies, NIL, shortModel, splitUnit, val } from './read';
 import type { Size } from './types';
 
 /* a model's hand, by standing, as many as the sheet holds: a heading takes a line, the rest is counted */
@@ -62,7 +62,13 @@ export function modelFront(r: Rung, size: Size): ModelFrontView {
   const { n, p, shown } = hand;
   let lead: ServingLead;
   if (g == null)
-    lead = { at: 'nil', label: 'Serving one reply', words: NIL, size: nilSize(NIL, 15), cause: sv.cause || '' };
+    lead = {
+      at: 'nil',
+      label: 'Serving one reply',
+      words: NIL,
+      size: nilSize(NIL, 15),
+      cause: causeOf(sv.gpu_s, sv.cause),
+    };
   else {
     const [numeral, unit] = splitUnit(fmt.gpus(g));
     const fit = leadSize(numeral, 28, 0.2 + em(unit) * 0.44);
@@ -122,7 +128,7 @@ export function modelBack(r: Rung): ModelBackView {
       label: 'Serving, tokens per GPU-second',
       words: NIL,
       size: nilSize(NIL, 9.2),
-      cause: sv.cause || '',
+      cause: causeOf(sv.tokens_per_gpu_s, sv.cause),
     };
   else {
     const numeral = fmt.rate(tps);
