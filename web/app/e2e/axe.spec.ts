@@ -14,11 +14,12 @@ import { expect, test, visit } from './site';
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 /* rules the hand-written app breaks (axe 4.14, the same nodes in both apps), the kinds of screen it breaks them on, and
-   the bug each is filed as in BUGS.md */
-const KNOWN: ReadonlyArray<{ rule: string; kinds: readonly Kind[] | 'all'; bug: string }> = [
-  /* BUGS.md 24: the lockup in the bar (every screen), a card (its name is its aria-label, its print is more), the
-     picker and Next of Learn, the drawn pile, a marked card: the visible text is not part of the accessible name */
-  { rule: 'label-content-name-mismatch', kinds: 'all', bug: '24' },
+   the bug each is filed as in BUGS.md. With `nodes`, the rule still runs and only the nodes under that selector are
+   left out. */
+const KNOWN: ReadonlyArray<{ rule: string; kinds: readonly Kind[] | 'all'; bug: string; nodes?: string }> = [
+  /* BUGS.md 24: a card (its name is its aria-label, its print is more): the visible text is not part of the
+     accessible name */
+  { rule: 'label-content-name-mismatch', kinds: 'all', bug: '24', nodes: '.ipc' },
   /* BUGS.md 25: a system not run, its card in hand (the name on the card's front) */
   { rule: 'color-contrast', kinds: ['not-run-card'], bug: '25' },
   /* BUGS.md 26: side by side, the row of the ends: role=row holds a span with no role */
@@ -26,8 +27,7 @@ const KNOWN: ReadonlyArray<{ rule: string; kinds: readonly Kind[] | 'all'; bug: 
   /* BUGS.md 27: the code of autoresearch scrolls across on a phone and takes no focus */
   { rule: 'scrollable-region-focusable', kinds: ['autoresearch'], bug: '27' },
 ];
-const known = (kind: Kind): string[] =>
-  KNOWN.filter((k) => k.kinds === 'all' || k.kinds.includes(kind)).map((k) => k.rule);
+const knownOn = (kind: Kind) => KNOWN.filter((k) => k.kinds === 'all' || k.kinds.includes(kind));
 
 const SIZES = [
   { name: 'desktop', width: 1440, height: 900 },
@@ -44,14 +44,29 @@ for (const size of SIZES)
         await visit(page, first.address, 900);
         /* the page's own errors; axe's own (WebKit's canvas, read for contrast) are not the page's */
         expect(errors).toEqual([]);
-        const off = Object.fromEntries(known(kind).map((rule) => [rule, { enabled: false }]));
+        const known = knownOn(kind);
+        const off = Object.fromEntries(known.filter((k) => !k.nodes).map((k) => [k.rule, { enabled: false }]));
+        const skip = Object.fromEntries(known.flatMap((k) => (k.nodes ? [[k.rule, k.nodes]] : [])));
         await page.evaluate(AXE);
-        const found = await page.evaluate<AxeResults, Record<string, { enabled: boolean }>>(
-          (rules) => window.axe.run(document, { rules }),
-          off,
+        const found = await page.evaluate<
+          AxeResults['violations'],
+          { rules: Record<string, { enabled: boolean }>; skip: Record<string, string> }
+        >(
+          async ({ rules, skip }) =>
+            (await window.axe.run(document, { rules })).violations.map((v) => {
+              const sel = skip[v.id];
+              if (!sel) return v;
+              const kept = v.nodes.filter((n) => {
+                const t = n.target[0];
+                const el = typeof t === 'string' ? document.querySelector(t) : null;
+                return !el?.closest(sel);
+              });
+              return { ...v, nodes: kept };
+            }),
+          { rules: off, skip },
         );
-        const bad = found.violations
-          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        const bad = found
+          .filter((v) => (v.impact === 'serious' || v.impact === 'critical') && v.nodes.length > 0)
           .map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
         expect(bad, `axe on ${first.address}`).toEqual([]);
       });

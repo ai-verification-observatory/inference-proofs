@@ -92,8 +92,7 @@ export function Picker({ name, model, current, groups, hrefOf, screen, floor }: 
         onClick={() => setOpen(!open, true)}
         onKeyDown={onKey}
       >
-        <span className="label">Prover</span>
-        <b>{name}</b>
+        <span className="label">Prover</span> <b>{name}</b>
         <span className="learn-pickm" />
         <i className="learn-chev" aria-hidden="true" />
       </button>
