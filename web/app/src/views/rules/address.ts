@@ -20,6 +20,7 @@ export type Addresses = {
   canon(p: Params): string;
   title(p: Params): string;
   up(p: Params): string;
+  closed(p: Params): string | null;
   finder(): FinderEntry[];
   list(): string[];
 };
@@ -72,11 +73,17 @@ export function addresses(ref: Reference): Addresses {
     const i = ref.findItem(s, p.item);
     return i && !i.bare ? `${i.name}, ${s.title}` : s.title;
   }
+  /* the crumb's (D1.3): the contents from a chapter and the glossary, whatever they name; Provers from the contents
+     and Who runs it */
   function up(p: Params): string {
     const s = secOf(p);
-    if (!s || s.apart) return '/';
-    const named = s.id === 'glossary' ? T.find(p.item) : ref.findItem(s, p.item);
-    return p.item && named ? ref.secHref(s) : href(['rules']);
+    return !s || s.apart ? '/' : href(['rules']);
+  }
+  /* the rule an address opens, closed: its chapter, the way a click on the rule's name closes it (a replace); null when
+     no rule is open */
+  function closed(p: Params): string | null {
+    const s = secOf(p);
+    return s && s.form === 'fold' && ref.findItem(s, p.item) ? ref.secHref(s) : null;
   }
   /* a row's tag says only what its group's head does not: a rule's chapter; nothing on a check, a criterion, a term */
   function finder(): FinderEntry[] {
@@ -129,5 +136,5 @@ export function addresses(ref: Reference): Addresses {
     out.push('/autoresearch');
     return [...new Set(out)];
   }
-  return { read, canon, title, up, finder, list };
+  return { read, canon, title, up, closed, finder, list };
 }

@@ -150,8 +150,9 @@ test.describe('the way back', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Esc closes a term, then goes up a chapter', async ({ page, errors }) => {
+  test('Esc closes a term, then the rule, then goes where the crumb goes', async ({ page, errors }) => {
     await visit(page, '/rules/checks/model');
+    const n = await historyLength(page);
     await page.locator('.rules-item.is-open a.term').first().click();
     await expect(def(page)).toHaveCount(1);
     await press(page, 'Escape');
@@ -159,6 +160,10 @@ test.describe('the way back', () => {
     await expect(def(page)).toHaveCount(0);
     await press(page, 'Escape');
     await expect.poll(() => at(page)).toBe('/rules/checks');
+    await expect(page.locator('.rules-item.is-open')).toHaveCount(0);
+    expect(await historyLength(page)).toBe(n);
+    await press(page, 'Escape');
+    await expect.poll(() => at(page)).toBe('/rules');
     expect(errors).toEqual([]);
   });
 

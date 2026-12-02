@@ -8,7 +8,9 @@ import { TITLES } from '../../../e2e/titles';
 import { parse as parseAddr } from '../../app/addr';
 import { board } from '../../app/board';
 import { type DataName, parse } from '../../data/load';
+import { addresses as addressesOf } from './address';
 import { addresses, autoresearchMeta, canon, finder, meta, params, type RulesParams } from './def';
+import { reference } from './reference';
 
 const dir = path.resolve(__dirname, '..', '..', '..', 'data');
 const read = <K extends DataName>(name: K) => parse(name, readFileSync(path.join(dir, `${name}.json`), 'utf8'));
@@ -77,15 +79,25 @@ describe('an address written one way', () => {
 
 describe('the way back and the place lit', () => {
   const upOf = (a: string): string | null => meta(d, W, paramsOf(a)).up;
-  it('goes up one level', () => {
+  it('goes where the crumb goes (D1.3)', () => {
     expect(upOf('/rules')).toBe('/');
     expect(upOf('/rules/checks')).toBe('/rules');
-    expect(upOf('/rules/checks/model')).toBe('/rules/checks');
+    expect(upOf('/rules/checks/model')).toBe('/rules');
     expect(upOf('/rules/checks/nope')).toBe('/rules');
+    expect(upOf('/rules/compare/the-checks')).toBe('/rules');
     expect(upOf('/glossary')).toBe('/rules');
-    expect(upOf('/glossary/adapter')).toBe('/glossary');
+    expect(upOf('/glossary/adapter')).toBe('/rules');
     expect(upOf('/about')).toBe('/');
     expect(upOf('/about/ties')).toBe('/');
+  });
+  it('closes the rule an address opens first, as a click on its name does', () => {
+    const A = addressesOf(reference(d.board.ip, W));
+    const closedOf = (a: string): string | null => A.closed(paramsOf(a));
+    expect(closedOf('/rules/checks/model')).toBe('/rules/checks');
+    expect(closedOf('/rules/checks')).toBeNull();
+    expect(closedOf('/rules/compare/the-checks')).toBeNull();
+    expect(closedOf('/glossary/adapter')).toBeNull();
+    expect(closedOf('/about/ties')).toBeNull();
   });
   it('lights Who runs it on its own page only', () => {
     const placeOf = (a: string) => meta(d, W, paramsOf(a)).place;

@@ -2,7 +2,8 @@
      (a) the crumb leads to the screen it names. When the entry of the history before this one is that screen, the crumb
          is one step back (the history does not grow, Forward shows the screen left); else it is a move there (one entry
          more, Back shows the screen left). The focus is on the page, never lost on the body.
-     (b) Esc does what the view's way up does: the crumb's move, or first the close of what is open on the screen.
+     (b) Esc does what the view's way up does: the crumb's move, or first the close of what is open on the screen (a
+         rule opened in place closes as a click on its name does: the address is replaced).
      (c) Back then Forward put the screen back: address, heading, scroll offset.
      (d) a reload puts the screen back: address, scroll offset.
    Also: the finder holds one step of the history while open (Back closes it, the address stays); the second click of a
@@ -21,8 +22,8 @@ interface Way {
   here: string;
   /* the crumb's address, and whether it is one step back */
   crumb: { to: string; back: boolean } | null;
-  /* where Esc leads, and whether it is one step back */
-  esc: { to: string; back: boolean };
+  /* where Esc leads, and whether it is one step back, a move, or the entry replaced */
+  esc: { to: string; back: boolean } | { to: string; replace: true };
   /* the element that holds the focus after the crumb, when the view names one */
   focus?: string;
 }
@@ -118,7 +119,7 @@ const WAYS: Way[] = [
     steps: [{ link: '/rules/checks/model' }],
     here: '/rules/checks/model',
     crumb: { to: '/rules', back: true },
-    esc: { to: '/rules/checks', back: false },
+    esc: { to: '/rules/checks', replace: true },
   },
   {
     kind: 'glossary term',
@@ -126,7 +127,7 @@ const WAYS: Way[] = [
     steps: [{ link: '/glossary' }, { link: '/glossary/adapter' }],
     here: '/glossary/adapter',
     crumb: { to: '/rules', back: true },
-    esc: { to: '/glossary', back: false },
+    esc: { to: '/rules', back: true },
   },
   {
     kind: 'autoresearch',
@@ -162,14 +163,23 @@ async function arrive(page: Page, way: Way): Promise<void> {
   expect(at(page)).toBe(way.here);
 }
 
-/* the screen left and the history after a move up: one step back, or one entry more */
-async function wentUp(page: Page, left: string, to: { to: string; back: boolean }, length: number): Promise<void> {
+/* the screen left and the history after a move up: one step back, one entry more, or the entry replaced (Back then
+   leads to the screen before the one left) */
+async function wentUp(page: Page, left: string, to: Way['esc'], length: number): Promise<void> {
   await expect.poll(() => at(page)).toBe(to.to);
   await settled(page, 500);
   const focused = await page.evaluate(
     () => document.activeElement !== document.body && document.activeElement !== null,
   );
   expect(focused, 'the focus is on the page').toBe(true);
+  if ('replace' in to) {
+    expect(await historyLength(page), 'the entry replaced: the history does not grow').toBe(length);
+    await page.goBack();
+    await expect.poll(() => at(page), 'the screen left is no longer in the history').not.toBe(left);
+    await page.goForward();
+    await expect.poll(() => at(page)).toBe(to.to);
+    return;
+  }
   if (to.back) {
     expect(await historyLength(page), 'one step back: the history does not grow').toBe(length);
     await page.goForward();

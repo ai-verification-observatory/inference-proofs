@@ -116,9 +116,12 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   const onKeyDown = (e: KeyboardEvent): void => {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && walk(r, e.target, e.key === 'ArrowDown')) e.preventDefault();
   };
-  /* Esc closes the term opened, else goes up */
+  /* Esc closes the term opened, else the rule opened (D1.4: a replace, as a click on its name), else does what the
+     crumb does */
   const onEscape = (): undefined => {
+    const shut = m.addr.closed(p);
     if (def) close();
+    else if (shut) go(shut, { replace: true });
     else back();
     return undefined;
   };
