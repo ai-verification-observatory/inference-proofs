@@ -47,7 +47,7 @@ Each probe tests a single precondition that determines whether a row can pass. P
 
 Each row requires three sessions, one per slot, each run in its own job on a fresh container. A failed session may be retried in the same slot up to five times. A row counts only sessions made with one image, that of its latest eligible session (RFC-0018 SE-3c): after a pin change, the row needs three new sessions at the new image, and the earlier ones are archived and listed, never counted or retried. Control runs count only at the counted sessions' pin (CH-1b), so run controls and reverification on the new sessions too.
 
-Since the audit fixes of 2026-12-01 (#438), the hosted runner hands `prove` a read-only copy of the prover files `commit` returned, as a Docker read-only mount does. SASH's `prove` writes the job's prompts into one of them (`zk-out/tokens.npz`), so a new SASH hosted session fails until its adapter stages those files in a writable directory (audit H-5, open). After the sessions, run verifier-side controls on the kept proofs, the serving ladder for each rung, and each rung's fidelity job.
+Since the audit fixes of 2026-12-01 (#438), the hosted runner places a fresh copy of the recorded prover files before every call. The copies stay writable, because SASH's `prove` writes the job's prompts into one of them (`zk-out/tokens.npz`); under the Docker runner, whose mount is read-only, a SASH session fails until its adapter stages those files in a writable directory (audit H-5, open). After the sessions, run verifier-side controls on the kept proofs, the serving ladder for each rung, and each rung's fidelity job.
 
 | Row or rung | Jobs | Estimate (USD) |
 |---|---|---|
