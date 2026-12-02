@@ -2059,11 +2059,12 @@
   .prover-tabs {
     flex: 1 1 auto;
     padding-right: var(--gut);
-    justify-content: space-between;
-    gap: var(--spacing-s2);
+    justify-content: flex-start;
+    gap: var(--spacing-s4);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
   .prover-tabs a {
     letter-spacing: 0.02em;

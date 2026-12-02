@@ -7,7 +7,6 @@ import { criterion, type Sys } from '../model';
 import type { Place, ProverFrontView } from '../model/prover';
 import { proverFront } from '../model/prover';
 import { Chip } from './Chip';
-import { Commit } from './Commit';
 import { Field } from './Field';
 import { Figs } from './Figs';
 import { Foot } from './Foot';
@@ -66,7 +65,7 @@ export function ProverFront({ p, s }: { p: Print; s: Sys }) {
       <Field p={p} part="proving" k="lead" back={false} passed={st.passed} sentence={f.proving} />
       <Figs p={p} row={f.figs} two={false} />
       <Criteria p={p} list={f.criteria} />
-      <Foot p={p} right={<Commit commit={f.commit} />} date />
+      <Foot p={p} right="" date />
     </>
   );
 }

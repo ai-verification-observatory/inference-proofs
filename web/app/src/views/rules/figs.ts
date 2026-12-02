@@ -36,9 +36,9 @@ const text = (o: Figure | number | null, f: (v: number) => string): string | nul
   return v == null ? null : f(v);
 };
 
-export function boardFig(B: Board, ink: (rungId: string) => string): BoardFigVM {
+export function boardFig(B: Board, ink: (rungId: string) => string, tag?: string | null): BoardFigVM {
   return {
-    release: B.ip.release.id,
+    release: tag ? tag : `release ${B.ip.release.id}`,
     heads: [
       { name: 'Cost vs serving', href: href(['rules', 'figures', 'multiple']) },
       { name: 'Proving vs serving', href: href(['rules', 'figures', 'proving']) },
@@ -63,9 +63,9 @@ export function boardFig(B: Board, ink: (rungId: string) => string): BoardFigVM 
   };
 }
 
-export function servingFig(B: Board, ink: (rungId: string) => string): ServingFigVM {
+export function servingFig(B: Board, ink: (rungId: string) => string, tag?: string | null): ServingFigVM {
   return {
-    release: B.ip.release.id,
+    release: tag ? tag : `release ${B.ip.release.id}`,
     rungs: B.rungs.map((r) => {
       const sv = r.serving;
       const fig = text(sv.gpu_s, F.gpus);

@@ -156,8 +156,6 @@ export function Cost({ c }: { c: Ctx }) {
           />
         </div>
         {v.routes ? <p className="prover-prose prover-routes">{T(v.routes)}</p> : null}
-        {v.partsNote ? <p className="prover-sub prover-foot-note">{T(v.partsNote)}</p> : null}
-        {v.sidesNil ? <p className="prover-sub prover-foot-note">Prompt and reply breakdown: not measured</p> : null}
       </div>
       <SidesBlock c={c} />
       <TokensBlock c={c} />

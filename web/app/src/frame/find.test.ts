@@ -29,13 +29,20 @@ describe('the finder', () => {
     const g = find(index, 'c');
     expect(g.map((x) => x.kind)).toEqual(['prover page', 'place']);
     const all = find(index, '');
-    expect(all.map((x) => x.kind)).toEqual(['prover', 'prover page', 'place']);
+    expect(all.map((x) => x.kind)).toEqual(['prover', 'place']);
     expect(all[0]?.cards).toBe(true);
   });
-  it('hides terms, checks, criteria and systems not run at rest', () => {
-    const index = [e('Soundness', 'term'), e('Run', 'check'), e('EZKL', 'not run'), e('Integrity', 'criterion')];
+  it('hides prover sections, terms, checks, criteria and systems not run at rest', () => {
+    const index = [
+      e('FlashProve: Cost', 'prover page'),
+      e('Soundness', 'term'),
+      e('Run', 'check'),
+      e('EZKL', 'not run'),
+      e('Integrity', 'criterion'),
+    ];
     expect(find(index, '')).toEqual([]);
     expect(find(index, 'sound').map((x) => x.kind)).toEqual(['term']);
+    expect(find(index, 'cost').map((x) => x.kind)).toEqual(['prover page']);
   });
   it('caps a group at 8 rows at rest and 6 when typed, and counts the rest', () => {
     const index = Array.from({ length: 10 }, (_, i) => e(`Rule ${i}`, 'rule'));

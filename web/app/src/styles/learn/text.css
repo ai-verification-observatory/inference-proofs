@@ -77,7 +77,8 @@
 .learn-terms {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-s1) var(--spacing-s5);
+  align-items: baseline;
+  gap: var(--spacing-s1) var(--spacing-s4);
   margin-top: 20px;
   font: 600 var(--text-m-l) / var(--leading-l) var(--font-mono);
   font-stretch: 87.5%;

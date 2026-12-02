@@ -91,7 +91,7 @@ export function FinderField({ view }: { view: FinderView }) {
         aria-activedescendant={open && view.active >= 0 ? `find-o${view.active}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Search provers, rules, glossary"
+        placeholder="Search"
         aria-label="Search provers, models, rules, and glossary"
         value={view.text}
         onChange={(e) => openFinder(e.target.value)}

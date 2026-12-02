@@ -63,6 +63,7 @@ export function StepText({ body, drawCls, open, onRule, ref }: Props) {
       </div>
       {body.terms.length ? (
         <p className="learn-terms">
+          <span className="label">Terms</span>
           {body.terms.map((t) => (
             <Rich key={t.key} r={t.r} />
           ))}

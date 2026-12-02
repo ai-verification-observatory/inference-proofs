@@ -42,9 +42,9 @@ function useRulesData(): { p: Params; words: RulesWords } | null {
 
 export function View() {
   const data = useRulesData();
-  const { board, view } = rootApi.useLoaderData();
+  const { board, view, note } = rootApi.useLoaderData();
   const words = data?.words ?? null;
-  const m = useMemo(() => (words ? model(board, view, words) : null), [board, view, words]);
+  const m = useMemo(() => (words ? model(board, view, words, note) : null), [board, view, words, note]);
   if (!data || !m) return null;
   return <Rules m={m} p={data.p} />;
 }

@@ -139,38 +139,38 @@ describe('the way back', () => {
 });
 
 describe('the finder', () => {
-  it('holds the three layouts and each measure by model size', () => {
+  it('holds the three layouts and each measure by model', () => {
     expect(finder({ board: B })).toEqual([
       { label: 'By model', kind: 'place', href: '/' },
       { label: 'Plot', kind: 'place', href: '/axes/size/proving', keys: 'chart scatter axes' },
       { label: 'Compare', kind: 'place', href: '/side', keys: 'side by side' },
       {
-        label: 'Proving vs serving by model size',
+        label: 'Proving vs serving by model',
         kind: 'place',
         href: '/axes/size/proving',
         sub: 'Plot',
-        keys: 'Proving cost vs. serving',
+        keys: 'Proving cost vs. serving model size',
       },
       {
-        label: 'Proof size by model size',
+        label: 'Proof size by model',
         kind: 'place',
         href: '/axes/size/proof',
         sub: 'Plot',
-        keys: 'Proof size per reply (MB)',
+        keys: 'Proof size per reply (MB) model size',
       },
       {
-        label: 'Verify time by model size',
+        label: 'Verify time by model',
         kind: 'place',
         href: '/axes/size/verify',
         sub: 'Plot',
-        keys: 'Verification time per reply (s)',
+        keys: 'Verification time per reply (s) model size',
       },
       {
-        label: 'Token match by model size',
+        label: 'Token match by model',
         kind: 'place',
         href: '/axes/size/fidelity',
         sub: 'Plot',
-        keys: 'Reply tokens matching the original model (%)',
+        keys: 'Reply tokens matching the original model (%) model size',
       },
     ]);
   });

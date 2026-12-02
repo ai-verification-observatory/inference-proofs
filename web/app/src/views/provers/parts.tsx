@@ -1,12 +1,15 @@
 /* The pieces the five Provers views share: the head of the place with its three layouts, a model's band, a figure
    missing, the chevron of a picker. */
+import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useFrame } from '../../app/store';
 import { shortModel } from '../../card/model';
 import { A } from '../../frame/link';
 import { vars } from '../../lib/vars';
-import { axesCanon } from './def';
+import { axesCanon, sideHref } from './def';
 import { famOf } from './model';
+
+const rootApi = getRouteApi('__root__');
 
 /* ---------- the chevron of a picker (this place's); the turn, the arrows and the way out are the frame's ---------- */
 export function Chev() {
@@ -77,8 +80,11 @@ export function Top({
   const f = famOf(from);
   const here = f === '' || f === 'axes' || f === 'side';
   /* "On two axes" leads to the axes shown, else to the axes last drawn, else to the first */
+  const { board: B } = rootApi.useLoaderData();
   const last = useFrame((s) => s.axes);
   const axes = at.k === 'axes' ? at.address : (last ?? axesCanon({ x: 'size', y: 'proving' }));
+  const [s0, s1] = B.systems;
+  const sideTo = s0 && s1 ? sideHref(s0.id, s1.id, false) : '/side';
   return (
     <header className="provers-top">
       <div className="provers-ttl">
@@ -94,7 +100,7 @@ export function Top({
           <SegLink k="axes" at={at.k} here={here} to={axes}>
             Plot
           </SegLink>
-          <SegLink k="side" at={at.k} here={here} to="/side">
+          <SegLink k="side" at={at.k} here={here} to={sideTo}>
             Compare
           </SegLink>
         </nav>

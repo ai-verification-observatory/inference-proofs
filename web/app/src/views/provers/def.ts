@@ -36,7 +36,7 @@ export type Measure = (typeof XS)[number];
 export type YMeasure = (typeof YS)[number];
 /* a measure's name and its caption */
 export const MEASURE_NAME: Record<Measure, string> = {
-  size: 'Model size',
+  size: 'Model',
   proving: 'Proving vs serving',
   proof: 'Proof size',
   verify: 'Verify time',
@@ -137,11 +137,11 @@ export function finder(_d: { board: Board }): FinderEntry[] {
   ];
   for (const k of YS)
     out.push({
-      label: `${MEASURE_NAME[k]} by model size`,
+      label: `${MEASURE_NAME[k]} by model`,
       kind: 'place',
       href: axesCanon({ x: 'size', y: k }),
       sub: 'Plot',
-      keys: MEASURE_CAP[k],
+      keys: `${MEASURE_CAP[k]} model size`,
     });
   return out;
 }

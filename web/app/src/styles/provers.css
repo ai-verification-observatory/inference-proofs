@@ -59,7 +59,7 @@
 .provers-table {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--spacing-s7) var(--spacing-s6);
   margin-top: 56px;
   --card-w: var(--provers-cw);
@@ -287,13 +287,13 @@
   --provers-tw: 100cqw;
 }
 .provers-aside {
-  flex: 1 0 calc(var(--card-w) * 1.054);
+  flex: 1 0 100%;
   container: pile / inline-size;
 }
 .provers-pilei {
   display: flex;
   justify-content: flex-end;
-  --provers-alone: clamp(0px, (100cqw - var(--provers-tw) + var(--card-w) / 2) * 100000, 1px);
+  --provers-alone: 1px;
 }
 @container not style(--provers-alone: 1px) {
   .provers-pilei > .ipc[data-size="mini"] {
@@ -434,10 +434,10 @@
   flex-wrap: wrap;
   gap: var(--spacing-s4);
 }
-/* a model with no prover: the four ticks in its ink, its words in white */
+/* a model with no prover: compact framed notice in its ink */
 .provers-none {
   width: var(--card-w);
-  aspect-ratio: 50 / 76;
+  height: 112px;
   --tick: var(--m);
 }
 .provers-none .d {

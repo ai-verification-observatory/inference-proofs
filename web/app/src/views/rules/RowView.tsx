@@ -61,6 +61,16 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
   switch (row.t) {
     case 'text': {
       const cls = `rules-r${row.grade ? ' is-grade' : ''}${row.ticks.length ? ' is-at-grade' : ''}${row.sys ? ' is-sys' : ''}`;
+      const isLog =
+        row.head?.t === 'kl' &&
+        row.head.label?.t === 'k' &&
+        row.head.label.text.toLowerCase() === 'corrections' &&
+        (row.list?.items.length ?? 0) > 3;
+      const listNode = row.list ? (
+        <RichList slot={row.list.slot} className={row.list.names ? 'rules-ul is-names' : 'rules-ul'}>
+          <Items items={row.list.items} />
+        </RichList>
+      ) : null;
       return (
         <div className={`${cls} ${at}`}>
           {row.ticks.length ? (
@@ -73,11 +83,16 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
           {row.head ? <Head head={row.head} /> : null}
           <div className="rules-v">
             {row.p ? <Rich p={row.p} /> : null}
-            {row.list ? (
-              <RichList slot={row.list.slot} className={row.list.names ? 'rules-ul is-names' : 'rules-ul'}>
-                <Items items={row.list.items} />
-              </RichList>
-            ) : null}
+            {isLog && row.list ? (
+              <details className="disclosure rules-log">
+                <summary>
+                  <span>{`Change log (${row.list.items.length} entries)`}</span>
+                </summary>
+                {listNode}
+              </details>
+            ) : (
+              listNode
+            )}
           </div>
         </div>
       );

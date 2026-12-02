@@ -79,8 +79,12 @@ export function Read() {
                     <b>{s.title}</b>
                   </a>
                   {so ? (
-                    <A className="lnk learn-tostep" href={stepHref(so.first, pq)}>
-                      {so.label}
+                    <A
+                      className="lnk learn-tostep"
+                      href={stepHref(so.first, pq)}
+                      aria-label={`Walkthrough: ${so.label}`}
+                    >
+                      Walkthrough
                     </A>
                   ) : null}
                 </li>

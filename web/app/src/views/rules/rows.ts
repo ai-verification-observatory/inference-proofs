@@ -54,7 +54,11 @@ export type Source = Pick<Item, 'id' | 'rows' | 'blocks' | 'table' | 'ruled' | '
 /* the small cards already beside a row of the item: a card is shown once an item */
 export type Shown = Set<string>;
 
-const KEY_NAME: Readonly<Record<string, string>> = { further: 'further reply' };
+const KEY_NAME: Readonly<Record<string, string>> = {
+  further: 'further reply',
+  question: 'What is graded',
+  Question: 'What is graded',
+};
 const dated = (t: string): boolean => /^\s*\d{4}-\d{2}-\d{2}\b/.test(t.replace(/<[^>]+>/g, ''));
 
 export type RowsDeps = {

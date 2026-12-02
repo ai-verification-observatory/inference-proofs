@@ -5,7 +5,9 @@ import { reading, type World } from '../../card';
 import { ask as cardAsk } from '../../card/model';
 import type { Criterion, IP } from '../../data/ip';
 import type { LearnWords } from '../../data/learn';
+import type { ProverWords } from '../../data/prover';
 import { checkInk, gradeInk } from '../../frame/pieces';
+import { cap } from '../../lib/text';
 import { stepHref } from './def';
 import type { Ctx } from './kinds';
 import { type Deep, type Draft, empty, type FiveRow, type Line, SCALE, type Track } from './lines';
@@ -13,7 +15,36 @@ import { textOf } from './marks';
 import type { Steps } from './steps';
 import type { Texts } from './text';
 
-export type Judge = { T: Texts; S: Steps; D: LearnWords; IP: IP; w: World };
+export type Judge = { T: Texts; S: Steps; D: LearnWords; IP: IP; w: World; PW?: ProverWords };
+
+/* plain sentence for a prover's criterion: from prover.json when every slot resolves, else a clean sentence from reason */
+function plainReason(J: Judge, c: Ctx, k: string, reason: string | null): string | null {
+  const row = J.PW?.[c.s.id]?.criteria?.rows.find((r) => r.id === k);
+  if (row?.sentence) {
+    const g = J.w.view?.rungs
+      .find((r) => r.id === c.r.id)
+      ?.rows.find((x) => x.system === c.s.id)
+      ?.glyph.find((x) => x.id === k);
+    const slots: Record<string, string | null> = {
+      batch: c.s.replies_per_proof != null ? String(c.s.replies_per_proof) : null,
+      docs: g?.sources?.length ? String(g.sources.length) : null,
+      upper: g?.facts?.upper?.value != null ? String(g.facts.upper.value.toPrecision(4)) : null,
+    };
+    let ok = true;
+    const filled = row.sentence.replace(/<[^>]+>/g, '').replace(/\{(\w+)\}/g, (_m, key: string) => {
+      const v = slots[key];
+      if (v == null) {
+        ok = false;
+        return '';
+      }
+      return v;
+    });
+    if (ok && filled) return filled;
+  }
+  if (!reason) return null;
+  const clean = cap(reason.replace(/;\s*/g, '. '));
+  return /[.!?]$/.test(clean) ? clean : `${clean}.`;
+}
 
 export const deepProver = (c: Ctx, section: string, label: string): Deep => ({
   label: `${c.name}: ${label}`,
@@ -92,6 +123,7 @@ export function critBody(J: Judge, k: string, c: Ctx): Draft {
   const d = J.D.criteria[k] ?? { lead: '', grades: {} };
   const why = d.grades[cr.grade];
   const ask = (found ? cardAsk(cr) : '') || cardAsk({ id: k, ask: J.IP.criteria_asks[k] ?? '' });
+  const summary = plainReason(J, c, k, cr.reason);
   return {
     ...empty,
     call: [
@@ -100,12 +132,12 @@ export function critBody(J: Judge, k: string, c: Ctx): Draft {
     ],
     mean: [words(sents(d.lead).slice(1).join(' '))],
     rule:
-      why || cr.reason
+      why || summary
         ? {
             k: 'grade',
             label: `Why ${cr.grade}`,
             grade: why ? words(why) : null,
-            reason: cr.reason ? { name: c.name, r: inline(cr.reason) } : null,
+            reason: summary ? { name: `${c.name}:`, r: inline(summary) } : null,
           }
         : null,
     deep: [

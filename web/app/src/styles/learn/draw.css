@@ -293,7 +293,7 @@
   top: 0;
   width: var(--bw);
   height: var(--tkh);
-  background: #fff;
+  background: rgba(255, 255, 255, 0.56);
 }
 .learn-tok[data-l="1"] {
   --len: 1;

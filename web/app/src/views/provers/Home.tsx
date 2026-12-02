@@ -96,12 +96,9 @@ export function Home() {
         at={{ k: 'home' }}
         from={from}
         title={(h1) => (
-          <>
-            <p className="label provers-eyebrow">Inference Proofs</p>
-            <h1 {...h1} className="h1">
-              {SITE.h1}
-            </h1>
-          </>
+          <h1 {...h1} className="h1">
+            {SITE.h1}
+          </h1>
         )}
         under={<p className="prose provers-lede">{view.learn.lead || SITE.lede}</p>}
         after={many ? <Orders order={p.order} open={p.open} /> : null}

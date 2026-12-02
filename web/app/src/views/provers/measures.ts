@@ -51,7 +51,7 @@ export const MEAS: Record<YMeasure, MeasureDef> = {
     lin: true,
   },
 };
-export const SIZE_NAME = 'Model size';
+export const SIZE_NAME = 'Model';
 
 export type Tick = { at: number; t: string };
 export type Scale = { pos: (v: number) => number; ticks: Tick[] };

@@ -90,9 +90,7 @@ function ServingOne({ s, prompt, reply }: { s: Figures['serving']; prompt: numbe
           <Fig text={fmt.gpus(s.gpu)} />
         </p>
       )}
-      {s.prompt == null && s.reply == null ? (
-        <p className="label provers-nos">Prompt and reply breakdown: not measured</p>
-      ) : (
+      {s.prompt == null && s.reply == null ? null : (
         <dl className="provers-split">
           <div className={fa}>
             <dt className="label">Prompt processing</dt>

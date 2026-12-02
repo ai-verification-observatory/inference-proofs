@@ -136,6 +136,18 @@ export function Lost({ title, address }: { title?: string; address: string }) {
           {title || NOTHING_HERE}
         </h1>
         <p className="data">{address}</p>
+        <nav className="lost-nav" aria-label="Go to">
+          <A className="btn" href="/">
+            Provers
+          </A>
+          <A className="btn" href="/learn">
+            Learn
+          </A>
+          <A className="btn" href="/rules">
+            Rules
+          </A>
+          <span className="label lost-hint">Press / to search</span>
+        </nav>
       </div>
     </div>
   );

@@ -132,7 +132,7 @@ export function Statement({ c }: { c: Ctx }) {
           <Row name="Decoding" value={T(v.decoding.words)} quotes={<Src list={v.decoding.quotes} of="Decoding" />} />
           <Row
             name="Not verified"
-            value={v.unchecked.listed ? 'listed by the publisher' : <NotStated />}
+            value={v.unchecked.listed ? 'See full claim card below' : <NotStated />}
             quotes={<Src list={v.unchecked.quotes} of="Not verified" />}
           />
           <Row

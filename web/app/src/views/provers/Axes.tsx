@@ -220,21 +220,22 @@ export function Axes() {
   );
 }
 
-/* the caption: what each axis measures, the site's sentence on models, and what a full and a hollow mark say */
+/* the caption: scale note, the site's sentence on models, and what a full and a hollow mark say */
 function Caption({ p }: { p: AxesParams }) {
   const mY = MEAS[p.y];
   const mX = p.x === 'size' ? null : MEAS[p.x];
+  const yNote = mY.lin ? 'Linear scale · higher is better' : 'Log scale · lower is better';
   return (
     <div className="provers-cap">
       <span className="provers-capl">
         <span className="label">
           <i className="provers-arr is-up" aria-hidden="true" />
-          {`${mY.cap}${mY.lin ? '' : ', log scale'}`}
+          {yNote}
         </span>
         {mX ? (
           <span className="label">
             <i className="provers-arr" aria-hidden="true" />
-            {`${mX.cap}${mX.lin ? '' : ', log scale'}`}
+            {mX.lin ? 'Linear scale' : 'Log scale'}
           </span>
         ) : null}{' '}
         <A className="lnk provers-never" href="/rules/order">
