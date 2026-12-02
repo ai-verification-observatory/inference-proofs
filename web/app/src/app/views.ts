@@ -28,6 +28,9 @@ export type Meta = {
   up: string | null;
 };
 
+/* the h1 and the title of the page of nothing at an address */
+export const NOTHING_HERE = 'Nothing at this address';
+
 const NO_META: Meta = { title: '', description: '', place: null, up: null };
 const PLACES: ReadonlyArray<Place> = ['provers', 'learn', 'rules', 'about', null];
 const isPlace = (x: unknown): x is Place => PLACES.some((p) => p === x);

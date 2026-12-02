@@ -21,7 +21,7 @@ import { preload } from '../views/registry';
 import { canonical } from './addr';
 import { board } from './board';
 import { defs } from './defs';
-import type { Meta } from './views';
+import { type Meta, NOTHING_HERE } from './views';
 
 export type RouterContext = { source: Source };
 
@@ -241,7 +241,7 @@ const autoresearch = createRoute({
 });
 
 /* ---------------- an address nothing answers ---------------- */
-const LOST: Meta = { title: 'Nothing here', description: '', place: null, up: '/' };
+const LOST: Meta = { title: NOTHING_HERE, description: '', place: null, up: '/' };
 
 const lost = createRoute({
   getParentRoute: () => rootRoute,

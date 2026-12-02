@@ -5,6 +5,7 @@ import { href, rule, term as termAddr } from '../../app/addr';
 import type { View } from '../../data/view';
 import { A } from '../../frame/link';
 import { Arrow } from '../../frame/pieces';
+import { HUB_H1 } from './def';
 import { unlinked } from './marks';
 import { Rich } from './Rich';
 import type { Chapter } from './screen';
@@ -22,7 +23,7 @@ export function HubHead({ L, T, start, count }: { L: View['learn']; T: Texts; st
       </p>
       <div className="learn-walkhead">
         <h1 className="h1" data-autofocus="" tabIndex={-1}>
-          <A href={start}>One request, start to end</A>
+          <A href={start}>{HUB_H1}</A>
         </h1>
         <A className="learn-start" data-step="" href={start}>
           <b>Start</b>

@@ -5,7 +5,7 @@
    item is a fold of its section (ITEMS), or on Criteria a criterion's slug, alone or with -evidence or -why, or scope. */
 import { href, prover, slug } from '../../app/addr';
 import type { Board, BoardSystem } from '../../app/board';
-import type { FinderEntry, Meta } from '../../app/views';
+import { type FinderEntry, type Meta, NOTHING_HERE } from '../../app/views';
 
 export const SECTIONS = [
   ['criteria', 'Criteria'],
@@ -55,12 +55,15 @@ export function params(
 export const canon = (b: Board, p: ProverParams): string | null =>
   b.system(p.id) ? href(['p', p.id, p.section, p.item], p.back ? { back: 1 } : undefined) : null;
 
+/* the h1 and the title of the page of an id the board does not hold */
+export const NO_PROVER = 'No prover at this address';
+
 /* the title of a page: the prover and its section; an unknown prover; /p alone is no prover's page, the frame's page
    of nothing */
 function titleOf(s: BoardSystem | null, p: ProverParams): string {
   const sec = SECTIONS.find((x) => x[0] === p.section);
   if (s) return s.name + (sec ? `: ${sec[1]}` : '');
-  return p.id ? 'No such prover' : 'Nothing here';
+  return p.id ? NO_PROVER : NOTHING_HERE;
 }
 
 export function meta(b: Board, p: ProverParams): Meta {

@@ -69,3 +69,27 @@ test.describe('an address written another way is rewritten', () => {
     });
   }
 });
+
+/* D1.2: the document title follows the h1 (the h1, then what the screen holds or its place) */
+test.describe('the title follows the h1', () => {
+  const FOLLOW = [
+    '/',
+    '/?order=verify',
+    '/axes/size/proving',
+    '/axes/proof/verify',
+    '/learn',
+    '/nothing-here',
+    '/p/nobody',
+  ];
+  for (const address of FOLLOW)
+    test(address, async ({ page, errors }) => {
+      await visit(page, address, 200);
+      const { h1, title } = await page.evaluate(() => ({
+        h1: (document.querySelector('#stage h1')?.textContent ?? '').trim(),
+        title: document.title,
+      }));
+      expect(h1).not.toBe('');
+      expect(title.startsWith(`${h1}, `), `"${title}" after "${h1}"`).toBe(true);
+      expect(errors).toEqual([]);
+    });
+});

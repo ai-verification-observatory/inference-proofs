@@ -72,10 +72,13 @@ export function canon(d: Shared, p: LearnParams, q: LearnSearch): string {
   return stepHref(st.id, { prover, side, open: q.open === 'rule' && (st.check || st.crit) ? 'rule' : null });
 }
 
+/* the hub's h1: its title is the h1 and the place, as a step's is */
+export const HUB_H1 = 'One request, start to end';
+
 export function meta(d: Shared, p: LearnParams, q: LearnSearch): Meta {
   const L = d.view.learn;
   const S = steps(d.board.ip);
-  let title = L.title;
+  let title = `${HUB_H1}, ${L.title}`;
   if (p.at === 'read') title = page(d, p.article ?? '')?.title || L.title;
   else if (p.at === 'step') {
     const i = S.index(p.step);

@@ -6,6 +6,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { Lost } from '../../frame/pieces';
 import { ctxOf } from './ctx';
+import { NO_PROVER } from './def';
 import { Page } from './Page';
 
 const route = getRouteApi('/p/{-$id}/{-$section}/{-$item}');
@@ -16,6 +17,6 @@ export function View() {
   const { board, view } = root.useLoaderData();
   const s = board.system(p.id);
   const c = useMemo(() => (s ? ctxOf(board, view, words, s) : null), [board, view, words, s]);
-  if (!c) return p.id ? <Lost title="No prover at this address" address={`/p/${p.id}`} /> : <Lost address="/p" />;
+  if (!c) return p.id ? <Lost title={NO_PROVER} address={`/p/${p.id}`} /> : <Lost address="/p" />;
   return <Page p={p} c={c} />;
 }

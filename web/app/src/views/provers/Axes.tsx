@@ -19,7 +19,7 @@ import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
 import { params } from '../../lib/format';
 import { vars } from '../../lib/vars';
-import { type AxesParams, axesCanon, MEASURE_NAME, type Measure, XS, type YMeasure, YS } from './def';
+import { type AxesParams, axesCanon, axesMeta, MEASURE_NAME, type Measure, XS, type YMeasure, YS } from './def';
 import { firstFrame, firstSizes, smallValues } from './first';
 import { planeInput, tagSizes } from './measure';
 import { MEAS } from './measures';
@@ -67,7 +67,8 @@ export function Axes() {
   const plane = useRef<HTMLDivElement>(null);
   const { mY, mX, sy } = sc;
   const facet = mX != null;
-  const xName = MEASURE_NAME[p.x];
+  /* the measure across, as the sentence of the h1 and the title says it */
+  const xName = MEASURE_NAME[p.x].toLowerCase();
   /* another measure: where each mark was, read before it is drawn again */
   const moved = useBefore(p, () => dotsBefore(plane.current));
 
@@ -160,7 +161,7 @@ export function Axes() {
         at="axes"
         from={from}
         title={(h1) => (
-          <h1 {...h1} className="h1 provers-h1" aria-label={`${mY.name} by ${xName.toLowerCase()}`}>
+          <h1 {...h1} className="h1 provers-h1" aria-label={axesMeta(p).title}>
             <span className="provers-pick">
               <button type="button" className="provers-pb" data-pick="y" {...pickY.button}>
                 {mY.name}
