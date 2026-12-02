@@ -265,7 +265,9 @@ def vercel_json(pages=()):
         **{src: (dst, src in GONE) for src, dst in gone.items()},
     }
     redirects.update({f"/{route}": (f"/{route}", True) for route in routes})
-    aliases = [
+    # the address / is the cards' (assets.mjs builds them into public/app/): answered by the
+    # server, so no page is drawn before them
+    aliases = [{"source": "/", "destination": "/app/", "permanent": False}] + [
         {"source": f"{src}{suffix}", "destination": dst, "permanent": permanent}
         for src, (dst, permanent) in sorted(redirects.items())
         for suffix in ("", ".html", "/")

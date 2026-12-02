@@ -99,6 +99,11 @@
   "outputDirectory": "public",
   "redirects": [
     {
+      "destination": "/app/",
+      "permanent": false,
+      "source": "/"
+    },
+    {
       "destination": "/statement",
       "permanent": true,
       "source": "/architectures"
