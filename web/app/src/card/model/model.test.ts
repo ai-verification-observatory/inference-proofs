@@ -112,6 +112,14 @@ describe('standing', () => {
     });
     expect(standing(W, { ...fp, position: null }).rank).toEqual({ at: 'unranked', of: 1 });
   });
+  it('a place whose tail fits beside its box as the box is printed (at 800), not at 900', () => {
+    const r = fp.rungRef;
+    if (!r) throw new Error('no model');
+    /* "10TH" at 800 leaves room for "of 128 passed" on the narrowest card on the table; at 900 it would not */
+    const all = Array.from({ length: 128 }, (_, i) => ({ ...fp, id: `p${i}`, passed: true }));
+    const tenth = { ...fp, position: 10, rungRef: { ...r, model: 'Model MMMMi', systems: all } };
+    expect(standing(W, tenth).rank).toMatchObject({ word: '10th', long: 'of 128 passed', short: 'of 128 passed' });
+  });
 });
 
 describe('the words of the checks', () => {

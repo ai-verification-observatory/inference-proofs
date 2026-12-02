@@ -95,7 +95,8 @@ function rankOf(w: World, s: Sys): Rank | null {
   const word = nth(s.position);
   /* on the narrowest card on the table the tail is cut to "of 3" when the line has no room for "of 3 passed" */
   const onW = line(`on ${r ? shortModel(r.model) : s.rung}`, 700, 0.035) * SMALL_PX;
-  const box = (Math.max(1.36, em(word.toUpperCase(), 900) + 0.44) + 0.36) * SMALL_PX;
+  /* the place in its box, measured at the weight it is printed at (card.css .ipc-rank b) */
+  const box = (Math.max(1.36, em(word.toUpperCase(), 800) + 0.44) + 0.36) * SMALL_PX;
   const long = `of ${passed} passed`;
   const fits = onW + 8 + box + line(long, 700, 0.035) * SMALL_PX <= TABLE_MIN * 0.888;
   return { at: 'placed', n: s.position, of: passed, word, long, short: fits ? long : `of ${passed}` };
