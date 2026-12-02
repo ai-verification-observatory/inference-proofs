@@ -287,13 +287,14 @@
   --provers-tw: 100cqw;
 }
 .provers-aside {
-  flex: 1 0 100%;
+  flex: 1 0 calc(var(--card-w) * 1.054);
+  align-self: flex-end;
   container: pile / inline-size;
 }
 .provers-pilei {
   display: flex;
   justify-content: flex-end;
-  --provers-alone: 1px;
+  --provers-alone: clamp(0px, (100cqw - var(--provers-tw) + var(--card-w) / 2) * 100000, 1px);
 }
 @container not style(--provers-alone: 1px) {
   .provers-pilei > .ipc[data-size="mini"] {
