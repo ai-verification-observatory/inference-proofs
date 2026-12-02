@@ -1,8 +1,11 @@
 /* The cards' build (web/README.md, "The cards").
    npm run cards:build   the client bundle, then every address prerendered to its own HTML (prerender.ts)
-   npm run cards:dev     a dev server at http://127.0.0.1:4440/app/
+   npm run cards:dev     a dev server at http://127.0.0.1:4440/
+   The site is served at / (web/vercel.json); public/ holds the files served as they are (the faces, the icons and
+   the share picture, the partners' marks, robots.txt).
    Environment:
-     CARDS_BASE  the path the app is served under, '/app/' by default ('/' later): never written in the code
+     CARDS_SITE  the site's own origin, for its canonical and share addresses, the sitemap and llms.txt;
+                 https://www.inferenceproofs.ai by default
      CARDS_DATA  the folder of the data files the pages are drawn from (the build's own, written by iproofs site build);
                  web/app/data by default, the committed preview data
      CARDS_OUT   where the site is written; web/app/dist by default */
@@ -14,15 +17,16 @@ import { defineConfig } from 'vitest/config';
 import { cards } from './vite/plugin.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const base = process.env.CARDS_BASE ?? '/app/';
+const base = '/';
+const site = (process.env['CARDS_SITE'] ?? 'https://www.inferenceproofs.ai').replace(/\/+$/, '');
 const data = path.resolve(process.env.CARDS_DATA ?? path.join(here, 'data'));
 const out = path.resolve(process.env.CARDS_OUT ?? path.join(here, 'dist'));
 
 export default defineConfig({
   root: path.join(here, 'src'),
   base,
-  publicDir: false,
-  plugins: [react(), tailwindcss(), cards({ data, out, base })],
+  publicDir: path.join(here, 'public'),
+  plugins: [react(), tailwindcss(), cards({ data, out, base, site })],
   build: {
     outDir: out,
     /* the default folder is the build's alone; a folder given (CARDS_OUT) also holds the data the site build wrote */

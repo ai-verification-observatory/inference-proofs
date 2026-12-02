@@ -1,14 +1,14 @@
 /* Writes metrics.json and metrics.check.json beside this file: the one table of the faces lib/measure.ts sets type
    with, on every engine.
 
-   Run from web/ (the faces in web/fonts/, the data in web/app/data/):
+   Run from web/ (the faces in web/app/public/fonts/, the data in web/app/data/):
      node --experimental-strip-types app/src/lib/metrics.gen.ts
    Run it again when a face file, the faces' weights or the characters the data can hold change.
 
-   How: a page that loads the two faces as data/fonts.css declares them (the same files, the same unicode ranges) is
+   How: a page that loads the two faces as public/fonts/faces.css declares them (the same files, the same unicode ranges) is
    opened in Chrome; every character of the set below is measured alone, and every ordered pair of them, with canvas
    measureText at 100 px. A pair's kerning is its width less its two advances. A weight that draws exactly as another
-   one is written as an alias of it. The display face is declared 800 to 900 (data/fonts.css): nothing is set in it
+   one is written as an alias of it. The display face is declared 800 to 900 (public/fonts/faces.css): nothing is set in it
    at another weight.
    metrics.check.json holds real names and figures of the data with the width the canvas gave them: measure.test.ts
    checks the table against them.
@@ -24,7 +24,6 @@ import { sig } from './format.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(HERE, '..', '..');
-const WEB = path.resolve(APP, '..');
 const SIZE = 100;
 
 /* the faces and the weights a card is set in (card.css); the mono for the imprint and the frame */
@@ -104,8 +103,7 @@ function strings(): string[] {
   return [...out].sort();
 }
 
-const fontsCss = (): string =>
-  readFileSync(path.join(APP, 'data', 'fonts.css'), 'utf8').replaceAll('../../fonts/', '/fonts/');
+const fontsCss = (): string => readFileSync(path.join(APP, 'public', 'fonts', 'faces.css'), 'utf8');
 
 type Raw = { adv: Record<string, number>; pair: Record<string, number> };
 
@@ -187,7 +185,7 @@ async function main(): Promise<void> {
   await page.route('http://metrics.test/**', (route) => {
     const p = new URL(route.request().url()).pathname;
     if (p.startsWith('/fonts/'))
-      return route.fulfill({ body: readFileSync(path.join(WEB, p)), contentType: 'font/woff2' });
+      return route.fulfill({ body: readFileSync(path.join(APP, 'public', p)), contentType: 'font/woff2' });
     return route.fulfill({ body: `<!doctype html><style>${fontsCss()}</style><p>.</p>`, contentType: 'text/html' });
   });
   await page.goto('http://metrics.test/');

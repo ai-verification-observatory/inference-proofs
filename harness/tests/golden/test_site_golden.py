@@ -1,6 +1,6 @@
 """CLI-4: the same inputs give the same site, byte for byte, whatever the git state.
-Compared: the files `iproofs site build` writes (pages, search index, `vercel.json`, preview-card
-sources), not the static assets it copies.
+Compared: the files `iproofs site build` writes (pages, search index, preview-card sources), not
+the static assets it copies.
 """
 
 import contextlib
@@ -14,7 +14,7 @@ from fixtures.placeholder_release import build_site
 from fixtures.repo import commit, git
 from iproofs import cli
 
-GENERATED = ("*.html", "search.json", "vercel.json", "og/*.html", "og/icon.svg")
+GENERATED = ("*.html", "search.json", "og/*.html", "og/icon.svg")
 
 
 def generated(root: Path) -> dict[str, bytes]:

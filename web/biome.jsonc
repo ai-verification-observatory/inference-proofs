@@ -1,10 +1,11 @@
-// The cards (app/): lint and format. The data and what the build and the suite write are not linted.
+// The cards (app/): lint and format. The data, the files served as they are (public/) and what the build and the suite
+// write are not linted.
 // Every rule set here is an error: a rule that is wrong for the whole codebase is turned off once, here, with its
 // reason, never suppressed line by line.
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["app/**", "!app/data", "!app/dist", "!app/e2e/.out", "!app/e2e/.refs", "!app/e2e/.report", "!app/e2e/.lab"]
+    "includes": ["app/**", "!app/data", "!app/public", "!app/dist", "!app/e2e/.out", "!app/e2e/.refs", "!app/e2e/.report", "!app/e2e/.lab"]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single", "trailingCommas": "all", "semicolons": "always" } },

@@ -26,14 +26,12 @@
   "name": "inference-proofs-site",
   "private": true,
   "scripts": {
-    "assets": "node assets.mjs",
     "cards:build": "vite build --config app/vite.config.ts",
     "cards:dev": "vite --config app/vite.config.ts",
     "cards:e2e": "playwright test --config app/playwright.config.ts",
     "cards:lint": "biome check --max-diagnostics=none --error-on-warnings app",
     "cards:types": "tsc --noEmit --pretty false -p app",
     "cards:unit": "vitest run --config app/vite.config.ts",
-    "site": "rm -rf public && mkdir -p public/og public/fonts && cp *.html search.json robots.txt sitemap.xml llms.txt public/ && cp og/*.png og/*.svg public/og/ && cp fonts/*.woff2 public/fonts/ && node assets.mjs",
     "styles": "node styles.mjs"
   },
   "type": "module"

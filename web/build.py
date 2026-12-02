@@ -9,9 +9,9 @@ words the pages print for stored ids (checks, states, causes, scopes, grades, ti
 reasons, units). Standard library only.
 
 `render` writes into `out`: the pages (the overview, one per row of the board, the checks page,
-the mandate, the overview page, the autoresearch page, the Learn pages, 404), search.json, the preview-card sources and icon in og/, the @font-face block in words.css,
-vercel.json (headers with the inline script's hash, redirects, cache rules) and the contrast
-table in README.md when `out` holds one. The static assets (words.css, words.js, fonts/,
+the mandate, the overview page, the autoresearch page, the Learn pages, 404), search.json, the preview-card sources and icon in og/, the @font-face block in words.css
+and the contrast table in README.md when `out` holds one. The site served is the cards' (web/app/,
+web/vercel.json, kept by hand), which also write the sitemap, robots.txt and llms.txt. The static assets (words.css, words.js, fonts/,
 og/*.png, og/cards.json) are in `out` before it runs.
 
 This module is the entry point: it reads the view into the build's state (`setup`), checks that
@@ -21,7 +21,7 @@ state (what `setup` reads), words (fixed words, numbers as shown), inks (contras
 (the glyph's geometry), mark (the turnstile, the lockup, the token cells), plots (a system
 page's bars and fidelity tracks), chrome (header, footer, page frame, fonts, share tags), ladder (the
 home), pages (system pages, checks, mandate, 404), overview (every system on one drawing), figures and learn (the Learn pages: what they draw,
-then their text), outputs (search.json, vercel.json, og/ sources, the fonts block, the README
+then their text), outputs (search.json, og/ sources, the fonts block, the README
 table) and app (the cards of `web/app/`, written into `out`/app for a board built by the
 further-reply rule: their data, and the site's sentences read from the pages just drawn by
 app_prover and app_rules). Every name of those modules reads as `build.<name>` too.
@@ -29,9 +29,7 @@ app_prover and app_rules). Every name of those modules reads as `build.<name>` t
 
 import importlib
 import importlib.util
-import json
 import pathlib
-import re
 import sys
 import types
 
@@ -85,8 +83,6 @@ def __getattr__(name: str) -> object:
 # ------------------------------------------------------------------ render
 # the addresses of the site's own pages: no system and no Learn page may take one
 SITE_PAGES = ("index", "checks", "mandate", "overview", "autoresearch", "404")
-# pages written but not listed anywhere (sitemap.xml, llms.txt): they carry no share tags
-UNLISTED = ("404", "autoresearch")
 
 
 def setup(view, out):
@@ -161,58 +157,5 @@ def render(view, out, *, write_json, write_text):
     for path, text in pages.items():
         write_text(path, text)
     draw.app.write(pages)  # the cards, for a board built by the further-reply rule
-    urls = sorted(
-        f"{draw.chrome.SITE_URL}/{p.stem if p.stem != 'index' else ''}"
-        for p in pages
-        if p.stem not in UNLISTED
-    )
-    write_text(
-        S.HERE / "sitemap.xml",
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"<url><loc>{draw.words.e(url)}</loc></url>\n" for url in urls)
-        + "</urlset>\n",
-    )
-    write_text(
-        S.HERE / "robots.txt",
-        f"User-agent: *\nAllow: /\n\nSitemap: {draw.chrome.SITE_URL}/sitemap.xml\n",
-    )
-    # Reuse the actual page metadata so the agent index cannot advertise absent pages.
-    guide = [
-        "# Inference proofs",
-        "",
-        "> An open benchmark for provable inference on open-weights models.",
-        "",
-        "Systems are compared within one model rung. Passing the six checks does not "
-        "certify AI safety. Read each system's scope, sample sizes, grades, evidence "
-        "tiers and source records before citing a result.",
-        "",
-        "The deployment article discusses hypothetical agreements, not an enacted treaty.",
-        "",
-        "## Pages",
-        "",
-    ]
-    for path, html in sorted(pages.items()):
-        if path.stem in UNLISTED:
-            continue
-        block = re.search(r'<script type="application/ld\+json">(.*?)</script>', html)
-        data = json.loads(block[1])
-        guide.append(f"- [{data['name']}]({data['url']}): {data['description']}")
-        for part in data.get("hasPart", []):
-            guide.append(f"  - [{part['name']}]({part['@id']})")
-    guide.extend(
-        [
-            "",
-            "## Records",
-            "",
-            f"- [Source repository]({S.REPO_URL})",
-            f"- [Level rules]({draw.chrome.link('levels/L1.yaml')})",
-            f"- [Specification]({draw.chrome.link('docs/SPEC.md')})",
-            f"- [Sitemap]({draw.chrome.SITE_URL}/sitemap.xml)",
-            "",
-        ]
-    )
-    write_text(S.HERE / "llms.txt", "\n".join(guide))
-    write_json(S.HERE / "vercel.json", draw.outputs.vercel_json(pages.values()))
     draw.outputs.write_readme()
     return sorted(pages)

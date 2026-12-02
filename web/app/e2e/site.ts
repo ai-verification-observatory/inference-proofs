@@ -20,7 +20,7 @@ export type Target = 'old' | 'new';
 export const TARGET: Target = process.env.CARDS_TARGET === 'old' ? 'old' : 'new';
 /* the last commit of the hand-written app: "web: the cards, polished" */
 export const OLD_REF = process.env.CARDS_OLD_REF ?? '577e2b0edf6b97e246008b89cd112a285e46e27c';
-export const BASE = '/app/';
+export const BASE = '/';
 const ORIGIN = 'http://cards.test';
 
 /* the old app's files, read from git once (global-setup.ts calls this before any worker starts) */
@@ -53,7 +53,8 @@ const isFile = (f: string): boolean => existsSync(f) && statSync(f).isFile();
    query is not read: a static host serves one file a path. */
 function answer(urlPath: string, target: Target): { file: string; status: number } | null {
   const web = target === 'old' ? oldTree() : WEB;
-  if (urlPath.startsWith('/fonts/') || urlPath.startsWith('/og/')) {
+  /* the new site serves its faces and icons itself (public/, copied into the build) */
+  if (target === 'old' && (urlPath.startsWith('/fonts/') || urlPath.startsWith('/og/'))) {
     const f = path.join(web, urlPath);
     return isFile(f) ? { file: f, status: 200 } : null;
   }
