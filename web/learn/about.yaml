@@ -1,0 +1,226 @@
+# About (/about): who runs the benchmark, its ties, what it does and does not do, how to check it
+# and how a row is changed. The headline (`belief`), then the parts in order, each a list of rows:
+# a row's key (`k`), its anchor (`id`, an address /about/<id>), the sources it cites (`src`: the
+# words of each link and where it leads; `repo:<path>` is a file of this repository), its text and
+# its list, in the Learn pages' Markdown subset (links, [[term]], **strong**, *em*, `code`).
+#
+# Slots, filled by the harness from the records (iproofs.site.view): {lead} and {builder}, the
+# facts file's names as links (web/_data/facts.json `credit`); {level} and {level_path}, the level
+# file's name and path; {frozen}, the date it was frozen; {se3a} and {se3b}, the board's replaced
+# and ineligible sessions in words (`sessions` below). A slot the harness does not know stops the
+# build.
+#
+# Two rows are drawn from the data, not written here: `partners`, the facts file's members with
+# their marks, and `models`, the level's models with their publishers and sizes.
+title: About
+belief: >-
+  We believe any claim about which AI model produced a reply should come with evidence anyone can
+  afford to check.
+
+# the board's replaced (SE-3a) and ineligible (SE-3b) sessions in words: one clause per row that
+# has any (`row`, its {n}, {name} and {slot} or {session}), joined by ", and "; with none, `none`
+sessions:
+  se3a:
+    row: "{n} {name} {slot} moved to a later session"
+    none: no slot moved to a later session
+  se3b:
+    row: "{n} {name} {session} ran on a host that failed its self-test and no longer counts"
+    none: no session was dropped
+
+parts:
+  - id: who-runs-it
+    title: Who runs it
+    rows:
+      - k: Run by
+        text: "{lead}."
+      - k: Built by
+        text: The {builder}, convened by {lead}.
+      - k: Partners
+        id: partners
+
+  - id: ties
+    title: Disclosures and ties
+    rows:
+      - k: Its business
+        src:
+          - [lucidcomputing.ai, "https://lucidcomputing.ai/"]
+        text: >-
+          {lead} operates this project and builds this site. Its commercial product runs
+          inference inside hardware enclaves: “All inference runs inside hardware-encrypted
+          Trusted Execution Environments.” It does not build any of the proof systems on the
+          ladder, though two systems listed under another kind of check (Private ML SDK and
+          Tinfoil) also use hardware enclaves.
+      - k: SASH's change
+        src:
+          - ["pull request #36", "https://github.com/sg-ai-safety-hub/zk-inference-prover/pull/36"]
+        text: >-
+          SASH runs commit 4f41667 from pull request #36, which was authored by this project's
+          owner and remains unmerged upstream (a SASH maintainer has since pushed additional
+          commits to the PR). At upstream's own commit eb95bfa, SASH refused one of Level 1's
+          prompts.
+      - k: After the freeze
+        src:
+          - ["RFC-0018, CH-1a", "repo:rfcs/0018-level-1-ladder.md#the-six-checks"]
+          - [SE-3a, "repo:rfcs/0018-level-1-ladder.md#sessions-and-what-is-recorded"]
+          - [SE-3b, "repo:rfcs/0018-level-1-ladder.md#sessions-and-what-is-recorded"]
+          - [SI-4a, "repo:rfcs/0018-level-1-ladder.md#site"]
+        text: >-
+          Four rules added to RFC-0018 after the level freeze affected published rows. Under
+          CH-1a, FlashProve passed the Model check when its prover answered “failed”. Under SE-3a,
+          {se3a}. Under SE-3b, {se3b}. Under SI-4a, ranking a passing row requires a recorded
+          publisher statement (or our reading of one) that an accepted proof represents the
+          committed model's greedy reply. Going forward, rule changes of this kind belong in a new
+          level (LV-1).
+
+  - id: what-we-do
+    title: What we do
+    rows:
+      - k: Pinned commit
+        src:
+          - ["AGENTS.md, rule 1", "repo:AGENTS.md#hard-rules"]
+        text: >-
+          We build each system at a full public commit hash and pass only settings documented by
+          the system. FlashProve runs its upstream commit untouched; SASH runs a commit from an
+          unmerged pull request authored by this project's owner (see Ties).
+      - k: Same request
+        src:
+          - ["RFC-0018, Prompts, PR-2", "repo:rfcs/0018-level-1-ladder.md#prompts"]
+        text: >-
+          Every system receives the exact same request. Prompts are sampled using drand's first
+          public randomness round after the freeze commit's timestamp (set by our own clock;
+          GitHub recorded each freeze 2 s later). We froze Level 1 three times on 2026-11-11,
+          drawing fresh prompts each time; every counted run uses the third draw.
+      - k: Sample size
+        src:
+          - ["AGENTS.md, rule 5", "repo:AGENTS.md#hard-rules"]
+        text: >-
+          Every cost figure is published with its sample size and all counted session values,
+          never a single cherry-picked run.
+      - k: Computed
+        src:
+          - ["RFC-0018, CO-6", "repo:rfcs/0018-level-1-ladder.md#cost"]
+          - [CH-6, "repo:rfcs/0018-level-1-ladder.md#the-six-checks"]
+        text: >-
+          All check states and metrics are computed automatically from stored run records; no
+          human types a figure or flips a check state.
+      - k: Reproduced first
+        src:
+          - ["RFC-0018, CH-8", "repo:rfcs/0018-level-1-ladder.md#the-six-checks"]
+        text: >-
+          If a verifier accepts a tampered model, prompt, or reply inside our adapter, we mark the
+          check not decided (not reproduced) and notify the publisher. The check turns failed only
+          after we reproduce the same acceptance using the system's own command outside our
+          adapter.
+
+  - id: what-we-do-not-do
+    title: What we do not do
+    rows:
+      - k: Payment
+        text: We accept no payment for listings, rankings, or benchmark runs.
+      - k: Provers
+        src:
+          - ["AGENTS.md, What this project is", "repo:AGENTS.md#what-this-project-is"]
+        text: We benchmark provers; we do not build or certify them.
+      - k: Not tested
+        src:
+          - ["RFC-0018, Non-Goals", "repo:rfcs/0018-level-1-ladder.md#non-goals"]
+        text: >-
+          None of our checks attempt to forge proofs or extract weights. Each system page quotes
+          the publisher directly on soundness and weight hiding.
+      - k: Ranking
+        src:
+          - ["RFC-0018, OR-1", "repo:rfcs/0018-level-1-ladder.md#order"]
+        text: We rank only systems that pass all six checks, and never across different models.
+
+  - id: how-to-check-us
+    title: How to check us
+    rows:
+      - k: Labels
+        src:
+          - ["AGENTS.md, rule 2", "repo:AGENTS.md#hard-rules"]
+        text: >-
+          Every number links to its underlying record and carries its unit and timing scope.
+          Nobody outside our team has rerun these benchmarks yet.
+      - k: Repository
+        src:
+          - ["README.md, Licence", "repo:README.md#licence"]
+        text: >-
+          All rules, adapters, measurement code, and run records live in one public repository.
+          Bulk artifacts (proofs and model weights) stay outside git and are pinned by SHA-256
+          digest; proof bytes are not yet public.
+      - k: Rebuild
+        src:
+          - ["REPRODUCE.md, Tier 1", "repo:docs/REPRODUCE.md"]
+        text: >-
+          Anyone can rebuild the board from stored records, recompute every derived figure, and
+          run all repository checks on a laptop with no GPU. Re-verifying proofs requires the
+          proof files themselves.
+      - k: "{level}"
+        id: level
+        src:
+          - ["{level_path}", "repo:{level_path}"]
+        text: >-
+          Frozen {frozen}. One file fixes all models, request dimensions, prompt corpus, beacon
+          seed, and cost, fidelity, and ranking constants. We froze it three times on 2026-11-11
+          before any counted runs, drawing a fresh beacon round each time, and have not touched it
+          since. Rule changes are meant to start a new level, though several RFC-0018 amendments
+          added after the freeze [decided rows](/method#judgement-and-changes).
+      - k: Models
+        id: models
+
+  - id: changes-and-corrections
+    title: Changes and corrections
+    rows:
+      - k: Contest a row
+        src:
+          - [issues, "https://github.com/ai-verification-observatory/inference-proofs/issues"]
+        text: >-
+          Open an issue naming the row, the fact you dispute, and your supporting source. We
+          respond publicly in the issue and log every resulting change below.
+      - k: A petal
+        src:
+          - ["RFC-0018, GL-1", "repo:rfcs/0018-level-1-ladder.md#the-glyph"]
+        text: >-
+          Statement petals change only when backed by a linked quote from the pinned commit or a
+          failed entry check. Grades relying on our reading are flagged and capped at Mostly met.
+          Fidelity changes only on a fidelity run.
+      - k: A check
+        src:
+          - ["RFC-0018, CH-6", "repo:rfcs/0018-level-1-ladder.md#the-six-checks"]
+        text: >-
+          Check states change only from stored run records. A tampered input accepted inside our
+          adapter fails a check only once reproduced with the system's own command.
+      # the dated corrections, newest first: one is added when it is made, none is removed
+      - k: Corrections
+        id: corrections
+        list:
+          - >-
+            2026-11-16: SASH's slot 2 now uses a fresh session run on a host that passed its
+            self-test and re-verified on a CPU-only host, bringing SASH back to Passed.
+          - >-
+            2026-11-16: Petals were renamed to Integrity, Confidentiality, Fidelity, Formally
+            verified, and Trust assumptions, with plain grade labels. No grades, positions, or
+            figures changed.
+          - >-
+            2026-11-15: SASH's Trust assumptions petal was evaluated under the same reading test
+            as FlashProve's, moving from Not stated to Mostly met (our reading). Both rely on our
+            reading of the publisher's linked quotes.
+          - >-
+            2026-11-15: Corrected the mandate's count of replaced SASH slots from two to one: the
+            replacement for slot 2 ran on a host that failed its self-test and was dropped.
+          - >-
+            2026-11-15: Dropped a SASH session whose host failed its self-test (RFC-0014), moving
+            SASH temporarily to Not passed yet pending a replacement run.
+          - >-
+            2026-11-15: Any statement grade relying on our reading rather than an explicit
+            publisher sentence is now flagged and capped at Mostly met across all systems.
+            FlashProve's Trust assumptions petal moved from Met to Mostly met.
+          - >-
+            2026-11-15: Disclosed SASH's pinned commit as an owner-authored pull request after
+            earlier wording implied our adapters never modified upstream code.
+          - >-
+            2026-11-15: Clarified the randomness-beacon wording: we controlled the freeze
+            timestamp and ran three freezes on 2026-11-11, each drawing new prompts.
+          - >-
+            2026-11-15: Unified non-run reasons under one ordered rule: DeepProve, JOLT Atlas, and
+            zkLLM are listed under no public verifier, and zkGPT under a different statement.

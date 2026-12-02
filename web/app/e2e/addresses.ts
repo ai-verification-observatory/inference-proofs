@@ -1,8 +1,8 @@
 /* Every address of the cards, by kind: what the parity gate loads, crawls against and photographs.
 
    The list is derived from two sources:
-     the data   the board's provers, models and systems not run (ip), the articles (view), the rules, the glossary
-                (rules), read from app/data/*.json through the app's schemas
+     the data   the board's provers, models and systems not run (ip), the articles, About's parts and the glossary
+                (view), read from app/data/*.json through the app's schemas
      the views  what each view accepts, written once here: the sections of a prover's page and what opens in them, the
                 steps of Learn, the orders of the home, the measures of the axes (js/*.js App.view match and canon)
 
@@ -14,7 +14,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Data, type DataName, parse } from '../src/data/load';
-import type { Section } from '../src/data/rules';
 import { WEB } from './site';
 import { TITLES } from './titles';
 
@@ -44,7 +43,6 @@ export interface Board {
   provers: Prover[];
   notRun: { id: string; name: string; reason: string }[];
   articles: string[];
-  rules: Record<string, string[]>;
   about: string[];
   terms: string[];
   letters: string[];
@@ -53,7 +51,6 @@ export interface Board {
 function readBoard(): Board {
   const ip = readData('ip');
   const view = readData('view');
-  const rules = readData('rules');
   const models = ip.rungs.map((r) => ({ id: r.id, name: r.model, provers: r.systems.map((s) => s.id) }));
   const provers: Prover[] = ip.rungs.flatMap((r) =>
     r.systems.map((s) => ({ id: s.id, name: s.name, model: r.id, criteria: s.criteria.map((c) => c.name) })),
@@ -61,49 +58,12 @@ function readBoard(): Board {
   const notRun = ip.not_run.map((n) => ({ id: n.id, name: n.name, reason: n.reason }));
   const articles = view.learn.tracks.flatMap((t) => t.pages.map((p) => p.slug));
 
-  /* the chapters of the rules and their items, as the rules view names them */
-  const sec = (id: string): Section => {
-    const s = rules.checks.sections.find((x) => x.id === id);
-    if (!s) throw new Error(`rules: no section ${id}`);
-    return s;
-  };
-  const noGlyph = (t: string): string => t.replace(/glyph/g, 'criteria');
-  const need = (v: string | undefined, what: string): string => {
-    if (v === undefined) throw new Error(`rules: ${what} has no id`);
-    return v;
-  };
-  const ck = sec('checks');
-  const table = ck.table;
-  if (!table) throw new Error('rules: the checks have no table');
-  const figures = sec('figures').entries.map((e) => need(e.id, 'a figure'));
-  for (const id of ['proving', 'multiple', 'one-time']) if (!figures.includes(id)) figures.push(id);
-  const items: Record<string, string[]> = {
-    checks: [
-      ...ck.entries.map((e) => need(e.id, 'a check')),
-      ...ck.lead.flatMap((l) => (l.id !== undefined && l.id !== 'passed' ? [l.id] : [])),
-      table.id,
-    ],
-    figures,
-    order: sec('order').rows.map((r) => noGlyph(r.id ?? slug(need(r.k, 'a row of the order')))),
-    criteria: sec('glyph').entries.map((e) => e.id ?? 'why-low'),
-    'not-run': sec('not-run').entries.map((e) => need(e.id, 'a system not run').replace(/^nr-/, '')),
-    compare: rules.method.parts.map((p) => noGlyph(p.id)),
-  };
-  const about = rules.mandate.sections.map((s) => s.id);
-  const terms = rules.glossary.terms.map((t) => t.id);
-  /* the letters of the glossary: the first letter of each term's name, without "The" */
-  const letters = [
-    ...new Set(
-      rules.glossary.terms.map((t) =>
-        t.name
-          .replace(/<[^>]+>/g, '')
-          .replace(/^The /, '')
-          .charAt(0)
-          .toUpperCase(),
-      ),
-    ),
-  ].sort();
-  return { models, provers, notRun, articles, rules: items, about, terms, letters };
+  const about = view.learn.about.parts.map((p) => p.id);
+  /* the glossary's terms (### a term), and its letters: the first letter of each term's name, without "The" */
+  const names = [...view.learn.glossary.text.matchAll(/^### (.+)$/gm)].map((m) => m[1] ?? '');
+  const terms = names.map(slug);
+  const letters = [...new Set(names.map((n) => n.replace(/^The /, '').charAt(0).toUpperCase()))].sort();
+  return { models, provers, notRun, articles, about, terms, letters };
 }
 
 export const BOARD = readBoard();
@@ -165,8 +125,6 @@ export const RULE_STEPS = [
   'trust-assumptions',
 ] as const;
 const BACK_STEPS = new Set(['writing', 'one-time-work', ...RULE_STEPS.slice(0, 6)]);
-/* js/rules.js: the chapters of the rules, in the order of the row (ROW) */
-export const CHAPTERS = ['checks', 'figures', 'order', 'criteria', 'not-run', 'compare'] as const;
 
 /* ---------------- the list ---------------- */
 
@@ -274,11 +232,6 @@ function build(): [Kind, string][] {
   for (const p of B.provers)
     add('article-from', `/learn/read/proof-of-inference${q({ from: 'statement', prover: p.id })}`);
 
-  add('rules', '/rules');
-  for (const c of CHAPTERS) {
-    add('rules-section', `/rules/${c}`);
-    for (const i of B.rules[c] ?? []) add('rules-item', `/rules/${c}/${i}`);
-  }
   add('about', '/about');
   for (const a of B.about) add('about-part', `/about/${a}`);
   add('rules-term', '/about?term=pinned-commit');

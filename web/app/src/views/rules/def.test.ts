@@ -8,12 +8,12 @@ import { TITLES } from '../../../e2e/titles';
 import { parse as parseAddr } from '../../app/addr';
 import { board } from '../../app/board';
 import { type DataName, parse } from '../../data/load';
-import { addresses, autoresearchMeta, canon, finder, meta, params, type RulesParams } from './def';
+import { addresses, autoresearchMeta, canon, finder, meta, params, type RulesParams, sourceOf } from './def';
 
 const dir = path.resolve(__dirname, '..', '..', '..', 'data');
 const read = <K extends DataName>(name: K) => parse(name, readFileSync(path.join(dir, `${name}.json`), 'utf8'));
-const W = read('rules');
-const d = { board: board(read('ip')) };
+const d = { board: board(read('ip')), view: read('view') };
+const S = sourceOf(d);
 
 const OURS = /^\/(about|glossary)(\/|\?|$)/;
 /* an address as the router hands it to the loader: the path's parts and the query */
@@ -24,9 +24,9 @@ function paramsOf(address: string): RulesParams {
   const a = r.q.get('at');
   if (t != null) q.term = t;
   if (a != null) q.at = a;
-  return params(W, r.path, q);
+  return params(d, r.path, q);
 }
-const canonOf = (address: string): string => canon(d, W, paramsOf(address));
+const canonOf = (address: string): string => canon(d, paramsOf(address));
 
 describe('every address of these views, as the old app titled it', () => {
   const list = Object.entries(TITLES).filter(([a]) => OURS.test(a));
@@ -36,13 +36,13 @@ describe('every address of these views, as the old app titled it', () => {
   for (const [address, title] of list) {
     it(address, () => {
       const p = paramsOf(address);
-      expect(canon(d, W, p)).toBe(address);
-      expect(`${meta(W, p).title}, Inference Proofs`).toBe(title);
+      expect(canon(d, p)).toBe(address);
+      expect(`${meta(d, p).title}, Inference Proofs`).toBe(title);
     });
   }
   it('Autoresearch', () => {
-    expect(`${autoresearchMeta(W).title}, Inference Proofs`).toBe(TITLES['/autoresearch']);
-    expect(autoresearchMeta(W).place).toBeNull();
+    expect(`${autoresearchMeta(d).title}, Inference Proofs`).toBe(TITLES['/autoresearch']);
+    expect(autoresearchMeta(d).place).toBeNull();
   });
 });
 
@@ -62,10 +62,10 @@ describe('an address written one way', () => {
 describe('the way back and the place lit', () => {
   it('leads back to the provers', () => {
     for (const a of ['/about', '/about/ties', '/glossary', '/glossary/adapter'])
-      expect(meta(W, paramsOf(a)).up).toBe('/');
+      expect(meta(d, paramsOf(a)).up).toBe('/');
   });
   it('lights Who runs it on its own page only', () => {
-    const placeOf = (a: string) => meta(W, paramsOf(a)).place;
+    const placeOf = (a: string) => meta(d, paramsOf(a)).place;
     expect(placeOf('/about')).toBe('about');
     expect(placeOf('/about/ties')).toBe('about');
     expect(placeOf('/glossary/adapter')).toBeNull();
@@ -73,17 +73,17 @@ describe('the way back and the place lit', () => {
 });
 
 describe('the finder', () => {
-  const list = finder(W);
+  const list = finder(d);
   it('lists every part of Who runs it but the first, and every term', () => {
-    expect(list.filter((e) => e.kind === 'term')).toHaveLength(W.glossary.terms.length);
+    expect(list.filter((e) => e.kind === 'term')).toHaveLength(S.glossary.terms.length);
     expect(list.filter((e) => e.kind === 'rule').map((e) => e.href)).toEqual(
-      W.mandate.sections.filter((s) => s.id !== 'who-runs-it').map((s) => `/about/${s.id}`),
+      S.about.parts.slice(1).map((s) => `/about/${s.id}`),
     );
   });
 });
 
 describe('the addresses written for the prerender', () => {
-  const list = addresses(W);
+  const list = addresses(d);
   it('are each written once, in the form the view writes', () => {
     expect(new Set(list).size).toBe(list.length);
     for (const a of list) if (a !== '/autoresearch') expect(canonOf(a)).toBe(a);

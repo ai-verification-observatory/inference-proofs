@@ -14,9 +14,9 @@ import { arriveArticle } from './moves';
 import { DefContext, type Opened, Rich } from './Opened';
 import { focusTerm, termAt, useOn, useRefs } from './place';
 import { ScrollRegion } from './ScrollRegion';
+import { source } from './source';
 
 const rootApi = getRouteApi('__root__');
-const autoApi = getRouteApi('/autoresearch/$');
 
 function Mock({ vm, label }: { vm: MockVM; label: string }) {
   const codeHead = useId();
@@ -92,9 +92,8 @@ function Mock({ vm, label }: { vm: MockVM; label: string }) {
 }
 
 export function Autoresearch() {
-  const { words } = autoApi.useLoaderData();
-  const { board } = rootApi.useLoaderData();
-  const m = useMemo(() => model(board, words), [board, words]);
+  const { board, view } = rootApi.useLoaderData();
+  const m = useMemo(() => model(board, source(view, board)), [board, view]);
   const a = useMemo(() => m.autoresearch(), [m]);
   const r = useRefs();
   /* the term opened, and the text it opened under */

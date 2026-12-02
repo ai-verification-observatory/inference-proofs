@@ -24,7 +24,7 @@ home), pages (system pages, checks, mandate, 404), overview (every system on one
 then their text), outputs (search.json, og/ sources, the fonts block, the README
 table) and app (the cards of `web/app/`, written into `out`/app for a board built by the
 further-reply rule: their data, and the site's sentences read from the pages just drawn by
-app_prover and app_rules). Every name of those modules reads as `build.<name>` too.
+app_prover). Every name of those modules reads as `build.<name>` too.
 """
 
 import importlib

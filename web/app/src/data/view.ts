@@ -78,8 +78,9 @@ export const View = z.object({
     }),
   ),
   /* Learn (views/learn): its title and lead, the articles by track (each with its text in the site's markup), the
-     glossary's title and text (### a term). The home (views/provers) reads the lead too: the site's own opening, as
-     the Learn hub prints it */
+     glossary's title, summary and text (### a term). The home (views/provers) reads the lead too: the site's own
+     opening, as the Learn hub prints it. About, the glossary and Autoresearch (views/rules/source.ts) read About's
+     words, the glossary's and Autoresearch's article and mock-up, all in the Learn pages' Markdown */
   learn: z.object({
     title: z.string(),
     lead: z.string(),
@@ -91,7 +92,59 @@ export const View = z.object({
         ),
       }),
     ),
-    glossary: z.object({ title: z.string(), text: z.string() }),
+    glossary: z.object({ title: z.string(), summary: z.string(), text: z.string() }),
+    autoresearch: z.object({
+      title: z.string(),
+      summary: z.string(),
+      soon: z.string(),
+      text: z.string(),
+      mock: z.object({
+        label: z.string(),
+        app: z.string(),
+        path: z.string(),
+        note: z.string(),
+        heads: z.array(z.string()),
+        statement: z.string(),
+        theorem: z.string(),
+        facts: z.array(z.tuple([z.string(), z.string()])),
+        loop: z.object({
+          /* the columns: the try's number, its variant and verdict, three figures, whether it was kept */
+          head: z.array(z.string()),
+          /* what an accepted try's figure says to a screen reader */
+          nil: z.string(),
+          /* the tries before the table's rows, oldest first: a accepted, r rejected */
+          earlier: z.string(),
+          /* the table's rows, oldest first: a variant, its verdict and, for the one kept, 'kept' */
+          rows: z.array(
+            z.union([
+              z.tuple([z.string(), z.enum(['accepted', 'rejected'])]),
+              z.tuple([z.string(), z.literal('accepted'), z.literal('kept')]),
+            ]),
+          ),
+          /* the try still running: its variant and its verdict */
+          running: z.tuple([z.string(), z.string()]),
+        }),
+      }),
+    }),
+    about: z.object({
+      title: z.string(),
+      belief: z.string(),
+      parts: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          rows: z.array(
+            z.object({
+              k: z.string(),
+              id: z.nullable(z.string()),
+              src: z.array(z.object({ label: z.string(), href: z.string() })),
+              text: z.nullable(z.string()),
+              list: z.nullable(z.array(z.string())),
+            }),
+          ),
+        }),
+      ),
+    }),
   }),
   /* the card: the cited fact of a system not run, and where it is */
   not_run: z.array(

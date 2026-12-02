@@ -1,7 +1,6 @@
 /* A page of these places, as it is drawn: Who runs it (its head, then its parts) or the glossary (its head, its letters
    and terms); and a definition opened in place, under the first text of the page that links it. */
 import { href } from '../../app/addr';
-import { words } from '../../app/words';
 import { assertNever } from '../../lib/assert';
 import type { SafeHtml } from '../../lib/safe-html';
 import { type ItemDeps, type ItemVM, itemVM } from './item';
@@ -27,7 +26,8 @@ export type SecVM = { head: HeadVM; list: Entry[] };
 export type DefVM = {
   id: string;
   dn: string;
-  body: { t: 'text'; text: string } | { t: 'html'; html: SafeHtml };
+  /* its first sentence */
+  body: SafeHtml;
   link: { href: string; text: string };
 };
 
@@ -60,13 +60,12 @@ export function headVM(d: PageDeps, sec: Sec): HeadVM {
 
 function termVM(d: PageDeps, t: TermX, at: boolean): TermVM {
   const ctx = ctxOf(t.id);
-  const scale = d.ref.grades;
   return {
     id: t.id,
     dn: t.dn,
     href: href(['glossary', t.id]),
     at,
-    scale: t.id === GRADES_TERM && scale ? scaleOf(scale) : null,
+    scale: t.id === GRADES_TERM ? scaleOf(d.ref.grades) : null,
     p: { ...d.M.rich(t.h, ctx), slot: `t/${t.id}` },
     on: d.M.namedIn(t.h),
   };
@@ -95,7 +94,7 @@ export function defVM(d: PageDeps, id: string | null): DefVM | null {
   return {
     id: t.id,
     dn: t.dn,
-    body: t.short ? { t: 'text', text: words(t.short) } : { t: 'html', html: d.M.bare(t.h, 'first') },
+    body: d.M.bare(t.h, 'first'),
     link: { href: href(['glossary', t.id]), text: `Glossary: ${t.dn.toLowerCase()}` },
   };
 }
@@ -116,8 +115,6 @@ function rowSpots(r: Row): Spot[] {
       return [spot(r.p)];
     case 'ul':
       return [{ slot: r.slot, terms: r.items.flatMap((p) => p.terms) }];
-    case 'note':
-      return r.ps.map(spot);
     default:
       return assertNever(r);
   }

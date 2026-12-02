@@ -15,8 +15,9 @@ which preview/build.py runs), never by this build:
 - data/ip.json: that view reduced to what a card prints (`summary`). Every figure is a
   value the board stores, copied with its unit, n and range, or null with its reason in the
   site's words;
-- data/prover.json, data/learn.json, data/rules.json: the site's own sentences, read from the pages just
-  built (app_prover, `learn_words`, app_rules), so no sentence is written twice;
+- data/prover.json, data/learn.json: the site's own sentences, read from the pages just built
+  (app_prover, `learn_words`), so no sentence is written twice (About, the glossary and Autoresearch
+  read the Learn pages' words in view.json: web/learn/);
 - data/note.json: what the build says about its own data, null here. A build on
   records that are not a release's (preview/build.py) writes its note there, and the cards print it.
 
@@ -29,7 +30,7 @@ import html
 import json
 import re
 
-from . import app_prover, app_rules
+from . import app_prover
 from . import state as S
 from .chrome import font_faces
 from .words import CHECK_NAME, NULL_WORD, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
@@ -231,7 +232,6 @@ def write(pages):
         "prover.json": as_json({system: app_prover.words(built[page], S.PAGE[page])
                              for page, system in provers.items()}),
         "learn.json": as_json(learn_words(built["checks"])),
-        "rules.json": as_json(app_rules.words(built, provers)),
         "note.json": as_json(None),
     }  # fmt: skip
     for name, text in files.items():

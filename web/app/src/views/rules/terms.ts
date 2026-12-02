@@ -1,7 +1,7 @@
 /* The glossary's terms: each with the name a reader sees and the key it is filed under, in the data's order and in the
    glossary's (by key, letter case ignored), and the letters the glossary is cut at. */
 import { slug } from '../../app/addr';
-import type { RulesWords, Term } from '../../data/rules';
+import type { Source, Term } from './source';
 import { shown } from './text';
 
 /* dn: the name shown; key: the name filed ('The harness' is filed under H) */
@@ -20,8 +20,8 @@ export type Terms = {
 
 export const letterKey = (t: TermX): string => (t.key[0] ?? '').toUpperCase();
 
-export function terms(R: RulesWords): Terms {
-  const list: TermX[] = R.glossary.terms.map((t) => {
+export function terms(S: Source): Terms {
+  const list: TermX[] = S.glossary.terms.map((t) => {
     const dn = shown(t.name);
     return { ...t, dn, key: dn.replace(/^The /, '') };
   });

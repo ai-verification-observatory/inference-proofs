@@ -4,7 +4,6 @@ import { causeOf, val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import type { LearnWords } from '../../data/learn';
 import type { ProverWords } from '../../data/prover';
-import type { RulesWords } from '../../data/rules';
 import { fmt } from '../../lib/format';
 import { cap } from '../../lib/text';
 import { retire } from './def';
@@ -14,7 +13,7 @@ import { type Draft, empty, figure, hero, type Line, nil, post, pre, type Side, 
 import { textOf } from './marks';
 import type { Steps } from './steps';
 
-export type Words = { D: LearnWords; PW: ProverWords; rules: RulesWords };
+export type Words = { D: LearnWords; PW: ProverWords };
 export type Env = { S: Steps; W: Words; NP: number; NR: number };
 
 /* the model's time to serve one reply */
@@ -58,16 +57,10 @@ function sidesNote(E: Env, c: Ctx): string {
   return cap(t && !/[{}]/.test(t) ? t : `${how}: ${np} prompt, ${nr} reply`);
 }
 
-/* why a board holds no figures by side, in the rules' sentence (Checks, under Tokens per second) */
+/* why a board holds no figures by side, in the site's sentence (learn.json figures.not_by_side); none while the
+   data holds none */
 function notBySide(E: Env): string {
-  const sec = E.W.rules.checks.sections.find((x) => x.id === 'figures');
-  const row = sec?.entries.flatMap((e) => e.rows).find((r) => /not timed separately/.test(r.h ?? ''));
-  if (!row) return '';
-  return retire(
-    String(row.h)
-      .replace(/<[^>]+>/g, '')
-      .replace(/&#x27;/g, "'"),
-  );
+  return retire(E.W.D.figures['not_by_side'] ?? '');
 }
 
 /* the share of one proof a reply is, under the proving time */
