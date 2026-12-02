@@ -194,9 +194,12 @@ test.describe('the moves', () => {
     /* it takes over from where the card is drawn: the first frame of the home draws it where the last frame of the
        page did, give or take a frame of its way (it was moving); from there it only comes nearer its place */
     const k = shots.findIndex((s, i) => i > 0 && s.box && s.el !== shots[i - 1]?.el && s.t >= sent);
-    const [a, b, c] = [shots[k - 2]?.box, shots[k - 1]?.box, shots[k]?.box];
+    const [a, b, c] = [shots[k - 2], shots[k - 1], shots[k]];
     expect(k).toBeGreaterThan(1);
-    if (a && b && c) expect(gap(b, c)).toBeLessThanOrEqual(1.5 * gap(a, b) + 2);
+    /* compared as speeds (px a ms), not as steps a frame: a busy machine draws frames at uneven intervals, and a
+       step after a long frame is longer without the card going any faster; the slack is 2 px over a 60 Hz frame */
+    const speed = (p: Shot, q: Shot): number => (p.box && q.box ? gap(p.box, q.box) / Math.max(1, q.t - p.t) : 0);
+    if (a && b && c) expect(speed(b, c)).toBeLessThanOrEqual(1.5 * speed(a, b) + 2 / 16.7);
     expect(backward(shots, k)).toEqual([]);
     expect(restAfter(shots, sent)).toBeLessThan(500);
     expect(errors).toEqual([]);

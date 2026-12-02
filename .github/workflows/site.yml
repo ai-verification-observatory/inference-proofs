@@ -76,11 +76,14 @@ jobs:
   # before it found, so a run shows every failure.
   cards:
     runs-on: macos-15
-    timeout-minutes: 120
+    # one worker on the runner's three cores (the moves are filmed frame by frame), so each browser's suite is cut in
+    # three shards of about 35 minutes
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         project: [chromium, webkit, firefox]
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: web
@@ -116,4 +119,4 @@ jobs:
         run: CARDS_TARGET=old npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }} --update-snapshots --grep @shot
       - name: the browser suite, against the build
         if: ${{ !cancelled() }}
-        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }}
+        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }} --shard ${{ matrix.shard }}/3
