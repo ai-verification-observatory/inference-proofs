@@ -1,4 +1,4 @@
-"""A synthetic frozen release the site tests build the pages from.
+"""A synthetic frozen release the tests read.
 
 `build_placeholder(root, repetitions=3, extras=False)` writes a git repository at `root` and
 returns its `releases/v0.1/release.yaml`. The tree holds copies of the real `schema/`,
@@ -18,7 +18,7 @@ workload only; the placeholder holds no reference run on the 8B workload, so the
 overhead or agreement rate for SASH.
 
 Placeholder raw values (no measurement; chosen so the figures the site printed from its data
-snapshot before #320, `web/_data/` at 39662bf, keep their digits where the stored metric is the
+snapshot before #320, `web/content/` at 39662bf, keep their digits where the stored metric is the
 same one): three repetitions per prover configuration, the minimum, the middle and the maximum
 of that file's statistics (the middle is 3 x mean - min - max). SASH's proving session is scaled
 by its tokens on its workload (1,024 prompt plus 64 output, 1,088) over the 4,608 tokens of its
@@ -36,9 +36,8 @@ SASH's `system.yaml`, the closed workload and the data files, never the real one
 prover, `fixture-closed` ("Fixture prover"), exists in no real tree: it is SASH's system file and
 claim card copied under another name, with SASH's facts row, so the closed table holds two proving
 systems of its claim class, as `iproofs release freeze` requires (RFC-0003 Q7); real SASH has no
-row on that workload yet. The extras hold no second claim card of one system: the renderer draws
-one glyph per system page, so `iproofs site build` refuses a system with two card configurations
-(RFC-0016 SRC-1)."""
+row on that workload yet. The extras hold no second claim card of one system: a system has one
+glyph, so a system with two card configurations is refused (RFC-0016 SRC-1)."""
 
 import contextlib
 import hashlib
@@ -756,7 +755,7 @@ def _fixture_prover(root: Path) -> None:
     (dst / "README.md").write_text(f"# {FIXTURE_NAME}\n\n{FIXTURE_HEAD.replace('# ', '')}")
     _edit_yaml(root / f"workloads/{CLOSED_WORKLOAD}.yaml",
                lambda d: d["systems"].insert(1, FIXTURE))  # fmt: skip
-    facts_path = root / "web/_data/facts.json"
+    facts_path = root / "web/content/facts.json"
     facts = json.loads(facts_path.read_text())
     facts["rows"][FIXTURE] = {**facts["rows"]["sash"], "name": FIXTURE_NAME}
     # SASH runs its native workload and the closed one here: its overview row is the native one
@@ -820,15 +819,10 @@ def freeze_tree(root: Path) -> int:
         return cli.main(["release", "freeze", RELEASE])
 
 
-def build_site(root: Path, out: Path, *, extras: bool = False) -> Path:
-    """Build the placeholder tree at `root`, freeze it and run `iproofs site build --out out`
-    there, as the site.yml command does; returns `out`. For tests."""
-    from iproofs import cli  # noqa: PLC0415
-
+def build_release(root: Path, *, extras: bool = False) -> Path:
+    """Build the placeholder tree at `root` and freeze it (`iproofs release freeze`); returns
+    `root`. For tests."""
     build_placeholder(root, extras=extras)
     if code := freeze_tree(root):
         raise RuntimeError(f"iproofs release freeze exited {code}")
-    with _cwd(root):
-        if code := cli.main(["site", "build", "--out", str(out)]):
-            raise RuntimeError(f"iproofs site build exited {code}")
-    return out
+    return root

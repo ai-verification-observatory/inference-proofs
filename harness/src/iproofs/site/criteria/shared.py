@@ -1,5 +1,5 @@
 """What the criteria and the pages share of a row: a file of the repository linked, a row's model,
-a system's name, a proved copy and its bits in words. Moved from web/draw/chrome.py and ladder.py.
+a system's name, a proved copy and its bits in words.
 """
 
 from typing import Any

@@ -11,7 +11,7 @@ from .words import e
 
 
 class Halt(RuntimeError):
-    """A page's text is outside the subset: `iproofs site build` reports it as a config error."""
+    """A page's text is outside the subset: `iproofs site data` reports it as a config error."""
 
 
 def slug(text: Any) -> str:
@@ -49,7 +49,7 @@ def glossary_entries() -> Any:
 
 def defs() -> dict[str, tuple[str, str]]:
     """Each glossary term's name and first sentence, by its id: what a link to it carries, for
-    the reader who points at it or gives it focus (words.js)."""
+    the reader who points at it or gives it focus (the page's script)."""
     return {tid: (name, first) for name, tid, first in glossary_entries()}
 
 
@@ -57,8 +57,8 @@ def term(words: Any, name: Any) -> str:
     """`words` linked to the glossary entry `name`, wherever a page prints a term a reader may
     not know (session, whole session, slot, the evidence): the link leads to its definition on
     a phone, which has no hover (DEPTH law 3), and carries its first sentence for a pointer
-    (words.js). The words alone where the tree holds no Learn words; a name the glossary lacks
-    stops the build."""
+    (the page's script). The words alone where the tree holds no Learn words; a name the
+    glossary lacks stops the build."""
     if not S.V.get("learn"):
         return e(words)
     tid = slug(name)

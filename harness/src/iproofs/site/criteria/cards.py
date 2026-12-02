@@ -3,9 +3,7 @@
 it leads (`data-to`) and the site's class names in `data-c`; a criterion's figures replaced by slots
 the cards fill from the same record (`slots`); and the words of the trials kept outside the
 counted suite (`kept`). No grade, state, count or figure is read from the markup: the cards take
-those from the view.
-
-Moved from web/draw/app_prover.py, which read the same sections from a built page."""
+those from the view."""
 
 import html
 import math

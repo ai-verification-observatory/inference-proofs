@@ -1,7 +1,4 @@
-"""The fixed words the criteria print for stored ids, and how a quote or a number is set.
-
-Moved from web/draw/words.py, which imports them back.
-"""
+"""The fixed words the criteria print for stored ids, and how a quote or a number is set."""
 
 import html
 import math
@@ -440,7 +437,7 @@ def counted_words(k: Any, one: Any) -> str:
 
 
 # ------------------------------------------------------------------ the names of the records' ids
-# (web/learn/names.yaml, iproofs.site.names), as the criteria print them
+# (web/content/names.yaml, iproofs.site.names), as the criteria print them
 def petal_name(pid: str) -> str:
     return S.names().criterion[pid]
 

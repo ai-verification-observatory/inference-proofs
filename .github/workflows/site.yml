@@ -1,9 +1,9 @@
-# The public site, web/. Vercel deploys it to www.inferenceproofs.ai on every commit to
-# main that changes this folder (web/vercel.json: ignoreCommand). It serves the pages
-# as committed, so this check holds them to what `iproofs site build` writes from the frozen
-# release (RFC-0009 §Site): a pull request whose pages are stale, whose tests fail, or whose
-# preview pictures were not rendered from their committed sources (og/cards.json), does not
-# pass. No secrets, no upload.
+# The public site, web/: the application in web/app/, prerendered from the data in web/app/data/.
+# Vercel builds and deploys it to www.inferenceproofs.ai on every commit to main that changes
+# this folder (web/vercel.json: ignoreCommand). The data is committed (the host runs no Python),
+# so this check holds it to what `iproofs site data` writes (preview/build.py, RFC-0018 §Site):
+# a pull request whose data is stale, or whose application fails its checks, does not pass.
+# No secrets, no upload.
 name: site
 
 on:
@@ -22,7 +22,7 @@ on:
       - "LICENSES/**"
       - "harness/src/iproofs/**"
       - "harness/tests/fixtures/**"
-      - "harness/tests/quarantine_plugin.py"
+      - "preview/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".python-version"
@@ -44,7 +44,7 @@ on:
       - "LICENSES/**"
       - "harness/src/iproofs/**"
       - "harness/tests/fixtures/**"
-      - "harness/tests/quarantine_plugin.py"
+      - "preview/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".python-version"
@@ -54,28 +54,17 @@ permissions:
   contents: read
 
 jobs:
-  built:
+  data:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-      # esbuild, so the tests that rebuild the CSS sections and the production assets run
-      # rather than skip (web/test_styles.py, web/test_discovery.py)
-      - run: npm ci --include=dev --ignore-scripts
-        working-directory: web
       - run: uv sync --frozen
-      - name: the build (from the frozen release)
-        run: uv run iproofs site build
-      - name: the site's tests
-        run: uv run pytest web -q
-      - name: the committed files are the built files (new files included)
-        run: |
-          git status --porcelain -- web
-          test -z "$(git status --porcelain -- web)"
+      - name: the site's data, written again (preview/build.py, iproofs site data)
+        run: uv run python preview/build.py "$RUNNER_TEMP/p"
+      - name: the committed data is the written data
+        run: git diff --exit-code -- web/app/data
 
   # The cards (web/app/, web/README.md), on every pull request: types, lint, units, the build with
   # every address prerendered, and every address loaded in Chrome with no console error. A few

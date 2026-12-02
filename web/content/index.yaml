@@ -1,6 +1,6 @@
 # The Learn pages (the hub at /learn): the tracks and their pages in reading order, then the
 # glossary. Each page's text lives in <slug>.md next to this file, in the Markdown subset that
-# web/draw/learn.py parses. A slug is the page's address on the site.
+# the site reads (web/app/src/views/learn/marks.ts). A slug is the page's address on the site.
 title: Learn
 lead: >-
   Suppose an AI provider sends back a reply to your prompt. A proof of inference lets anyone

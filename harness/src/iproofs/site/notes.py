@@ -1,7 +1,7 @@
 """A prover's Cost and Fidelity notes as the cards hold them (web/app/src/data/prover.ts: the
 `cost` and `fidelity` of prover.json), on a board built by the further-reply rule (RFC-0018 CO-9).
 
-Each note is a sentence of `web/learn/prover.yaml`, printed where the row's records call for it:
+Each note is a sentence of `web/content/prover.yaml`, printed where the row's records call for it:
 what a figure means under it, the two routes of use, the adapter-reported split (CO-7), the
 prompt and reply sides (CO-10), what generates in a phase of its own with the publisher's words
 linked, and the Fidelity block's notes against the proofs and for the check (SI-9, FI-16). A note
@@ -21,13 +21,13 @@ from iproofs.site.criteria.words import safe_href
 from iproofs.site.inputs import config, read_yaml
 from iproofs.site.names import Names
 
-PROVER = "web/learn/prover.yaml"
+PROVER = "web/content/prover.yaml"
 Json = dict[str, Any]
 
 
 @cache
 def prover_file(root: Path) -> dict[str, Any]:
-    """The notes' sentences (`web/learn/prover.yaml`), read once."""
+    """The notes' sentences (`web/content/prover.yaml`), read once."""
     path = root / PROVER
     if not path.is_file():
         raise config(f"no prover words at {PROVER}")

@@ -1,6 +1,6 @@
 """Every value the site prints, from the level file and the board file (RFC-0018 §Site).
 
-`site_view(root, board=None)` returns plain JSON-able data for the `web/build.py` renderer. It
+`site_view(root, board=None)` returns plain JSON-able data the site's data is written from. It
 reads the newest Level 1 release's `board.json` (or the board file `board` names, for a
 preview); with none, every rung of the level file is drawn as not run yet. No number is typed
 or recomputed here (AGENTS.md rule 3): every figure is a `quantity/1` value as the board file
@@ -442,7 +442,7 @@ def _rung(
 
 
 def _correct_size(rung: dict[str, Any], fix: dict[str, Any] | None) -> None:
-    """An erratum to a frozen level's parameter count (`web/_data/errata.json`): the count less
+    """An erratum to a frozen level's parameter count (`web/content/errata.json`): the count less
     the tensors it names that are not weights (GPT-2's checkpoint stores 12 causal-mask buffers,
     which the Hub's safetensors total counts). The stored count must be the one it corrects."""
     if fix is None:
@@ -617,7 +617,7 @@ def site_view(root: Path, board: Path | None = None) -> dict[str, Any]:
         # the systems the level file names on a rung, run or not (their addresses redirect home
         # while they have no page)
         "planned": sorted({sid for r in level["rungs"] for sid in r.get("workloads") or {}}),
-        # the Learn pages' words (web/learn/) with About's, None in a tree with none
+        # the Learn pages' words (web/content/) with About's, None in a tree with none
         "learn": _learn(root, facts, level, rungs, systems),
     }
 

@@ -1,5 +1,5 @@
-/* Who runs it's partners: the row of them (rules.json `partners`) draws each partner's own mark (web/members/, from its
-   kit, served at /members/) linked to its site, in a ruled grid as the old home page drew them, in place of their
+/* Who runs it's partners: the row of them (About's `partners`) draws each partner's own mark (app/public/members/,
+   from its kit, served at /members/) linked to its site, in a ruled grid as the old home page drew them, in place of their
    names. One ink sets every mark (rules.css: the mark in the paper's colour whatever its own). The partners come from
    the view (data/view.json `credit.members`), given by the page (View.tsx). */
 import { createContext, type ReactNode, use } from 'react';

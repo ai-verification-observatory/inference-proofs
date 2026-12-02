@@ -1,6 +1,6 @@
 """What the criteria are drawn against: the view, the names of the records' ids, and the repository
 and branch a file of it is linked at. `setup` sets them; every module of the package reads them
-as `S.<name>` (`from . import state as S`), as web/draw's pages read theirs."""
+as `S.<name>` (`from . import state as S`)."""
 
 from collections.abc import Mapping
 from typing import Any

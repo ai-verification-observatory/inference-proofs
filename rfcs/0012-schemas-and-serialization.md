@@ -65,7 +65,7 @@ All schemas use JSON Schema Draft 2020-12 and live at `schema/<name>/<major>.sch
 | `verifier-trial` | `schema/verifier-trial/1.schema.json` | generated JSON | `results/<release>/<system>/_trials/<trial id>/trial.json` | RFC-0008 §Verifier trials (amended 2026-11-15) |
 | `setup` | `schema/setup/1.schema.json` | generated JSON | `<results>/<release>/<system>/_setups/<setup id>/setup.json`, beside the `state.tar` it names (development runs) | this RFC, amendment of 2026-11-26 (setup records) |
 | `refusal` | `schema/refusal/1.schema.json` | authored JSON | `results/<release>/<system>/refusals/slot-<k>.json` | RFC-0018 SE-5 (amended 2026-11-15) |
-| `site-facts` | `schema/site-facts/1.schema.json` | authored JSON | `web/_data/facts.json` | RFC-0009 |
+| `site-facts` | `schema/site-facts/1.schema.json` | authored JSON | `web/content/facts.json` | RFC-0009 |
 | `criteria` | `schema/criteria/1.schema.json` | authored JSON | `web/_data/criteria.json` (deleted 2026-11-15 because it used RFC-0016's vocabulary, such as Formally verified "yes" from documents, which no page reads; the v0.1 version remains in git history at `b9dfa3e`) | RFC-0016 |
 
 `external/1` stores upstream figures per system as `grade: external` quantities, and `system-controls/1` registers system-specific controls; both reuse `$defs` from `quantity/1`. Every claim card carries an integer `card_version`, starting at 1 and incrementing with every merged edit. Systems with multiple statement-changing configurations store one claim card per configuration under `systems/<name>/claims/` (RFC-0002).

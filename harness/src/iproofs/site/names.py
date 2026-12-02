@@ -1,4 +1,4 @@
-"""The site's names for the records' ids (`web/learn/names.yaml`): a check's name, a criterion's
+"""The site's names for the records' ids (`web/content/names.yaml`): a check's name, a criterion's
 name and plain question, a criterion's stored step in words, the grades in scale order, why a
 figure is null, a reference copy's precision, and a stored figure's scope. One file, read here
 for the cards' data and by the pages alike."""
@@ -11,7 +11,7 @@ from typing import Any
 
 from iproofs.site.inputs import config, read_yaml
 
-NAMES = "web/learn/names.yaml"
+NAMES = "web/content/names.yaml"
 
 
 @dataclass(frozen=True)

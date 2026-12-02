@@ -6,8 +6,8 @@
    Environment:
      CARDS_SITE  the site's own origin, for its canonical and share addresses, the sitemap and llms.txt;
                  https://www.inferenceproofs.ai by default
-     CARDS_DATA  the folder of the data files the pages are drawn from (the build's own, written by iproofs site build);
-                 web/app/data by default, the committed preview data
+     CARDS_DATA  the folder of the data files the pages are drawn from (written by iproofs site data);
+                 web/app/data by default, the committed data
      CARDS_OUT   where the site is written; web/app/dist by default */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), cards({ data, out, base, site })],
   build: {
     outDir: out,
-    /* the default folder is the build's alone; a folder given (CARDS_OUT) also holds the data the site build wrote */
+    /* the default folder is the build's alone; a folder given (CARDS_OUT) may hold other files, kept */
     emptyOutDir: !process.env.CARDS_OUT,
     assetsDir: 'assets',
     sourcemap: false,

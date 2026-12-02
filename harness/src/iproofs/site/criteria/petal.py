@@ -1929,7 +1929,8 @@ def in_full(p: Any, row: Any, petals: Any) -> str:
 
 
 LADDER = ("amber_lower", "amber_upper", "green")  # the grades a track draws, lowest first
-TRACK_CLASS = {"held": "hd", "open": "op", "unlisted": "un", "lead": "ld"}  # words.css draws each
+# the style sheet draws each
+TRACK_CLASS = {"held": "hd", "open": "op", "unlisted": "un", "lead": "ld"}
 
 
 def track(p: Any) -> Any:
@@ -1985,9 +1986,9 @@ def track_said(cols: Any) -> str:
 
 def track_head(cols: Any) -> str:
     """The closed row's track: each grade's word over its cell, a held grade's cell solid in the
-    row's ink, each other cell holding one open square per item missing for it (words.css draws
-    the kinds). The drawing is hidden from a screen reader, which reads `track_said`; opened, the
-    squares give way to the items under their cells (`track_items`)."""
+    row's ink, each other cell holding one open square per item missing for it (the style sheet
+    draws the kinds). The drawing is hidden from a screen reader, which reads `track_said`;
+    opened, the squares give way to the items under their cells (`track_items`)."""
     cells = "".join(
         f'<span class="ctp {TRACK_CLASS[c["kind"]]}"><span class="cth">{e(c["word"])}'
         '</span><span class="ctc">' + '<i class="ctq"></i>' * len(c["items"]) + "</span></span>"
@@ -2003,7 +2004,7 @@ def track_items(cols: Any, p: Any, row: Any, mixed: Any) -> str:
     """The opened row's items, the track's columns again: under each grade's cell, in its column,
     each item missing for it by its number, in a few words, with who acts where both act. A
     grade's word and cell stand over its items on a phone only, where the columns stand one under
-    another (words.css)."""
+    another (the style sheet)."""
     out = []
     for c in cols:
         lis = "".join(
@@ -2127,8 +2128,8 @@ def criterion(p: Any, row: Any, petals: Any) -> str:
     term in the link's title), its plain question, its grade (`verdict`), the one sentence of what
     is missing first and its track; the whole row opens it, its control the count missing (or
     "Evidence" where none is), set at the row's top right. The control is a native disclosure's
-    summary laid over the closed row (words.css), so nothing a reader can click sits inside it:
-    the name's, the grade's and our reading's links stand over it. Opened (with or without
+    summary laid over the closed row (the style sheet), so nothing a reader can click sits inside
+    it: the name's, the grade's and our reading's links stand over it. Opened (with or without
     script): Protects, Met needs and Has under the
     question; the items under their grades' cells, who acts; Fidelity's chart; then the evidence
     and "Why this grade", one click further each (the evidence open at once where nothing is
@@ -2210,7 +2211,7 @@ HYPHENED = r"(?<![\w-])\w+(?:-\w+)+(?![\w-])"  # "8-bit", "zero-knowledge", "one
 
 def whole(m: Any) -> str:
     """A match kept whole: one span, and in it each of its words, where it has more than one, kept
-    whole too, so a column narrower than the name breaks it at a space only (words.css)."""
+    whole too, so a column narrower than the name breaks it at a space only (the style sheet)."""
     words = m.group(0).split(" ")
     if len(words) > 1:
         each = " ".join(f'<span class="nw">{w}</span>' for w in words)

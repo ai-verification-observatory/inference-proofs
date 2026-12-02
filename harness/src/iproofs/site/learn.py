@@ -3,7 +3,7 @@
 Three passages (what passed means, what is not tested, the binding-only gap), each check's plain
 sentence and its passes and fails rules, the lead and causes of a check not decided, how three
 figures are taken, and each criterion's lead and the rule of each grade it can take. The words are
-`web/learn/checks.yaml`'s with the level file's constants filled in (`content.fill`).
+`web/content/checks.yaml`'s with the level file's constants filled in (`content.fill`).
 """
 
 from collections.abc import Callable, Mapping

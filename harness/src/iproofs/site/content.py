@@ -1,6 +1,6 @@
 """The site's authored words with the level file's constants in them.
 
-A sentence of `web/learn/` names a constant as a slot (`{slots}`, `{reply_tokens}`, ...); `fill`
+A sentence of `web/content/` names a constant as a slot (`{slots}`, `{reply_tokens}`, ...); `fill`
 puts the view's value in, and a slot it does not know stops the build (a config error), so no
 sentence is printed with a slot in it. The values are the view's, formatted as the site prints
 them; nothing is computed here.
@@ -14,12 +14,12 @@ from typing import Any
 from iproofs.site.inputs import config, read_yaml
 from iproofs.site.names import Names
 
-CHECKS = "web/learn/checks.yaml"
+CHECKS = "web/content/checks.yaml"
 
 
 @cache
 def checks(root: Path) -> dict[str, Any]:
-    """The rules behind a row in plain sentences (`web/learn/checks.yaml`), read once."""
+    """The rules behind a row in plain sentences (`web/content/checks.yaml`), read once."""
     path = root / CHECKS
     if not path.is_file():
         raise config(f"no checks words at {CHECKS}")

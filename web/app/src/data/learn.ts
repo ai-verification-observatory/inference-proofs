@@ -1,4 +1,4 @@
-/* data/learn.json: what Learn prints from the Checks page (web/draw/app.py `learn_words`). The
+/* data/learn.json: what Learn prints of the rules (iproofs.site.learn `learn_words`, web/content/checks.yaml). The
    schema names what Learn reads of it: three passages, each check's three sentences, the lead and causes of a check not
    decided, three figures' definitions, each criterion's lead and the rule of each grade. */
 import { z } from 'zod/mini';

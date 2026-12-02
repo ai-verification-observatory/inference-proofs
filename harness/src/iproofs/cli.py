@@ -357,14 +357,17 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.set_defaults(handler=fmt, command_name="fmt")
     sub._choices_actions = [a for a in sub._choices_actions if a.dest != "fmt"]
 
-    site = sub.add_parser("site", help="static site (RFC-0009)")
+    site = sub.add_parser("site", help="the site's data (RFC-0018 §Site)")
     site_sub = site.add_subparsers(dest="site_command", required=True, metavar="ACTION")
-    p = command("build", "generate the static site", site_sub, "site build")
+    p = command("data", "write the data the site is built from", site_sub, "site data")
     p.add_argument("--out", type=Path, default=None,
-                   help="output folder (default: the repository's web/)")  # fmt: skip
+                   help="output folder (default: the repository's web/app/data/)")  # fmt: skip
     p.add_argument("--board", type=Path, default=None,
-                   help="board file to render (default: the newest Level 1 release's)")  # fmt: skip
-    p.set_defaults(handler=site_build)
+                   help="board file (default: the newest Level 1 release's)")  # fmt: skip
+    p.add_argument("--note", choices=("none", "preview"), default="none",
+                   help="what the site prints about its data: nothing (a release's), or the "
+                   "preview's words (records that are not results)")  # fmt: skip
+    p.set_defaults(handler=site_data)
 
     from iproofs.commands import registrars  # noqa: PLC0415 (Level 1 groups, RFC-0018)
 
@@ -1041,24 +1044,23 @@ def release_freeze(args: argparse.Namespace) -> int:
 GATES_G2_G7 = {"G2", "G3", "G4", "G5", "G6", "G7"}
 
 
-def site_build(args: argparse.Namespace) -> int:
-    """`iproofs site build [--out DIR] [--board PATH]`: the public site (RFC-0018 §Site) from the
-    newest Level 1 release's board file, or the one `--board` names (a preview), into the
-    repository's `web/` unless `--out` names another folder; prints the number of pages
-    written."""
-    from iproofs.site import build  # noqa: PLC0415
+def site_data(args: argparse.Namespace) -> int:
+    """`iproofs site data [--out DIR] [--board PATH] [--note none|preview]`: the data the site is
+    built from (RFC-0018 §Site), from the newest Level 1 release's board file or the one `--board`
+    names (a preview), into the repository's `web/app/data/` unless `--out` names another folder;
+    prints the files written."""
+    from iproofs.site import DATA, data  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
 
     root = repo_root(Path.cwd())
-    if args.out is None:
-        out = root / "web"
-    else:
-        out = args.out if args.out.is_absolute() else Path.cwd() / args.out
+    out = root / DATA if args.out is None else args.out
+    if not out.is_absolute():
+        out = Path.cwd() / out
     board = args.board
     if board is not None and not board.is_absolute():
         board = Path.cwd() / board
-    pages = build(root, out, board)
-    print(f"{len(pages)} pages in {out}")
+    for path in data(root, out, board, args.note):
+        print(path)
     return 0
 
 

@@ -1,6 +1,6 @@
 from typing import Any
 
-"""A bar chart's parts: what the criteria draw of Fidelity. Moved from web/draw/plots.py."""
+"""A bar chart's parts: what the criteria draw of Fidelity."""
 
 
 VB = 1000  # a bar's length in user units, at the largest value it is drawn beside

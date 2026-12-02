@@ -5,7 +5,7 @@
 # its list, in the Learn pages' Markdown subset (links, [[term]], **strong**, *em*, `code`).
 #
 # Slots, filled by the harness from the records (iproofs.site.view): {lead} and {builder}, the
-# facts file's names as links (web/_data/facts.json `credit`); {level} and {level_path}, the level
+# facts file's names as links (web/content/facts.json `credit`); {level} and {level_path}, the level
 # file's name and path; {frozen}, the date it was frozen; {se3a} and {se3b}, the board's replaced
 # and ineligible sessions in words (`sessions` below). A slot the harness does not know stops the
 # build.

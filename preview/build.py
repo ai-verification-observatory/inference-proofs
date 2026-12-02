@@ -1,12 +1,11 @@
-"""The site of the release after v1.0, as a preview, built in a copy of the tree.
+"""The data of the site, from the development sessions of the release after v1.0, built in a copy
+of the tree.
 
-  uv run python preview/build.py OUT [--tree PATH] [--cards web/app/data] [--no-app]
-                                [--note preview|none]
+  uv run python preview/build.py OUT [--tree PATH] [--data DIR] [--note none|preview]
 
 `preview/sash/` holds three SASH development sessions that load one setup (slot-1 to slot-3, each
 a run directory as its job wrote it) and that setup's record. They are not results: no release
-counts them, they ran no control suite, and nothing here is copied into `results/` (RFC-0018 SE-3:
-v1.0's slots are filled).
+counts them, and nothing here is copied into `results/` (RFC-0018 SE-3: v1.0's slots are filled).
 
 1. Copies the tree (PATH, default this repository; no .git, caches or node_modules) to OUT/tree.
 2. There, removes the SASH sessions of results/v1.0/sash and puts the three development sessions
@@ -15,21 +14,17 @@ v1.0's slots are filled).
    record changes). The setup record goes to results/v1.0/sash/_setups/<setup id>/setup.json,
    byte for byte, so the digest the sessions recorded still matches.
 3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
-   --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json) and the site from it
-   into OUT/site, and prints each row's CO-9 figures as the board stores them. A further-reply
-   board also gets the cards (`web/app/`, web/README.md), in OUT/site/app: their data, with a
-   note that says what it is (NOTE), then the app built from that data by Node (`npm run
-   cards:build` in this checkout's web/, which needs `npm ci` there; `--no-app` writes the data
-   alone). `--cards web/app/data` copies the data into the checkout: the committed copy, which a
-   preview deployment serves and web/test_app.py holds to this build.
+   --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json), prints each row's
+   CO-9 figures as the board stores them, and writes the site's data from it (`iproofs site data`)
+   into DIR, default this checkout's web/app/data: the committed copy the site is built from.
 
-Nothing outside OUT changes. The copy is still labelled v1.0: this is a preview of a rule and of
-its figures, not a release. SASH reads "Not passed yet" in it, since these sessions ran no control.
+Nothing else outside OUT changes. The copy is still labelled v1.0: this is a rule and its figures
+on records that are not a release's. Each check shows what ran: SASH reads "Not passed yet" while
+these sessions have no control suite.
 """
 
 import argparse
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -44,11 +39,6 @@ FIGURES = ("further_reply_multiple", "further_reply_proving_multiple",
            "further_reply_gpu_seconds", "further_reply_generation_gpu_seconds",
            "further_reply_proving_gpu_seconds", "one_time_gpu_seconds",
            "one_time_mark_replies")  # fmt: skip
-
-
-# what the cards print about this build's data (web/app/data/note.json)
-NOTE = {"tag": "Preview",
-        "text": "Development sessions for the release after v1.0, not results."}  # fmt: skip
 
 
 def place_sessions(tree: Path) -> list[str]:
@@ -95,22 +85,18 @@ def main() -> None:
     ap.add_argument("out", type=Path, help="a directory this script may delete and rewrite")
     ap.add_argument("--tree", type=Path, default=HERE.parent,
                     help="the checkout to build from (default: this one)")  # fmt: skip
-    ap.add_argument("--cards", type=Path,
-                    help="also copy the cards' data (OUT/site/app/data) there: web/app/data, to "
-                    "refresh the committed copy a preview deployment serves")  # fmt: skip
-    ap.add_argument("--no-app", action="store_true",
-                    help="write the cards' data alone, not the app (no Node)")  # fmt: skip
-    ap.add_argument("--note", choices=("preview", "none"), default="preview",
-                    help="what the cards print about their data: the preview's NOTE, or none "
-                    "(note.json null, the data shown as it is)")  # fmt: skip
+    ap.add_argument("--data", type=Path, default=None,
+                    help="where the data goes (default: the checkout's web/app/data)")  # fmt: skip
+    ap.add_argument("--note", choices=("none", "preview"), default="none",
+                    help="what the site prints about its data (site data --note)")  # fmt: skip
     a = ap.parse_args()
     out, src = a.out.resolve(), a.tree.resolve()
     if out == src or src in out.parents or out in src.parents:
         sys.exit("OUT must lie outside the tree it copies")
-    tree, site = out / "tree", out / "site"
-    for d in (tree, site):
-        if d.exists():
-            shutil.rmtree(d)
+    data = (a.data or src / "web" / "app" / "data").resolve()
+    tree = out / "tree"
+    if tree.exists():
+        shutil.rmtree(tree)
     shutil.copytree(src, tree, ignore=shutil.ignore_patterns(*SKIP), symlinks=True)
     print("SASH sessions placed:", ", ".join(place_sessions(tree)))
 
@@ -120,20 +106,8 @@ def main() -> None:
     iproofs("release", "board", "v1.0", "--cost-rule", "further-reply")
     board = tree / "releases" / "v1.0" / "board.json"
     summary(json.loads(board.read_text()))
-    iproofs("site", "build", "--board", str(board), "--out", str(site))
-    data = site / "app" / "data"
-    note = json.dumps(NOTE if a.note == "preview" else None, ensure_ascii=False,
-                      separators=(",", ":"))  # fmt: skip
-    (data / "note.json").write_text(note + "\n")
-    if a.cards:
-        a.cards.mkdir(parents=True, exist_ok=True)
-        for f in sorted(data.iterdir()):
-            shutil.copyfile(f, a.cards / f.name)
-        print(f"cards data: {a.cards}")
-    if not a.no_app:
-        env = {**os.environ, "CARDS_DATA": str(data), "CARDS_OUT": str(site / "app")}
-        subprocess.run(["npm", "run", "cards:build"], cwd=HERE.parent / "web", env=env, check=True)
-    print(f"site: {site}")
+    iproofs("site", "data", "--board", str(board), "--out", str(data), "--note", a.note)
+    print(f"site data: {data}")
 
 
 if __name__ == "__main__":

@@ -64,7 +64,7 @@ G2_GLOBS = (
     "results/**/_controls/*/perturbed.json",
     "results/**/_trials/*/trial.json",
     "results/**/_setups/*/setup.json",
-    "web/_data/facts.json",
+    "web/content/facts.json",
 )
 # Known-bad gate fixtures: checked by their own tests, never by the tree scan.
 EXCLUDED = ("harness/tests/fixtures/gates/",)
@@ -437,7 +437,7 @@ def g2_size(root: Path, files: list[str]) -> list[Finding]:
 
 
 # schemas are authored and keep their own layout; web/app/data/ is the cards' data, one line
-# of JSON a file in the order the site build writes it (web/draw/app.py), which they read so
+# of JSON a file in the order `iproofs site data` writes it (iproofs.site), which they read so
 G3_SKIP = ("schema/", "web/app/data/")
 
 

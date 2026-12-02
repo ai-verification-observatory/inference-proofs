@@ -1,13 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm ci --include=dev --ignore-scripts && npm run cards:build",
-  "outputDirectory": "app/dist",
-  "framework": null,
   "cleanUrls": false,
-  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . && exit 0 || exit 1",
+  "framework": null,
   "headers": [
     {
-      "source": "/(.*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
@@ -29,462 +26,465 @@
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=()"
         }
-      ]
+      ],
+      "source": "/(.*)"
     },
     {
-      "source": "/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
         }
-      ]
+      ],
+      "source": "/assets/(.*)"
     },
     {
-      "source": "/fonts/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
         }
-      ]
+      ],
+      "source": "/fonts/(.*)"
     }
   ],
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . && exit 0 || exit 1",
+  "outputDirectory": "app/dist",
   "redirects": [
     {
-      "source": "/app",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/app"
     },
     {
-      "source": "/app/:path*",
       "destination": "/:path*",
-      "permanent": true
+      "permanent": true,
+      "source": "/app/:path*"
     },
     {
-      "source": "/architectures",
       "destination": "/learn/read/statement",
-      "permanent": true
+      "permanent": true,
+      "source": "/architectures"
     },
     {
-      "source": "/architectures.html",
       "destination": "/learn/read/statement",
-      "permanent": true
+      "permanent": true,
+      "source": "/architectures.html"
     },
     {
-      "source": "/architectures/",
       "destination": "/learn/read/statement",
-      "permanent": true
+      "permanent": true,
+      "source": "/architectures/"
     },
     {
-      "source": "/before-you-rely",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/before-you-rely"
     },
     {
-      "source": "/before-you-rely.html",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/before-you-rely.html"
     },
     {
-      "source": "/before-you-rely/",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/before-you-rely/"
     },
     {
-      "source": "/checks",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/checks"
     },
     {
-      "source": "/checks.html",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/checks.html"
     },
     {
-      "source": "/checks/",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/checks/"
     },
     {
-      "source": "/cost",
       "destination": "/learn/read/method",
-      "permanent": true
+      "permanent": true,
+      "source": "/cost"
     },
     {
-      "source": "/cost.html",
       "destination": "/learn/read/method",
-      "permanent": true
+      "permanent": true,
+      "source": "/cost.html"
     },
     {
-      "source": "/cost/",
       "destination": "/learn/read/method",
-      "permanent": true
+      "permanent": true,
+      "source": "/cost/"
     },
     {
-      "source": "/criteria",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/criteria"
     },
     {
-      "source": "/criteria.html",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/criteria.html"
     },
     {
-      "source": "/criteria/",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/criteria/"
     },
     {
-      "source": "/deployment",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/deployment"
     },
     {
-      "source": "/deployment.html",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/deployment.html"
     },
     {
-      "source": "/deployment/",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/deployment/"
     },
     {
-      "source": "/flashprove",
       "destination": "/p/flashprove",
-      "permanent": true
+      "permanent": true,
+      "source": "/flashprove"
     },
     {
-      "source": "/flashprove.html",
       "destination": "/p/flashprove",
-      "permanent": true
+      "permanent": true,
+      "source": "/flashprove.html"
     },
     {
-      "source": "/flashprove/",
       "destination": "/p/flashprove",
-      "permanent": true
+      "permanent": true,
+      "source": "/flashprove/"
     },
     {
-      "source": "/forward-pass",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/forward-pass"
     },
     {
-      "source": "/forward-pass.html",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/forward-pass.html"
     },
     {
-      "source": "/forward-pass/",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/forward-pass/"
     },
     {
-      "source": "/how-a-check-works",
       "destination": "/learn/read/how-a-check-works",
-      "permanent": true
+      "permanent": true,
+      "source": "/how-a-check-works"
     },
     {
-      "source": "/how-a-check-works.html",
       "destination": "/learn/read/how-a-check-works",
-      "permanent": true
+      "permanent": true,
+      "source": "/how-a-check-works.html"
     },
     {
-      "source": "/how-a-check-works/",
       "destination": "/learn/read/how-a-check-works",
-      "permanent": true
+      "permanent": true,
+      "source": "/how-a-check-works/"
     },
     {
-      "source": "/index",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/index"
     },
     {
-      "source": "/index.html",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/index.html"
     },
     {
-      "source": "/index/",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/index/"
     },
     {
-      "source": "/inference",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/inference"
     },
     {
-      "source": "/inference.html",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/inference.html"
     },
     {
-      "source": "/inference/",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/inference/"
     },
     {
-      "source": "/mandate",
       "destination": "/about",
-      "permanent": true
+      "permanent": true,
+      "source": "/mandate"
     },
     {
-      "source": "/mandate.html",
       "destination": "/about",
-      "permanent": true
+      "permanent": true,
+      "source": "/mandate.html"
     },
     {
-      "source": "/mandate/",
       "destination": "/about",
-      "permanent": true
+      "permanent": true,
+      "source": "/mandate/"
     },
     {
-      "source": "/method",
       "destination": "/learn/read/method",
-      "permanent": true
+      "permanent": true,
+      "source": "/method"
     },
     {
-      "source": "/method.html",
       "destination": "/learn/read/method",
-      "permanent": true
+      "permanent": true,
+      "source": "/method.html"
     },
     {
-      "source": "/method/",
       "destination": "/learn/read/method",
-      "permanent": true
+      "permanent": true,
+      "source": "/method/"
     },
     {
-      "source": "/overview",
       "destination": "/axes/size/proving",
-      "permanent": true
+      "permanent": true,
+      "source": "/overview"
     },
     {
-      "source": "/overview.html",
       "destination": "/axes/size/proving",
-      "permanent": true
+      "permanent": true,
+      "source": "/overview.html"
     },
     {
-      "source": "/overview/",
       "destination": "/axes/size/proving",
-      "permanent": true
+      "permanent": true,
+      "source": "/overview/"
     },
     {
-      "source": "/proof-of-inference",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/proof-of-inference"
     },
     {
-      "source": "/proof-of-inference.html",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/proof-of-inference.html"
     },
     {
-      "source": "/proof-of-inference/",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/proof-of-inference/"
     },
     {
-      "source": "/proof-systems",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/proof-systems"
     },
     {
-      "source": "/proof-systems.html",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/proof-systems.html"
     },
     {
-      "source": "/proof-systems/",
       "destination": "/learn/read/forward-pass",
-      "permanent": true
+      "permanent": true,
+      "source": "/proof-systems/"
     },
     {
-      "source": "/reference",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/reference"
     },
     {
-      "source": "/reference.html",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/reference.html"
     },
     {
-      "source": "/reference/",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/reference/"
     },
     {
-      "source": "/release",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/release"
     },
     {
-      "source": "/release.html",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/release.html"
     },
     {
-      "source": "/release/",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/release/"
     },
     {
-      "source": "/sash",
       "destination": "/p/sash",
-      "permanent": true
+      "permanent": true,
+      "source": "/sash"
     },
     {
-      "source": "/sash.html",
       "destination": "/p/sash",
-      "permanent": true
+      "permanent": true,
+      "source": "/sash.html"
     },
     {
-      "source": "/sash/",
       "destination": "/p/sash",
-      "permanent": true
+      "permanent": true,
+      "source": "/sash/"
     },
     {
-      "source": "/scale",
       "destination": "/axes/size/proving",
-      "permanent": true
+      "permanent": true,
+      "source": "/scale"
     },
     {
-      "source": "/scale.html",
       "destination": "/axes/size/proving",
-      "permanent": true
+      "permanent": true,
+      "source": "/scale.html"
     },
     {
-      "source": "/scale/",
       "destination": "/axes/size/proving",
-      "permanent": true
+      "permanent": true,
+      "source": "/scale/"
     },
     {
-      "source": "/statement",
       "destination": "/learn/read/statement",
-      "permanent": true
+      "permanent": true,
+      "source": "/statement"
     },
     {
-      "source": "/statement.html",
       "destination": "/learn/read/statement",
-      "permanent": true
+      "permanent": true,
+      "source": "/statement.html"
     },
     {
-      "source": "/statement/",
       "destination": "/learn/read/statement",
-      "permanent": true
+      "permanent": true,
+      "source": "/statement/"
     },
     {
-      "source": "/system",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/system"
     },
     {
-      "source": "/system.html",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/system.html"
     },
     {
-      "source": "/system/",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/system/"
     },
     {
-      "source": "/targets",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/targets"
     },
     {
-      "source": "/targets.html",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/targets.html"
     },
     {
-      "source": "/targets/",
       "destination": "/",
-      "permanent": true
+      "permanent": true,
+      "source": "/targets/"
     },
     {
-      "source": "/three-ways",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/three-ways"
     },
     {
-      "source": "/three-ways.html",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/three-ways.html"
     },
     {
-      "source": "/three-ways/",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/three-ways/"
     },
     {
-      "source": "/treaty",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/treaty"
     },
     {
-      "source": "/treaty.html",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/treaty.html"
     },
     {
-      "source": "/treaty/",
       "destination": "/learn/read/deployment",
-      "permanent": true
+      "permanent": true,
+      "source": "/treaty/"
     },
     {
-      "source": "/why-verify",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/why-verify"
     },
     {
-      "source": "/why-verify.html",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/why-verify.html"
     },
     {
-      "source": "/why-verify/",
       "destination": "/learn/read/proof-of-inference",
-      "permanent": true
+      "permanent": true,
+      "source": "/why-verify/"
     },
     {
-      "source": "/deepprove",
       "destination": "/",
-      "permanent": false
+      "permanent": false,
+      "source": "/deepprove"
     },
     {
-      "source": "/deepprove.html",
       "destination": "/",
-      "permanent": false
+      "permanent": false,
+      "source": "/deepprove.html"
     },
     {
-      "source": "/deepprove/",
       "destination": "/",
-      "permanent": false
+      "permanent": false,
+      "source": "/deepprove/"
     },
     {
-      "source": "/learn.html",
       "destination": "/learn",
-      "permanent": true
+      "permanent": true,
+      "source": "/learn.html"
     },
     {
-      "source": "/glossary.html",
       "destination": "/glossary",
-      "permanent": true
+      "permanent": true,
+      "source": "/glossary.html"
     },
     {
-      "source": "/autoresearch.html",
       "destination": "/autoresearch",
-      "permanent": true
+      "permanent": true,
+      "source": "/autoresearch.html"
     },
     {
-      "source": "/favicon.ico",
       "destination": "/og/icon-32.png",
-      "permanent": false
+      "permanent": false,
+      "source": "/favicon.ico"
     }
   ]
 }
