@@ -32,6 +32,13 @@ uv run iproofs release board v1.0
 git diff --stat releases/v1.0/board.json   # empty when the board reproduces
 ```
 
+The board published in November 2026 as v1.0 is release v0.2 (RFC-0018 Q57). It is kept as published and never rebuilt, since v1.0's rules read the same records differently (CO-9, SE-3c); its check compares the file with the digest it was published with:
+
+```bash
+uv run iproofs release board v0.2 --check
+# release board: v0.2 is the published board
+```
+
 ### Every derived figure of every run
 
 Each run directory contains the raw records (`run.json`, `manifest.json`, and `logs/`) along with the derived metrics computed from them. Running `iproofs derive --check` recalculates every derived value and checks for a bit-exact match.

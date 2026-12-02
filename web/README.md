@@ -20,15 +20,15 @@ Run `python3 -I serve.py` to preview this directory locally at http://127.0.0.1:
 
 ## The cards (`app/`)
 
-A second front on the same view, drafted for the release after v1.0. `app/index.html` is one page with hash addresses: the provers by model, each as a card (the multiple of serving, proof size, time to check, the five criteria, and on its back the six checks and the one-time work), a prover's page at depth, Learn as one request followed step by step, and the rules. It is plain HTML, CSS and JavaScript with no dependency and no build step of its own.
+A second front on the same view, drafted for v1.0. `app/index.html` is one page with hash addresses: the provers by model, each as a card (the multiple of serving, proof size, time to check, the five criteria, and on its back the six checks and the one-time work), a prover's page at depth, Learn as one request followed step by step, and the rules. It is plain HTML, CSS and JavaScript with no dependency and no build step of its own.
 
-The cards print the figures of the further-reply rule (RFC-0018 CO-9), so `iproofs site build` writes them only for a board built by that rule, into `<out>/app/`: the files of `app/` and `app/data/` (`draw/app.py`). `data/view.js` is the view the pages are drawn from, `data/ip.js` that view reduced to what a card prints (figures copied from the board, none computed), `data/prover.js`, `data/learn.js` and `data/rules.js` hold the site's own sentences, read from the pages the same build just wrote (`draw/app_prover.py`, `draw/app_rules.py`), so no sentence exists twice, and `data/note.js` says what the data is when it is not a release's.
+The cards print the figures of the further-reply rule (RFC-0018 CO-9), so `iproofs site build` writes them only for a board built by that rule, into `<out>/app/`: the files of `app/` and `app/data/` (`draw/app.py`). `data/view.js` is the view the pages are drawn from, `data/ip.js` that view reduced to what a card prints (figures copied from the board, none computed), `data/prover.js`, `data/learn.js` and `data/rules.js` hold the site's own sentences, read from the pages the same build just wrote (`draw/app_prover.py`, `draw/app_rules.py`), so no sentence exists twice.
 
-v1.0's board is built by the whole-session rule, so the build of the committed site writes no cards. The committed `app/data/` is the preview's: `preview/build.py` on the development sessions of the release after v1.0, with its note ("Preview", "Development sessions for the release after v1.0, not results."), which the cards print beside the lockup and in the foot. `test_app.py` holds it to that build byte for byte. To refresh it after a change to the records, the rule, the pages or the cards' data step, and to look at the result:
+v1.0's board is built by that rule, so the build of the committed site writes `app/data/` with the pages, and `site.yml` holds it to the build as it does every other built file. To look at the cards:
 
 ```
-uv run python preview/build.py OUT --cards web/app/data
-cd OUT/site && python3 -I -m http.server 4440 --bind 127.0.0.1      # then http://127.0.0.1:4440/app/
+uv run iproofs site build --out OUT
+cd OUT && python3 -I -m http.server 4440 --bind 127.0.0.1      # then http://127.0.0.1:4440/app/
 ```
 
 Where they are served: on a Vercel preview deployment (any branch but production's) `assets.mjs` copies `app/` into the deployment and makes the address `/` lead to `/app/index.html`; the pages stay at their own addresses. Production gets neither: it serves the pages alone, and no page links to the cards. `vercel.json` gives `/app/` its own Content-Security-Policy (scripts from its own files only; `style` attributes and `data:` images allowed, which the cards' templates use) and `noindex`. `serve.py` serves what production does, so it does not serve the cards.

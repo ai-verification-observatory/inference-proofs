@@ -564,7 +564,7 @@ def site_view(root: Path, board: Path | None = None) -> dict[str, Any]:
             "digest": level_digest,
         },
         # RFC-0018 Q55: the cost rule the board was built by (a board without the field was
-        # built by the whole-session rule, v1.0's)
+        # built by the whole-session rule, v0.2's)
         "cost_rule": (doc or {}).get("cost_rule") or "whole-session",
         "release": None
         if doc is None

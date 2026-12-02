@@ -1,0 +1,171 @@
+{
+  "control_seed": "0xabf95c371980793e",
+  "controls": [
+    {
+      "expected": [
+        "prover_failed",
+        "rejected"
+      ],
+      "id": "P1",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "prover",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the statement names model 1a103c4aaa3d72bd7f44ccc4f2df68afc75048386c41139664f632a9f4febd30 and the model manifest's row for layer 0 was published for 729106231f32c111881c4c0279b8de79e7cf6a81cfb6b2fab46fcf3396badebe",
+          "seconds": 793.149776446,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the statement names model 1a103c4aaa3d72bd7f44ccc4f2df68afc75048386c41139664f632a9f4febd30 and the model manifest's row for layer 0 was published for 729106231f32c111881c4c0279b8de79e7cf6a81cfb6b2fab46fcf3396badebe",
+          "seconds": 796.68296066,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the statement names model 1a103c4aaa3d72bd7f44ccc4f2df68afc75048386c41139664f632a9f4febd30 and the model manifest's row for layer 0 was published for 729106231f32c111881c4c0279b8de79e7cf6a81cfb6b2fab46fcf3396badebe",
+          "seconds": 794.648012836,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    }
+  ],
+  "harness_commit": "54cc5acc49e54be73e87b3511cf359201cf0d5e1",
+  "harness_dirty": false,
+  "harness_version": "0.1.0.dev0",
+  "host": {
+    "machine": {
+      "container": {
+        "cgroup_version": "2",
+        "execution": "hosted",
+        "shm_bytes": 3117615955968
+      },
+      "cpu": {
+        "bound_prover": [
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70
+        ],
+        "bound_verifier": [
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78
+        ],
+        "bound_verifier_single": [
+          71
+        ],
+        "cgroup_quota_cpus": 26.0,
+        "logical_cpus": 224,
+        "model": "INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.10GHz",
+        "physical_cores": 112,
+        "smt_active": true,
+        "sockets": 2
+      },
+      "disk": {
+        "free_bytes_at_start": 10773118251008
+      },
+      "gpu": {
+        "bound_index": 0,
+        "count_visible": 1,
+        "cuda_driver_api": "13.0",
+        "driver_version": "580.196.07",
+        "memory_total_mib": 143771,
+        "model": "NVIDIA H200",
+        "numa_node": 1
+      },
+      "kernel": {
+        "release": "6.18.55+"
+      },
+      "memory": {
+        "available_bytes_at_start": 2727637008384,
+        "cgroup_limit_bytes": 360000000000,
+        "total_bytes": 3119975251968
+      },
+      "numa": {
+        "bound_mems": [
+          1
+        ],
+        "nodes": 2
+      },
+      "os": {},
+      "provider": "Hugging Face Jobs",
+      "verifier_host": "same_as_prover"
+    },
+    "nonconforming": [
+      "PC-DRIVER: driver '580.196.07', the profile pins 'unpinned'"
+    ]
+  },
+  "image": "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7",
+  "only": [
+    "P1"
+  ],
+  "perturbed_commitment": {
+    "commitment_id": "sha256:7b01fa8723bc40cd4ae4820dd31fa7e3fc90e1388b65c2d29219c028577b431f",
+    "model_digest": "sha256:d49c9b0ff4386170843a37cb76aea1844ccedbdd74ca71ceab47b3be476a475e"
+  },
+  "profile": "prover-h200-hosted",
+  "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+  "run_manifest_digest": "sha256:fd86b97ad02d28fd97b49cd14ad33d80c67a7c2160482c2d6ac55e8d5f815c36",
+  "schema": "controls-part/1",
+  "seed_record_digest": "sha256:93edb6047115278fcbbc56b92f6eb7c414594c2578373573607a3f3dc3fd1ea8",
+  "suite": [
+    "C1",
+    "C2",
+    "C3",
+    "P1"
+  ],
+  "verifier_cpus": 8,
+  "verifier_profile": "verifier-cpu"
+}

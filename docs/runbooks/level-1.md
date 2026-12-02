@@ -2,7 +2,7 @@
 
 This runbook walks through executing Level 1 ([RFC-0018](../../rfcs/0018-level-1-ladder.md), [`levels/L1.yaml`](../../levels/L1.yaml)) on Hugging Face Jobs in order: probes first, then freezing the level, running the counted sessions, and cutting the release. Every job launches through [`hf-job.sh`](hf-job.sh) as described in [`hf-jobs.md`](hf-jobs.md), which covers account setup, the storage bucket, images, and uploads. This page covers only what Level 1 adds.
 
-Cost estimates below are based on stored v0.1 job durations and provider list prices (read 2026-11-08), calculated before the first Level 1 run. The completed release v1.0 runs (SASH on Llama 3.1 8B, FlashProve on Llama 4 Maverick, both serving baselines, fidelity, and teacher-forced passes) live in [`results/v1.0/`](../../results/v1.0/), and the published board is [`releases/v1.0/board.json`](../../releases/v1.0/board.json).
+Cost estimates below are based on stored v0.1 job durations and provider list prices (read 2026-11-08), calculated before the first Level 1 run. The completed Level 1 runs (SASH on Llama 3.1 8B, FlashProve on Llama 4 Maverick, both serving baselines, fidelity, and teacher-forced passes) live in [`results/v1.0/`](../../results/v1.0/). Two boards read them: v1.0's [`releases/v1.0/board.json`](../../releases/v1.0/board.json), and v0.2's [`releases/v0.2/board.json`](../../releases/v0.2/board.json), the board published in November 2026 as v1.0 and archived as published (RFC-0018 Q57). Errata on these records are in [`reports/v1.0.md`](../../reports/v1.0.md).
 
 ## What runs where
 
@@ -45,7 +45,9 @@ Each probe tests a single precondition that determines whether a row can pass. P
 
 ## Step 3: counted runs
 
-Each row requires three sessions, one per slot, each run in its own job on a fresh container. A failed session may be retried in the same slot up to five times. After the sessions, run verifier-side controls on the kept proofs, the serving ladder for each rung, and each rung's fidelity job.
+Each row requires three sessions, one per slot, each run in its own job on a fresh container. A failed session may be retried in the same slot up to five times. A row counts only sessions made with one image, that of its latest eligible session (RFC-0018 SE-3c): after a pin change, the row needs three new sessions at the new image, and the earlier ones are archived and listed, never counted or retried. Control runs count only at the counted sessions' pin (CH-1b), so run controls and reverification on the new sessions too.
+
+Since the audit fixes of 2026-12-01 (#438), the hosted runner places a fresh copy of the recorded prover files before every call. The copies stay writable, because SASH's `prove` writes the job's prompts into one of them (`zk-out/tokens.npz`); under the Docker runner, whose mount is read-only, a SASH session fails until its adapter stages those files in a writable directory (audit H-5, open). After the sessions, run verifier-side controls on the kept proofs, the serving ladder for each rung, and each rung's fidelity job.
 
 | Row or rung | Jobs | Estimate (USD) |
 |---|---|---|

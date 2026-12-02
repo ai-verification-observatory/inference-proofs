@@ -16,7 +16,7 @@ The website's Learn glossary ([`web/learn/glossary.md`](../../web/learn/glossary
 
 <a id="attested"></a>**Attested.** Describes a statement backed by hardware attestation or a trusted signing party (such as a trusted execution environment report). Never applied to a cryptographic proof; contrast [proved](#proved).
 
-<a id="benchmark-release"></a>**Benchmark release.** A frozen, named snapshot of runs, a reference hardware file, RFC versions, and claim cards pinned by digest (for example, `v0.1`), versioned separately from harness package releases. [RFC-0009](../../rfcs/0009-results-and-publication.md), [09](09-release-and-versioning.md).
+<a id="benchmark-release"></a>**Benchmark release.** A frozen, named snapshot of runs, a reference hardware file, RFC versions, and claim cards pinned by digest (for example, `v0.1`), versioned separately from harness package releases. Level 1's board published in November 2026 as v1.0 is release v0.2, archived as published at `releases/v0.2/board.json` with its records in `results/v1.0/`; the release earlier called "the release after v1.0" is v1.0 (RFC-0018 Q57). [RFC-0009](../../rfcs/0009-results-and-publication.md), [09](09-release-and-versioning.md).
 
 <a id="binding"></a>**Binding.** Whether a proof cryptographically links a specific edge of the computation (such as one layer's output to the next layer's input, or weights to a commitment) to the proved statement. Each edge is recorded as `bound`, `unbound`, `absent`, or `not_stated` on the claim card. [RFC-0002](../../rfcs/0002-claim-card.md).
 
@@ -40,7 +40,7 @@ The website's Learn glossary ([`web/learn/glossary.md`](../../web/learn/glossary
 
 <a id="corpus"></a>**Corpus (prompt corpus).** The fixed collection of public-domain texts from which prompt sets are sampled, pinned by source URL and digest in `workloads/prompts/corpus.yaml`. [RFC-0003](../../rfcs/0003-workloads.md).
 
-<a id="cost-rule"></a>**Cost rule.** Which cost a Level 1 release prints, fixed by its id: v1.0 keeps the whole-sessions rule it was published under (CO-5 as amended by Q29); every later release prints the cost of a [further reply](#further-reply) with the [one-time work](#one-time-work) apart (CO-9), and its board records `cost_rule: "further-reply"`. [RFC-0018](../../rfcs/0018-level-1-ladder.md) Q55.
+<a id="cost-rule"></a>**Cost rule.** Which cost a Level 1 release prints, fixed by its id: v0.2 (published as v1.0 in November 2026) keeps the whole-sessions rule it was published under (CO-5 as amended by Q29); v1.0 and every later release print the cost of a [further reply](#further-reply) with the [one-time work](#one-time-work) apart (CO-9), and their boards record `cost_rule: "further-reply"`. [RFC-0018](../../rfcs/0018-level-1-ladder.md) Q55, Q57.
 
 <a id="criteria-file"></a>**Criteria file.** `web/_data/criteria.json`, the v0.1 glyph data file (schema `criteria/1`, removed on 2026-11-15 and preserved in git history at `b9dfa3e`). It stored the six [glyph properties](#glyph-property), four [glyph states](#glyph-state), and one row per measured, reference, and public-source system, recording each cell's state, rationale, and source citations, validated under Gate G2. [RFC-0016](../../rfcs/0016-glyph-properties-and-states.md#criteria-file-contract).
 
@@ -86,7 +86,7 @@ The website's Learn glossary ([`web/learn/glossary.md`](../../web/learn/glossary
 
 <a id="manifest"></a>**Manifest.** The `manifest.json` file stored inside every run directory, capturing the image digest, upstream commit, workload and prompt digests, seed, machine record, command lines, provider, and runner metadata needed to reproduce the job. [RFC-0014](../../rfcs/0014-provenance-and-integrity.md).
 
-<a id="multiple"></a>**Multiple.** Steady-state GPU-seconds per additional proved reply divided by the serving baseline's GPU-seconds per reply at full load on the same rung. This is the single ranked metric of Level 1. From the release after v1.0 the site prints two multiples for every row, each a cost of a [further reply](#further-reply) over the same baseline: the total (generation and proving) and the [proving part](#proving-part) alone (CO-9); rows without a steady state rank on the total (OR-3). [RFC-0018](../../rfcs/0018-level-1-ladder.md).
+<a id="multiple"></a>**Multiple.** Steady-state GPU-seconds per additional proved reply divided by the serving baseline's GPU-seconds per reply at full load on the same rung. This is the single ranked metric of Level 1. From v1.0 the site prints two multiples for every row, each a cost of a [further reply](#further-reply) over the same baseline: the total (generation and proving) and the [proving part](#proving-part) alone (CO-9); rows without a steady state rank on the total (OR-3). [RFC-0018](../../rfcs/0018-level-1-ladder.md).
 
 <a id="native-workload"></a>**Native workload.** A workload supported by a system at its pinned commit without modification, used in the `native` division. [RFC-0003](../../rfcs/0003-workloads.md).
 
@@ -152,7 +152,7 @@ The website's Learn glossary ([`web/learn/glossary.md`](../../web/learn/glossary
 
 <a id="soundness-error"></a>**Soundness error.** The publisher-stated probability that a verifier accepts a proof of a false statement for a specified verifier and proof unit, often parameterized by the adversary's hash queries `q` (for example, FlashProve's `q/2^124 + 2^-101` for its Lean verifier). The Integrity petal (subtitled "soundness") grades this bound, noting any conditions that limit its coverage of our run before citing the bound itself. No equivalent bit-security figure is derived from it (RFC-0018 Q9). [RFC-0018](../../rfcs/0018-level-1-ladder.md#integrity-unforgeable).
 
-<a id="session"></a>**Session.** One cold-start Level 1 job executing `setup`, `commit`, and `prove` over the rung's N requests. Three completed sessions (one per slot) count toward the board. [RFC-0018](../../rfcs/0018-level-1-ladder.md).
+<a id="session"></a>**Session.** One cold-start Level 1 job executing `setup`, `commit`, and `prove` over the rung's N requests. Three completed sessions (one per slot) count toward the board, all at the row's pin: the image of its latest eligible session (SE-3c). A session at an earlier pin is archived and listed, never counted. [RFC-0018](../../rfcs/0018-level-1-ladder.md).
 
 <a id="shape"></a>**Shape.** The workload dimensions: `prompt_tokens`, `output_tokens`, `batch_size`, `batches_per_session`, and `context_window`. [RFC-0003](../../rfcs/0003-workloads.md).
 

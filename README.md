@@ -258,7 +258,7 @@ Level 1 ([RFC-0018](rfcs/0018-level-1-ladder.md), [`levels/L1.yaml`](levels/L1.y
 
 Because no two runnable systems share a model rung yet, no system is ranked against another on the current board. All numbers (with scopes, sample sizes, and ranges) live on **[inferenceproofs.ai](https://www.inferenceproofs.ai)** and inside `releases/v1.0/board.json`; this README intentionally omits figures so it can never drift out of sync.
 
-Earlier release `v0.1` remains archived in [`releases/v0.1/`](releases/v0.1/) as a historical record of native-workload runs; none of its figures appear on the site (RFC-0018 SI-5).
+Earlier release `v0.1` remains archived in [`releases/v0.1/`](releases/v0.1/) as a historical record of native-workload runs; none of its figures appear on the site (RFC-0018 SI-5). Release `v0.2` is the Level 1 board published in November 2026 as v1.0, kept byte for byte in [`releases/v0.2/board.json`](releases/v0.2/board.json) (RFC-0018 Q57); its records stay in `results/v1.0/`, and errata on them are in [`reports/v1.0.md`](reports/v1.0.md).
 
 > [!NOTE]
 > One `v0.1` control outcome falls outside its expected set and is preserved as recorded: a C6 bit flip on FlashProve run `2026-11-08-…-b1-prover-h200-hosted-3` landed in a proof file that the adapter's `verify` command does not read, so verification still succeeded. That reflects a flaw in the original control design rather than a bug in FlashProve; the [RFC-0008 amendment](rfcs/0008-negative-controls.md) now restricts C5, C6, and C8 to files the verifier explicitly declares it reads. Historical records are never edited in place; reruns produce new records.

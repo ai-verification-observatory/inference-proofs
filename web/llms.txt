@@ -18,7 +18,7 @@ The deployment article discusses hypothetical agreements, not an enacted treaty.
   - [Rerun, enclave or proof](https://www.inferenceproofs.ai/deployment#rerun-enclave-or-proof)
   - [What a relying party supplies](https://www.inferenceproofs.ai/deployment#what-a-relying-party-supplies)
   - [In an agreement](https://www.inferenceproofs.ai/deployment#in-an-agreement)
-- [FlashProve · Inference proofs](https://www.inferenceproofs.ai/flashprove): FlashProve on Llama 4 Maverick 17B-128E Instruct, passed. Cost vs serving: 1,317×.
+- [FlashProve · Inference proofs](https://www.inferenceproofs.ai/flashprove): FlashProve on Llama 4 Maverick 17B-128E Instruct, passed. Proving vs serving: 40.85×; Cost vs serving: 1,240×.
   - [Criteria](https://www.inferenceproofs.ai/flashprove#h-glyph)
   - [Statement](https://www.inferenceproofs.ai/flashprove#h-statement)
   - [Checks](https://www.inferenceproofs.ai/flashprove#h-checks)
@@ -85,13 +85,13 @@ The deployment article discusses hypothetical agreements, not an enacted treaty.
   - [Order and the glyph](https://www.inferenceproofs.ai/method#order-and-the-glyph)
   - [Judgement and changes](https://www.inferenceproofs.ai/method#judgement-and-changes)
   - [Getting a row](https://www.inferenceproofs.ai/method#getting-a-row)
-- [Overview · Inference proofs](https://www.inferenceproofs.ai/overview): Every system run, on one plot: cost vs serving against verify time, proof size, fidelity, model size.
+- [Overview · Inference proofs](https://www.inferenceproofs.ai/overview): Every system run, on one plot: cost vs serving against proving vs serving, verify time, proof size, fidelity, model size.
   - [Systems not run](https://www.inferenceproofs.ai/overview#h-notrun)
 - [What a proof shows · Inference proofs](https://www.inferenceproofs.ai/proof-of-inference): A proof shows that a reply is the committed model's greedy output for a prompt. It does not say whose model it is, or prove that the reply was served live.
   - [Outside the proof](https://www.inferenceproofs.ai/proof-of-inference#outside-the-proof)
   - [Today's systems](https://www.inferenceproofs.ai/proof-of-inference#today-s-systems)
   - [Passed](https://www.inferenceproofs.ai/proof-of-inference#passed)
-- [SASH · Inference proofs](https://www.inferenceproofs.ai/sash): SASH on Llama 3.1 8B Instruct, passed. Cost vs serving: 62,160×.
+- [SASH · Inference proofs](https://www.inferenceproofs.ai/sash): SASH on Llama 3.1 8B Instruct, passed. Proving vs serving: 24,140×; Cost vs serving: 26,410×.
   - [Criteria](https://www.inferenceproofs.ai/sash#h-glyph)
   - [Statement](https://www.inferenceproofs.ai/sash#h-statement)
   - [Checks](https://www.inferenceproofs.ai/sash#h-checks)

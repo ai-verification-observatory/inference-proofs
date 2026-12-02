@@ -1,0 +1,51 @@
+{
+  "change": "the smallest change to one BF16 weight of a block-0 projection other than q_proj (q_proj is rescaled before quantization) that moves its int8 code and not its channel's scale, from systems/sash/weight_change.py",
+  "commitment": {
+    "commitment_id": "sha256:7b01fa8723bc40cd4ae4820dd31fa7e3fc90e1388b65c2d29219c028577b431f",
+    "prover_files": [
+      {
+        "bytes": 1802756,
+        "digest": "sha256:16e01ee09619b022b5360b4725d063d116475690bd5a6c7781f0217c9052c92c",
+        "name": "attn_ranges.json"
+      },
+      {
+        "bytes": 180728,
+        "digest": "sha256:7950ee664ff35e4f72cc8754c21a4da70a103123bb9dabca8c6135a776d5f8cb",
+        "name": "tokens.npz"
+      }
+    ],
+    "verifier_files": [
+      {
+        "bytes": 66722,
+        "digest": "sha256:10a564cd3a710ba90bc09121241508641d10f3e58026ffcc7a508ec3e364ea13",
+        "name": "model-roots.json"
+      },
+      {
+        "bytes": 144,
+        "digest": "sha256:3fba8d2401ba43705c8989865ebcb21a70b4a5c25ee92cdc42c31cdd79f8de14",
+        "name": "grid.json"
+      }
+    ]
+  },
+  "harness_version": "0.1.0.dev0",
+  "image": "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7",
+  "model_digest": "sha256:d49c9b0ff4386170843a37cb76aea1844ccedbdd74ca71ceab47b3be476a475e",
+  "perturbation": {
+    "digest_tool": null,
+    "digest_w": "sha256:2b1879f356aed350030bb40eb45ad362c89d9891096f79a3ab323d3ba5607668",
+    "digest_w_prime": "sha256:5800237db8714b349b52e180eb47b3ffe5df91faba0ccceb6ddbe3e7b51f5b54",
+    "index": 17,
+    "new": "873c",
+    "old": "883c",
+    "tensor": "model.layers.0.self_attn.o_proj.weight",
+    "unit": "1 BF16 step(s) down of row 0, column 17: int8 code 59 to 58 at scale 0.00028228759765625, byte 1411409234 of model-00001-of-00004.safetensors"
+  },
+  "release": "v1.0",
+  "schema": "perturbed-commitment/1",
+  "source_model_digest": "sha256:368b6c2838f66f92d67f24276a2314c7c2014b059a33c33ea35d793740377ee7",
+  "system": "sash",
+  "workload": {
+    "id": "l1-l31-8b-p512-o512",
+    "version": 1
+  }
+}

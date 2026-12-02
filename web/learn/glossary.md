@@ -116,7 +116,7 @@ FRI (Fast Reed-Solomon Interactive Oracle Proof of Proximity) is a protocol for 
 
 ### Further reply
 
-The GPU time one more proved reply takes once the [[one-time work]] is done: from the start of the `prove` call to the last reply's proof, generation included, summed over the counted [[session]]s and divided by their replies. Releases after v1.0 print Cost vs serving over it, split into generation and [[proving vs serving|proving]] under Cost on a system page ([the cost rule](/checks#multiple)).
+The GPU time one more proved reply takes once the [[one-time work]] is done: from the start of the `prove` call to the last reply's proof, generation included, summed over the counted [[session]]s and divided by their replies. Releases from v1.0 print Cost vs serving over it, split into generation and [[proving vs serving|proving]] under Cost on a system page ([the cost rule](/checks#multiple)).
 
 ### Generation
 
@@ -240,7 +240,7 @@ Whether the proved copy of a model computes with integers, fixed-point numbers (
 
 ### One-time work
 
-Work a system does once, whatever the request, that every later reply reuses: committing to the weights, and a setup run a session reuses. From the release after v1.0 it is printed apart in GPU-hours, never divided by the replies, with the number of replies after which it is at most 5 % of the total ([the cost rule](/checks#multiple)).
+Work a system does once, whatever the request, that every later reply reuses: committing to the weights, and a setup run a session reuses. From release v1.0 it is printed apart in GPU-hours, never divided by the replies, with the number of replies after which it is at most 5 % of the total ([the cost rule](/checks#multiple)).
 
 ### Operator
 
@@ -292,7 +292,7 @@ The software that generates a proof (and, by extension, the party running it). T
 
 ### Proving vs serving
 
-The proving part of a [[further reply]] (the further reply less its generation) divided by the [[serving baseline]]. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. Printed beside Cost vs serving from the release after v1.0 ([the cost rule](/checks#multiple)).
+The proving part of a [[further reply]] (the further reply less its generation) divided by the [[serving baseline]]. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. Printed beside Cost vs serving from release v1.0 ([the cost rule](/checks#multiple)).
 
 ### Publisher
 

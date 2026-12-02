@@ -1,5 +1,6 @@
 {
-  "date": "2026-11-16",
+  "cost_rule": "further-reply",
+  "date": "2026-11-27",
   "frontier": {
     "rows": [
       "flashprove"
@@ -395,6 +396,7 @@
       "requests_per_session": 120,
       "rows": [
         {
+          "archived_sessions": [],
           "checks": {
             "fidelity": {
               "cause": null,
@@ -517,6 +519,192 @@
             "n": 360,
             "p_above_bar": 4.9999750001249995e-06,
             "p_below_bar": 1.0
+          },
+          "further_reply_generation_gpu_seconds": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/marks",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/marks",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/marks"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER-GENERATION@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 232.71538880905834,
+              "mean": 229.97489939086668,
+              "median": 228.98795611361666,
+              "min": 228.221353249925,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "gpu_s/request",
+            "value": 229.97489939086668
+          },
+          "further_reply_gpu_seconds": {
+            "grade": "derived",
+            "note": "pooled over 3 sessions: their GPU-seconds from the start of prove to the last reply, over their replies",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/proofs"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 240.60207964749168,
+              "mean": 237.81202586415833,
+              "median": 236.80656803875,
+              "min": 236.02742990623335,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "gpu_s/request",
+            "value": 237.81202586415833
+          },
+          "further_reply_multiple": {
+            "grade": "derived",
+            "note": "pooled over 3 sessions: their GPU-seconds from the start of prove to the last reply, over their replies",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/0/rows/0/further_reply_gpu_seconds",
+                "releases/v1.0/board.json#/rungs/0/baseline/gpu_seconds_per_reply"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-MULTIPLE@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 1254.20040899472,
+              "mean": 1239.6565338906444,
+              "median": 1234.4153255947658,
+              "min": 1230.3538670824478,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "ratio",
+            "value": 1239.6565338906444
+          },
+          "further_reply_proving_gpu_seconds": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/marks",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/marks",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/marks"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER-PROVING@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 7.886690838433333,
+              "mean": 7.837126473291675,
+              "median": 7.818611925133337,
+              "min": 7.8060766563083535,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "gpu_s/request",
+            "value": 7.837126473291675
+          },
+          "further_reply_proving_multiple": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/0/rows/0/further_reply_proving_gpu_seconds",
+                "releases/v1.0/board.json#/rungs/0/baseline/gpu_seconds_per_reply"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-MULTIPLE@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 41.11141054836314,
+              "mean": 40.85304350879595,
+              "median": 40.7565316502677,
+              "min": 40.691188327757,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "ratio",
+            "value": 40.85304350879595
+          },
+          "further_reply_split": {
+            "cause": null,
+            "phase": null,
+            "sessions": [],
+            "source": "generation_marks",
+            "tolerance": null
+          },
+          "further_reply_tokens_per_gpu_second": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/0/rows/0/further_reply_gpu_seconds",
+                "levels/L1.yaml#/request/output_tokens"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER-TOKENS@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 2.169239398164028,
+              "mean": 2.152960928445485,
+              "min": 2.1279949065699513,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "token/gpu_s",
+            "value": 2.152960928445485
+          },
+          "further_reply_usd_per_reply": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/0/rows/0/further_reply_gpu_seconds",
+                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-USD@0.1.0.dev0"
+            },
+            "tier": "reported",
+            "unit": "USD/request",
+            "value": 0.35308479951220173
           },
           "generation_gpu_seconds_per_reply_token": {
             "grade": "derived",
@@ -1977,6 +2165,66 @@
             "unit": "ratio",
             "value": null
           },
+          "one_time_gpu_seconds": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "commit",
+            "source": {
+              "inputs": [
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/events"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-ONE-TIME@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 1856.998796013,
+              "mean": 1780.0325803516666,
+              "median": 1742.035509324,
+              "min": 1741.063435718,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": 66.6564700287528
+            },
+            "tier": "reported",
+            "unit": "gpu_s",
+            "value": 1780.0325803516666
+          },
+          "one_time_mark_replies": {
+            "grade": "derived",
+            "note": "replies after which the one-time work is at most 5 % of the total",
+            "null_reason": null,
+            "scope": null,
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/0/rows/0/one_time_gpu_seconds",
+                "releases/v1.0/board.json#/rungs/0/rows/0/further_reply_gpu_seconds"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-ONE-TIME-MARK@0.1.0.dev0"
+            },
+            "tier": "reported",
+            "unit": "count",
+            "value": 143
+          },
+          "one_time_setups": [],
+          "one_time_usd": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "commit",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/0/rows/0/one_time_gpu_seconds",
+                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-USD@0.1.0.dev0"
+            },
+            "tier": "reported",
+            "unit": "USD",
+            "value": 2.642853928327683
+          },
           "passed": true,
           "position": 1,
           "proof_bytes_per_reply": {
@@ -2004,6 +2252,62 @@
             "tier": "reported",
             "unit": "B/request",
             "value": 18775626.71111111
+          },
+          "prove_gpu_memory_peak": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": null,
+            "source": {
+              "inputs": [
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_gpu_memory_peak",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_gpu_memory_peak",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/metrics/prove_gpu_memory_peak"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-STAT@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 73563.875,
+              "mean": 73446.54166666667,
+              "median": 73467.875,
+              "min": 73307.875,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": 129.32646029847618
+            },
+            "tier": "reported",
+            "unit": "MiB",
+            "value": 73446.54166666667
+          },
+          "prove_gpu_util_mean": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": null,
+            "source": {
+              "inputs": [
+                "results/v1.0/flashprove/2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_gpu_util_mean",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_gpu_util_mean",
+                "results/v1.0/flashprove/2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2/run.json#/metrics/prove_gpu_util_mean"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-STAT@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 64.96659222849999,
+              "mean": 64.75367985640712,
+              "median": 64.7991256844827,
+              "min": 64.49532165623866,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": 0.23889951975043328
+            },
+            "tier": "reported",
+            "unit": "%",
+            "value": 64.75367985640712
+          },
+          "proving_batch": {
+            "replies": 24,
+            "source": "workloads/l1-maverick-p512-o512.yaml#/shape/batch_size"
           },
           "proving_multiple": {
             "grade": "derived",
@@ -2269,6 +2573,8 @@
           "sessions": [
             {
               "cause": null,
+              "further_reply": 236.80656803875,
+              "further_reply_generation": 228.98795611361666,
               "generation_gpu_seconds_per_reply": 228.98795611361666,
               "gpus": 1,
               "groups": [
@@ -2279,6 +2585,7 @@
                 24
               ],
               "m": 236.27889139036665,
+              "one_time": 1856.998796013,
               "run_id": "2026-11-11-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1",
               "session": 252.281558005525,
               "slot": 1,
@@ -2286,6 +2593,8 @@
             },
             {
               "cause": "uneven groups",
+              "further_reply": 236.02742990623335,
+              "further_reply_generation": 228.221353249925,
               "generation_gpu_seconds_per_reply": 228.221353249925,
               "gpus": 1,
               "groups": [
@@ -2296,6 +2605,7 @@
                 24
               ],
               "m": null,
+              "one_time": 1741.063435718,
               "run_id": "2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-1",
               "session": 250.53629187055,
               "slot": 2,
@@ -2303,6 +2613,8 @@
             },
             {
               "cause": "uneven groups",
+              "further_reply": 240.60207964749168,
+              "further_reply_generation": 232.71538880905834,
               "generation_gpu_seconds_per_reply": 232.71538880905834,
               "gpus": 1,
               "groups": [
@@ -2313,6 +2625,7 @@
                 24
               ],
               "m": null,
+              "one_time": 1742.035509324,
               "run_id": "2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2",
               "session": 255.11904222519166,
               "slot": 3,
@@ -3199,6 +3512,38 @@
       "requests_per_session": 5,
       "rows": [
         {
+          "archived_sessions": [
+            {
+              "image": "ghcr.io/ai-verification-observatory/sash@sha256:14defac4f5635bf2665b9f320e81c1ad0b6c6512b644565e7b7a9c189d84d3a5",
+              "run_id": "2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+              "slot": 1
+            },
+            {
+              "image": "ghcr.io/ai-verification-observatory/sash@sha256:14defac4f5635bf2665b9f320e81c1ad0b6c6512b644565e7b7a9c189d84d3a5",
+              "run_id": "2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
+              "slot": 3
+            },
+            {
+              "image": "ghcr.io/ai-verification-observatory/sash@sha256:14defac4f5635bf2665b9f320e81c1ad0b6c6512b644565e7b7a9c189d84d3a5",
+              "run_id": "2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
+              "slot": 2
+            },
+            {
+              "image": "ghcr.io/ai-verification-observatory/sash@sha256:14defac4f5635bf2665b9f320e81c1ad0b6c6512b644565e7b7a9c189d84d3a5",
+              "run_id": "2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
+              "slot": 2
+            },
+            {
+              "image": "ghcr.io/ai-verification-observatory/sash@sha256:14defac4f5635bf2665b9f320e81c1ad0b6c6512b644565e7b7a9c189d84d3a5",
+              "run_id": "2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+              "slot": 1
+            },
+            {
+              "image": "ghcr.io/ai-verification-observatory/sash@sha256:14defac4f5635bf2665b9f320e81c1ad0b6c6512b644565e7b7a9c189d84d3a5",
+              "run_id": "2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+              "slot": 2
+            }
+          ],
           "checks": {
             "fidelity": {
               "cause": null,
@@ -3211,8 +3556,8 @@
             "model": {
               "cause": null,
               "evidence": [
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/controls.json#/controls/3",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/controls.json#/controls/2"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/controls.json#/controls/3",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/controls.json#/controls/2"
               ],
               "note": null,
               "state": "held",
@@ -3238,12 +3583,12 @@
             "no_weight_file": {
               "cause": null,
               "evidence": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify-trace/",
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/reverify/reverify.json",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify-trace/",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/reverify/reverify.json",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/verify-trace/",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/reverify/reverify.json"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify-trace/",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/reverify/reverify.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/verify-trace/",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/reverify/reverify.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/verify-trace/",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/reverify/reverify.json"
               ],
               "note": null,
               "state": "held"
@@ -3251,7 +3596,7 @@
             "prompt": {
               "cause": null,
               "evidence": [
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/controls.json#/controls/1"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/controls.json#/controls/1"
               ],
               "note": null,
               "state": "held",
@@ -3269,10 +3614,10 @@
             "reply": {
               "cause": null,
               "evidence": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/controls.json#/controls/0"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/controls.json#/controls/0"
               ],
               "note": null,
               "state": "held",
@@ -3306,9 +3651,9 @@
             "run": {
               "cause": null,
               "evidence": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json"
               ],
               "note": null,
               "state": "held"
@@ -3324,6 +3669,226 @@
             "p_above_bar": 0.0001220703125,
             "p_below_bar": 1.0
           },
+          "further_reply_generation_gpu_seconds": {
+            "grade": "derived",
+            "note": "generation as the adapter reports it (adapter_phases.prove.ids, source adapter, tier reported), its prove phases summing to the harness-timed prove call within 1% in every session",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/adapter_phases/prove/ids",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/adapter_phases/prove",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_call_seconds",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/adapter_phases/prove/ids",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/adapter_phases/prove",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/metrics/prove_call_seconds",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/adapter_phases/prove/ids",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/adapter_phases/prove",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/prove_call_seconds"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER-GENERATION-ADAPTER@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 98.40911104519618,
+              "mean": 97.83832141920672,
+              "median": 97.57750733060239,
+              "min": 97.5283458818216,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "gpu_s/request",
+            "value": 97.83832141920672
+          },
+          "further_reply_gpu_seconds": {
+            "grade": "derived",
+            "note": "pooled over 3 sessions: their GPU-seconds from the start of prove to the last reply, over their replies",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 1140.4076358722,
+              "mean": 1138.7498329772668,
+              "median": 1137.9943174568,
+              "min": 1137.8475456028,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "gpu_s/request",
+            "value": 1138.7498329772668
+          },
+          "further_reply_multiple": {
+            "grade": "derived",
+            "note": "pooled over 3 sessions: their GPU-seconds from the start of prove to the last reply, over their replies",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/1/rows/0/further_reply_gpu_seconds",
+                "releases/v1.0/board.json#/rungs/1/baseline/gpu_seconds_per_reply"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-MULTIPLE@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 26452.52165212528,
+              "mean": 26414.067799666078,
+              "median": 26396.54310934043,
+              "min": 26393.138637532516,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "ratio",
+            "value": 26414.067799666078
+          },
+          "further_reply_proving_gpu_seconds": {
+            "grade": "derived",
+            "note": "generation as the adapter reports it (adapter_phases.prove.ids, source adapter, tier reported), its prove phases summing to the harness-timed prove call within 1% in every session",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/adapter_phases/prove/ids",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/adapter_phases/prove",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_call_seconds",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/adapter_phases/prove/ids",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/adapter_phases/prove",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/metrics/prove_call_seconds",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/adapter_phases/prove/ids",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/adapter_phases/prove",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/prove_call_seconds"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER-PROVING-ADAPTER@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 1042.8792899903785,
+              "mean": 1040.91151155806,
+              "median": 1040.2700382721976,
+              "min": 1039.5852064116038,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "gpu_s/request",
+            "value": 1040.91151155806
+          },
+          "further_reply_proving_multiple": {
+            "grade": "derived",
+            "note": "generation as the adapter reports it (adapter_phases.prove.ids, source adapter, tier reported), its prove phases summing to the harness-timed prove call within 1% in every session",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/1/rows/0/further_reply_proving_gpu_seconds",
+                "releases/v1.0/board.json#/rungs/1/baseline/gpu_seconds_per_reply"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-MULTIPLE@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 24190.28611460038,
+              "mean": 24144.642171197916,
+              "median": 24129.76276715871,
+              "min": 24113.87763183465,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "ratio",
+            "value": 24144.642171197916
+          },
+          "further_reply_split": {
+            "cause": null,
+            "phase": "ids",
+            "sessions": [
+              {
+                "phases_seconds": 5684.144340240033,
+                "prove_call_seconds": 5690.466373948,
+                "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+                "within": true
+              },
+              {
+                "phases_seconds": 5684.934329510143,
+                "prove_call_seconds": 5691.165337498,
+                "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
+                "within": true
+              },
+              {
+                "phases_seconds": 5696.862777713046,
+                "prove_call_seconds": 5703.212704292,
+                "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
+                "within": true
+              }
+            ],
+            "source": "adapter_phases",
+            "tolerance": 0.01
+          },
+          "further_reply_tokens_per_gpu_second": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/1/rows/0/further_reply_gpu_seconds",
+                "levels/L1.yaml#/request/output_tokens"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-FURTHER-TOKENS@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 0.44997240797206856,
+              "mean": 0.4496158727517646,
+              "min": 0.4489622691875569,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": null
+            },
+            "tier": "reported",
+            "unit": "token/gpu_s",
+            "value": 0.4496158727517646
+          },
+          "further_reply_usd_per_reply": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "prove.session",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/1/rows/0/further_reply_gpu_seconds",
+                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-USD@0.1.0.dev0"
+            },
+            "tier": "reported",
+            "unit": "USD/request",
+            "value": 1.690727182573192
+          },
           "generation_gpu_seconds_per_reply_token": {
             "grade": "derived",
             "note": "no generation phase of its own: generation, if any, is inside the proving interval",
@@ -3331,9 +3896,9 @@
             "scope": "whole_wall",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs",
                 "levels/L1.yaml#/request/output_tokens"
               ],
               "kind": "derivation",
@@ -4108,15 +4673,7 @@
             }
           ],
           "incomplete_sessions": [],
-          "ineligible_sessions": [
-            {
-              "reasons": [
-                "self_test_failed"
-              ],
-              "run_id": "2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
-              "slot": 2
-            }
-          ],
+          "ineligible_sessions": [],
           "level_statement": {
             "quotes": [
               {
@@ -4164,7 +4721,77 @@
             },
             "tier": "reported",
             "unit": "ratio",
-            "value": 54452.67985272168
+            "value": 26420.167271450937
+          },
+          "one_time_gpu_seconds": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "commit",
+            "source": {
+              "inputs": [
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/setup",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/setup",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/setup",
+                "results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/gpu_seconds"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-ONE-TIME@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 4951.27632039,
+              "mean": 4951.153864299334,
+              "median": 4951.0978663430005,
+              "min": 4951.087406165001,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": 0.10617897361018722
+            },
+            "tier": "reported",
+            "unit": "gpu_s",
+            "value": 4951.153864299334
+          },
+          "one_time_mark_replies": {
+            "grade": "derived",
+            "note": "replies after which the one-time work is at most 5 % of the total",
+            "null_reason": null,
+            "scope": null,
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/1/rows/0/one_time_gpu_seconds",
+                "releases/v1.0/board.json#/rungs/1/rows/0/further_reply_gpu_seconds"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-ONE-TIME-MARK@0.1.0.dev0"
+            },
+            "tier": "reported",
+            "unit": "count",
+            "value": 83
+          },
+          "one_time_setups": [
+            {
+              "gpu_seconds": 4946.759392572,
+              "record": "results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json",
+              "setup_id": "2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1"
+            }
+          ],
+          "one_time_usd": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": "commit",
+            "source": {
+              "inputs": [
+                "releases/v1.0/board.json#/rungs/1/rows/0/one_time_gpu_seconds",
+                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-L1-USD@0.1.0.dev0"
+            },
+            "tier": "reported",
+            "unit": "USD",
+            "value": 7.351088167966649
           },
           "passed": true,
           "position": 1,
@@ -4174,9 +4801,9 @@
             "scope": null,
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/proof_bytes_per_request",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/proof_bytes_per_request",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/proof_bytes_per_request"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/proof_bytes_per_request",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/metrics/proof_bytes_per_request",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/proof_bytes_per_request"
               ],
               "kind": "derivation",
               "ref": "derive:D-BPR@0.1.0.dev0"
@@ -4193,6 +4820,62 @@
             "tier": "reported",
             "unit": "B/request",
             "value": 3908618263.5333333
+          },
+          "prove_gpu_memory_peak": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": null,
+            "source": {
+              "inputs": [
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_gpu_memory_peak",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/metrics/prove_gpu_memory_peak",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/prove_gpu_memory_peak"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-STAT@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 74367.875,
+              "mean": 74111.875,
+              "median": 73983.875,
+              "min": 73983.875,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": 221.70250336881628
+            },
+            "tier": "reported",
+            "unit": "MiB",
+            "value": 74111.875
+          },
+          "prove_gpu_util_mean": {
+            "grade": "derived",
+            "null_reason": null,
+            "scope": null,
+            "source": {
+              "inputs": [
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/prove_gpu_util_mean",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/metrics/prove_gpu_util_mean",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/prove_gpu_util_mean"
+              ],
+              "kind": "derivation",
+              "ref": "derive:D-STAT@0.1.0.dev0"
+            },
+            "stats": {
+              "max": 12.15607064025505,
+              "mean": 12.14731014255705,
+              "median": 12.150076358331836,
+              "min": 12.135783429084265,
+              "n": 3,
+              "n_failed": 0,
+              "stdev": 0.010422653047881515
+            },
+            "tier": "reported",
+            "unit": "%",
+            "value": 12.14731014255705
+          },
+          "proving_batch": {
+            "replies": 1,
+            "source": "workloads/l1-l31-8b-p512-o512.yaml#/shape/batch_size"
           },
           "proving_multiple": {
             "grade": "derived",
@@ -4211,20 +4894,7 @@
             "value": null
           },
           "ranked": true,
-          "replaced_sessions": [
-            {
-              "cause": "its verify ran on a host with a GPU visible and its proofs were not kept to verify again (SE-3a); slot 1 counts 2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "replaced_by": "2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "run_id": "2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "slot": 1
-            },
-            {
-              "cause": "its verify ran on a host with a GPU visible and its proofs were not kept to verify again (SE-3a); slot 2 counts 2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "replaced_by": "2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "run_id": "2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
-              "slot": 2
-            }
-          ],
+          "replaced_sessions": [],
           "security": {
             "source": "systems/sash/claim.yaml#security.level",
             "stated": true,
@@ -4237,12 +4907,12 @@
             "scope": "whole_wall",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-COMMIT-PROVING@0.1.0.dev0"
@@ -4269,29 +4939,20 @@
           },
           "session_commit_gpu_seconds_per_reply": {
             "grade": "derived",
-            "null_reason": null,
+            "null_reason": "missing_input",
             "scope": "commit",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-COMMIT@0.1.0.dev0"
             },
-            "stats": {
-              "max": 349.9542500862,
-              "mean": 325.2037677148,
-              "median": 337.0236360934,
-              "min": 288.6334169648,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": 32.32403301014923
-            },
             "tier": "reported",
             "unit": "gpu_s/request",
-            "value": 325.2037677148
+            "value": null
           },
           "session_generation_gpu_seconds_per_reply": {
             "grade": "derived",
@@ -4300,9 +4961,9 @@
             "scope": "whole_wall",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-GENERATION@0.1.0.dev0"
@@ -4329,36 +4990,28 @@
           },
           "session_gpu_seconds_per_reply": {
             "grade": "derived",
-            "null_reason": null,
+            "note": "whole sessions of 5 replies",
+            "null_reason": "missing_input",
             "scope": "whole_wall",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-SESSION@0.1.0.dev0"
             },
-            "stats": {
-              "max": 2800.9012595783997,
-              "mean": 2679.853401692333,
-              "median": 2717.920865269,
-              "min": 2520.7380802296,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": 143.9086536768291
-            },
             "tier": "reported",
             "unit": "gpu_s/request",
-            "value": 2679.853401692333
+            "value": null
           },
           "session_multiple": {
             "grade": "derived",
-            "null_reason": null,
+            "null_reason": "missing_input",
             "scope": "whole_wall",
             "source": {
               "inputs": [
@@ -4370,69 +5023,52 @@
             },
             "tier": "reported",
             "unit": "ratio",
-            "value": 62161.00094644772
+            "value": null
           },
           "session_proving_gpu_seconds_per_reply": {
             "grade": "derived",
-            "null_reason": null,
+            "null_reason": "missing_input",
             "scope": "whole_wall",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-SESSION-PROVING@0.1.0.dev0"
             },
-            "stats": {
-              "max": 2450.9470094922,
-              "mean": 2354.6496339775335,
-              "median": 2380.8972291756,
-              "min": 2232.1046632648004,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": 111.75730542492255
-            },
             "tier": "reported",
             "unit": "gpu_s/request",
-            "value": 2354.6496339775335
+            "value": null
           },
           "session_reply_tokens_per_gpu_second": {
             "grade": "derived",
-            "null_reason": null,
+            "null_reason": "missing_input",
             "scope": "whole_wall",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs",
                 "levels/L1.yaml#/request/output_tokens"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-REPLY-TOKENS@0.1.0.dev0"
             },
-            "stats": {
-              "max": 0.20311511299633508,
-              "mean": 0.19105522700483202,
-              "min": 0.18279830402770708,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": null
-            },
             "tier": "reported",
             "unit": "token/gpu_s",
-            "value": 0.19105522700483202
+            "value": null
           },
           "session_usd_per_reply": {
             "grade": "derived",
-            "null_reason": null,
+            "null_reason": "missing_input",
             "scope": "whole_wall",
             "source": {
               "inputs": [
@@ -4444,11 +5080,13 @@
             },
             "tier": "reported",
             "unit": "USD/request",
-            "value": 3.978837897790422
+            "value": null
           },
           "sessions": [
             {
               "cause": null,
+              "further_reply": 1137.8475456028,
+              "further_reply_generation": 97.57750733060239,
               "generation_gpu_seconds_per_reply": null,
               "gpus": 1,
               "groups": [
@@ -4458,14 +5096,17 @@
                 1,
                 1
               ],
-              "m": 2428.94690599575,
-              "run_id": "2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "session": 2800.9012595783997,
+              "m": 1142.27118367,
+              "one_time": 4951.0978663430005,
+              "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+              "session": null,
               "slot": 1,
               "steady": true
             },
             {
               "cause": null,
+              "further_reply": 1137.9943174568,
+              "further_reply_generation": 98.40911104519618,
               "generation_gpu_seconds_per_reply": null,
               "gpus": 1,
               "groups": [
@@ -4475,14 +5116,17 @@
                 1,
                 1
               ],
-              "m": 2229.539574617,
-              "run_id": "2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-              "session": 2520.7380802296,
+              "m": 1137.753399436,
+              "one_time": 4951.27632039,
+              "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
+              "session": null,
               "slot": 2,
               "steady": true
             },
             {
               "cause": null,
+              "further_reply": 1140.4076358722,
+              "further_reply_generation": 97.5283458818216,
               "generation_gpu_seconds_per_reply": null,
               "gpus": 1,
               "groups": [
@@ -4492,9 +5136,10 @@
                 1,
                 1
               ],
-              "m": 2384.122089685,
-              "run_id": "2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
-              "session": 2717.920865269,
+              "m": 1137.0137877855,
+              "one_time": 4951.087406165001,
+              "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
+              "session": null,
               "slot": 3,
               "steady": true
             }
@@ -4506,9 +5151,9 @@
             "scope": "prove.steady",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-GENERATION@0.1.0.dev0"
@@ -4523,25 +5168,25 @@
             "scope": "prove.steady",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-STEADY@0.1.0.dev0"
             },
             "stats": {
-              "max": 2428.94690599575,
-              "mean": 2347.5361900992502,
-              "median": 2384.122089685,
-              "min": 2229.539574617,
+              "max": 1142.27118367,
+              "mean": 1139.0127902971667,
+              "median": 1137.753399436,
+              "min": 1137.0137877855,
               "n": 3,
               "n_failed": 0,
-              "stdev": 104.61700143032475
+              "stdev": 2.84597995029515
             },
             "tier": "reported",
             "unit": "gpu_s/request",
-            "value": 2347.5361900992502
+            "value": 1139.0127902971667
           },
           "steady_proving_gpu_seconds_per_reply": {
             "grade": "derived",
@@ -4550,9 +5195,9 @@
             "scope": "prove.steady",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/proofs",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/proofs"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-PROVING@0.1.0.dev0"
@@ -4575,7 +5220,7 @@
             },
             "tier": "reported",
             "unit": "USD/request",
-            "value": 3.4854391489112477
+            "value": 1.6911176011495432
           },
           "system": "sash",
           "unranked_reason": null,
@@ -4585,25 +5230,25 @@
             "scope": "verify",
             "source": {
               "inputs": [
-                "results/v1.0/sash/2026-11-13-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/verify_seconds_per_request",
-                "results/v1.0/sash/2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/verify_seconds_per_request",
-                "results/v1.0/sash/2026-11-12-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/verify_seconds_per_request"
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/metrics/verify_seconds_per_request",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/metrics/verify_seconds_per_request",
+                "results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/metrics/verify_seconds_per_request"
               ],
               "kind": "derivation",
               "ref": "derive:D-VSPR@0.1.0.dev0"
             },
             "stats": {
-              "max": 1087.4793005342,
-              "mean": 1077.7476348297334,
-              "median": 1081.3118387808001,
-              "min": 1064.4517651742,
+              "max": 996.8608030684,
+              "mean": 981.7504580471334,
+              "median": 975.3125349346001,
+              "min": 973.0780361384001,
               "n": 3,
               "n_failed": 0,
-              "stdev": 11.920340118579345
+              "stdev": 13.133550213626227
             },
             "tier": "reported",
             "unit": "s/request",
-            "value": 1077.7476348297334
+            "value": 981.7504580471334
           },
           "workload": "l1-l31-8b-p512-o512"
         }

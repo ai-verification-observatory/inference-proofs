@@ -28,6 +28,7 @@ from iproofs.checks import (
     rel,
     release_run_dirs,
     row_sessions,
+    run_image,
     started_at,
 )
 from iproofs.derive import (
@@ -82,13 +83,21 @@ NO_LEVEL_STATEMENT = "publisher states no Level 1 statement"  # SI-4a
 # ---------------------------------------------------------------- the cost rule (CO-5, CO-9)
 
 # RFC-0018 Q55 (2026-11-26): which cost a release prints. `whole-session` is CO-5 as Q29
-# amended it, the rule v1.0 was published under; `further-reply` is CO-9, the cost of a further
-# reply with the one-time work apart, for every later release. A board built by CO-9 records it
-# in `cost_rule`; a board without the field was built by the whole-session rule.
+# amended it, the rule v0.2 was published under (as "v1.0", renamed 2026-12-02); `further-reply`
+# is CO-9, the cost of a further reply with the one-time work apart, for every later release. A
+# board built by CO-9 records it in `cost_rule`; a board without the field was built by the
+# whole-session rule.
 WHOLE_SESSION = "whole-session"
 FURTHER_REPLY = "further-reply"
 COST_RULES = (WHOLE_SESSION, FURTHER_REPLY)
-WHOLE_SESSION_RELEASES = frozenset({"v1.0"})
+WHOLE_SESSION_RELEASES = frozenset({"v0.2"})
+
+# Boards kept as published and never built again, each with the sha256 of its file. v0.2's was
+# published as v1.0 (its labels say so) and built from records that stay in results/v1.0/; the
+# owner renamed that release v0.2 on 2026-12-02, so no results/v0.2/ exists to build it from.
+ARCHIVED_BOARDS = {
+    "v0.2": "sha256:f383d54c8a27ca6b8a0c12c2ee588884ca3ccc9c10c1ca6e2d7ab19805c41557",
+}
 
 # CO-9: the prove phase an adapter reports as the generation of a reply's tokens, for a system
 # with no generation phase of its own (AD-4). SASH: `ids`, the greedy continuation its integer
@@ -112,6 +121,18 @@ def cost_rule(release: str, override: str | None = None) -> str:
                                f"one of {', '.join(COST_RULES)}")  # fmt: skip
         return override
     return WHOLE_SESSION if release in WHOLE_SESSION_RELEASES else FURTHER_REPLY
+
+
+def archived_board_problem(root: Path, release: str) -> str | None:
+    """What is wrong with an archived release's stored board (`ARCHIVED_BOARDS`): missing, or
+    not the file that was published; None when it is that file."""
+    path = board_path(root, release)
+    if not path.is_file():
+        return f"no {rel(root, path)}"
+    got = file_digest(path)
+    if got != ARCHIVED_BOARDS[release]:
+        return f"{rel(root, path)} has digest {got}, not the published {ARCHIVED_BOARDS[release]}"
+    return None
 
 
 # ---------------------------------------------------------------- order rule (OR-1 to OR-6)
@@ -1515,6 +1536,11 @@ def _row_tree(  # noqa: PLR0913 (the token pointer is keyword-only)
         "ineligible_sessions": [
             {"run_id": s.run_id, "slot": s.slot, "reasons": list(reasons)}
             for s, reasons in row.sessions.ineligible
+        ],
+        # SE-3: sessions made with another image than the row's pin, kept as records
+        "archived_sessions": [
+            {"run_id": s.run_id, "slot": s.slot, "image": str(run_image(s.run))}
+            for s in row.sessions.archived
         ],
         "fidelity": _row_fidelity(fidelity_rows.get(row.system)),
         "security": row.security,

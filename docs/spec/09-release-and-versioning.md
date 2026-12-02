@@ -55,7 +55,14 @@ A benchmark release (such as `v0.1`) is produced by the freeze procedure in [RFC
 - Every adapter image digest (via the run manifests);
 - Every claim card by digest.
 
-Benchmark release numbers are decoupled from harness versions: `v0.1` might be frozen using harness `0.3.2`. Once frozen, a release's data is immutable; any corrections land in the next release.
+Benchmark release numbers are decoupled from harness versions: `v0.1` might be frozen using harness `0.3.2`. Once frozen, a release's data is immutable; any corrections land in the next release. Errata on records a release keeps, where no rerun replaces them, are listed in the next frozen release's report ([RFC-0009 §Append-only rule and corrections](../../rfcs/0009-results-and-publication.md#append-only-rule-and-corrections)).
+
+Level 1's releases so far (renamed 2026-12-02, [RFC-0018](../../rfcs/0018-level-1-ladder.md) Q57):
+
+| Release | Board | Records | Cost rule |
+|---|---|---|---|
+| `v0.2` | `releases/v0.2/board.json`, the board published in November 2026 as v1.0, archived byte for byte; never frozen, so no `release.yaml` or `index.json`; `iproofs release board v0.2 --check` compares its digest and a rebuild is refused | `results/v1.0/`, whose records keep `"release": "v1.0"` | whole sessions |
+| `v1.0` | `releases/v1.0/board.json`, built from the records with `iproofs release board v1.0`; not frozen yet | `results/v1.0/`: v0.2's records plus SASH's sessions of 2026-11-27; a row counts only sessions at its pin (SE-3c) | further reply (CO-9) |
 
 ## Deprecation policy
 
