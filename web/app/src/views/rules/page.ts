@@ -194,8 +194,9 @@ export function itemSpots(vm: ItemVM): Spot[] {
     return [];
   });
 }
-/* the texts of a chapter in the order the page reads them, and those of its opened rule */
-export function secSpots(vm: SecVM): { all: Spot[]; open: Spot[] } {
+/* the texts of a page in the order it reads them, and those of its opened rule */
+export type Spots = { all: Spot[]; open: Spot[] };
+export function secSpots(vm: SecVM): Spots {
   const all: Spot[] = [...vm.head.lead.map(spot), ...(vm.head.across ? [spot(vm.head.across)] : [])];
   let open: Spot[] = [];
   for (const e of vm.list) {
@@ -207,8 +208,10 @@ export function secSpots(vm: SecVM): { all: Spot[]; open: Spot[] } {
   }
   return { all, open };
 }
+/* the contents: its one text */
+export const indexSpots = (vm: IndexVM): Spots => ({ all: [spot(vm.lead)], open: [] });
 /* where a term the address names opens: under the first text that links it, the opened rule's first */
-export function firstSpot(spots: { all: Spot[]; open: Spot[] }, term: string): string | null {
+export function firstSpot(spots: Spots, term: string): string | null {
   const has = (s: Spot): boolean => s.terms.includes(term);
   return (spots.open.find(has) ?? spots.all.find(has))?.slot ?? null;
 }

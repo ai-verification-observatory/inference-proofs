@@ -362,6 +362,7 @@ function rewrites(): Rewrite[] {
     { why: 'a letter in lower case', from: '/glossary?at=a', to: '/glossary?at=A' },
     { why: 'a letter no term starts with', from: '/glossary?at=Y', to: '/glossary' },
     { why: 'an unknown term opened in place', from: '/rules/checks?term=nope', to: '/rules/checks' },
+    { why: 'a term the page holds no link to', from: '/rules/checks?term=commitment', to: '/rules/checks' },
     { why: 'autoresearch with more path', from: '/autoresearch/more', to: '/autoresearch' },
   ];
 }

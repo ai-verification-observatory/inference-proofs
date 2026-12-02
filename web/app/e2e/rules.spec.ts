@@ -100,6 +100,16 @@ test.describe('a term opened in place', () => {
     await expect(def(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test('a term the page holds no link to is dropped from the address', async ({ page, errors }) => {
+    await visit(page, '/rules/checks?term=commitment');
+    expect(at(page)).toBe('/rules/checks');
+    await expect(def(page)).toHaveCount(0);
+    await visit(page, '/rules/checks/model?term=commitment');
+    expect(at(page)).toBe('/rules/checks/model?term=commitment');
+    await expect(def(page)).toHaveAttribute('data-def', 'commitment');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('the glossary letters', () => {

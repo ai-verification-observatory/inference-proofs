@@ -67,12 +67,15 @@ describe('an address written one way', () => {
     ['/glossary?at=a', '/glossary?at=A'],
     ['/glossary?at=Y', '/glossary'],
     ['/rules/checks?term=nope', '/rules/checks'],
+    /* a term kept only where the page links it: the rule of the model check does, the closed chapter does not */
+    ['/rules/checks?term=commitment', '/rules/checks'],
+    ['/rules/checks/model?term=commitment', '/rules/checks/model?term=commitment'],
     ['/rules/figures/once', '/rules/figures/one-time'],
     ['/rules/criteria/integrity', '/rules/criteria/unforgeable'],
     ['/rules/not-run/nr-licence', '/rules/not-run/licence'],
     ['/glossary/adapter?at=A', '/glossary/adapter'],
     ['/rules?at=A', '/rules'],
-    ['/about?at=A&term=harness', '/about?term=harness'],
+    ['/about?at=A&term=pinned-commit', '/about?term=pinned-commit'],
     ['/rules/figures?term=m', '/rules/figures'],
   ];
   for (const [from, to] of REWRITES) it(`${from} -> ${to}`, () => expect(canonOf(from)).toBe(to));
