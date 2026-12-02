@@ -16,6 +16,10 @@
    card's figure, in px). The moves (src/card/motion) write on the layers while they run and leave nothing at rest. */
 
 .ipc {
+  /* the card sizes its type from the faces' table, measured at 100 px: the text is set at its geometric widths, so a
+     width scales with the size in every engine. Chrome on Linux with hinting on rounds each advance to a whole pixel
+     at the size drawn otherwise, and a fitted line runs up to 17 px past its box; elsewhere this changes nothing */
+  text-rendering: geometricPrecision;
   --w: var(--card-w, 280px);
   --u: calc(var(--w) / 100);
   /* the card's own inks, beside the theme's (stock, the state inks, white, the dark stock): its black, the cut edge
