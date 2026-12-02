@@ -1024,9 +1024,6 @@ MANDATE = (
          "Environments.\u201d It does not build any of the proof systems on the ladder, though "
          "two systems listed under another kind of check (Private ML SDK and Tinfoil) also use "
          "hardware enclaves."),
-        ("Rules", "Conflicts of Interest", f"{RFC_18}#conflicts-of-interest", "We drafted Level "
-         "1's rules with help from an AI model built by FlashProve's publisher. RFC-0018 "
-         "documents every rule this touches and every interpretation that favours FlashProve."),
         ("SASH's change", "pull request #36",
          "https://github.com/sg-ai-safety-hub/zk-inference-prover/pull/36", "SASH runs commit "
          "4f41667 from pull request #36, which was authored by this project's owner and remains "
