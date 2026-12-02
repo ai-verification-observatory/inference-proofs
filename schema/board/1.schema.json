@@ -3137,7 +3137,7 @@
   "description": "releases/<release>/board.json, written by `iproofs release board` from stored records only (RFC-0018 \u00a7The board file). Rungs in the level file's order; rows in the order rule's order (OR-5).",
   "properties": {
     "cost_rule": {
-      "$comment": "RFC-0018 Q55, CO-9: present on a board built by the cost of a further reply (every release after v1.0); absent on a board built by the whole-session rule (CO-5 as Q29 amended it, v1.0)",
+      "$comment": "RFC-0018 Q55, CO-9: present on a board built by the cost of a further reply (v1.0 and every later release); absent on a board built by the whole-session rule (CO-5 as Q29 amended it, the v0.2 archive)",
       "enum": [
         "further-reply"
       ]

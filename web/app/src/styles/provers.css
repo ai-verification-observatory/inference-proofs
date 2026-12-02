@@ -1,0 +1,2131 @@
+/* provers.css: the home and what is laid on the table. Tokens and shared pieces are base.css's;
+   everything here is under the prefix provers-. Every size of type is a token of base.css (rem); every :hover rule is
+   under @media (hover:hover); every sticky part sticks at var(--stick). */
+
+/* ---------- the head of the place: a title, and the three layouts of the table as one control ---------- */
+/* the control keeps one place in the three layouts: level with the title, whatever stands under the title */
+.provers-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-s5) var(--spacing-s7);
+  flex-wrap: wrap;
+}
+.provers-ttl {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+/* the name of the site over the home's title, where the bar shows the mark alone (a phone) */
+.provers-eyebrow {
+  display: none;
+  margin-bottom: var(--spacing-s2);
+  color: var(--color-white);
+}
+.provers-lede {
+  margin-top: var(--spacing-s4);
+  max-width: 76ch;
+  text-wrap: balance;
+}
+.provers-ctl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--spacing-s3);
+  margin-top: 7px;
+}
+.provers-sidev .provers-ctl {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-s4);
+}
+.provers-order {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-s3);
+}
+.provers-order > fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@media (hover: hover) {
+  .provers .btn[aria-current]:hover {
+    border-color: var(--color-white);
+  }
+}
+
+/* ---------- by model ---------- */
+.provers-table {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-s7) var(--spacing-s6);
+  margin-top: 56px;
+  --card-w: var(--provers-cw);
+  --inset: calc(var(--card-w) * 0.056 - 1px);
+}
+/* the width of a card on the table, from the width of the table: the home is the container of
+   the query, and the width is computed once, on the table, as a length (registered), so that every card below reads
+   the same pixels. On a wide window the card grows with the window, 272 to 340 px; it steps down, to 256 px at least,
+   when that keeps the largest hand it can on one row (--provers-h<n>: 1 when a model holds a hand of n, from 2 to 5,
+   the only hands 256 px cards can hold on one row of the widest page). On a phone: one card across, 400 px at most;
+   two abreast from two cards of 256 px. */
+@property --provers-cw {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 280px;
+}
+.provers-home {
+  container-type: inline-size;
+}
+.provers-table {
+  --provers-cw: min(
+    round(clamp(272px, 22cqw, 340px), 1px),
+    calc(
+      round(down, 100cqw - 16px, 2px) /
+      2 +
+      clamp(0px, (256px - round(down, 100cqw - 16px, 2px) / 2) * 100000, 100000px) +
+      (1 - var(--provers-h2, 0)) *
+      100000px
+    ),
+    calc(
+      round(down, 100cqw - 32px, 3px) /
+      3 +
+      clamp(0px, (256px - round(down, 100cqw - 32px, 3px) / 3) * 100000, 100000px) +
+      (1 - var(--provers-h3, 0)) *
+      100000px
+    ),
+    calc(
+      round(down, 100cqw - 48px, 4px) /
+      4 +
+      clamp(0px, (256px - round(down, 100cqw - 48px, 4px) / 4) * 100000, 100000px) +
+      (1 - var(--provers-h4, 0)) *
+      100000px
+    ),
+    calc(
+      round(down, 100cqw - 64px, 5px) /
+      5 +
+      clamp(0px, (256px - round(down, 100cqw - 64px, 5px) / 5) * 100000, 100000px) +
+      (1 - var(--provers-h5, 0)) *
+      100000px
+    )
+  );
+}
+@media (max-width: 760px) {
+  .provers-table {
+    --provers-cw: min(400px, 100cqw);
+  }
+  @container (min-width: 528px) {
+    .provers-table {
+      --provers-cw: round(down, (100cqw - 16px) / 2, 1px);
+    }
+  }
+}
+/* A hand is laid out from the cards a row of the table holds: --provers-per, 1px to 5px, from the
+   table's width and a card's (floor((W + 16) / (cw + 16)), a card that fits within half a pixel counts).
+   The view draws every form the hand takes at each count (model.ts handOf): the strips of a filed hand and its columns
+   (--provers-rows<n>, --provers-cols<n>), the width of a hand of two lines or more, its rows even (--provers-a<n>
+   cards across), the pile of a stacked hand for each count (data-per), and the counts at which a card of a filed hand
+   shows its head whole (data-whole). A hand is stacked when it holds more than two rows' worth (--provers-smax, the
+   most cards a row can hold for it to be: --provers-stack is 1px then), and filed when its model is open (?open=). */
+@property --provers-per {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}
+@property --provers-big {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --provers-stack {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-table {
+  --provers-per: calc(
+    1px +
+    clamp(0px, (100cqw - 2 * var(--provers-cw) - 16px + 0.5px) * 100000, 1px) +
+    clamp(0px, (100cqw - 3 * var(--provers-cw) - 32px + 0.5px) * 100000, 1px) +
+    clamp(0px, (100cqw - 4 * var(--provers-cw) - 48px + 0.5px) * 100000, 1px) +
+    clamp(0px, (100cqw - 5 * var(--provers-cw) - 64px + 0.5px) * 100000, 1px)
+  );
+  /* a card over 330 px shows a shorter strip */
+  --provers-big: clamp(0px, (var(--provers-cw) - 330px) * 100000, 1px);
+}
+.provers-model {
+  --provers-stack: clamp(0px, (var(--provers-smax, 0px) - var(--provers-per) + 0.5px) * 100000, 1px);
+}
+.provers-hand {
+  --rows: var(--provers-rows1);
+  --cols: var(--provers-cols1);
+  --peek: round(var(--card-w) * 0.268, 1px);
+  max-width: calc(var(--provers-a1) * (var(--card-w) + 16px) - 16px);
+}
+@container style(--provers-per: 2px) {
+  .provers-hand {
+    --rows: var(--provers-rows2);
+    --cols: var(--provers-cols2);
+    max-width: calc(var(--provers-a2) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-per: 3px) {
+  .provers-hand {
+    --rows: var(--provers-rows3);
+    --cols: var(--provers-cols3);
+    max-width: calc(var(--provers-a3) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-per: 4px) {
+  .provers-hand {
+    --rows: var(--provers-rows4);
+    --cols: var(--provers-cols4);
+    max-width: calc(var(--provers-a4) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-per: 5px) {
+  .provers-hand {
+    --rows: var(--provers-rows5);
+    --cols: var(--provers-cols5);
+    max-width: calc(var(--provers-a5) * (var(--card-w) + 16px) - 16px);
+  }
+}
+@container style(--provers-big: 1px) {
+  .provers-hand {
+    --peek: round(var(--card-w) * 0.254, 1px);
+  }
+}
+/* a hand that is not stacked: its button and its piles are not shown */
+@container not style(--provers-stack: 1px) {
+  .provers-all {
+    display: none;
+  }
+}
+/* a stacked hand: the cards a row holds less one (one at least), then the pile of the others, at the count shown */
+@container style(--provers-stack: 1px) and style(--provers-per: 1px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 2 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 2px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 2 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 3px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 3 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 4px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 4 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+@container style(--provers-stack: 1px) and style(--provers-per: 5px) {
+  .provers-model:not(.is-open) > .provers-hand > .ipc:not(.ipc-pile):nth-child(n + 5 of .ipc:not(.ipc-pile)) {
+    display: none;
+  }
+}
+.provers-model.is-open > .provers-hand > .ipc-pile[data-per] {
+  display: none;
+}
+@container not style(--provers-stack: 1px) {
+  .provers-hand > .ipc-pile[data-per] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 1px) {
+  .provers-hand > .ipc-pile[data-per="1"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 2px) {
+  .provers-hand > .ipc-pile[data-per="2"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 3px) {
+  .provers-hand > .ipc-pile[data-per="3"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 4px) {
+  .provers-hand > .ipc-pile[data-per="4"] {
+    display: none;
+  }
+}
+@container not style(--provers-per: 5px) {
+  .provers-hand > .ipc-pile[data-per="5"] {
+    display: none;
+  }
+}
+
+.provers-model {
+  min-width: 0;
+  max-width: 100%;
+}
+/* The systems not run: a pile in the last row when there is room, its under cards ending on the edge of the page column;
+   else one band under the table, in the small card's form. The browser decides it: the
+   place of the pile takes the room its row leaves (as wide as the pile and its under cards at least, so that it goes to
+   a row of its own exactly when the pile would), and it is a band when it has a row to itself: --provers-alone is 1px
+   when the place is wider than the table less half a card (another thing on its row is a card at least), else 0px.
+   On a phone it is a band. Both forms are drawn; the one that does not apply is not displayed. */
+@property --provers-tw {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --provers-alone {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-table {
+  --provers-tw: 100cqw;
+}
+.provers-aside {
+  flex: 1 0 calc(var(--card-w) * 1.054);
+  container: pile / inline-size;
+}
+.provers-pilei {
+  display: flex;
+  justify-content: flex-end;
+  --provers-alone: clamp(0px, (100cqw - var(--provers-tw) + var(--card-w) / 2) * 100000, 1px);
+}
+@container not style(--provers-alone: 1px) {
+  .provers-pilei > .ipc[data-size="mini"] {
+    display: none;
+  }
+  .provers-pilei > .ipc[data-size="table"] {
+    margin-right: calc(var(--card-w) * 0.054);
+  }
+}
+@container style(--provers-alone: 1px) {
+  .provers-aside .provers-pilei > .ipc[data-size="table"] {
+    display: none;
+  }
+  .provers-aside .provers-pilei > .ipc {
+    --card-w: 100%;
+    display: block;
+    width: 100%;
+  }
+  .provers-aside .provers-pilei .ipc-name {
+    font-size: var(--text-d-s);
+    letter-spacing: 0.02em;
+  }
+  .provers-aside .provers-pilei .ipc-mb {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: var(--spacing-s4);
+  }
+  .provers-aside .provers-pilei .ipc-mb:after {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 10px;
+    background: currentColor;
+    -webkit-mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 5h16.5M12.5 1l4 4-4 4'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 10'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M0 5h16.5M12.5 1l4 4-4 4'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: transform var(--duration-d1) var(--ease-arrive);
+  }
+  @media (hover: hover) {
+    .provers-aside .provers-pilei .ipc:hover .ipc-mb:after {
+      transform: translateX(4px);
+    }
+  }
+}
+.provers-mh {
+  width: 0;
+  min-width: 100%;
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+  margin-bottom: var(--spacing-s4);
+  border-top: 2px solid var(--m);
+}
+.provers-mn {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-s4);
+}
+.provers-band {
+  display: inline-block;
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 6px 10px 5px;
+  transition:
+    background var(--duration-d1),
+    transform var(--duration-d1) var(--ease-arrive);
+}
+/* a finger gets 43 px of the band, a pointer its own height */
+.provers-band,
+.provers-chip {
+  position: relative;
+}
+.provers-band:after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.provers-chip:after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+@media (hover: hover) {
+  .provers-band:hover {
+    background: var(--color-white);
+  }
+}
+.provers-band:active {
+  transform: translateY(1px);
+}
+.provers-all {
+  margin-top: var(--spacing-s2);
+}
+/* one left edge in a model's column: its name, its two figures and the type of its cards */
+.provers-mh .provers-band {
+  padding-left: var(--inset);
+  padding-right: var(--inset);
+}
+.provers-mf {
+  display: flex;
+  gap: var(--spacing-s5);
+  padding-left: var(--inset);
+}
+.provers-mf > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.provers-mf > :first-child {
+  flex: none;
+}
+/* the two labels of a head stand on their own lines; in a head too narrow for them (a larger text size) the second
+   wraps inside its column, so that it never prints over the next model */
+@container (min-width: 15.9rem) {
+  .provers-mf dt {
+    white-space: nowrap;
+  }
+}
+/* a value in words ("not measured") takes the line of a figure: the heads of the models are one height */
+.provers-mf dd {
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(var(--text-d-s) * 0.8);
+}
+.provers-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-s4);
+}
+/* a model with no prover: the four ticks in its ink, its words in white */
+.provers-none {
+  width: var(--card-w);
+  aspect-ratio: 50 / 76;
+  --tick: var(--m);
+}
+.provers-none .d {
+  color: var(--color-white);
+}
+/* a hand that would be a wall is filed: each card lies on the one before it and shows its name and its standing */
+@container style(--provers-stack: 1px) {
+  .is-open > .provers-hand {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--rows), var(--peek));
+    grid-template-columns: repeat(var(--cols), var(--card-w));
+    justify-content: start;
+    gap: 0 var(--spacing-s4);
+    padding-bottom: calc(var(--card-w) * 1.52 - var(--peek));
+  }
+  /* a filed card is parted from the one under it by a hard line of the card's edge, and shows on its strip the figure
+     its hand is ordered by, level with its standing (the cards are alike) */
+  .is-open > .provers-hand > .ipc {
+    border-radius: var(--r);
+    box-shadow: 0 -1px 0 var(--side2);
+    anchor-scope: --provers-st;
+  }
+  .is-open > .provers-hand > .ipc .ipc-front .ipc-st {
+    anchor-name: --provers-st;
+  }
+  .is-open > .provers-hand > .ipc[data-lead]:not(.is-up):not(:has(> .ipc-hit:focus-visible)):after {
+    position: absolute;
+    position-anchor: --provers-st;
+    right: var(--px);
+    top: anchor(center, 0px);
+    transform: translateY(-50%) translateZ(1px);
+    font: 800 var(--text-d-s) / 1 var(--font-disp);
+    font-stretch: 100%;
+    letter-spacing: -0.004em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  @container style(--provers-per: 1px) {
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="1"]):not(.is-up):not(:has(> .ipc-hit:focus-visible))
+      .ipc-det {
+      visibility: hidden;
+    }
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="1"]):not(.is-up):not(:has(> .ipc-hit:focus-visible)):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 2px) {
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="2"]):not(.is-up):not(:has(> .ipc-hit:focus-visible))
+      .ipc-det {
+      visibility: hidden;
+    }
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="2"]):not(.is-up):not(:has(> .ipc-hit:focus-visible)):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 3px) {
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="3"]):not(.is-up):not(:has(> .ipc-hit:focus-visible))
+      .ipc-det {
+      visibility: hidden;
+    }
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="3"]):not(.is-up):not(:has(> .ipc-hit:focus-visible)):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 4px) {
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="4"]):not(.is-up):not(:has(> .ipc-hit:focus-visible))
+      .ipc-det {
+      visibility: hidden;
+    }
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="4"]):not(.is-up):not(:has(> .ipc-hit:focus-visible)):after {
+      content: attr(data-lead);
+    }
+  }
+  @container style(--provers-per: 5px) {
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="5"]):not(.is-up):not(:has(> .ipc-hit:focus-visible))
+      .ipc-det {
+      visibility: hidden;
+    }
+    .is-open
+      > .provers-hand
+      > .ipc[data-lead]:not([data-whole~="5"]):not(.is-up):not(:has(> .ipc-hit:focus-visible)):after {
+      content: attr(data-lead);
+    }
+  }
+  .is-open > .provers-hand > .ipc.is-up,
+  .is-open > .provers-hand > .ipc:has(> .ipc-hit:focus-visible) {
+    z-index: 30;
+  }
+}
+
+/* ---------- a picker: a button that opens a list ---------- */
+.provers-pick {
+  position: relative;
+  display: inline-block;
+}
+.provers-chev {
+  flex: none;
+  width: 14px;
+  height: 9px;
+  color: var(--color-blue);
+}
+/* the list is as wide as its longest line, the page column at most (a caption then wraps); js keeps it between the gutters */
+.provers-list {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  /* shifted to stay between the page's gutters (Picker.tsx) */
+  margin-left: var(--provers-dx, 0px);
+  z-index: 45;
+  width: max-content;
+  min-width: min(300px, calc(100vw - 2 * var(--gut)));
+  max-width: calc(100vw - 2 * var(--gut));
+  max-height: min(62vh, 560px);
+  background: var(--color-lift);
+  border: 1px solid var(--color-rule);
+  padding: 6px 0;
+  text-align: left;
+  letter-spacing: 0;
+}
+.provers-list.is-up {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+.provers-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 16px 10px;
+  cursor: pointer;
+}
+.provers-opt b {
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-white);
+}
+.provers-opt .label {
+  white-space: normal;
+}
+.provers-opt.is-on {
+  background: var(--color-lift2);
+  box-shadow: inset 2px 0 0 var(--color-blue);
+}
+.provers-opt[aria-current] b:after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 10px;
+  background: var(--color-blue);
+  vertical-align: 0.12em;
+}
+.provers-list.is-cards {
+  width: 396px;
+  padding: 2px 12px 14px;
+}
+.provers-lg {
+  padding: 14px 0 8px;
+}
+.provers-lo {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px 12px;
+  --card-w: 100%;
+}
+.provers-list.is-cards .provers-opt {
+  position: relative;
+  padding: 0;
+  display: block;
+}
+.provers-list.is-cards .provers-opt.is-on {
+  background: none;
+  box-shadow: none;
+}
+/* the frame of the option the keys are on: inside the list's own padding, never out of it */
+.provers-list.is-cards .provers-opt.is-on:after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--color-blue);
+  pointer-events: none;
+}
+
+/* ---------- on two axes ---------- */
+.provers-h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.08em 0.26em;
+}
+/* "by" stays with the measure it introduces */
+.provers-nw {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.26em;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.provers-pb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.16em;
+  max-width: 100%;
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--color-white);
+  padding: 0 0 0.05em;
+  box-shadow: inset 0 -3px 0 var(--color-blue);
+  transition: box-shadow var(--duration-d1);
+}
+.provers-pb[aria-expanded="true"] {
+  box-shadow: inset 0 -3px 0 var(--color-white);
+}
+@media (hover: hover) {
+  .provers-pb:hover {
+    box-shadow: inset 0 -3px 0 var(--color-white);
+  }
+}
+.provers-pb .provers-chev {
+  width: 0.3em;
+  height: 0.2em;
+  margin-top: 0.06em;
+}
+.provers-by {
+  color: var(--color-muted);
+}
+.provers-cap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px var(--spacing-s5);
+  margin-top: var(--spacing-s4);
+}
+.provers-capl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--spacing-s5);
+  min-width: 0;
+}
+.provers-capl > .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.provers-arr {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--color-blue);
+  border-right: 2px solid var(--color-blue);
+  transform: rotate(45deg);
+}
+.provers-arr.is-up {
+  transform: translateY(2px) rotate(-45deg);
+}
+.provers-never {
+  font-size: var(--text-m-m);
+}
+.provers-key {
+  flex: none;
+  display: inline-flex;
+  gap: var(--spacing-s4);
+  padding-top: 2px;
+}
+.provers-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.provers-sq {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--color-night);
+  box-shadow: inset 0 0 0 2px var(--color-white);
+}
+.provers-sq.is-passed {
+  background: var(--color-white);
+}
+/* the caption keeps the height of two lines whatever the pair of measures: the plots do not move when a measure changes */
+@media (min-width: 761px) {
+  .provers-capl {
+    min-height: calc(2 * var(--leading-m) + 12px);
+    align-content: flex-start;
+  }
+}
+
+/* every model is its own plot: its ticks at its left, its own lines, a gap before the next. The plots stand one under
+   the other on a phone, or when a column would be under 300 px (plots.ts frameOf): --provers-stacked is 1px then,
+   from the window and the width of the page (the container "axes"). A plot is as tall as the window leaves (the same
+   rule as frame(): 432 px less, 468 px on two measures, 320 to 660 px), or one under the other as the board sets it
+   (--provers-hstack). */
+@property --provers-stacked {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-axes {
+  container: axes / inline-size;
+}
+.provers-plane {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: var(--spacing-s5);
+  margin-top: var(--spacing-s5);
+  --provers-stacked: max(
+    clamp(0px, (761px - 100vw) * 100000, 1px),
+    clamp(0px, (324px * var(--n) - 24px - 100cqw) * 100000, 1px)
+  );
+}
+.provers-ch {
+  grid-row: 1;
+  grid-column: calc(var(--i) + 1);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding-bottom: var(--spacing-s4);
+  border-top: 2px solid var(--m);
+}
+.provers-plot {
+  grid-row: 2;
+  grid-column: calc(var(--i) + 1);
+  position: relative;
+  height: clamp(320px, 100vh - var(--provers-hk, 432px), 660px);
+}
+.provers-plane.is-facet {
+  --provers-hk: 468px;
+}
+.provers-yax {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--g);
+  height: 100%;
+}
+/* a label and a line of the scale stand at their value (--provers-y) */
+.provers-yax span {
+  position: absolute;
+  top: var(--provers-y);
+  right: 12px;
+  transform: translateY(-50%);
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.provers-gl {
+  position: absolute;
+  top: var(--provers-y);
+  left: var(--g);
+  right: 0;
+  height: 1px;
+  background: var(--color-hair);
+}
+.provers-gl.is-foot {
+  background: var(--color-rule);
+}
+.provers-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.provers-ml {
+  stroke: var(--m);
+  stroke-width: 2;
+}
+.provers-ld {
+  stroke: var(--color-muted);
+  stroke-width: 1;
+}
+.provers-gx {
+  stroke: var(--color-hair);
+  stroke-width: 1;
+}
+.provers-guide line {
+  stroke: var(--color-white);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+/* a mark stands at its two values (--provers-x, --provers-y), its name moved off it (--provers-tx, --provers-ty) */
+.provers-mk {
+  position: absolute;
+  left: var(--provers-x);
+  top: var(--provers-y);
+  width: 0;
+  height: 0;
+}
+.provers-mk:focus-within {
+  z-index: 20;
+}
+.provers-dot {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--color-night);
+  box-shadow: inset 0 0 0 2px var(--color-white);
+  transition: transform var(--duration-d1) var(--ease-arrive);
+}
+.provers-dot:before {
+  content: "";
+  position: absolute;
+  inset: -17px;
+}
+.provers-dot:focus-visible {
+  transform: scale(1.4);
+  outline-offset: 5px;
+}
+.provers-mk.is-passed .provers-dot {
+  background: var(--color-white);
+}
+/* a mark that stands for several provers: a square with their number, and one line in place of their names */
+.provers-gdot {
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding-top: 1px;
+  font: 800 var(--text-m-m) / 1 var(--font-disp);
+  font-stretch: 100%;
+  color: var(--color-white);
+  font-variant-numeric: tabular-nums;
+}
+.provers-gdot:before {
+  inset: -11px;
+}
+.provers-gdot:focus-visible,
+.provers-gdot[aria-expanded="true"] {
+  transform: scale(1.18);
+}
+.provers-mk.is-passed .provers-gdot {
+  color: var(--color-night);
+}
+.provers-mk.is-mixed .provers-gdot {
+  background: linear-gradient(135deg, var(--color-white) 0 5px, var(--color-night) 5px);
+}
+.provers-tag.is-line {
+  cursor: pointer;
+  gap: 12px;
+  padding: 6px 0;
+}
+.provers-gn {
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-white);
+  box-shadow: inset 0 -1px 0 var(--color-rule);
+  padding-bottom: 3px;
+  transition: box-shadow var(--duration-d1);
+}
+.provers-mk.is-group:focus-within .provers-gn {
+  box-shadow: inset 0 -1px 0 var(--color-white);
+}
+.provers-tag.is-line .provers-tv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.provers-mk.is-group .provers-list {
+  left: -11px;
+  top: 21px;
+  max-height: min(44vh, 420px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px 12px;
+  padding: 14px 12px;
+  --card-w: 100%;
+}
+.provers-mk.is-group .provers-list.is-up {
+  top: auto;
+  bottom: 21px;
+}
+.provers-mk:has(.provers-list) {
+  z-index: 46;
+}
+.provers-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(var(--provers-tx, 0px), var(--provers-ty, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.provers-tag.is-left {
+  flex-direction: row-reverse;
+}
+.provers-tv .fig {
+  font-size: var(--tv, var(--text-d-s));
+}
+.provers-tv .fig i.x {
+  font-size: max(12px, 0.6em);
+}
+.provers-tag .ipc {
+  transition: transform var(--duration-d1) var(--ease-arrive);
+}
+.provers-mk:focus-within .provers-tag .ipc .ipc-face {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 3px;
+}
+.provers-mk.is-bare .provers-tag {
+  visibility: hidden;
+  background: var(--color-night);
+  box-shadow: 0 0 0 8px var(--color-night);
+}
+.provers-mk.is-bare:focus-within .provers-tag {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .provers-mk:hover {
+    z-index: 20;
+  }
+  .provers-mk:hover .provers-dot {
+    transform: scale(1.4);
+  }
+  .provers-mk.is-group:hover .provers-dot {
+    transform: scale(1.18);
+  }
+  .provers-mk.is-group:hover .provers-gn {
+    box-shadow: inset 0 -1px 0 var(--color-white);
+  }
+  .provers-mk:hover .provers-tag .ipc {
+    transform: translateY(-2px);
+  }
+  .provers-mk.is-bare:hover .provers-tag {
+    visibility: visible;
+  }
+}
+/* a model with no prover: its words on the night ground, no line of the scale through them */
+.provers-void {
+  position: absolute;
+  inset: 0 0 0 var(--g);
+  display: grid;
+  place-items: center;
+  color: var(--color-white);
+}
+.provers-void .d {
+  background: var(--color-night);
+  padding: 6px var(--spacing-s3) 5px;
+}
+/* a value across, and the pointer's flag of it, stand at their value (--provers-x) */
+.provers-xt {
+  position: absolute;
+  left: var(--provers-x);
+  top: calc(100% + 9px);
+  transform: translateX(-50%);
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.provers-xt.is-end {
+  transform: translateX(-100%);
+}
+.provers-xt.is-start {
+  transform: none;
+}
+.provers-flag {
+  position: absolute;
+  left: var(--provers-x);
+  top: calc(100% + 3px);
+  z-index: 3;
+  transform: translateX(-50%);
+  background: var(--color-white);
+  color: var(--color-night);
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  padding: 6px 7px 5px;
+  white-space: nowrap;
+}
+/* the value going up ends 4 px short of the scale's column; a value longer than the column starts at the plot's left
+   edge (an auto margin takes no room it does not have) */
+.provers-flagy {
+  position: absolute;
+  left: 0;
+  top: var(--provers-y);
+  z-index: 3;
+  display: flex;
+  width: calc(var(--g) - 4px);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.provers-flagy > .provers-flag {
+  position: static;
+  flex: none;
+  margin-left: auto;
+  transform: none;
+}
+.provers-off {
+  grid-row: 3;
+  grid-column: calc(var(--i) + 1);
+  padding: var(--spacing-s4) 0 0 var(--g);
+  display: grid;
+  gap: var(--spacing-s3);
+  align-content: start;
+}
+.provers-offr {
+  display: grid;
+  gap: 10px;
+}
+.provers-offc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.provers-plane.is-facet .provers-off {
+  padding-top: 44px;
+}
+
+/* ---------- side by side ---------- */
+.provers-pair {
+  display: grid;
+  grid-template-columns: var(--card-hand) minmax(0, 1fr) var(--card-hand);
+  gap: var(--spacing-s6);
+  align-items: start;
+  margin-top: var(--spacing-s5);
+  --card-w: var(--card-hand);
+}
+.provers-slot {
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-s4);
+  min-width: 0;
+}
+.provers-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-s3);
+}
+.provers-change .provers-chev {
+  width: 11px;
+  height: 7px;
+  color: currentColor;
+}
+/* a ledger aligns its values on the names between them: on the left a figure with its unit, or a grade word, ends on one
+   edge and the cell of a grade stands after it; the right side is its mirror. --kw the names, --mk the cells */
+.provers-ledger {
+  display: block;
+  border-top: 1px solid var(--color-rule);
+  min-width: 0;
+  container-type: inline-size;
+  --kw: 12.5rem;
+  --mk: 20px;
+}
+/* a table laid out as a grid of rows: no spacing or type of a table's own */
+.provers-ledger > tbody {
+  display: block;
+}
+:where(.provers-ledger th, .provers-ledger td) {
+  padding: 0;
+}
+.provers-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--kw) minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--spacing-s3);
+  min-height: 36px;
+  border-bottom: 1px solid var(--color-hair);
+  outline-offset: -2px;
+  transition: background var(--duration-d1);
+}
+.provers-row.is-lit,
+.provers-row:focus-visible {
+  background: var(--color-lift);
+}
+.provers-k {
+  text-align: center;
+  white-space: nowrap;
+  transition: color var(--duration-d1);
+}
+.provers-row.is-lit .provers-k,
+.provers-row:focus-visible .provers-k {
+  color: var(--color-white);
+}
+@media (hover: hover) {
+  .provers-row:hover {
+    background: var(--color-lift);
+  }
+  .provers-row:hover .provers-k {
+    color: var(--color-white);
+  }
+}
+.provers-va,
+.provers-vb {
+  display: grid;
+  align-items: center;
+  align-content: center;
+  min-width: 0;
+  min-height: 35px;
+  row-gap: 5px;
+}
+.provers-va {
+  grid-template-columns: minmax(0, 1fr) var(--mk);
+}
+.provers-vb {
+  grid-template-columns: var(--mk) minmax(0, 1fr);
+}
+.provers-va > * {
+  grid-column: 1;
+  justify-self: end;
+}
+.provers-vb > * {
+  grid-column: 2;
+  justify-self: start;
+}
+.provers-va > .cell {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.provers-vb > .cell {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.provers-grade {
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding-top: 1px;
+}
+.provers-va > .provers-grade,
+.provers-vb > .provers-grade {
+  grid-row: 1;
+}
+.provers-va .roll {
+  justify-content: flex-end;
+}
+/* a standing is not a figure: the two stand against the names, whatever their length */
+.provers-va > .standing,
+.provers-vb > .standing {
+  grid-column: 1 / -1;
+  max-width: 100%;
+}
+/* the two models: the name of the row in the middle like every other, a band on each side of it */
+.provers-row.is-ends {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 44px;
+}
+.provers-row.is-ends .provers-va,
+.provers-row.is-ends .provers-vb {
+  display: flex;
+  align-items: center;
+}
+.provers-row.is-ends .provers-va {
+  justify-content: flex-end;
+}
+/* every figure at one size, in white: no row steps back */
+.provers-row .fig {
+  font-size: var(--text-d-s);
+}
+.provers-row .fig i.x {
+  font-size: max(12px, 0.6em);
+}
+.provers-row.is-sep {
+  box-shadow: 0 -1px 0 var(--color-rule);
+}
+.provers-row.is-whole {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  min-height: 44px;
+}
+.provers-row.is-whole > td {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.provers-under {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 2px 0 10px;
+  font-size: var(--text-m-m);
+}
+.provers-chip {
+  display: inline-block;
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 5px 8px 4px;
+  transition: background var(--duration-d1);
+}
+@media (hover: hover) {
+  .provers-chip:hover {
+    background: var(--color-white);
+  }
+}
+.provers-chip:active {
+  background: var(--color-white);
+}
+.provers-miss {
+  display: block;
+  font: 400 var(--text-m-s) / var(--leading-s) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+  text-wrap: balance;
+}
+.provers-miss b {
+  font-weight: 500;
+  color: var(--color-white);
+}
+.provers-row .fig.is-nil b {
+  font-size: var(--text-d-xs);
+}
+.provers-miss + .provers-miss {
+  margin-top: 6px;
+}
+/* the cell of a grade is the frame's .cell */
+/* two provers on one model: each value as a length, in that model's ink (a bar, not a rule under the figure) */
+.provers-bar {
+  display: block;
+  height: 4px;
+  width: calc(var(--f) * 100%);
+  min-width: 3px;
+  background: var(--m, var(--color-white));
+}
+/* no card laid yet: the names of the rows on their rules, nothing to point at */
+.provers-ledger.is-none .provers-row {
+  pointer-events: none;
+}
+
+.provers-choose {
+  width: var(--card-w);
+  aspect-ratio: 50 / 76;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--spacing-s3);
+  padding: var(--spacing-s5) var(--spacing-s5) var(--spacing-s4);
+  text-align: left;
+}
+.provers-choose > .d {
+  color: var(--color-white);
+}
+.provers-choose .provers-lo {
+  align-content: start;
+  min-height: 0;
+  flex: 1;
+  padding: 0 6px 6px 0;
+  margin-right: -6px;
+}
+.provers-choose .provers-lg {
+  grid-column: 1 / -1;
+  padding: 10px 0 0;
+}
+.provers-choose .provers-lg:first-child {
+  padding-top: 0;
+}
+/* a small card is as wide as its place, never cut by it */
+.provers-choose .ipc {
+  width: 100%;
+  min-width: 0;
+}
+/* a window too narrow for two cards in hand and a ledger: the two as small cards over the ledger, kept in sight. Two
+   cards in hand and a ledger between need room: under 1180 px of window, or when the ledger would have under 27.5rem
+   (the reader's text size followed) beside two cards in hand (base.css --card-hand, the page's two gutters of 48 px and
+   the two gaps), the page is in this form. The browser decides it: --provers-narrow is
+   1px in this form, else 0px, from the window's width, then from the width of the page (the container "side") and the
+   window's height. A tie stays in hand: the room must be short by more than
+   0.01 px (at whole pixels a shortfall is 1/19 px or more), which no browser's rounding reaches. Both forms of a place
+   are drawn; the one that does not apply is not displayed. (A query on the size of the container could not hold the
+   window's height: WebKit does not ask it again when only the height changes.) */
+@property --provers-narrow {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.provers-sidev {
+  container: side / inline-size;
+}
+.provers-sidei {
+  --provers-narrow: max(
+    clamp(0px, (1180px - 100vw) * 100000, 1px),
+    clamp(
+      0px,
+      (27.5rem + 64px + 2 * min(460px, 100vw - 96px, max(256px, (100vh - 284px) / 1.52)) - 100cqw - 0.01px) *
+      100000,
+      1px
+    )
+  );
+}
+@container not style(--provers-narrow: 1px) {
+  .provers-slot > .ipc[data-size="mini"] {
+    display: none;
+  }
+}
+@container style(--provers-narrow: 1px) {
+  .provers.provers-sidev .provers-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--spacing-s4) 12px;
+    --card-w: 100%;
+  }
+  .provers.provers-sidev .provers-slot {
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
+    position: sticky;
+    top: var(--stick);
+    z-index: 6;
+    background: var(--color-night);
+    padding: 10px 0 12px;
+    justify-items: stretch;
+    gap: 10px;
+    align-self: stretch;
+    align-content: start;
+  }
+  .provers.provers-sidev .provers-slot[data-slot="b"] {
+    grid-column: 2;
+  }
+  /* what the sticky places hold is in sight wherever the page is: taking the focus never moves the page */
+  .provers.provers-sidev .provers-slot :is(a, button) {
+    scroll-margin-top: -16px;
+  }
+  /* the two places stay over the ledger as one band: nothing of a row shows in the gap between them */
+  .provers.provers-sidev .provers-slot[data-slot="a"] {
+    box-shadow: 12px 0 0 var(--color-night);
+  }
+  /* the place whose list is open lies over the other one: the list keeps its whole border */
+  .provers.provers-sidev .provers-slot:has(.provers-list) {
+    z-index: 7;
+  }
+  /* a place still to fill is a list, not a thing to keep in sight: nothing sticks until both are laid */
+  .provers.provers-sidev .provers-pair:has(.provers-slot.is-empty) .provers-slot {
+    position: static;
+  }
+  .provers.provers-sidev .provers-slot > .ipc {
+    width: 100%;
+    min-width: 0;
+  }
+  .provers.provers-sidev .provers-ledger {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .provers.provers-sidev .provers-open {
+    display: none;
+  }
+  .provers.provers-sidev .provers-acts {
+    justify-content: flex-start;
+    container-type: inline-size;
+  }
+  .provers.provers-sidev .provers-slot > .ipc[data-size="hand"],
+  .provers.provers-sidev .provers-turn {
+    display: none;
+  }
+}
+/* a half too narrow for the button at its full tracking (a narrow phone, a larger text size) */
+@container (max-width: 11.5rem) {
+  .provers-change {
+    letter-spacing: 0.02em;
+    padding: 0 6px;
+    gap: 6px;
+  }
+}
+@container style(--provers-narrow: 1px) {
+  .provers.provers-sidev .provers-choose {
+    aspect-ratio: auto;
+    width: auto;
+    padding: var(--spacing-s3);
+  }
+  .provers.provers-sidev .provers-choose .provers-lo {
+    grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+    max-height: 46vh;
+  }
+  .provers.provers-sidev .provers-ledger {
+    --kw: minmax(6rem, 12.5rem);
+  }
+  /* a standing that does not fit on one line takes two inside its column: never cut, never set smaller */
+  .provers.provers-sidev .provers-row .standing {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.1;
+  }
+}
+
+/* ---------- the systems not run ---------- */
+.provers-nrg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--card-hand) * 1.054);
+  gap: var(--spacing-s8);
+  align-items: start;
+}
+.provers-deck {
+  position: sticky;
+  top: calc(var(--stick) + var(--spacing-s5));
+  display: grid;
+  gap: var(--spacing-s4);
+  --card-w: var(--card-hand);
+}
+.provers-deckc {
+  position: relative;
+  width: var(--card-w);
+  aspect-ratio: 50 / 76;
+}
+.provers-deckc > .ipc {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.provers-deckc > .ipc-pile {
+  cursor: default;
+}
+.provers-decka {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-s3);
+  min-height: 36px;
+}
+.provers-more {
+  margin-top: var(--spacing-s4);
+}
+.provers-reasons {
+  display: grid;
+  margin-top: var(--spacing-s6);
+}
+/* a reason: its name and its count on one line, its sentence under them at a measure, its small cards across the row */
+.provers-reason {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-s3);
+  align-content: start;
+  padding: var(--spacing-s5) 0 var(--spacing-s6);
+  border-top: 1px solid var(--color-rule);
+  transition: border-color var(--duration-d2);
+}
+.provers-reason > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-s1) var(--spacing-s4);
+}
+@media (hover: hover) {
+  .provers-reason > header a:hover {
+    box-shadow: inset 0 -2px 0 var(--color-white);
+  }
+}
+.provers-reason > header a:active {
+  box-shadow: inset 0 -2px 0 var(--color-white);
+}
+.provers-reason .provers-rn {
+  white-space: nowrap;
+}
+.provers-def {
+  max-width: 68ch;
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-soft);
+  text-wrap: pretty;
+}
+/* every name at one size, on two lines when it needs them; every small card of this page at one height */
+.provers-minis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-content: start;
+  gap: 12px;
+  margin-top: var(--spacing-s2);
+  --card-w: 100%;
+}
+.provers-minis .ipc {
+  height: auto;
+  min-height: calc(2 * var(--text-d-xs) + 34px);
+  transition: opacity var(--duration-d2);
+}
+/* the name of a small card (card.css .ipc[data-size] .ipc-mb .ipc-name, set to fit) at one size here */
+.provers-minis .ipc[data-size] .ipc-mb .ipc-name {
+  font-size: var(--text-d-xs);
+  line-height: 1;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-wrap: balance;
+}
+.provers-minis .ipc-mb {
+  gap: 6px;
+}
+/* the small card of the system drawn stays dim where it was, and still puts the card back when clicked: its name reads
+   at 5:1 on the page (WCAG 1.4.3 asks 4.5:1 of a control's text; 0.36 gave 3.1:1) */
+.provers-minis .ipc.is-out {
+  opacity: 0.5;
+}
+.provers-reason.is-on {
+  border-top-color: var(--color-white);
+}
+
+/* ---------- the rules of a context that win over the plainer rules above for the same elements ---------- */
+/* a small card in a picker's list; a mark's card in focus on the axes */
+.provers-list.is-cards .provers-opt .ipc {
+  pointer-events: none;
+  width: 100%;
+}
+.provers-mk:focus-within .provers-tag .ipc {
+  transform: translateY(-2px);
+}
+/* what is placed on a plot (its scale, its lines, its marks and their names) is placed by the view for the plot's
+   geometry: until the page has placed it, it is not shown (html[data-client], app/fresh.ts) */
+html[data-client] .provers-plane:not(.is-laid) .provers-plot > * {
+  opacity: 0;
+}
+
+/* ---------- a model's card and its serving figures ---------- */
+.provers-mg {
+  display: grid;
+  grid-template-columns: var(--card-hand) minmax(0, 1fr);
+  gap: var(--spacing-s8);
+  align-items: start;
+}
+.provers-mheld {
+  position: sticky;
+  top: calc(var(--stick) + var(--spacing-s5));
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-s4);
+}
+/* the buttons under the card start at its left edge */
+.provers-mheld .provers-acts {
+  justify-self: stretch;
+  justify-content: flex-start;
+}
+.provers-mmeta {
+  margin-top: var(--spacing-s3);
+}
+.provers-sec {
+  margin-top: var(--spacing-s6);
+  padding-top: var(--spacing-s4);
+  border-top: 1px solid var(--color-rule);
+}
+.provers-sec > .label {
+  margin-top: var(--spacing-s2);
+}
+.provers-sec > .provers-nos {
+  margin-top: var(--spacing-s3);
+}
+.provers-nilp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-s3);
+  margin-top: var(--spacing-s4);
+}
+.provers-two {
+  display: flex;
+  gap: 3px;
+  margin-top: var(--spacing-s3);
+}
+.provers-two i {
+  display: block;
+  height: 22px;
+  background: var(--m);
+  min-width: 0;
+}
+/* the two sides of serving, to scale (ModelFigures.tsx sets --provers-f) */
+.provers-two i,
+.provers-split > div {
+  flex: var(--provers-f);
+}
+.provers-split {
+  display: flex;
+  gap: 3px;
+  margin-top: 10px;
+}
+.provers-split > div {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  align-content: start;
+}
+.provers-split dd {
+  margin: 0;
+  display: flex;
+}
+.provers-lad {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 0 6px;
+  height: 196px;
+  margin-top: var(--spacing-s3);
+  border-bottom: 1px solid var(--color-rule);
+}
+.provers-lad li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  height: calc(100% + 26px);
+  text-align: center;
+  min-width: 0;
+}
+/* no grey fill: a bar is an outline; the load the serving figure is taken at is full, in the model's ink */
+.provers-lad i {
+  display: block;
+  flex: none;
+  height: calc((100% - 48px) * var(--f));
+  min-height: 1px;
+  border: 1px solid var(--color-rule);
+  border-bottom: 0;
+  transform-origin: 50% 100%;
+}
+.provers-lad li.is-on i {
+  background: var(--m);
+  border-color: var(--m);
+}
+/* a figure is white, always; the name of a load is a label */
+.provers-lv {
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.01em;
+  color: var(--color-white);
+  padding-bottom: 7px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.provers-lc {
+  flex: none;
+  height: 26px;
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-muted);
+  padding-top: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.provers-lad li.is-on .provers-lc {
+  color: var(--color-white);
+}
+.provers-lad li {
+  position: relative;
+}
+.provers-lf {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--color-white);
+}
+.provers-lad {
+  margin-bottom: calc(46px + var(--spacing-s5));
+}
+/* the share of same tokens, as a prover's page draws it: a square on a dotted line from 60 % to 100 % */
+.provers-fid {
+  display: grid;
+  margin-top: var(--spacing-s3);
+}
+.provers-fid li {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) 92px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-s5);
+  min-height: 40px;
+}
+/* a long name is cut with an ellipsis before the figure (the whole name is in its title): it never prints over it */
+.provers-fn {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  color: var(--color-soft);
+  white-space: nowrap;
+}
+.provers-fid li.is-prover .provers-fn {
+  font: 800 var(--text-d-xs) / var(--leading-m) var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-white);
+  padding-top: 1px;
+  justify-self: start;
+}
+@media (hover: hover) {
+  a.provers-fn:hover {
+    box-shadow: inset 0 -2px 0 var(--color-white);
+  }
+}
+a.provers-fn:active {
+  box-shadow: inset 0 -2px 0 var(--color-white);
+}
+.provers-fid .fig {
+  justify-self: end;
+}
+.provers-fid li.is-prover .fig {
+  font-size: var(--text-d-m);
+}
+.provers-ft {
+  position: relative;
+  display: block;
+  align-self: stretch;
+  background:
+    repeating-linear-gradient(90deg, var(--color-rule) 0 1px, transparent 1px 7px) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-hair) 0 1px, transparent 1px calc((100% - 1px) / var(--ticks))) 0 0 /
+    100% 100% no-repeat;
+}
+.provers-fq {
+  position: absolute;
+  left: var(--provers-l);
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: var(--color-night);
+  box-shadow: inset 0 0 0 2px var(--color-white);
+}
+.provers-fid li.is-prover .provers-fq {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  background: var(--m);
+  box-shadow: none;
+}
+.provers-fid li.provers-fax {
+  min-height: 26px;
+}
+.provers-fax .provers-ft {
+  background: none;
+  height: 26px;
+}
+.provers-fax em {
+  position: absolute;
+  left: var(--provers-l);
+  top: 0;
+  transform: translateX(-50%);
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  font-style: normal;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.provers-fax em.is-start {
+  transform: none;
+}
+.provers-fax em.is-end {
+  transform: translateX(-100%);
+}
+.provers-nof {
+  margin-top: var(--spacing-s3);
+}
+.provers-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: var(--spacing-s4);
+}
+
+/* plots too narrow for a name beside a mark (a phone, a narrow window, many models): one under the other, each across
+   the plane (see .provers-plane) */
+@container style(--provers-stacked: 1px) {
+  .provers-plane .provers-ch {
+    grid-column: 1 / -1;
+    grid-row: calc(var(--i) * 3 + 1);
+  }
+  .provers-plane .provers-plot {
+    grid-column: 1 / -1;
+    grid-row: calc(var(--i) * 3 + 2);
+    height: var(--provers-hstack);
+  }
+  .provers-plane .provers-off {
+    grid-column: 1 / -1;
+    grid-row: calc(var(--i) * 3 + 3);
+    padding-bottom: var(--spacing-s6);
+  }
+  /* there a plot with provers and no mark on it gives way to the line under it; a model with no prover is its words, 72 px
+     tall */
+  .provers-plane .provers-plot.is-void {
+    display: none;
+  }
+  .provers-plane .provers-plot.is-none {
+    display: block;
+    height: 72px;
+  }
+  .provers-plane .provers-plot.is-none .provers-yax,
+  .provers-plane .provers-plot.is-none .provers-gl,
+  .provers-plane .provers-plot.is-none .provers-lines,
+  .provers-plane .provers-plot.is-none .provers-xt {
+    display: none;
+  }
+  .provers-plane .provers-plot.is-none .provers-void {
+    inset: 0;
+  }
+}
+
+/* a window too low for a card held beside the page: the model's card scrolls with the page */
+@media (max-height: 719px) {
+  .provers-mheld {
+    position: static;
+  }
+}
+/* a window too narrow, or too low, for the card drawn to stand beside the list: it is held over the page */
+@media (max-width: 1100px), (max-height: 464px) {
+  .provers-nrg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .provers-deck {
+    position: fixed;
+    inset: var(--bar-h) 0 0 0;
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-s4);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: rgba(7, 8, 12, 0.95);
+    padding: var(--spacing-s4) var(--gut);
+    --card-w: min(
+      calc(100vw - 2 * var(--gut)),
+      max(var(--card-min), min(360px, calc((100svh - var(--bar-h) - 150px) / 1.52)))
+    );
+  }
+  .provers-deck.has-card {
+    display: flex;
+  }
+  /* in the middle when it fits, from the top when the window is lower than the card */
+  .provers-deck:before,
+  .provers-deck:after {
+    content: "";
+    flex: 1 0 0;
+  }
+  .provers-deckc {
+    flex: none;
+  }
+  .provers-deckc > .ipc-pile {
+    display: none;
+  }
+  .provers-decka {
+    flex: none;
+    justify-content: center;
+  }
+}
+@media (max-width: 1100px) {
+  .provers-mg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .provers-mheld {
+    position: static;
+  }
+}
+/* a short window: the bar scrolls away with the page. The card drawn, held over the page, starts under where the bar
+   stands at the top of the page */
+@media (max-width: 1100px) and (max-height: 560px), (max-height: 464px) {
+  .provers-deck {
+    inset: 0;
+    padding-top: calc(var(--bar-h) + var(--spacing-s3));
+  }
+  /* its buttons stand beside it, in sight, not under a card as tall as the window */
+  .provers-deck.has-card {
+    flex-flow: row wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    justify-content: center;
+  }
+  .provers-deck:before,
+  .provers-deck:after {
+    content: none;
+  }
+  .provers-decka {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-height: 560px) {
+  /* side by side: the two small cards are the one thing that stays; their buttons stand over them and scroll away */
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-slot {
+      top: calc(var(--stick) - 56px);
+    }
+    .provers.provers-sidev .provers-acts {
+      order: -1;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .provers-eyebrow {
+    display: block;
+  }
+  .provers-ttl {
+    flex-basis: 100%;
+  }
+  .provers-ctl {
+    align-items: flex-start;
+    width: 100%;
+    container-type: inline-size;
+  }
+  /* the three layouts share the row by the length of their names */
+  .provers-seg {
+    width: 100%;
+  }
+  .provers-seg .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 4px;
+  }
+  @container (max-width: 21rem) {
+    .provers-seg .btn {
+      letter-spacing: 0.02em;
+      padding: 0 2px;
+    }
+  }
+  .provers-order {
+    flex-wrap: wrap;
+  }
+  /* one card across; two abreast from two cards of 256 px (js sets --card-w) */
+  .provers-table {
+    gap: var(--spacing-s7) var(--spacing-s4);
+    margin-top: var(--spacing-s6);
+  }
+  .provers-model {
+    flex: 0 0 var(--card-w);
+  }
+  .provers-model.is-wide {
+    flex-basis: 100%;
+  }
+  .provers-aside {
+    flex: 0 0 100%;
+  }
+  .provers-pilei {
+    --provers-alone: 1px;
+  }
+  .provers-none {
+    width: 100%;
+    aspect-ratio: auto;
+    height: 96px;
+  }
+  /* one card across: the pile of a hand ends, with its under cards, on the edge of the page column */
+  @media (max-width: 432px) {
+    .provers-hand > .ipc-pile {
+      --card-w: calc((100vw - 2 * var(--gut)) / 1.054);
+    }
+  }
+  .provers-cap {
+    flex-wrap: wrap;
+  }
+  .provers-yax span {
+    right: 8px;
+  }
+  .provers-nw {
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-ledger {
+      --kw: 7.875rem;
+      --mk: 14px;
+    }
+  }
+  .provers-row {
+    gap: 0 var(--spacing-s2);
+  }
+  .provers-k {
+    letter-spacing: 0;
+    white-space: normal;
+    text-wrap: balance;
+    min-width: 0;
+    padding: 4px 0;
+  }
+  /* the two models and the two standings take the room their row's name leaves */
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-row[data-k="standing"] {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+  }
+  .provers-split {
+    display: grid;
+    gap: 0;
+    border-top: 1px solid var(--color-hair);
+  }
+  .provers-split > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--spacing-s4);
+    padding: 9px 0 8px;
+    border-bottom: 1px solid var(--color-hair);
+  }
+  .provers-minis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .provers-fid li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--spacing-s3);
+    padding: 8px 0 4px;
+  }
+  .provers-fid li .provers-ft {
+    grid-column: 1 / -1;
+    height: 26px;
+  }
+  .provers-fid li.provers-fax {
+    padding: 0;
+  }
+  .provers-fid li.provers-fax > span:not(.provers-ft) {
+    display: none;
+  }
+  .provers-lad {
+    gap: 0 3px;
+  }
+  .provers-lv {
+    display: none;
+  }
+  .provers-lad li.is-on .provers-lv {
+    display: block;
+  }
+  /* eleven loads across a phone: their names in the narrow face, so that "1,024" stays in its column */
+  .provers-lc {
+    font: 800 var(--text-m-m) / 1 var(--font-disp);
+    font-stretch: 100%;
+    letter-spacing: 0.02em;
+  }
+
+  .provers-on .ipc {
+    --card-w: calc((100vw - 2 * var(--gut) - 12px) / 2);
+  }
+}
+/* a ledger too narrow for a value on each side of a name (a narrow phone, or a larger text size): the name stands over
+   its two values, which meet in the middle */
+@container (max-width: 21.9rem) {
+  .provers-row:not(.is-whole) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 var(--spacing-s3);
+    padding: 6px 0 3px;
+  }
+  @container style(--provers-narrow: 1px) {
+    .provers.provers-sidev .provers-row[data-k="standing"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 var(--spacing-s3);
+      padding: 6px 0 3px;
+    }
+  }
+  .provers-row:not(.is-whole) .provers-k {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 0;
+  }
+  .provers-va,
+  .provers-vb {
+    min-height: 30px;
+  }
+  .provers-row:not(.is-whole) .provers-va {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .provers-row:not(.is-whole) .provers-vb {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .provers-under {
+    grid-row: 3;
+  }
+  .provers-chip {
+    white-space: normal;
+    padding: 5px 6px 4px;
+  }
+}

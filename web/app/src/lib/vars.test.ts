@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { vars, varsCss, varsWhen } from './vars';
+
+describe('vars', () => {
+  it('gives one class for the same values, in any order', () => {
+    expect(vars({ '--a': 1, '--m': '#9a7bff' })).toBe(vars({ '--m': '#9a7bff', '--a': 1 }));
+    expect(vars({ '--a': 1 })).not.toBe(vars({ '--a': 2 }));
+  });
+  it('writes the rule once', () => {
+    const c = vars({ '--ns': 0.8312345 });
+    expect(varsCss()).toContain(`.${c}{--ns:0.8312}`);
+    expect(varsCss().split(`.${c}{`).length).toBe(2);
+  });
+  it('refuses a value that is not one', () => {
+    expect(() => vars({ '--a': 'red;} body{display:none' })).toThrow();
+    expect(() => vars({ '--a': 'url(x)"' })).toThrow();
+  });
+  it('gives nothing for nothing', () => expect(vars({})).toBe(''));
+  it('writes a rule under a container query once', () => {
+    varsWhen('.learn-on', 'ltk (height >= 64px) and (height < 66px)', { '--cap': 76 });
+    varsWhen('.learn-on', 'ltk (height >= 64px) and (height < 66px)', { '--cap': 76 });
+    const css = varsCss();
+    expect(css.split('@container ltk (height >= 64px) and (height < 66px){.learn-on{--cap:76}}').length).toBe(2);
+  });
+  it('refuses a query or a class that is not the code’s', () => {
+    expect(() => varsWhen('.a', 'x (height >= 1px){} body', { '--a': 1 })).toThrow();
+    expect(() => varsWhen('.a b', 'x (height >= 1px)', { '--a': 1 })).toThrow();
+    expect(() => varsWhen('.a', 'x (color: red)', { '--a': 1 })).toThrow();
+    expect(() => varsWhen('.a', 'style(--a: 1)', { '--a': 1 })).toThrow();
+  });
+});

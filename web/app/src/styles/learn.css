@@ -1,0 +1,17 @@
+/* learn.css: the Learn hub, the steps of one request and the articles, in the files of learn/, in this order.
+   Uses the tokens and pieces of base.css; everything of its own is prefixed learn-.
+   Two forms, one test (views/learn/focus.ts reads the same query):
+     two columns   (min-width:1100px) and (min-height:650px): a reading column, and the card's column (the prover field,
+                   the card, Back and Next), which stays in sight
+     one column    (max-width:1099px),(max-height:649px): the reading column, then the field and the card; Back and Next
+                   in a fixed foot (two rows; one row of 64 px on a window 760 px high or less)
+   The type sizes of a phone are apart, under (max-width:760px).
+   The drawing is laid out here (learn/arith.css), from the width of the reading column and the height of the window:
+   the page drawn on the server is the page at every size. */
+@import "./learn/page.css";
+@import "./learn/arith.css";
+@import "./learn/draw.css";
+@import "./learn/text.css";
+@import "./learn/hub.css";
+@import "./learn/read.css";
+@import "./learn/sizes.css";

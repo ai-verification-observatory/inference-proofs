@@ -436,8 +436,9 @@ def g2_size(root: Path, files: list[str]) -> list[Finding]:
 # ---------------------------------------------------------------- G3, G4
 
 
-# schemas are authored
-G3_SKIP = ("schema/",)
+# schemas are authored and keep their own layout; web/app/data/ is the cards' data, one line
+# of JSON a file in the order the site build writes it (web/draw/app.py), which they read so
+G3_SKIP = ("schema/", "web/app/data/", "web/app/fixture/")  # fixture/: that data, fixed for tests
 
 
 def _canonical(path: Path, memo: Memo | None) -> bool:

@@ -62,15 +62,22 @@ def test_discovery_matches_public_pages(board_site: Any) -> None:
     robots = (out / "robots.txt").read_text()
     assert "Allow: /" in robots
     assert "Sitemap: https://www.inferenceproofs.ai/sitemap.xml" in robots
-    assert "robots.txt sitemap.xml" in config["buildCommand"]
-    assert "npm run assets" in config["buildCommand"]
+    assert config["buildCommand"].endswith("npm run site")
+    assert "robots.txt sitemap.xml" in site_steps()
+    assert "node assets.mjs" in site_steps()
+
+
+def site_steps() -> str:
+    """What Vercel's build command runs to fill public/: package.json's `site` script."""
+    package = json.loads((Path(__file__).parent / "package.json").read_text())
+    return str(package["scripts"]["site"])
 
 
 def test_agent_guide_and_topics(board_site: Any) -> None:
     out = board_site.out
     guide = (out / "llms.txt").read_text()
     config = json.loads((out / "vercel.json").read_text())
-    assert "llms.txt public/" in config["buildCommand"]
+    assert "llms.txt public/" in site_steps()
     assert "does not certify AI safety" in guide
     assert "not an enacted treaty" in guide
     for page in out.glob("*.html"):
@@ -136,7 +143,10 @@ def test_canonical_and_legacy_routes_take_one_hop(board_site: Any) -> None:
     assert "trailingSlash" not in config
     redirects = {r["source"]: r["destination"] for r in config["redirects"]}
     assert all(dst not in redirects for dst in redirects.values())
-    for rewrite in config["rewrites"]:
+    # the cards' address nothing answers (a file a preview deployment builds, web/README.md)
+    pages = [r for r in config["rewrites"] if not r["source"].startswith("/app/")]
+    assert [r["destination"] for r in config["rewrites"] if r not in pages] == ["/app/404.html"]
+    for rewrite in pages:
         route = rewrite["source"]
         assert route not in redirects
         assert redirects[f"{route}.html"] == route
