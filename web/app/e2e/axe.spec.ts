@@ -20,8 +20,6 @@ const KNOWN: ReadonlyArray<{ rule: string; kinds: readonly Kind[] | 'all'; bug: 
   /* BUGS.md 24: a card (its name is its aria-label, its print is more): the visible text is not part of the
      accessible name */
   { rule: 'label-content-name-mismatch', kinds: 'all', bug: '24', nodes: '.ipc' },
-  /* BUGS.md 26: side by side, the row of the ends: role=row holds a span with no role */
-  { rule: 'aria-required-children', kinds: ['side-two'], bug: '26' },
   /* BUGS.md 27: the code of autoresearch scrolls across on a phone and takes no focus */
   { rule: 'scrollable-region-focusable', kinds: ['autoresearch'], bug: '27' },
 ];
