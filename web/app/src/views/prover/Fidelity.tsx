@@ -97,7 +97,7 @@ export function Fidelity({ c }: { c: Ctx }) {
         <p className="prover-cap">
           <span className="label">
             <Rule section="figures" item="fidelity-figure">
-              Same tokens
+              Token match
             </Rule>
             {T(`: top-token agreement${v.n ? ', ' : ''}`)}
             {v.n ? (
@@ -129,7 +129,7 @@ export function Fidelity({ c }: { c: Ctx }) {
               {proofs.note ? <p className="prover-note">{T(proofs.note)}</p> : null}
             </>
           ) : (
-            <p className="prover-lead">no record on this board</p>
+            <p className="prover-lead">not recorded</p>
           )}
         </Four>
         <Four

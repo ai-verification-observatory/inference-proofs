@@ -44,7 +44,7 @@ export function FinderList({ groups, text, active, card, onPick, onHover }: Prop
     return (
       <div className="find-none label">
         <span>
-          Nothing found for “<b className="data">{text.trim()}</b>”
+          No results for “<b className="data">{text.trim()}</b>”
         </span>
       </div>
     );

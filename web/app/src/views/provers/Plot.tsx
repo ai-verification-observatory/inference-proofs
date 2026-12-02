@@ -101,7 +101,7 @@ export function Plot({
       ))}
       {c.none ? (
         <div className="provers-void">
-          <span className="d">No prover run yet</span>
+          <span className="d">No provers yet</span>
         </div>
       ) : null}
       {c.marks.map((m) => {

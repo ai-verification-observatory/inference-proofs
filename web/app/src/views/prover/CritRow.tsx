@@ -48,7 +48,7 @@ function StepList({ st, id }: { st: Step; id: string }) {
                 <Html as="span" html={html(it.text, id)} />
               ) : (
                 <span>
-                  <span className="muted">no record on this board</span>
+                  <span className="muted">not recorded</span>
                 </span>
               )}
               {it.by ? <em className="tag">{T(it.by)}</em> : null}
@@ -83,7 +83,7 @@ function Body({ c, v }: { c: Ctx; v: CritView }) {
       </div>
       {v.oneWho ? (
         <p className="prover-who">
-          <span className="label">Who can change it</span>
+          <span className="label">Who acts</span>
           {T(` ${v.oneWho}`)}
         </p>
       ) : null}
@@ -143,7 +143,7 @@ export function CritRow({
     >
       <div className="prover-cr-q">
         <p className="label">
-          <Rule section="criteria" item={cr.id} label={`${cr.name}, the criterion in Rules`}>
+          <Rule section="criteria" item={cr.id} label={`${cr.name} rule`}>
             {cr.name}
           </Rule>
         </p>
@@ -180,7 +180,7 @@ export function CritRow({
           aria-controls={`prover-crb-${slug}`}
           onClick={() => onToggle(slug, !open)}
         >
-          <span>{v.missing ? `${v.missing} missing for Met` : 'More'}</span>
+          <span>{v.missing ? `${v.missing} missing for Met` : 'Details'}</span>
           <i />
         </button>
       ) : null}

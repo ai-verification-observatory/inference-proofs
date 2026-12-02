@@ -70,9 +70,9 @@ export function ModelHand({
           </div>
           <div>
             <dt className="label">
-              Serving one reply,
+              Baseline
               <br />
-              no proof
+              serving
             </dt>
             <dd>{g == null ? <NilFig word="not measured" /> : <Fig text={fmt.gpus(g)} />}</dd>
           </div>
@@ -115,7 +115,7 @@ export function ModelHand({
         )}
         {h.n ? null : (
           <div className="provers-none empty">
-            <span className="d">No prover run yet</span>
+            <span className="d">No provers yet</span>
           </div>
         )}
       </div>

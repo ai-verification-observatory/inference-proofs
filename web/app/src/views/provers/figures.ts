@@ -61,10 +61,9 @@ export function figures(B: Board, r: Rung): Figures {
   if (tn && tn !== t0) tn.at = 'end';
   const nof = r.systems.filter((s) => s.fidelity.percent == null);
   let copiesSaid = '';
-  if (cps.length)
-    copiesSaid = `, beside ${cps.length > 1 ? 'copies' : 'a copy'} at ${andList(cps.map((c) => c.bits))} bits`;
+  if (cps.length) copiesSaid = ` (${andList(cps.map((c) => `${c.bits}-bit`))} baselines)`;
   return {
-    meta: `${r.publisher || ''}, ${params(r.parameters_total)} parameters${r.parameters_active && r.parameters_active !== r.parameters_total ? `, ${params(r.parameters_active)} active in a reply` : ''}`,
+    meta: `${r.publisher || ''}, ${params(r.parameters_total)} parameters${r.parameters_active && r.parameters_active !== r.parameters_total ? `, ${params(r.parameters_active)} active` : ''}`,
     serving,
     ladder: sv.ladder.map((l) => ({
       concurrency: l.concurrency,
@@ -72,10 +71,10 @@ export function figures(B: Board, r: Rung): Figures {
       f: l.replies_per_gpu_s / mx,
       on: l.concurrency === sv.concurrency,
     })),
-    ladderOn: `Replies per GPU-second${sv.gpus ? `, on ${sv.gpus} × ${sv.gpu_model}` : ''}`,
+    ladderOn: `Replies per GPU-second${sv.gpus ? ` on ${sv.gpus} × ${sv.gpu_model}` : ''}`,
     fid: rows.length
       ? {
-          title: `Same tokens as the original${copiesSaid}`,
+          title: `Token match vs. original${copiesSaid}`,
           lo,
           rows,
           ticks,

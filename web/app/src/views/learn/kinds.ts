@@ -12,10 +12,10 @@ export type Span = readonly [It, It];
 /* the chapters: their name, and the short name of the rail */
 export const CH: readonly (readonly [string, string])[] = [
   ['The request', 'Request'],
-  ['The cost', 'Cost'],
+  ['Cost', 'Cost'],
   ['The proof', 'Proof'],
-  ['Our six checks', 'Checks'],
-  ['Trust in a proof', 'Trust'],
+  ['Six checks', 'Checks'],
+  ['Trust criteria', 'Trust'],
   ['The card', 'Card'],
 ];
 

@@ -11,7 +11,7 @@ export function Foot({ p, right, date }: { p: Print; right: ReactNode; date: boo
       <span className="ipc-lab">
         <Ts className="ipc-ts" />
         {edition(p.w)}
-        {date ? <span className="ipc-date">{`runs to ${p.w.ip.release.date}`}</span> : null}
+        {date ? <span className="ipc-date">{`data through ${p.w.ip.release.date}`}</span> : null}
       </span>
       <span className="ipc-lab">{right}</span>
     </Part>

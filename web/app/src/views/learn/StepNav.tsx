@@ -13,7 +13,7 @@ export function StepNav({ nav, shownAt, ref }: Props) {
   return (
     <nav
       className="learn-nav"
-      aria-label="Back and next"
+      aria-label="Step navigation"
       ref={ref}
       onClickCapture={(e) => {
         const end = e.target instanceof Element && e.target.closest('.learn-next.is-end');
@@ -55,9 +55,9 @@ export function StepNav({ nav, shownAt, ref }: Props) {
               <Arrow />
             </A>
           ) : (
-            <A className="learn-next is-end" href={nav.next.to} aria-label={`Last step. ${nav.next.name}’s page`}>
+            <A className="learn-next is-end" href={nav.next.to} aria-label={`Finish. View ${nav.next.name}`}>
               <span>
-                <small>Last step</small> <b>{`${nav.next.name}’s page`}</b>
+                <small>Finish</small> <b>{`View ${nav.next.name}`}</b>
               </span>
               <Arrow />
             </A>

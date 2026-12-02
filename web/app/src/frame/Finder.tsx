@@ -91,8 +91,8 @@ export function FinderField({ view }: { view: FinderView }) {
         aria-activedescendant={open && view.active >= 0 ? `find-o${view.active}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        placeholder="Find a prover, a rule, a word"
-        aria-label="Find a prover, a model, a rule, a word"
+        placeholder="Search provers, rules, glossary"
+        aria-label="Search provers, models, rules, and glossary"
         value={view.text}
         onChange={(e) => openFinder(e.target.value)}
       />
@@ -102,7 +102,7 @@ export function FinderField({ view }: { view: FinderView }) {
       <button
         className="find-x"
         type="button"
-        aria-label="Close the finder"
+        aria-label="Close search"
         onClick={(e) => {
           e.stopPropagation();
           closeFinder();
@@ -155,11 +155,11 @@ export function Finder({ view, card }: { view: FinderView; card: (e: FinderEntry
         className="find-scrim"
         type="button"
         tabIndex={-1}
-        aria-label="Close the finder"
+        aria-label="Close search"
         ref={scrim}
         onClick={() => closeFinder()}
       />
-      <div className="find-list scroll" id="find-list" role="listbox" aria-label="Found" ref={list}>
+      <div className="find-list scroll" id="find-list" role="listbox" aria-label="Search results" ref={list}>
         {/* the answer to what is typed, drawn anew for each query (its options are that query's results) */}
         {open && List ? (
           <List

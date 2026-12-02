@@ -154,7 +154,7 @@ export function NotRunView() {
           <p className="prose provers-lede">{notRunLede()}</p>
           <p className="provers-more">
             <A className="lnk" href="/rules/not-run">
-              Rules: why a system is not run
+              Rules: exclusion criteria
             </A>
           </p>
           <div className="provers-reasons">
@@ -203,7 +203,7 @@ export function NotRunView() {
         </div>
         <aside
           className={`provers-deck hand-size${deck.held || leaving ? ' has-card' : ''}`}
-          aria-label="The card drawn"
+          aria-label="Selected system"
         >
           <div className="provers-deckc">
             <Card
@@ -260,10 +260,10 @@ function DeckActions({ src, step, putAway }: { src: string | null; step: (d: num
   return (
     <>
       <div className="seg">
-        <button type="button" className="btn" data-step="-1" aria-label="The system before" onClick={() => step(-1)}>
+        <button type="button" className="btn" data-step="-1" aria-label="Previous system" onClick={() => step(-1)}>
           <Arrow back />
         </button>
-        <button type="button" className="btn" data-step="1" aria-label="The next system" onClick={() => step(1)}>
+        <button type="button" className="btn" data-step="1" aria-label="Next system" onClick={() => step(1)}>
           <Arrow />
         </button>
       </div>
@@ -272,7 +272,7 @@ function DeckActions({ src, step, putAway }: { src: string | null; step: (d: num
         <OutIcon />
       </a>
       <button type="button" className="btn provers-put" onClick={putAway}>
-        Put back
+        Close
       </button>
     </>
   );

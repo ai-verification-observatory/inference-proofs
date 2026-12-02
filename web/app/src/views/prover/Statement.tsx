@@ -81,7 +81,7 @@ export function Statement({ c }: { c: Ctx }) {
   return (
     <Sec k="statement">
       <SecHead id={s.id} k="statement" name="Statement" />
-      <table className="prover-table prover-st" aria-label="Statement, one row a part of what the verifier is given">
+      <table className="prover-table prover-st" aria-label="Verified statement details">
         <tbody>
           <Row
             name="Verifier"
@@ -89,7 +89,7 @@ export function Statement({ c }: { c: Ctx }) {
             quotes={v.card ? <Rec path={v.card}>claim card</Rec> : null}
           />
           <Row
-            name="An accept means"
+            name="Accepted proof means"
             value={
               <>
                 {T(v.accept.words)}
@@ -100,20 +100,20 @@ export function Statement({ c }: { c: Ctx }) {
                 </span>
               </>
             }
-            quotes={<Src list={v.accept.quotes} of="An accept means" />}
+            quotes={<Src list={v.accept.quotes} of="Accepted proof means" />}
           />
           <Row
-            name="From our commit record"
+            name="From commitment record"
             value={T(v.commit.words)}
-            quotes={<Src list={v.commit.quotes} of="From our commit record" />}
+            quotes={<Src list={v.commit.quotes} of="From commitment record" />}
           />
           <Row
-            name="From the request"
+            name="From request"
             value={T(v.request.words)}
-            quotes={<Src list={v.request.quotes} of="From the request" />}
+            quotes={<Src list={v.request.quotes} of="From request" />}
           />
           <Row
-            name="From the proof"
+            name="From proof"
             value={
               <>
                 {T(v.proof.words)}
@@ -121,19 +121,19 @@ export function Statement({ c }: { c: Ctx }) {
                   <span className="prover-sub prover-cav">
                     {T(v.proof.caveat)}
                     <A className="lnk" href={href(['learn', 'read', 'statement'])}>
-                      The seams
+                      Unverified boundaries
                     </A>
                   </span>
                 ) : null}
               </>
             }
-            quotes={<Src list={v.proof.quotes} of="From the proof" />}
+            quotes={<Src list={v.proof.quotes} of="From proof" />}
           />
           <Row name="Decoding" value={T(v.decoding.words)} quotes={<Src list={v.decoding.quotes} of="Decoding" />} />
           <Row
-            name="Not checked by any call"
+            name="Not verified"
             value={v.unchecked.listed ? 'listed by the publisher' : <NotStated />}
-            quotes={<Src list={v.unchecked.quotes} of="Not checked by any call" />}
+            quotes={<Src list={v.unchecked.quotes} of="Not verified" />}
           />
           <Row
             name="Architecture"

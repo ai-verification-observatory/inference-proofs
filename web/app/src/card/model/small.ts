@@ -23,7 +23,7 @@ function body(w: World, it: Item): { label: string; text: string; body: SmallBod
       const px = val(d.proving_x);
       const figure = px == null ? null : sig(px);
       const wide = figure == null ? w.miniWide : Math.max(w.miniWide, miniNeed(figure));
-      const cost = px == null ? '' : `, proving one reply costs ${times(px)} serving it`;
+      const cost = px == null ? '' : `, proving costs ${times(px)} plain serving`;
       return {
         label: `${d.name}, ${st.word}${cost}`,
         text: cardName(it),

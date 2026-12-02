@@ -34,7 +34,7 @@ function Cells({ row, heads }: { row: BoardRow; heads: BoardFigVM['heads'] }) {
     case 'none':
       return (
         <td colSpan={3}>
-          <span className="rules-nil">No prover run yet</span>
+          <span className="rules-nil">No provers yet</span>
         </td>
       );
     case 'more':
@@ -54,7 +54,7 @@ const rowKey = (row: BoardRow): string => (row.t === 'prover' ? row.id : row.t);
 export function BoardFig({ vm }: { vm: BoardFigVM }) {
   return (
     <>
-      <p className="label">From the board, release {vm.release}</p>
+      <p className="label">Board data (release {vm.release})</p>
       <table className="ledger rules-bt">
         <thead>
           <tr>
@@ -93,7 +93,7 @@ export function BoardFig({ vm }: { vm: BoardFigVM }) {
 export function ServingFig({ vm }: { vm: ServingFigVM }) {
   return (
     <>
-      <p className="label">From the board, release {vm.release}</p>
+      <p className="label">Board data (release {vm.release})</p>
       <dl className="ledger rules-serv">
         {vm.rungs.map((r) => (
           <div key={r.id}>

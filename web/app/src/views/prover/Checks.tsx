@@ -57,13 +57,13 @@ function Item({ x }: { x: CheckFold }) {
         ))}
         {x.ran ? (
           <p>
-            <span className="label">What ran</span>
+            <span className="label">Trials run</span>
             {T(x.ran)}
           </p>
         ) : null}
         {x.kept.map((t) => (
           <p key={t.key}>
-            <span className="label">Outside the counted suite</span>
+            <span className="label">Additional trials (uncounted)</span>
             {T(t.words)}
             <Rec path={t.record} label={t.label}>
               trial record
@@ -91,7 +91,7 @@ export function Checks({ c }: { c: Ctx }) {
   return (
     <Sec k="checks" part="checks">
       <SecHead id={s.id} k="checks" name="Checks" />
-      <table className="prover-table prover-ck" aria-label="Checks, one row a check">
+      <table className="prover-table prover-ck" aria-label="Verification checks">
         <thead>
           <tr>
             <th className="label">Check</th>

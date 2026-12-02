@@ -75,10 +75,10 @@ function size(c: Ctx): { words: string; files: string } | null {
   const parts = c.row?.statement?.proof_parts ?? [];
   if (!parts.length) return null;
   return {
-    words: `the bytes of the ${plural(
+    words: `total size of the ${plural(
       parts.reduce((a, p) => a + p.count, 0),
       'file',
-    )} a proof is released as, as written: `,
+    )} in each proof, as written: `,
     files: parts.map((p) => `${p.count > 1 ? `${p.count} × ` : ''}${p.kind}`).join(', '),
   };
 }
@@ -140,8 +140,8 @@ const SIDE_COLS = [
   ['Served', 'GPU-s', 'serving_gpu_s', 'gpus'],
   ['Proving', 'GPU-s', 'proving_gpu_s', 'gpus'],
   ['Proving vs serving', '×', 'proving_x', 'x'],
-  ['Writing', 'GPU-s', 'generation_gpu_s', 'gpus'],
-  ['One more proved reply', 'GPU-s', 'total_gpu_s', 'gpus'],
+  ['Generation', 'GPU-s', 'generation_gpu_s', 'gpus'],
+  ['Further reply', 'GPU-s', 'total_gpu_s', 'gpus'],
   ['Cost vs serving', '×', 'total_x', 'x'],
 ] as const;
 export type SideCell = { l: string; u: string; n: string | null; range: string | null };
@@ -162,11 +162,11 @@ export function sidesTable(c: Ctx): SidesTable | null {
   const sd = c.s.sides;
   if (!sd) return null;
   const sides = [
-    ['Reading the prompt', sd.prompt],
-    ['Writing the reply', sd.reply],
+    ['Prompt processing', sd.prompt],
+    ['Reply generation', sd.reply],
   ] as const;
   return {
-    head: c.d?.cost?.sides_head || 'Reading the prompt and writing the reply',
+    head: c.d?.cost?.sides_head || 'Prompt and reply breakdown',
     cols: SIDE_COLS.map(([name, unit]) => ({ name, unit })),
     rows: sides.map(([name, o]) => ({ name, cells: SIDE_COLS.map(([l, u, k, kind]) => cell(o[k], kind, l, u)) })),
     cause: sd.cause ? `none: ${sd.cause}` : null,
@@ -181,7 +181,7 @@ export function ladder(c: Ctx): { head: string; loads: Load[] } | null {
   const max = Math.max(...L.map((l) => l.replies_per_gpu_s));
   const full = c.s.rungRef.serving.concurrency;
   return {
-    head: `Replies served at once, ${plural(L.length, 'load')}`,
+    head: `Serving throughput curve (${plural(L.length, 'concurrency level')})`,
     loads: L.map((l) => ({
       key: l.concurrency,
       n: `${count(l.concurrency)}${l.concurrency === full ? ' ' : ''}`,
@@ -199,10 +199,9 @@ const nameOf = (k: string): string =>
     .replace(/_/g, ' ')
     .replace(/\bgpu\b/g, 'GPU')
     .replace(/\busd\b/g, 'USD')
-    .replace(/^further reply\b/, 'one more proved reply:')
+    .replace(/^further reply\b/, 'further reply:')
     .replace(/:$/, '')
-    .replace(/\bgeneration\b/g, 'writing')
-    .replace(/^((?:one more proved reply: |session )?)multiple$/, '$1cost vs serving')
+    .replace(/^((?:further reply: |session )?)multiple$/, '$1cost vs serving')
     .replace(/\bmultiple$/, 'vs serving');
 export type RecordRow = {
   /* the row's figures, then the sides' (a key may be in both) */

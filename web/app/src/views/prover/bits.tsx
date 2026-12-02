@@ -56,7 +56,7 @@ export function Eq({ o }: { o: Figure | null | undefined }) {
     <p className="prover-eq">
       {'= '}
       <F n={num(v, 'x')} u="×" />
-      <span>serving it</span>
+      <span>vs. serving</span>
     </p>
   );
 }
@@ -130,13 +130,13 @@ export function X({ h, id }: { h: string; id: string }) {
 export function None({ children }: { children: string }) {
   return <p className="prover-none empty">{T(children)}</p>;
 }
-export const NoRecord = ({ what }: { what: string }) => <None>{`The board holds no ${what} for this prover`}</None>;
+export const NoRecord = ({ what }: { what: string }) => <None>{`No ${what} recorded for this prover.`}</None>;
 /* an extracted passage says which record it was read from (the file's name: its path is the link) */
 export function ReadFrom({ path }: { path: string | null | undefined }) {
   if (!path) return null;
   return (
     <p className="prover-from">
-      <span className="label">Read from</span>{' '}
+      <span className="label">Source record</span>{' '}
       <Rec path={path} label={`record ${path}`}>
         {String(path).split('#')[0]?.split('/').pop()}
       </Rec>

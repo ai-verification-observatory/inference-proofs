@@ -66,7 +66,7 @@ function Scale({ t, reply }: { t: OnceScale; reply: Reply }) {
   return (
     <>
       <p className="prover-cap">
-        <span className="label">GPU time, to scale</span>
+        <span className="label">GPU time (to scale)</span>
       </p>
       <p className="prover-bar-n">
         <span className="label">
@@ -75,9 +75,9 @@ function Scale({ t, reply }: { t: OnceScale; reply: Reply }) {
           <span className="u">GPU-h</span>
         </span>
         <span className="label">
-          {'then one tick a reply, '}
+          {'then one tick per reply ('}
           <b>{t.per}</b> <span className="u">GPU-s</span>
-          {' each'}
+          {' each)'}
         </span>
       </p>
       <Svg h={H + Z + R + OUT} label={`${t.label}. ${reply.label}`} cls="is-once">
@@ -98,7 +98,7 @@ function Scale({ t, reply }: { t: OnceScale; reply: Reply }) {
         <Projection a={t.w0} b={t.w0 + t.wr} y={H} />
         <rect className="prover-reply-1" x={pc(t.w0)} y="0" width={pc(t.wr)} height={H} />
         <text className="prover-zoom-t" x={pc(capMid(t.w0, t.w0 + t.wr))} y={H + Z - CAP_B} textAnchor="middle">
-          One reply, enlarged
+          Single reply breakdown
         </text>
         <Parts reply={reply} y={H + Z} />
       </Svg>
@@ -110,7 +110,7 @@ function Reply1({ t, reply }: { t: OnceWords; reply: Reply }) {
   return (
     <>
       <p className="prover-cap">
-        <span className="label">One reply, GPU time to scale</span>
+        <span className="label">Single reply GPU time (to scale)</span>
         <span className="label">
           {'nil' in t.once ? (
             T(`one-time work: ${t.once.nil}`)

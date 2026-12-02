@@ -60,7 +60,7 @@ export function Sessions({ c }: { c: Ctx }) {
         }
       />
       <div className="prover-scroll scroll">
-        <table className="prover-table prover-ses prover-stack" aria-label="Sessions, one row a session">
+        <table className="prover-table prover-ses prover-stack" aria-label="Counted sessions">
           <colgroup>
             <col className="prover-c-slot" />
             <col />

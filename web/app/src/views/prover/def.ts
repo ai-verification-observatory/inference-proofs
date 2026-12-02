@@ -56,7 +56,7 @@ export const canon = (b: Board, p: ProverParams): string | null =>
   b.system(p.id) ? href(['p', p.id, p.section, p.item], p.back ? { back: 1 } : undefined) : null;
 
 /* the h1 and the title of the page of an id the board does not hold */
-export const NO_PROVER = 'No prover at this address';
+export const NO_PROVER = 'Prover not found';
 
 /* the title of a page: the prover and its section; an unknown prover; /p alone is no prover's page, the frame's page
    of nothing */

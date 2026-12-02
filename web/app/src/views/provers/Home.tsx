@@ -150,7 +150,7 @@ function Orders({ order, open }: { order: Order; open: string | null }) {
   return (
     <div className="provers-order">
       <span className="label" id="provers-ol">
-        Order
+        Sort by
       </span>
       <fieldset className="seg" aria-labelledby="provers-ol">
         {ORDERS.map((k) => (

@@ -41,11 +41,11 @@ export function sessionsView(c: Ctx): SessionsView {
   type Get = (x: (typeof list)[number], i: number) => string | null;
   const cols: (Col & { get: Get })[] = [
     {
-      name: 'One more proved reply',
+      name: 'Further reply',
       term: 'further reply',
       get: (x) => (x.further_reply_gpu_s == null ? '' : sig(x.further_reply_gpu_s)),
     },
-    { name: 'Writing', term: 'generation', get: (x) => (x.generation_gpu_s == null ? '' : sig(x.generation_gpu_s)) },
+    { name: 'Generation', term: 'generation', get: (x) => (x.generation_gpu_s == null ? '' : sig(x.generation_gpu_s)) },
   ];
   if (list.some((x) => x.session_gpu_s_per_reply != null))
     cols.push({
@@ -80,7 +80,7 @@ export function sessionsView(c: Ctx): SessionsView {
     counted: `${count(list.length)} counted`,
     setups: setups.length
       ? {
-          words: ` · ${setups.length === 1 ? 'one setup run' : `${count(setups.length)} setup runs`}, loaded by each `,
+          words: ` · ${setups.length === 1 ? '1 reused setup run' : `${count(setups.length)} reused setup runs`} `,
           list: setups.map((u) => ({ key: u.setup_id, record: u.record, h: num(u.gpu_seconds, 'gpuh') })),
         }
       : null,

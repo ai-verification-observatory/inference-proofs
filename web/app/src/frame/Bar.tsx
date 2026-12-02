@@ -48,11 +48,11 @@ export function Bar({ note, place, finder }: { note: Note; place: Place; finder:
   const who = place === 'about';
   return (
     <header className={finding ? 'bar is-finding' : 'bar'} id="bar">
-      <A className="lockup" href="/" aria-label="Inference Proofs, the provers">
+      <A className="lockup" href="/" aria-label="Inference Proofs home">
         <span>Inference</span> <Turnstile className="lockup-ts" /> <span>Proofs</span>
       </A>
       <NoteTag note={note} className="bar-note" />
-      <nav className="places" aria-label="Places">
+      <nav className="places" aria-label="Main navigation">
         {PLACES.map(([name, href, label]) => (
           <A
             key={name}
@@ -74,7 +74,7 @@ export function Bar({ note, place, finder }: { note: Note; place: Place; finder:
         <i className="places-on" aria-hidden="true" ref={lineEl} />
       </nav>
       <A className="bar-who" href="/about" aria-current={who ? 'page' : undefined}>
-        <span>Who</span> <span>runs it</span>
+        About
       </A>
       <FinderField view={finder} />
     </header>

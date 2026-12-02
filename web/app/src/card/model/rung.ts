@@ -73,7 +73,7 @@ export function modelFront(r: Rung, size: Size): ModelFrontView {
   else {
     const [numeral, unit] = splitUnit(fmt.gpus(g));
     const fit = leadSize(numeral, 28, 0.2 + em(unit) * 0.44);
-    lead = { at: 'figure', label: 'Serving one reply takes', numeral, unit, size: fit, after: '' };
+    lead = { at: 'figure', label: 'Serving one reply', numeral, unit, size: fit, after: '' };
   }
   /* the two sides of serving are printed when the board holds a figure for one of them */
   const texts = [formatted(sv.prompt_gpu_s, fmt.gpus), formatted(sv.reply_gpu_s, fmt.gpus)] as const;
@@ -90,13 +90,13 @@ export function modelFront(r: Rung, size: Size): ModelFrontView {
     kind: `Model, ${r.publisher || ''}`,
     name: frontName(shortModel(r.model)),
     params: `${params(r.parameters_total)} parameters`,
-    count: n ? `${plural(n, 'prover')}, ${p} passed` : 'No prover run yet',
+    count: n ? `${plural(n, 'prover')}, ${p} passed` : 'No provers yet',
     lead,
     sides: texts.some((x) => x != null)
       ? figRow(
           [
-            { k: 'ps', part: 'ps', label: 'Reading the prompt', text: texts[0], cause: causeOf(sv.prompt_gpu_s, null) },
-            { k: 'rs', part: 'rs', label: 'Writing the reply', text: texts[1], cause: causeOf(sv.reply_gpu_s, null) },
+            { k: 'ps', part: 'ps', label: 'Prompt processing', text: texts[0], cause: causeOf(sv.prompt_gpu_s, null) },
+            { k: 'rs', part: 'rs', label: 'Reply generation', text: texts[1], cause: causeOf(sv.reply_gpu_s, null) },
           ],
           38,
           size,
@@ -127,7 +127,7 @@ export function modelBack(r: Rung): ModelBackView {
   if (tps == null)
     lead = {
       at: 'nil',
-      label: 'Serving, tokens per GPU-second',
+      label: 'Serving throughput',
       words: NIL,
       size: nilSize(NIL, 9.2),
       cause: causeOf(sv.tokens_per_gpu_s, sv.cause),
@@ -136,7 +136,7 @@ export function modelBack(r: Rung): ModelBackView {
     const numeral = fmt.rate(tps);
     const on = sv.gpus ? `, on ${sv.gpus} × ${sv.gpu_model}` : '';
     const after = `tokens per GPU-second${on}`;
-    lead = { at: 'figure', label: 'Serving writes', numeral, unit: '', size: leadSize(numeral, 17, 0), after };
+    lead = { at: 'figure', label: 'Serving throughput', numeral, unit: '', size: leadSize(numeral, 17, 0), after };
   }
   const figure = (x: number | null, f: (x: number) => string): RowValue => {
     if (x == null) return { at: 'nil', words: NIL };
@@ -144,8 +144,8 @@ export function modelBack(r: Rung): ModelBackView {
     return { at: 'figure', numeral, unit };
   };
   const rows: ServingRow[] = [];
-  if (sv.concurrency) rows.push({ k: 'Replies served at once', value: figure(sv.concurrency, String) });
-  if (r.parameters_active) rows.push({ k: 'Parameters active in a reply', value: figure(r.parameters_active, params) });
+  if (sv.concurrency) rows.push({ k: 'Concurrent requests', value: figure(sv.concurrency, String) });
+  if (r.parameters_active) rows.push({ k: 'Active parameters', value: figure(r.parameters_active, params) });
   const front = copiesFront(r, modelHand(r)).length > 0;
   return {
     name: backName(shortModel(r.model)),

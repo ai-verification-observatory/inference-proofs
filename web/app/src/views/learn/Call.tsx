@@ -137,10 +137,10 @@ function LineOf({ l, drawCls }: { l: Line; drawCls: string }) {
       return (
         <p className="learn-sum">
           <Figure text={l.total} />
-          <span>to write it and prove it</span>
+          <span>to generate and prove</span>
           <em>÷</em>
           <Figure text={l.serve} />
-          <span>to serve it</span>
+          <span>to serve</span>
         </p>
       );
     case 'pair':

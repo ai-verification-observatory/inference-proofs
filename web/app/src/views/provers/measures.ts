@@ -17,7 +17,7 @@ export type MeasureDef = {
 export const MEAS: Record<YMeasure, MeasureDef> = {
   proving: {
     name: 'Proving vs serving',
-    cap: 'Proving one reply, times serving it',
+    cap: 'Proving cost vs. serving',
     get: (s) => val(s.proving_x),
     fmt: (v) => fmt.x(v),
     tick: (t) => `${whole(t)}×`,
@@ -25,7 +25,7 @@ export const MEAS: Record<YMeasure, MeasureDef> = {
   },
   proof: {
     name: 'Proof size',
-    cap: 'Proof of one reply, MB',
+    cap: 'Proof size per reply (MB)',
     get: (s) => {
       const b = val(s.proof_bytes);
       return b == null ? null : b / 1e6;
@@ -35,16 +35,16 @@ export const MEAS: Record<YMeasure, MeasureDef> = {
     lin: false,
   },
   verify: {
-    name: 'Time to check',
-    cap: 'Checking one reply, seconds',
+    name: 'Verify time',
+    cap: 'Verification time per reply (s)',
     get: (s) => val(s.verify_s),
     fmt: (v) => fmt.s(v),
     tick: (t) => `${whole(t)} s`,
     lin: false,
   },
   fidelity: {
-    name: 'Same tokens',
-    cap: 'Reply tokens that match the original model’s, %',
+    name: 'Token match',
+    cap: 'Reply tokens matching the original model (%)',
     get: (s) => s.fidelity.percent ?? null,
     fmt: (v) => fmt.pct(v),
     tick: (t) => `${whole(t)} %`,

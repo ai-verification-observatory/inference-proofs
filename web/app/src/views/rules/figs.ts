@@ -74,9 +74,7 @@ export function servingFig(B: Board, ink: (rungId: string) => string): ServingFi
         ink: ink(r.id),
         model: shortModel(r.model),
         href: href(['m', r.id]),
-        what: fig
-          ? `${sv.gpus} × ${sv.gpu_model}, ${sv.concurrency} replies served at once`
-          : sv.cause || 'not measured',
+        what: fig ? `${sv.gpus} × ${sv.gpu_model}, ${sv.concurrency} concurrent requests` : sv.cause || 'not measured',
         fig,
       };
     }),

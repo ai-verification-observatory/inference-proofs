@@ -127,7 +127,7 @@ export function Axes() {
     },
     cards: false,
     up: () => false,
-    label: 'The measure going up',
+    label: 'Y-axis metric',
   });
   const pickX = usePicker({
     options: () =>
@@ -136,7 +136,9 @@ export function Axes() {
           kind: 'item',
           id: k,
           on: k === p.x,
-          node: <OptionText label={nameOf(k)} sub={k === 'size' ? 'One column a model, largest first' : MEAS[k].cap} />,
+          node: (
+            <OptionText label={nameOf(k)} sub={k === 'size' ? 'One column per model, largest first' : MEAS[k].cap} />
+          ),
         }),
       ),
     onPick: (k) => {
@@ -145,7 +147,7 @@ export function Axes() {
     },
     cards: false,
     up: () => false,
-    label: 'The measure going across',
+    label: 'X-axis metric',
   });
 
   const planeCls = vars({

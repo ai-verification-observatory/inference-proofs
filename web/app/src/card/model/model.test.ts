@@ -65,7 +65,7 @@ describe('a figure missing', () => {
   it("prints the figure's own reason after not measured", () => {
     expect(proverFront(W, noX, 'hand').proving).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
     expect(proverBack(W, noX, 'hand').total).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
-    expect(label(W, { kind: 'prover', data: noX }, 'front')).toContain(`against serving it: not measured, ${why}.`);
+    expect(label(W, { kind: 'prover', data: noX }, 'front')).toContain(`vs. serving: not measured, ${why}.`);
   });
   it("prints the model's serving cause where the serving is what is missing", () => {
     const gpt2 = ip.rungs.find((r) => r.id === 'gpt-2');
@@ -96,8 +96,8 @@ describe('standing', () => {
   it('checks not run yet are ours, and the forms shorten to fit', () => {
     const st = standing(W, sash);
     expect(words(sash)).toEqual({
-      detail: '4 of our 6 checks not run yet',
-      long: '4 checks not run yet',
+      detail: '4 of 6 checks not run yet',
+      long: '4 of 6 checks not run yet',
       mid: '4 checks not run yet',
       short: '4 not run yet',
     });

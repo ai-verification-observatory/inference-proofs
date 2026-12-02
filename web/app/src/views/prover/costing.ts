@@ -49,7 +49,7 @@ export function costView(c: Ctx): CostView {
     ours: !!row,
     setups: setups.length
       ? {
-          words: `of which ${setups.length === 1 ? 'one setup run' : `${count(setups.length)} setup runs`}, loaded by every session `,
+          words: `including ${setups.length === 1 ? '1 reused setup run' : `${count(setups.length)} reused setup runs`} `,
           list: setups.map((u) => ({ key: u.setup_id, record: u.record, h: num(u.gpu_seconds, 'gpuh') })),
         }
       : null,
@@ -63,12 +63,12 @@ export function costView(c: Ctx): CostView {
     verifyNote: tile('Verify time'),
     sizeNote: tile('Proof size'),
     usd: [
-      usd('one more proved reply', s.usd_per_reply, 'usd'),
-      usd('serving it', r.serving.usd_per_reply, 'usd'),
+      usd('further reply', s.usd_per_reply, 'usd'),
+      usd('baseline serving', r.serving.usd_per_reply, 'usd'),
       usd('one-time work', s.once.usd, 'usd1'),
     ],
     gpuHour: { name: `${gpu}, per GPU-h`, n: sig(ip.usd_per_gpu_hour) },
-    summary: dc?.summary || 'GPU time, hardware and serving',
+    summary: dc?.summary || 'Measurement details and hardware',
   };
 }
 

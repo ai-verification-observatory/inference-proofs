@@ -139,7 +139,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
             <Crumb to="/rules" row>
               Rules
             </Crumb>
-            <nav className="rules-secs" aria-label="Chapters of the rules" ref={r.nav}>
+            <nav className="rules-secs" aria-label="Rule sections" ref={r.nav}>
               {m.ref.row.map((s) => (
                 <A
                   key={s.id}

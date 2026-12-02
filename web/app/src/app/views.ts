@@ -29,7 +29,7 @@ export type Meta = {
 };
 
 /* the h1 and the title of the page of nothing at an address */
-export const NOTHING_HERE = 'Nothing at this address';
+export const NOTHING_HERE = 'Page not found';
 
 const NO_META: Meta = { title: '', description: '', place: null, up: null };
 const PLACES: ReadonlyArray<Place> = ['provers', 'learn', 'rules', 'about', null];

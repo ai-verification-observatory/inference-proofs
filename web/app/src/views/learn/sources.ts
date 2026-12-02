@@ -41,24 +41,24 @@ export function sources(
       ? [
           {
             part: 'total',
-            label: 'Writing, then proving',
+            label: 'Generating and proving',
             r: textOf(
               has(s.generation_gpu_s) && has(s.proving_gpu_s) && has(c.sv.gpu_s)
-                ? `${gpus(s.generation_gpu_s)} to write, then ${gpus(s.proving_gpu_s)} to prove ÷ ${gpus(c.sv.gpu_s)} to serve`
-                : 'Writing time and proving time ÷ serving time',
+                ? `${gpus(s.generation_gpu_s)} generation + ${gpus(s.proving_gpu_s)} proving ÷ ${gpus(c.sv.gpu_s)} serving`
+                : 'Generation + proving time ÷ serving time',
             ),
             step: 'writing',
           },
           {
             part: 'replies-per-proof',
             label: s.replies_per_proof === 1 ? 'Reply per proof' : 'Replies per proof',
-            r: textOf('The replies one proof covers'),
+            r: textOf('Number of replies covered by one proof'),
             step: 'proving',
           },
           { part: 'one-time', label: 'One-time work', r: words(gtext('One-time work'), 1), step: 'one-time-work' },
           {
             part: 'checks',
-            label: `Our ${s.checks.length} checks`,
+            label: `${s.checks.length} checks`,
             r: words(passage('binding'), [0]),
             step: 'run-check',
           },
@@ -68,10 +68,10 @@ export function sources(
           { part: 'standing', label: s.standing, r: textOf(cap(cardStanding(w, s).detail)), step: 'standing' },
           {
             part: 'proving',
-            label: 'Proving one reply costs',
+            label: 'Proving one reply',
             r: textOf(
               has(s.proving_gpu_s) && has(c.sv.gpu_s)
-                ? `${gpus(s.proving_gpu_s)} to prove ÷ ${gpus(c.sv.gpu_s)} to serve`
+                ? `${gpus(s.proving_gpu_s)} proving ÷ ${gpus(c.sv.gpu_s)} serving`
                 : 'Proving time ÷ serving time',
             ),
             step: 'proving',
@@ -84,13 +84,13 @@ export function sources(
           },
           {
             part: 'verify-time',
-            label: 'To check it',
+            label: 'Verify time',
             r: words(clip(D.figures['check-time'] ?? '', ', averaged')),
             step: 'checking',
           },
           {
             part: 'fidelity',
-            label: 'Same tokens',
+            label: 'Token match',
             r: words(clip(D.figures['fidelity-figure'] ?? '', ' when fed')),
             step: 'fidelity',
           },
@@ -134,8 +134,8 @@ export function slot(w: World, c: Ctx, part: string): Slot | null {
   const of = (x: number | null, f: (n: number) => string): string | null => (x == null ? null : f(x));
   if (part === 'one-time') return fig('One-time work', of(cval(s.once.gpu_s), fmt.gpuh));
   if (part === 'proof-size') return fig('Proof size', of(cval(s.proof_bytes), fmt.mb));
-  if (part === 'verify-time') return fig('To check it', of(cval(s.verify_s), fmt.s));
-  if (part === 'fidelity') return fig('Same tokens', of(s.fidelity.percent, fmt.pct));
+  if (part === 'verify-time') return fig('Verify time', of(cval(s.verify_s), fmt.s));
+  if (part === 'fidelity') return fig('Token match', of(s.fidelity.percent, fmt.pct));
   const ck = part.startsWith('check:') ? s.checks.find((x) => `check:${x.id}` === part) : undefined;
   if (ck)
     return {

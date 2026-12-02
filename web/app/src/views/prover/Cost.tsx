@@ -84,7 +84,7 @@ export function Cost({ c }: { c: Ctx }) {
         name="Cost"
         meta={
           <p className="prover-line">
-            <Term word="further reply">one more proved reply</Term>
+            <Term word="further reply">further reply</Term>
             {T(v.covers)}
             {v.ours ? (
               <Term word="evidence-our-runs-only-not-rerun-by-anyone-else">
@@ -122,7 +122,7 @@ export function Cost({ c }: { c: Ctx }) {
           }
         />
         <Cell
-          label={<Term word="further reply">One more proved reply</Term>}
+          label={<Term word="further reply">Further reply</Term>}
           o={s.total_gpu_s}
           kind="gpus"
           size="is-l"
@@ -148,7 +148,7 @@ export function Cost({ c }: { c: Ctx }) {
           <Cell
             label={
               <Key cls="prover-key is-gen">
-                <Term word="generation">writing</Term>
+                <Term word="generation">generation</Term>
               </Key>
             }
             o={s.generation_gpu_s}
@@ -157,9 +157,7 @@ export function Cost({ c }: { c: Ctx }) {
         </div>
         {v.routes ? <p className="prover-prose prover-routes">{T(v.routes)}</p> : null}
         {v.partsNote ? <p className="prover-sub prover-foot-note">{T(v.partsNote)}</p> : null}
-        {v.sidesNil ? (
-          <p className="prover-sub prover-foot-note">Reading the prompt, writing the reply: not measured</p>
-        ) : null}
+        {v.sidesNil ? <p className="prover-sub prover-foot-note">Prompt and reply breakdown: not measured</p> : null}
       </div>
       <SidesBlock c={c} />
       <TokensBlock c={c} />
@@ -167,7 +165,7 @@ export function Cost({ c }: { c: Ctx }) {
         <Cell
           label={
             <Rule section="figures" item="check-time">
-              Time to check
+              Verify time
             </Rule>
           }
           o={s.verify_s}
@@ -189,7 +187,7 @@ export function Cost({ c }: { c: Ctx }) {
         <div className="prover-cell">
           <p className="label">
             <Rule section="figures" item="cost">
-              In USD
+              Cost in USD
             </Rule>
           </p>
           <dl className="prover-usd is-ends">

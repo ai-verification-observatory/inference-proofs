@@ -100,6 +100,6 @@ export function fidelityView(c: Ctx): FidelityView {
       },
       kl: klv ? { n: klv.num, unit: klv.unit, count: klv.n } : null,
     },
-    summary: d?.fidelity?.summary || 'The copies, the tests and the sources',
+    summary: d?.fidelity?.summary || 'Reference copies, tests, and sources',
   };
 }
