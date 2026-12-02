@@ -41,7 +41,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-UPSTREAM_COMMIT = "8f224aaaf31c453bd5924032e22ca139906ddab9"  # INV-ADAPTER-2
+UPSTREAM_COMMIT = "b428baf966918c88d967ab99ba1d1b359343deef"  # INV-ADAPTER-2
 WORKLOADS = ["l1-gpt2-p512-o512"]
 PROFILE = "prover-h200-hosted"
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5

@@ -1,11 +1,12 @@
 # Statement facts of zkvm-inference's glyph (RFC-0018 GL-1), copied from darshankabariya/zkvm-inference at the
 # pin for the configuration the row runs (claim.yaml, `intgpt2-verify`). No state is typed. Read by the
-# adapter's author, who is also upstream's maintainer, on 2026-12-01; not reviewed by this project.
+# adapter's author, who is also upstream's maintainer, on 2026-12-01, and every quote checked again at this pin on
+# 2026-12-02; not reviewed by this project.
 schema: "properties/2"
 system: "zkvm-inference"
 configuration: "gpt2-greedy"
-upstream: {repo: "darshankabariya/zkvm-inference", commit: "8f224aaaf31c453bd5924032e22ca139906ddab9"}
-read: "2026-12-01"
+upstream: {repo: "darshankabariya/zkvm-inference", commit: "b428baf966918c88d967ab99ba1d1b359343deef"}
+read: "2026-12-02"
 # RFC-0018 SI-4a: one sentence states both the committed model's computation and greedy decoding.
 level_statement:
   sources_read: ["INTEGRATION.md", "specs/SPEC-0001-claim.md"]
@@ -13,22 +14,22 @@ level_statement:
     value: true
     quotes:
       - text: "A verified proof says: **the integer model whose weights file has this SHA-256, run on this prompt, gives this reply under greedy decoding**, each reply token being the top token of the logits before it"
-        url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L14-L15"
+        url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L14-L15"
       - text: "Every reply token is checked. An end-of-sequence token does not shorten the statement"
-        url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L34"
+        url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L34"
 verifiers:
   run:
     value: "intgpt2-verify"
     described: "the publisher's verifier command"
-    quotes: [{text: "crates/verifier/target/release/intgpt2-verify --proof FILE --request FILE --commitment HEX", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/crates/README.md#L401"}]
+    quotes: [{text: "crates/verifier/target/release/intgpt2-verify --proof FILE --request FILE --commitment HEX", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L401"}]
   stated: {value: null, quotes: []}
 number_format:
   weights:
     value: "integer"
-    quotes: [{text: "Each row of a float matrix is divided by its own scale, the largest magnitude of the row over 127, and rounded to int8.", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0003-integer-gpt2.md#L389-L390"}]
+    quotes: [{text: "Each row of a float matrix is divided by its own scale, the largest magnitude of the row over 127, and rounded to int8.", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0003-integer-gpt2.md#L389-L390"}]
   activations:
     value: "integer"
-    quotes: [{text: "`no_std`, no floating point;", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0003-integer-gpt2.md#L38"}]
+    quotes: [{text: "`no_std`, no floating point;", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0003-integer-gpt2.md#L38"}]
     note: "the integer forward pass (crates/model) has no floating point; activations are integers with shifts (SPEC-0003 §4)"
 petals:
   unforgeable:
@@ -36,7 +37,7 @@ petals:
     bound:
       stated:
         value: false
-        quotes: [{text: "**Research code: two models proved end to end; no security claim yet.**", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L8"}]
+        quotes: [{text: "**Research code: two models proved end to end; no security claim yet.**", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L8"}]
       expression: {value: null, quotes: []}
       terms: []
       basis: {value: "not_said", quotes: []}
@@ -77,10 +78,10 @@ petals:
     hiding:
       stated:
         value: false
-        quotes: [{text: "anything hidden: there is no zero knowledge. The verifier never sees the weights, but the proof was not built to hide them", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L24"}]
+        quotes: [{text: "anything hidden: there is no zero knowledge. The verifier never sees the weights, but the proof was not built to hide them", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L24"}]
       verifier_gets_weights:
         value: false
-        quotes: [{text: "The verifier never sees the weights", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L24"}]
+        quotes: [{text: "The verifier never sees the weights", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L24"}]
       proof: {value: "none", quotes: []}
       programs: {value: "not_stated", quotes: []}
       visible_listed: {value: false, quotes: []}
@@ -91,7 +92,7 @@ petals:
       rests_on: {value: "not_stated", quotes: []}
       publicly_checkable:
         value: true
-        quotes: [{text: "Anyone can check it in under a second, without the weights or a GPU, once the verifier is built.", url: "https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/README.md#L40"}]
+        quotes: [{text: "Anyone can check it in under a second, without the weights or a GPU, once the verifier is built.", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L42"}]
 # RFC-0018 SI-3: the system page's Statement block. intgpt2-verify takes the claimed reply in a request file the
 # adapter writes from the harness record; the commitment is the harness's record of `commit`.
 verifier_inputs:

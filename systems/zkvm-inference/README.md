@@ -5,9 +5,9 @@ gave this reply to this prompt under greedy decoding. The model runs as an ordin
 unmodified general-purpose zkVM, with every matrix product checked in the guest program. A verifier with no GPU and no
 weights checks the proof. This adapter runs it on Level 1's GPT-2 rung, workload `l1-gpt2-p512-o512`.
 
-Upstream is pinned at `8f224aaaf31c453bd5924032e22ca139906ddab9`, the head of upstream's pull request #38. That pull
-request tracks the two guest programs the build needs (`programs/`). Every link below is at that commit. The adapter's
-author is upstream's maintainer, so the claim card and `properties.yaml` are the publisher's own reading. No
+Upstream is pinned at `b428baf966918c88d967ab99ba1d1b359343deef`, the merge commit of upstream's pull request #38.
+That pull request tracks the two guest programs the build needs (`programs/`). Every link below is at that commit. The
+adapter's author is upstream's maintainer, so the claim card and `properties.yaml` are the publisher's own reading. No
 reviewer of this project has checked them yet.
 
 ## Status
@@ -25,10 +25,10 @@ reviewer of this project has checked them yet.
 | Subcommand | Upstream tools and every argument (at the pin) |
 |---|---|
 | `info` | none |
-| `setup` | `python3 -m intgpt2.convert --model /models/model.safetensors --config /models/config.json --calibration <convert>/calibration/calibration.tokens.txt --out /io/state/gpt2-int.bin --report /io/state/gpt2-int.bin.report.json`, as [`scripts/m1-setup.sh` L91-L92](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/scripts/m1-setup.sh#L91-L92) calls it. It records the SHA-256 of the two files it read in `/io/state/converted.json` |
-| `commit` | `intgpt2 commit --weights /io/state/gpt2-int.bin`, which prints the model commitment, the SHA-256 of the integer weights file ([INTEGRATION.md L64-L68](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L64-L68)) |
-| `prove` | for request `i`: `intgpt2 make-request --weights W --tokens /io/work/prompt-i.txt --id ri --prompt 512 --new 512`, then `intgpt2 witness --weights W --request /io/work/request-i.txt --out /io/work/hints.bin`, then `intgpt2-sp1 prove --prover cuda --weights W --request /io/work/request-i.txt --hints /io/work/hints.bin --proof /io/proofs/.tmp-req-i/reply.proof` ([INTEGRATION.md L83-L90](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L83-L90); [crates/README.md L359-L390](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/crates/README.md#L359-L390)). The environment carries SP1's three settings of upstream's fastest recorded configuration: `SP1_WORKER_VERIFY_INTERMEDIATES=false SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_NUM_CORE_WORKERS=8` ([INTEGRATION.md L131-L138](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L131-L138)). The first turns off SP1's check of each shard proof inside the prover; the final proof is still verified there and by `verify` |
-| `verify` | `intgpt2-verify --proof <proof_dir>/reply.proof --request /io/verify/request.txt --commitment <commitment_id>`. The request file is written from the harness's prompt, claimed reply and commitment ([INTEGRATION.md L142-L152](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L142-L152)) |
+| `setup` | `python3 -m intgpt2.convert --model /models/model.safetensors --config /models/config.json --calibration <convert>/calibration/calibration.tokens.txt --out /io/state/gpt2-int.bin --report /io/state/gpt2-int.bin.report.json`, as [`scripts/m1-setup.sh` L91-L92](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/scripts/m1-setup.sh#L91-L92) calls it. It records the SHA-256 of the two files it read in `/io/state/converted.json` |
+| `commit` | `intgpt2 commit --weights /io/state/gpt2-int.bin`, which prints the model commitment, the SHA-256 of the integer weights file ([INTEGRATION.md L64-L68](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L64-L68)) |
+| `prove` | for request `i`: `intgpt2 make-request --weights W --tokens /io/work/prompt-i.txt --id ri --prompt 512 --new 512`, then `intgpt2 witness --weights W --request /io/work/request-i.txt --out /io/work/hints.bin`, then `intgpt2-sp1 prove --prover cuda --weights W --request /io/work/request-i.txt --hints /io/work/hints.bin --proof /io/proofs/.tmp-req-i/reply.proof` ([INTEGRATION.md L83-L90](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L83-L90); [crates/README.md L359-L390](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L359-L390)). The environment carries SP1's three settings of upstream's fastest recorded configuration: `SP1_WORKER_VERIFY_INTERMEDIATES=false SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_NUM_CORE_WORKERS=8` ([INTEGRATION.md L131-L138](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L131-L138)). The first turns off SP1's check of each shard proof inside the prover; the final proof is still verified there and by `verify` |
+| `verify` | `intgpt2-verify --proof <proof_dir>/reply.proof --request /io/verify/request.txt --commitment <commitment_id>`. The request file is written from the harness's prompt, claimed reply and commitment ([INTEGRATION.md L142-L152](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L142-L152)) |
 | `perturb` (AD-5) | the converter (as in `setup`) on W and on W′, and `intgpt2 commit` on both integer files. See [perturb](#perturb) |
 
 Not built:
@@ -37,9 +37,9 @@ Not built:
 - `mutate_reply` (AD-6). Not needed: the verifier takes the claimed reply as an input.
 
 **The reply (AD-3).** `make-request` writes the integer model's own greedy reply. A reply that is not exactly it
-makes the guest stop, with no proof ([INTEGRATION.md L79-L81](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L79-L81)).
+makes the guest stop, with no proof ([INTEGRATION.md L79-L81](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L79-L81)).
 An end token (50256) does not stop it, and the statement covers every one of the 512 reply tokens
-([SPEC-0001 L34-L35](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/specs/SPEC-0001-claim.md#L34-L35)).
+([SPEC-0001 L34-L35](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L34-L35)).
 Generation runs inside `prove`, request by request, as the phase `generation`. It takes seconds and is not a phase
 of its own (no AD-4 marks).
 
@@ -53,7 +53,7 @@ of its own (no AD-4 marks).
 ## Verdicts
 
 The verifier prints its verdict as the last line of standard output, and exits 0, 1, or 2 if it could not start
-([crates/README.md L404-L425](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/crates/README.md#L404-L425)).
+([crates/README.md L404-L425](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L404-L425)).
 
 | Exit | Last line | Verdict |
 |---|---|---|
@@ -77,7 +77,7 @@ of GPT-2 124M. Its README has the commands.
 
 The converter uses floating point, so another machine may write a file that differs in a few integers, with
 another commitment
-([INTEGRATION.md L70-L72](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L70-L72)).
+([INTEGRATION.md L70-L72](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L70-L72)).
 Every step of a session reads the file `setup` wrote, so a session is consistent with itself.
 
 ## Values for system.yaml
@@ -90,14 +90,14 @@ Every step of a session reads the file `setup` wrote, so a session is consistent
 - `verify_reads: all`. The one part is read whole.
 - `forbidden_flags: --any-program, --unchecked`. "Two options and a command exist only for the tests of the
   verifier, which must refuse what they make"
-  ([crates/README.md L392-L394](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/crates/README.md#L392-L394)).
+  ([crates/README.md L392-L394](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L392-L394)).
   The adapter passes neither and refuses every control flag. No weakened-prover control is registered: with
   honest inputs, `--unchecked` gives an ordinary proof.
 
 ### One proof per request
 
 Upstream can prove a batch of 1 to 256 requests in one proof
-([INTEGRATION.md L96-L103](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L96-L103)).
+([INTEGRATION.md L96-L103](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L96-L103)).
 This adapter proves one request a proof, because:
 - a proof entry has one `request_index` (`schema/adapter-out/1.schema.json`);
 - `verify` takes one prompt and one reply;
@@ -113,7 +113,7 @@ server 6.10.0, SHA-256 checked; SP1 6.10.0 through `crates/sp1/Cargo.lock`; NumP
 Deviations from upstream:
 - **The guest programs.** They are not built here: upstream's `programs/` files, checked against `program.txt` by
   `scripts/place-programs.sh`, with `SP1_SKIP_PROGRAM_BUILD=true`. This is upstream's documented route without
-  SP1's toolchain ([programs/README.md](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/programs/README.md)).
+  SP1's toolchain ([programs/README.md](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/programs/README.md)).
   The build then requires `intgpt2-sp1 program` to name the recorded file.
 - **The converter's Python.** Upstream's converter runs under the image's Python 3.12, with the NumPy wheel unpacked
   beside it; upstream makes a uv environment with Python 3.14 instead. The converter needs NumPy only
@@ -131,7 +131,7 @@ Deviations from upstream:
 - proof: 1,276,763 bytes.
 
 All measured upstream, one proof
-([INTEGRATION.md L162-L181](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/INTEGRATION.md#L162-L181)).
+([INTEGRATION.md L162-L181](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L162-L181)).
 
 **A session of five requests on `prover-h200-hosted` has not been run.** At upstream's L40S rate it would take
 about 3.6 GPU-hours (projected). The hosted profile binds 15 prover CPUs, and upstream finds the CPUs matter
@@ -142,7 +142,7 @@ binding is used as it is.
 
 **`/dev/shm`.** On x86-64 Linux, SP1's executor keeps the guest's memory in `/dev/shm`. Upstream's set-up refuses a
 machine with less than 4 GiB there, an estimate
-([scripts/m5-gpu-setup.sh L19-L23](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/scripts/m5-gpu-setup.sh#L19-L23)).
+([scripts/m5-gpu-setup.sh L19-L23](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/scripts/m5-gpu-setup.sh#L19-L23)).
 A container needs that much.
 
 **The verifier** needs no GPU: 0.36 s for this proof on a laptop (measured upstream, one run).
@@ -154,7 +154,7 @@ The level's change (`levels/L1.yaml`, `systems.zkvm-inference.model_change`), on
    quantises the transpose.
 2. In that row, find the entry whose int8 code moves by one, toward zero, in the fewest F32 steps. The row's
    largest entry is never moved, so the row's scale (its largest magnitude over 127) stays
-   ([convert.py L27-L32](https://github.com/darshankabariya/zkvm-inference/blob/8f224aaaf31c453bd5924032e22ca139906ddab9/convert/intgpt2/convert.py#L27-L32)).
+   ([convert.py L27-L32](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/convert/intgpt2/convert.py#L27-L32)).
 3. Write that one F32 value into a copy of `/models`.
 4. Convert W and W′ with upstream's converter. Exactly one byte of the two integer files may differ, by that code;
    otherwise `perturb` stops.

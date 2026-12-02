@@ -6,7 +6,7 @@ onto a verdict (INV-ADAPTER-9: every documented exit code).
 
 - **Upstream:** darshankabariya/zkvm-inference. The verifier was built at `c9f60beec4a4dafccc21a31d575c01b8da1dfa87`
   with `cargo build --release --locked --manifest-path crates/verifier/Cargo.toml`. Its sources are the same at the
-  pinned commit `8f224aaaf31c453bd5924032e22ca139906ddab9`, which adds only `programs/`, a script and a test.
+  pinned commit `b428baf966918c88d967ab99ba1d1b359343deef`: nothing under `crates/` changed in between.
 - **Machine:** an Apple M4 Pro laptop, macOS, Rust 1.100.0. The verifier needs no GPU.
 - **Captured:** 1 Dec 2026.
 - **The proof:** `gpt2-124m-512x512.proof` of upstream's release `v0.1.0` (1,276,763 bytes, SHA-256

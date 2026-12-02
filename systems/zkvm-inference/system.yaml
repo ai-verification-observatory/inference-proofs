@@ -1,6 +1,6 @@
 # zkvm-inference (RFC-0005). Values and their upstream sources: systems/zkvm-inference/README.md.
-# The pin is the head of upstream's pull request #38, which tracks the guest programs the build needs;
-# it is to move to that pull request's merge commit once merged (README.md §Status).
+# The pin is the merge commit of upstream's pull request #38, which tracks the guest programs the build
+# needs.
 schema: "system/1"
 name: "zkvm-inference"
 kind: "prover"
@@ -8,7 +8,7 @@ contract: "adapter/1"
 upstream:
   repo: "darshankabariya/zkvm-inference"
   url: "https://github.com/darshankabariya/zkvm-inference"
-  commit: "8f224aaaf31c453bd5924032e22ca139906ddab9"
+  commit: "b428baf966918c88d967ab99ba1d1b359343deef"
 # NOT BUILT: the digest below is a placeholder (all zeros) that no image has, as systems/deepprove's was
 # at a082b2c6, so the runner's integrity check refuses every job until the integrator builds the image
 # (RFC-0014 B7, the images workflow) and sets its digest here.

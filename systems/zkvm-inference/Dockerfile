@@ -24,13 +24,13 @@ RUN rm -f /etc/apt/sources.list.d/cuda*.list \
     git=1:2.43.0-1ubuntu7.4 pkg-config=1.8.1-2build1 python3=3.12.3-0ubuntu2.1 strace=6.8-0ubuntu2 \
  && rm -rf /var/lib/apt/lists/*
 COPY zkvm-inference/inputs.lock /fetch/inputs.lock
-ADD --keep-git-dir=true https://github.com/darshankabariya/zkvm-inference.git#8f224aaaf31c453bd5924032e22ca139906ddab9 /src
+ADD --keep-git-dir=true https://github.com/darshankabariya/zkvm-inference.git#b428baf966918c88d967ab99ba1d1b359343deef /src
 ADD --checksum=sha256:891c6366d7100feda0bca4c03ce63f3c9ac827cbebbc283e7433061d42c6a376 https://static.rust-lang.org/dist/rust-1.99.0-x86_64-unknown-linux-gnu.tar.xz /fetch/
 ADD --checksum=sha256:3074ee900792fa7bf06ab56bd14af83048016cac08abf2a2ae34aaa571a9c110 https://github.com/protocolbuffers/protobuf/releases/download/v29.4/protoc-29.4-linux-x86_64.zip /fetch/
 ADD --checksum=sha256:20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb https://github.com/succinctlabs/sp1/releases/download/v6.10.0/sp1_gpu_server_v6.10.0_x86_64.tar.gz /fetch/
 ADD --checksum=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 https://files.pythonhosted.org/packages/99/61/522b973ba38987b22a4a71beaed2ea6ac9fd4f687baaa2bc9a45100625e0/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl /fetch/
 ENV CARGO_HOME=/opt/cargo PATH=/opt/rust/bin:/opt/protoc/bin:$PATH
-RUN test "$(git -C /src rev-parse HEAD)" = 8f224aaaf31c453bd5924032e22ca139906ddab9 \
+RUN test "$(git -C /src rev-parse HEAD)" = b428baf966918c88d967ab99ba1d1b359343deef \
  && test "sha256:$(git -C /src archive --format=tar HEAD | sha256sum | cut -d' ' -f1)" \
          = "$(awk -F'\t' '$1 == "zkvm-inference" {print $3}' /fetch/inputs.lock)" \
  && tar -xJf /fetch/rust-1.99.0-x86_64-unknown-linux-gnu.tar.xz -C /tmp \
