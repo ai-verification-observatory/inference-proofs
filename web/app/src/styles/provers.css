@@ -887,7 +887,7 @@
   padding: 6px 0;
 }
 .provers-gn {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1166,7 +1166,7 @@
   justify-self: start;
 }
 .provers-grade {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1227,7 +1227,7 @@
 }
 .provers-chip {
   display: inline-block;
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1654,7 +1654,7 @@ html[data-client] .provers-plane:not(.is-laid) .provers-plot > * {
 }
 /* a figure is white, always; the name of a load is a label */
 .provers-lv {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.01em;
   color: var(--color-white);
@@ -1712,7 +1712,7 @@ html[data-client] .provers-plane:not(.is-laid) .provers-plot > * {
   white-space: nowrap;
 }
 .provers-fid li.is-prover .provers-fn {
-  font: 700 var(--text-d-xs) / var(--leading-m) var(--font-disp);
+  font: 800 var(--text-d-xs) / var(--leading-m) var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2053,7 +2053,7 @@ a.provers-fn:active {
   }
   /* eleven loads across a phone: their names in the narrow face, so that "1,024" stays in its column */
   .provers-lc {
-    font: 700 var(--text-m-m) / 1 var(--font-disp);
+    font: 800 var(--text-m-m) / 1 var(--font-disp);
     font-stretch: 100%;
     letter-spacing: 0.02em;
   }

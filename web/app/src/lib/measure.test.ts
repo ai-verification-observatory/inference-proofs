@@ -1,6 +1,6 @@
 /* The table against the canvas: every real name, standing, question and figure of metrics.check.json, at every weight
    a card is set in, measured as Chrome's canvas measured it (metrics.gen.ts). */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod/mini';
@@ -32,8 +32,8 @@ describe('measure', () => {
   });
 });
 
-/* data/fonts.css declares the display face from 800 to 900: a weight outside is drawn at 800. The card and the frame
-   set it, and the table measures it, only at a weight it is drawn at. */
+/* data/fonts.css declares the display face from 800 to 900: a weight outside is drawn at 800. The card, the frame and
+   the views set it, and the table measures it, only at a weight it is drawn at. */
 describe('the display face', () => {
   const read = (...p: string[]): string => readFileSync(path.resolve(__dirname, '..', ...p), 'utf8');
   const declared = [
@@ -43,15 +43,13 @@ describe('the display face', () => {
     expect(declared.length).toBeGreaterThan(0);
     for (const m of declared) expect([m[1], m[2]]).toEqual(['800', '900']);
   });
-  it('is set at 800 or 900 in the card and the frame', () => {
-    for (const sheet of ['card.css', 'base.css']) {
-      const set = [...read('styles', sheet).matchAll(/font: (\d+) [^;]*var\(--font-disp\)/g)].map((m) => m[1]);
-      expect(set.length, sheet).toBeGreaterThan(0);
-      expect(
-        set.filter((w) => w !== '800' && w !== '900'),
-        sheet,
-      ).toEqual([]);
-    }
+  it("is set at 800 or 900 in the card, the frame, Learn, a prover's page and Provers", () => {
+    const learn = readdirSync(path.resolve(__dirname, '..', 'styles', 'learn')).map((f) => `learn/${f}`);
+    const set = ['card.css', 'base.css', 'prover.css', 'provers.css', 'learn.css', ...learn].flatMap((sheet) =>
+      [...read('styles', sheet).matchAll(/font: (\d+) [^;]*var\(--font-disp\)/g)].map((m) => `${sheet} ${m[1]}`),
+    );
+    expect(set.length).toBeGreaterThan(20);
+    expect(set.filter((s) => !/ (800|900)$/.test(s))).toEqual([]);
   });
   it('is measured at 800 or 900 only', () => {
     expect(known('SASH', 800) && known('SASH', 900)).toBe(true);

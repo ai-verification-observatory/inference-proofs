@@ -5,7 +5,7 @@
   margin-top: 14px;
 }
 .learn-lead {
-  font: 700 var(--text-d-m) / 1.1 var(--font-disp);
+  font: 800 var(--text-d-m) / 1.1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.008em;
   max-width: 28em;
@@ -92,7 +92,7 @@
   min-width: 0;
   padding: 2px 0 1px 0.8em;
   text-indent: -0.8em;
-  font: 600 var(--text-d-xs) / var(--leading-m) var(--font-disp);
+  font: 800 var(--text-d-xs) / var(--leading-m) var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.02em;
   color: var(--color-muted);
