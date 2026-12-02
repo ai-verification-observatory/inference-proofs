@@ -1,0 +1,41 @@
+# The site's names for the records' ids, read once by the harness (iproofs.site.names) for the
+# cards' data and for the pages: a check's name (RFC-0018 §The six checks), a criterion's name and
+# its plain question (§The glyph, amended 2026-11-16, Q37; the ids stay), a criterion's stored step
+# in words (one word set for all five; red splits by its cause; the inks are drawn, never
+# printed, SI-6), the grades in scale order, and why a figure is null.
+check:
+  run: Run
+  model: Model
+  prompt: Prompt
+  reply: Reply
+  no_weight_file: Verify without weights
+  fidelity: Fidelity
+criterion:
+  unforgeable: Integrity
+  weights_hidden: Confidentiality
+  faithful_model: Fidelity
+  machine_checked: Formally verified
+  no_trusted_party: Trust assumptions
+ask:
+  unforgeable: Could a fake reply pass verification?
+  weights_hidden: Does a proof keep the model weights secret?
+  faithful_model: Does the proved model answer like the original?
+  machine_checked: Has a proof assistant checked that fake replies are rejected?
+  no_trusted_party: Does checking rely on a trusted setup or party?
+step:
+  green: Met
+  amber_upper: Mostly met
+  amber_lower: Partly met
+  red:
+    stated: Not met
+    check_failed: Failed
+    not_stated: Not stated
+  none: Not decided
+grades: [Met, Mostly met, Partly met, Not met, Failed, Not stated, Not decided]
+null_reason:
+  not_externally_observable: not observable from outside the system
+  fewer_than_two_proofs: fewer than two proofs
+  not_applicable: does not apply
+  step_failed: the step that records it failed
+  not_measurable_on_profile: not measurable on this GPU
+  missing_input: a number it is calculated from is missing

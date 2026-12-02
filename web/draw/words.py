@@ -9,6 +9,12 @@ The check definitions are RFC-0018's table in short. Nothing here reads the view
 import html
 import math
 import re
+from pathlib import Path
+
+from iproofs.site.names import names
+
+# the names of the records' ids (web/learn/names.yaml), the one source the cards' data reads too
+NAMES = names(Path(__file__).resolve().parents[2])
 
 
 def e(s):
@@ -47,8 +53,7 @@ def quoted(text):
 
 
 # ------------------------------------------------------------------ the six checks (RFC-0018)
-CHECK_NAME = {"run": "Run", "model": "Model", "prompt": "Prompt", "reply": "Reply",
-              "no_weight_file": "Verify without weights", "fidelity": "Fidelity"}  # fmt: skip
+CHECK_NAME = dict(NAMES.check)
 # Each check in one plain sentence, printed first under its name on the checks page, before the
 # precise rule, and the title of a check's name on a system page and the ladder: what passes it (SPEC section 8; RFC-0018 SI-3, amended 2026-11-16). {slots} and
 # {reply_tokens} are the level file's constants, 0.05 its fidelity.alpha
@@ -185,9 +190,7 @@ READ_AS = "our reading"  # before ACCEPT_STATE["read"], linked to the checks pag
 
 # ------------------------------------------------------------------ the five petals (RFC-0018 §The glyph)
 # the display names (RFC-0018 §The glyph, amended 2026-11-16, Q37); the ids stay
-PETAL_NAME = {"unforgeable": "Integrity", "weights_hidden": "Confidentiality",
-              "faithful_model": "Fidelity", "machine_checked": "Formally verified",
-              "no_trusted_party": "Trust assumptions"}  # fmt: skip
+PETAL_NAME = dict(NAMES.criterion)
 # each petal's field term, in the title of its name's link on a system page and under its name on
 # the checks page (depths 2 to 4): the plain name for the policy reader, the term for the expert
 PETAL_TERM = {"unforgeable": "soundness",
@@ -226,9 +229,9 @@ PETAL_PROTECTS = {"unforgeable": "the customer", "weights_hidden": "the provider
 # a petal's stored (step, cause) in words (RFC-0018 §The glyph, step table, amended 2026-11-16):
 # one word set for all five petals, keyed by the step, and by the cause where red splits; the
 # inks are drawn, never printed (SI-6)
-STEP_WORD = {"green": "Met", "amber_upper": "Mostly met", "amber_lower": "Partly met",
-             ("red", "stated"): "Not met", ("red", "check_failed"): "Failed",
-             ("red", "not_stated"): "Not stated", None: "Not decided"}  # fmt: skip
+STEP_WORD = {**{k: v for k, v in NAMES.steps.items() if k not in ("red", "none")},
+             **{("red", c): v for c, v in NAMES.steps["red"].items()},
+             None: NAMES.steps["none"]}  # fmt: skip
 
 
 def step_key(step, cause):
@@ -530,13 +533,7 @@ GRADE_SCALE_HEAD = "Grades"
 # decided, which is on no rank
 GRADE_SCALE_SEP = ("\u203a", "\u203a", "\u203a", "/", "/", "\u00b7")
 # each petal's plain question, under its name in its row
-PETAL_ASK = {
-    "unforgeable": "Could a fake reply pass verification?",
-    "weights_hidden": "Does a proof keep the model weights secret?",
-    "faithful_model": "Does the proved model answer like the original?",
-    "machine_checked": "Has a proof assistant checked that fake replies are rejected?",
-    "no_trusted_party": "Does checking rely on a trusted setup or party?",
-}
+PETAL_ASK = dict(NAMES.ask)
 # what a grade comes from (the board's `sources`), beside the grade
 CAME_FROM = {
     "test": "our test",
@@ -1268,14 +1265,7 @@ TIER_WORD = {
     "peer-reviewed": "reviewed, not rerun",
     "reproduced": "rerun by an unaffiliated runner",
 }
-NULL_WORD = {
-    "not_externally_observable": "not observable from outside the system",
-    "fewer_than_two_proofs": "fewer than two proofs",
-    "not_applicable": "does not apply",
-    "step_failed": "the step that records it failed",
-    "not_measurable_on_profile": "not measurable on this GPU",
-    "missing_input": "a number it is calculated from is missing",
-}
+NULL_WORD = dict(NAMES.null)
 # in place of a null reason: a steady figure on a row with no steady state (CO-3, CO-5)
 NO_STEADY_WORD = "not every session had a steady state"
 # the line under the serving baseline's figure: it is timed at full load, not steady (CO-4)

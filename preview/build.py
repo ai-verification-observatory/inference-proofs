@@ -1,6 +1,7 @@
 """The site of the release after v1.0, as a preview, built in a copy of the tree.
 
   uv run python preview/build.py OUT [--tree PATH] [--cards web/app/data] [--no-app]
+                                [--note preview|none]
 
 `preview/sash/` holds three SASH development sessions that load one setup (slot-1 to slot-3, each
 a run directory as its job wrote it) and that setup's record. They are not results: no release
@@ -99,6 +100,9 @@ def main() -> None:
                     "refresh the committed copy a preview deployment serves")  # fmt: skip
     ap.add_argument("--no-app", action="store_true",
                     help="write the cards' data alone, not the app (no Node)")  # fmt: skip
+    ap.add_argument("--note", choices=("preview", "none"), default="preview",
+                    help="what the cards print about their data: the preview's NOTE, or none "
+                    "(note.json null, the data shown as it is)")  # fmt: skip
     a = ap.parse_args()
     out, src = a.out.resolve(), a.tree.resolve()
     if out == src or src in out.parents or out in src.parents:
@@ -118,7 +122,8 @@ def main() -> None:
     summary(json.loads(board.read_text()))
     iproofs("site", "build", "--board", str(board), "--out", str(site))
     data = site / "app" / "data"
-    note = json.dumps(NOTE, ensure_ascii=False, separators=(",", ":"))
+    note = json.dumps(NOTE if a.note == "preview" else None, ensure_ascii=False,
+                      separators=(",", ":"))  # fmt: skip
     (data / "note.json").write_text(note + "\n")
     if a.cards:
         a.cards.mkdir(parents=True, exist_ok=True)

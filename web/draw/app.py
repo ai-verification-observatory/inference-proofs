@@ -26,144 +26,19 @@ production never does.
 """
 
 import html
-import json
 import re
+
+from iproofs.site import cards
+from iproofs.site.cards import RULE, as_json
 
 from . import app_prover, app_rules
 from . import state as S
 from .chrome import font_faces
-from .words import CHECK_NAME, NULL_WORD, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
+from .words import NAMES
 
-RULE = "further-reply"
-GRADES = ("Met", "Mostly met", "Partly met", "Not met", "Failed", "Not stated", "Not decided")
-CHECKS = ("run", "model", "prompt", "reply", "no_weight_file", "fidelity")
-CRITERIA = ("unforgeable", "weights_hidden", "faithful_model", "machine_checked",
-            "no_trusted_party")  # fmt: skip
-SIDE_FIGURES = {"proving_gpu_s": "{}_proving_gpu_seconds", "proving_x": "{}_proving_multiple",
-                "generation_gpu_s": "{}_generation_gpu_seconds", "total_gpu_s": "{}_gpu_seconds",
-                "total_x": "{}_multiple"}  # fmt: skip
-MACHINE = ("gpu_model", "gpus_bound", "cpu_model", "verifier_cpus", "provider")
-
-
-def fig(f):
-    """A board figure as a card holds it: value, unit, n, range; or null with its reason, stored
-    (`reason`, the board's null_reason) and in the site's words for it (`why`, NULL_WORD, as a
-    system page prints it)."""
-    if not f:
-        return None
-    stats = f.get("stats") or {}
-    out = {"v": f.get("value"), "unit": f.get("unit"), "n": f.get("n"), "min": stats.get("min"),
-           "max": stats.get("max")}  # fmt: skip
-    if f.get("value") is None:
-        out["reason"] = f["null_reason"]
-        out["why"] = NULL_WORD[f["null_reason"]]
-    return out
-
-
-def sides(row, rung):
-    """A row's prompt-side and reply-side figures (CO-10), each beside its side's serving."""
-    held = row.get("sides")
-    if not held:
-        return None
-    serving = (rung["baseline"] or {}).get("sides") or {}
-    out = {k: held.get(k) for k in ("proving_core", "generation_core", "cause", "positions")}
-    for side in ("prompt", "reply"):
-        out[side] = {"serving_gpu_s": fig(serving.get(side))}
-        for key, name in SIDE_FIGURES.items():
-            out[side][key] = fig(held["figures"][name.format(side)])
-    out["sessions"] = held.get("sessions")
-    return out
-
-
-def system(row, rung):
-    """One row of the board as its card: figures copied from the row, nothing computed."""
-    F = row["figures"]
-    forced = ((rung.get("teacher_forced") or {}).get("rows") or {}).get(row["system"]) or {}
-    about = S.V["systems"][row["system"]]
-    precision, machine = row.get("precision") or {}, row.get("machine") or {}
-    return {
-        "id": row["system"], "name": about["name"], "rung": rung["id"], "repo": about.get("repo"),
-        "commit": row["commit"], "configuration": row["configuration"],
-        "passed": row["passed"], "position": row["position"],
-        "standing": "Passed" if row["passed"] else "Not passed yet",
-        "checks": [{"id": c["id"], "name": CHECK_NAME[c["id"]], "state": c["state"],
-                    "cause": c.get("cause"), "note": c.get("note")} for c in row["checks"]],
-        "checks_not_held": [CHECK_NAME[c["id"]] for c in row["checks"] if c["state"] != "held"],
-        "criteria": [{"id": p["id"], "name": PETAL_NAME[p["id"]], "ask": PETAL_ASK[p["id"]],
-                      "ink": p["state"], "step": p["step"],
-                      "grade": STEP_WORD[step_key(p["step"], p["cause"])],
-                      "reason": p.get("reason")} for p in row["glyph"]],
-        "proving_x": fig(F["further_reply_proving_multiple"]),
-        "total_x": fig(F["further_reply_multiple"]),
-        "proving_gpu_s": fig(F["further_reply_proving_gpu_seconds"]),
-        "generation_gpu_s": fig(F["further_reply_generation_gpu_seconds"]),
-        "total_gpu_s": fig(F["further_reply_gpu_seconds"]),
-        "usd_per_reply": fig(F["further_reply_usd_per_reply"]),
-        "tokens_per_gpu_s": fig(F["further_reply_tokens_per_gpu_second"]),
-        "replies_per_proof": (row.get("proving_batch") or {}).get("replies"),
-        "once": {"gpu_s": fig(F["one_time_gpu_seconds"]), "usd": fig(F["one_time_usd"]),
-                 "mark_replies": fig(F["one_time_mark_replies"]),
-                 "setups": row.get("one_time_setups") or []},
-        "sides": sides(row, rung),
-        "verify_s": fig(F["verify_seconds_per_reply"]),
-        "proof_bytes": fig(F["proof_bytes_per_reply"]),
-        "gpu_util_pct": fig(F["prove_gpu_util_mean"]),
-        "gpu_memory_mib": fig(F["prove_gpu_memory_peak"]),
-        "fidelity": {"percent": forced.get("percent"), "interval": forced.get("percent_interval"),
-                     "n": forced.get("n"),
-                     "matched_leading_tokens": (row.get("fidelity") or {}).get("mean_prefix")},
-        "proved_copy": {"id": precision.get("proved"), "words": precision.get("proved_words"),
-                        "bits": precision.get("bits")},
-        "security_words": (row.get("security") or {}).get("words"),
-        "sessions": [{"slot": s.get("slot"), "run_id": s.get("run_id"),
-                      "further_reply_gpu_s": s.get("further_reply"),
-                      "generation_gpu_s": s.get("further_reply_generation"),
-                      "one_time_gpu_s": s.get("one_time"),
-                      "session_gpu_s_per_reply": s.get("session"),
-                      "proof_groups": s.get("groups")} for s in row["sessions"]],
-        "machine": {k: machine.get(k) for k in MACHINE},
-    }  # fmt: skip
-
-
-def model(rung):
-    """One model of the ladder: what serving a reply takes on it, and its provers' cards."""
-    base = rung["baseline"] or {}
-    by_side = base.get("sides")
-    forced = rung.get("teacher_forced") or {}
-    return {
-        "id": rung["id"], "model": rung["model"], "publisher": rung["publisher"],
-        "parameters_total": rung["parameters_total"],
-        "parameters_active": rung["parameters_active"],
-        "replies_per_session": rung["requests_per_session"],
-        "serving": {"gpu_s": fig(base.get("gpu_seconds_per_reply")),
-                    "usd_per_reply": fig(base.get("usd_per_reply")),
-                    "tokens_per_gpu_s": fig(base.get("reply_tokens_per_gpu_second")),
-                    "gpu_model": base.get("gpu_model"), "gpus": base.get("gpus"),
-                    "concurrency": base.get("concurrency"), "cause": base.get("cause"),
-                    "ladder": [{"concurrency": x["concurrency"],
-                                "replies_per_gpu_s": x["rate"]["value"]}
-                               for x in base.get("ladder") or []],
-                    "prompt_gpu_s": fig(by_side["prompt"]) if by_side else None,
-                    "reply_gpu_s": fig(by_side["reply"]) if by_side else None,
-                    "prompt_share": fig(by_side["share"]) if by_side else None},
-        "fidelity_copies": [{"id": c["id"], "kind": c["kind"], "percent": c.get("percent")}
-                            for c in forced.get("controls") or []],
-        "systems": [system(row, rung) for row in rung["rows"]],
-    }  # fmt: skip
-
-
-def summary():
-    """data/ip.json: the view reduced to what the cards print."""
-    V = S.V
-    return {
-        "release": V["release"], "request": V["request"], "level": V["level"]["name"],
-        "usd_per_gpu_hour": V["price"]["usd_per_gpu_hour"]["value"],
-        "check_names": CHECK_NAME, "criteria_names": PETAL_NAME, "criteria_asks": PETAL_ASK,
-        "grades": list(GRADES),
-        "rungs": [model(rung) for rung in V["rungs"]],
-        "not_run": [{"id": n["id"], "name": n["name"], "reason": n["reason"]}
-                    for n in V["not_run"]],
-    }  # fmt: skip
+GRADES = NAMES.grades
+CHECKS = tuple(NAMES.check)
+CRITERIA = tuple(NAMES.criterion)
 
 
 def plain(markup):
@@ -208,11 +83,6 @@ def learn_words(checks_page):
     }  # fmt: skip
 
 
-def as_json(value):
-    """One line of JSON: a data file the cards load (and check against its schema, app/src/data/)."""
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
-
-
 def write(pages):
     """Write the cards for the view into `<out>/app/` (module docstring); `pages` is what the
     build just drew, by file. Returns the files written, none for a board of another rule."""
@@ -227,7 +97,7 @@ def write(pages):
     files = {
         "fonts.css": font_faces("../../fonts/", site=True) + "\n",
         "view.json": as_json(S.V),
-        "ip.json": as_json(summary()),
+        "ip.json": as_json(cards.summary(S.V, NAMES)),
         "prover.json": as_json({system: app_prover.words(built[page], S.PAGE[page])
                              for page, system in provers.items()}),
         "learn.json": as_json(learn_words(built["checks"])),
