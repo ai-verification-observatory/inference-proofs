@@ -88,7 +88,7 @@ describe('a step with no figure for this prover', () => {
   const failed = { v: null, unit: 'ratio', n: null, min: null, max: null, reason: 'step_failed', why };
   const fp = sys('flashprove');
   const noX = { ...fp, proving_x: failed, total_x: failed };
-  const E = { S, W: { D: read('learn'), PW: read('prover'), rules: read('rules') }, NP: 1, NR: 1 };
+  const E = { S, W: { D: read('learn'), PW: read('prover') }, NP: 1, NR: 1 };
   it("says the figure's own reason after not measured", () => {
     const c = ctx(noX);
     expect(whyNot(c, noX.proving_x)).toBe(why);

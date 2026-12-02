@@ -9,7 +9,6 @@ import { useLayoutRelay } from '../app/layout';
 import type { FinderEntry } from '../app/views';
 import { words } from '../app/words';
 import { Card, CardWorld, world } from '../card';
-import type { Source } from '../data/load';
 import type { Note } from '../data/note';
 import type { View as ViewData } from '../data/view';
 import { VIEWS } from '../views/registry';
@@ -27,15 +26,14 @@ const root = getRouteApi('__root__');
 type Shared = { board: Board; view: ViewData; note: Note };
 
 /* what the views add to the finder (each def's finder(), in the order of the views), read when it first opens */
-async function viewEntries(source: Source, d: Shared): Promise<FinderEntry[]> {
-  const [rules, provers, proverD, learnD, rulesD] = await Promise.all([
-    source.get('rules'),
+async function viewEntries(d: Shared): Promise<FinderEntry[]> {
+  const [provers, proverD, learnD, rulesD] = await Promise.all([
     import('../views/provers/def'),
     import('../views/prover/def'),
     import('../views/learn/def'),
     import('../views/rules/def'),
   ]);
-  return [...provers.finder(d), ...proverD.finder(d.board), ...learnD.finder(d), ...rulesD.finder(rules)];
+  return [...provers.finder(d), ...proverD.finder(d.board), ...learnD.finder(d), ...rulesD.finder(d)];
 }
 
 /* a row of cards in the finder: the mini card its option holds */
@@ -70,10 +68,7 @@ export function Frame() {
   useAppKeys();
   useLayoutRelay();
   useArrival(leaf, stage);
-  const index = useCallback(
-    () => viewEntries(router.options.context.source, { board, view, note }),
-    [router, board, view, note],
-  );
+  const index = useCallback(() => viewEntries({ board, view, note }), [board, view, note]);
   const card = useCallback((e: FinderEntry) => finderCard(board, e), [board]);
   const own = useMemo(() => ownEntries(board), [board]);
   const finder = useFinder(own, index, ready);

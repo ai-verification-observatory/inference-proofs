@@ -28,7 +28,6 @@ export function loadData(dir: string): Source {
     view: read('view'),
     prover: read('prover'),
     learn: read('learn'),
-    rules: read('rules'),
     note: read('note'),
   });
 }
@@ -40,18 +39,13 @@ function isSource(x: unknown): x is Source {
 /* every address of the app, as the views write them; the prerender writes each as its own page */
 export async function addresses(data: unknown): Promise<string[]> {
   if (!isSource(data)) throw new Error('addresses needs the data loadData read');
-  const [ip, view, note, rules] = await Promise.all([
-    data.get('ip'),
-    data.get('view'),
-    data.get('note'),
-    data.get('rules'),
-  ]);
+  const [ip, view, note] = await Promise.all([data.get('ip'), data.get('view'), data.get('note')]);
   const d = { board: board(ip), view, note };
   return [
     ...proversDef.addresses(d.board),
     ...proverDef.addresses(d.board),
     ...learnDef.addresses(d),
-    ...rulesDef.addresses(rules),
+    ...rulesDef.addresses(d),
   ];
 }
 

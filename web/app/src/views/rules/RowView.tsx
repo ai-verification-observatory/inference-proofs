@@ -1,36 +1,17 @@
-/* A row of a part's body: a keyed row of text (its grade or key, its sources, its text and list), a paragraph, a list,
-   a note, a step. */
+/* A row of a part's body: a keyed row of text (its key, its sources, its text and list), a paragraph, a list, a
+   step. */
 
 import { Html } from '../../frame/Html';
-import { A } from '../../frame/link';
-import { Mark } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
 import { gridRow } from './grid';
-import { GRADE_INK } from './markup';
 import { Rich, RichList } from './Opened';
 import { PartnerGrid } from './Partners';
 import type { Para, Row, RowHead } from './rows';
 
 function Head({ head }: { head: RowHead }) {
-  const l = head.label;
   return (
     <span className="rules-kl">
-      {l?.t === 'grade' ? <Mark word={l.name} ink={GRADE_INK[l.name] ?? 'is-hollow'} /> : null}
-      {l?.t === 'k' ? (
-        <span className="rules-k label">
-          {l.link ? (
-            <A
-              className={l.link.t === 'term' ? 'term' : 'lnk'}
-              data-term={l.link.t === 'term' ? l.link.id : undefined}
-              href={l.link.href}
-            >
-              {l.text}
-            </A>
-          ) : (
-            l.text
-          )}
-        </span>
-      ) : null}
+      {head.label ? <span className="rules-k label">{head.label}</span> : null}
       {head.src.map((s) => (
         <a key={s.href} className="rules-src" href={s.href} target="_blank" rel="noopener noreferrer">
           {s.label}
@@ -65,14 +46,10 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
   const at = gridRow(gr);
   switch (row.t) {
     case 'text': {
-      const cls = `rules-r${row.grade ? ' is-grade' : ''}`;
-      const isLog =
-        row.head?.label?.t === 'k' &&
-        row.head.label.text.toLowerCase() === 'corrections' &&
-        (row.list?.items.length ?? 0) > 3;
+      const isLog = row.log && (row.list?.items.length ?? 0) > 3;
       const listNode = row.list ? <List list={row.list} /> : null;
       return (
-        <div className={`${cls} ${at}`}>
+        <div className={`rules-r ${at}`}>
           {row.head ? <Head head={row.head} /> : null}
           <div className="rules-v">
             {row.p ? <Rich p={row.p} /> : null}
@@ -106,17 +83,6 @@ export function RowView({ row, gr }: { row: Row; gr: number }) {
               <Items items={row.items} />
             </RichList>
           </div>
-        </div>
-      );
-    case 'note':
-      return (
-        <div className={`rules-r ${at}`}>
-          <aside className="rules-note">
-            <span className="label">{row.title}</span>
-            {row.ps.map((p) => (
-              <Rich key={p.slot} p={p} />
-            ))}
-          </aside>
         </div>
       );
     case 'step':

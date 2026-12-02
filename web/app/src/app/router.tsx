@@ -169,17 +169,15 @@ const learn = createRoute({
   validateSearch: (s: Record<string, unknown>): z.infer<typeof LearnSearch> => LearnSearch.parse(s),
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ context, params, deps: { search }, location }) => {
-    /* the rules: the line on figures by side that a step quotes */
-    const [d, words, proverWords, rules, learnDef] = await Promise.all([
+    const [d, words, proverWords, learnDef] = await Promise.all([
       shared(context),
       context.source.get('learn'),
       context.source.get('prover'),
-      context.source.get('rules'),
       defs.learn(),
     ]);
     const p = learnDef.params(d, params, search);
     written(shown(location), learnDef.canon(d, p, search));
-    return { meta: learnDef.meta(d, p, search), p, search, words, proverWords, rules };
+    return { meta: learnDef.meta(d, p, search), p, search, words, proverWords };
   },
 });
 
@@ -190,10 +188,10 @@ const rulesLoader = async (
   search: { term?: string | undefined; at?: string | undefined },
   shown: string,
 ) => {
-  const [d, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
-  const p = rulesDef.params(words, path, search);
-  written(shown, rulesDef.canon(d, words, p));
-  return { meta: rulesDef.meta(words, p), p, words };
+  const [d, rulesDef] = await Promise.all([shared(context), defs.rules()]);
+  const p = rulesDef.params(d, path, search);
+  written(shown, rulesDef.canon(d, p));
+  return { meta: rulesDef.meta(d, p), p };
 };
 const rulesSearch = (s: Record<string, unknown>): z.infer<typeof RulesSearch> => RulesSearch.parse(s);
 const about = createRoute({
@@ -223,9 +221,9 @@ const autoresearch = createRoute({
   staticData: { view: 'autoresearch' },
   beforeLoad: () => preload('autoresearch'),
   loader: async ({ context, location }) => {
-    const [, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
+    const [d, rulesDef] = await Promise.all([shared(context), defs.rules()]);
     written(shown(location), '/autoresearch');
-    return { meta: rulesDef.autoresearchMeta(words), words };
+    return { meta: rulesDef.autoresearchMeta(d) };
   },
 });
 

@@ -17,16 +17,20 @@ facts:
   - [Security level, not decided]
   - [Assumptions, random oracle]
 loop:
-  # the table's columns after the try's number: the variant, the verdict, then three figures
-  head: [Variant, Lean verifier, Prover time, Proof size, Verify time]
+  # the table's columns: the try's number, its variant and verdict, three figures, whether it was
+  # kept (the first and the last are named for a screen reader only)
+  head: [Number, Variant, Lean verifier, Prover time, Proof size, Verify time, Kept]
+  # what an accepted try's figure says to a screen reader: nothing has run
+  nil: no figure
   # the tries before the table's rows, oldest first: a accepted, r rejected
   earlier: aarraraaarrara
-  # the last tries, the table's rows, oldest first; a kept variant is accepted and kept
+  # the last tries, the table's rows, oldest first: a variant, its verdict (accepted or
+  # rejected) and, for the one kept, kept
   rows:
     - [baseline prover, accepted]
     - [drop one check, rejected]
     - [sort before lookup, accepted, kept]
     - [GPU kernel for counts, accepted]
     - [reuse a challenge, rejected]
-  # the try still running, the table's last row
-  running: next variant
+  # the try still running, the table's last row: its variant and its verdict
+  running: [next variant, running]
