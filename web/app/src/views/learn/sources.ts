@@ -4,6 +4,7 @@ import { standing as cardStanding, reading, type World } from '../../card';
 import {
   checkInk as cardCheckInk,
   gradeInk as cardGradeInk,
+  causeOf,
   checkName,
   checkWords,
   val as cval,
@@ -34,6 +35,7 @@ export function sources(
   const s = c.s;
   const gpus = (o: Parameters<typeof val>[0]): string => fmt.gpus(val(o) ?? 0);
   const passage = (k: keyof LearnWords['passages']): string => D.passages[k];
+  const why = causeOf(c.sv.gpu_s, c.sv.cause);
   const rows: Source[] =
     side === 'back'
       ? [
@@ -104,7 +106,7 @@ export function sources(
             r: textOf(
               has(c.sv.gpu_s)
                 ? `Serving one reply takes ${gpus(c.sv.gpu_s)}`
-                : `Serving one reply: not measured${c.sv.cause ? `, ${c.sv.cause}` : ''}`,
+                : `Serving one reply: not measured${why ? `, ${why}` : ''}`,
             ),
             step: 'models',
           },

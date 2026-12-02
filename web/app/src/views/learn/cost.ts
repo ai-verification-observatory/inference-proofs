@@ -1,7 +1,8 @@
 /* What the steps of the cost say (Draft, lines.ts): proving one reply, the two sides of the request, writing then
    proving, the one-time work. Pure; figures through lib/format.ts. */
 import { rule } from '../../app/addr';
-import { val } from '../../card/model';
+import { causeOf, val } from '../../card/model';
+import type { Figure } from '../../data/ip';
 import type { LearnWords } from '../../data/learn';
 import type { ProverWords } from '../../data/prover';
 import type { RulesWords } from '../../data/rules';
@@ -19,8 +20,9 @@ export type Env = { S: Steps; W: Words; NP: number; NR: number };
 
 /* the model's time to serve one reply */
 export const serveOf = (c: Ctx): string | null => shown(c.sv.gpu_s, fmt.gpus);
-/* the cause of a missing figure: the board's figures hold none, only the model's serving time does */
-export const whyNot = (c: Ctx): string => (!has(c.sv.gpu_s) && c.sv.cause) || '';
+/* the cause of a missing figure, as a card prints it: the model's serving cause where the serving is what is
+   missing, else the figure's own reason in the site's words */
+export const whyNot = (c: Ctx, f: Figure | null): string => causeOf(f, has(c.sv.gpu_s) ? null : c.sv.cause);
 
 /* each side as a division: its proving time over its own serving time */
 function sides(c: Ctx): readonly [Side, Side] | null {
@@ -92,7 +94,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
           shown(c.s.proving_x, fmt.x),
           'serving it',
           'Proving one reply, as a multiple of serving it',
-          whyNot(c),
+          whyNot(c, c.s.proving_x),
         ),
         terms: ['Proving vs serving'],
         deep: [deepProver(c, 'cost', 'Cost'), { label: 'Rules: Proving vs serving', to: rule('figures', 'proving') }],
@@ -142,7 +144,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
           : [
               ...pre('Writing a reply this prover’s way, then proving it, as a multiple of serving it'),
               ...nil,
-              ...post(whyNot(c)),
+              ...post(whyNot(c, c.s.total_x)),
             ];
       return {
         ...empty,
@@ -162,7 +164,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
         shown(c.s.once.gpu_s, fmt.gpuh),
         'once, whatever the request',
         'GPU time spent once, before any reply',
-        '',
+        causeOf(c.s.once.gpu_s, null),
       ),
       terms: ['One-time work'],
       deep: [deepProver(c, 'cost', 'Cost'), { label: 'Rules: One-time work', to: rule('figures', 'one-time') }],
