@@ -214,6 +214,11 @@ const SIZES: { size: Spec['size']; w?: number }[] = [
   { size: 'plate' },
 ];
 const SIDES: Spec['side'][] = ['front', 'back'];
+/* faces drawn anew on purpose, so no longer held to the old card's picture: the unprinted side of a card (a system not
+   run, the top card of a pile) is the back of a playing card since 2026-12-02, at the full sizes (a small card is as
+   it was) */
+const redrawn = (s: Spec): boolean =>
+  (s.kind === 'pile' || (s.kind === 'notrun' && s.side === 'front')) && (s.size === 'hand' || s.size === 'table');
 
 test.use({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 });
 test.describe.configure({ mode: 'parallel' });
@@ -240,8 +245,10 @@ for (const c of CARDS)
         expect(drawn.styles).toBe(0);
         expect(drawn.errors).toEqual([]);
         expect(await b.locator('#host [style]').count()).toBe(0);
-        reference(name, await stable(a, 'disabled'));
-        await looksAsReference(b.locator('#host'), name, { animations: 'disabled' });
+        if (!redrawn(spec)) {
+          reference(name, await stable(a, 'disabled'));
+          await looksAsReference(b.locator('#host'), name, { animations: 'disabled' });
+        }
         expect(oldErrors).toEqual([]);
         expect(newErrors).toEqual([]);
         await Promise.all([a.close(), b.close()]);
@@ -668,6 +675,34 @@ test('the part under the pointer', async ({ browser }) => {
   await Promise.all([a.close(), b.close()]);
 });
 
+/* a card answering the pointer follows it all the way: swept from its left edge to its right, it leans the other way
+   once there (the spring is sent on at every move of the pointer, and every send is drawn) */
+test('a card leans after the pointer across it', async ({ browser }) => {
+  const b = await browser.newPage();
+  await openNew(b);
+  await drawNew(b, { kind: 'prover', id: 'flashprove', size: 'table', side: 'front' });
+  const box = await b.locator('#host .ipc').boundingBox();
+  if (!box) throw new Error('no card');
+  const y = box.y + box.height / 2;
+  const lean = (): Promise<number> =>
+    b.evaluate(() => {
+      const t = document.querySelector<HTMLElement>('#host .ipc-tilt')?.style.transform ?? '';
+      return Number(/rotateY\((-?[\d.]+)deg\)/.exec(t)?.[1] ?? 0);
+    });
+  await b.mouse.move(box.x + 2, y);
+  await b.waitForTimeout(200);
+  const left = await lean();
+  for (let k = 1; k <= 20; k++) {
+    await b.mouse.move(box.x + 2 + ((box.width - 4) * k) / 20, y);
+    await b.waitForTimeout(16);
+  }
+  await b.waitForTimeout(300);
+  const right = await lean();
+  expect(left).toBeLessThan(-2);
+  expect(right).toBeGreaterThan(2);
+  await b.close();
+});
+
 /* Every card the data holds, at every size: what the old card fitted in this browser (its own canvas measured the
    type) is what the new card prints here (one table of the faces, Chrome's). The words of the print with their line
    breaks are the same; how each name is set (long, on two lines) is the same; the type sizes of the print (every
@@ -684,7 +719,8 @@ async function fitOf(page: Page): Promise<Fit> {
     const sizes: { what: string; px: number | null }[] = [];
     for (const el of card.querySelectorAll('*')) {
       const parent = el.parentElement;
-      if (!parent) continue;
+      /* the old unprinted side's texture (the word repeated, drawn from an attribute) printed no words */
+      if (!parent || el.classList.contains('ipc-tex')) continue;
       const own = getComputedStyle(el);
       const cls = [...el.classList].filter((c) => !/^v[0-9a-z]+$/.test(c)).join('.');
       if (own.fontSize !== getComputedStyle(parent).fontSize)

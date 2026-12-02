@@ -11,6 +11,7 @@ import {
   isSmall,
   type Keep,
   type Mark,
+  type MarkLook,
   NO_MARK,
   type PartName,
   type Parts,
@@ -75,7 +76,7 @@ export function printed(it: Item, part: string, keep: Keep): boolean {
   return !keep || keep.has(part) || nested(it, part).some((k) => keep.has(k));
 }
 /* the part a view points at, when it is printed on the side that is up */
-export function markOf(w: World, it: Item, size: Size, side: Side, mark: string | null): Mark {
+export function markOf(w: World, it: Item, size: Size, side: Side, mark: string | null, look: MarkLook): Mark {
   const part = mark == null ? undefined : parts(w, it, size)[side].find((x) => x === mark);
-  return part === undefined ? NO_MARK : { at: 'part', part, side };
+  return part === undefined ? NO_MARK : { at: 'part', part, side, look };
 }

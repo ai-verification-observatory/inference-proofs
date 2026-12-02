@@ -103,6 +103,11 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
   const actsH = useHeight(acts);
   const { mark, letGo, on } = useMark(sheet);
   const [hover, setHover] = useState<string | null>(null);
+  /* the part of the card under the pointer, kept only when a click on it leads somewhere on the page: the card lays a
+     foil over it and the page lights it. A part pointed at on the page is bracketed on the card instead. */
+  const onPart = useCallback((part: string | null): void => {
+    setHover(part && sheet.current && partOn(sheet.current, part) ? part : null);
+  }, []);
   const [flash, setFlash] = useState<string | null>(null);
   const flashing = useTimeout();
   const arrival = useTimeout();
@@ -262,8 +267,9 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
             <Held
               s={s}
               back={st.back}
-              mark={mark}
-              onPart={setHover}
+              mark={mark ?? hover}
+              markLook={mark ? 'key' : 'holo'}
+              onPart={onPart}
               onCard={onCard}
               onTurn={onTurn}
               acts={acts}

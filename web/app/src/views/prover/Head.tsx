@@ -115,7 +115,9 @@ export function Head({ c, ref }: { c: Ctx; ref?: Ref<HTMLElement> }) {
   return (
     <header className="prover-head" ref={ref}>
       <div className="prover-title">
-        <h1 className="h1 prover-name">{s.name}</h1>
+        <h1 className={cx('h1 prover-name', lit('name') && 'is-lit')} data-part="name">
+          {s.name}
+        </h1>
         <RankLine rank={h.rank} />
         <p className={cx('prover-standing', lit('standing') && 'is-lit')} data-part="standing">
           <Standing passed={s.passed} standing={s.standing} />

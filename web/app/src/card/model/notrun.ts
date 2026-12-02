@@ -1,16 +1,13 @@
-/* What the card of a system not run prints, and the front of a pile. The unprinted side of a card faces up: the word
-   that matters is its texture. */
+/* What the card of a system not run prints, and the front of a pile. The unprinted side of a card faces up (its
+   pattern is the style sheet's): under it, the name; on a pile, the count. */
 import type { NotRun } from '../../data/ip';
 import { fitTwo, type Two } from './fit';
 import { backName, type FittedName } from './prover';
-import { type Cited, notRunSource, texture } from './read';
+import { type Cited, notRunSource } from './read';
 import type { Pile, World } from './types';
 
-type NotRunFrontView = { texture: string; name: Two };
-export const notRunFront = (d: NotRun): NotRunFrontView => ({
-  texture: texture('Not run'),
-  name: fitTwo(d.name, 13, 88, 7),
-});
+type NotRunFrontView = { name: Two };
+export const notRunFront = (d: NotRun): NotRunFrontView => ({ name: fitTwo(d.name, 13, 88, 7) });
 
 /* the back: why, how many share the reason, then the cited fact (when the site's view is loaded) or the others not run
    for the same reason, five at most (four and a count) */
@@ -40,10 +37,6 @@ export function notRunBack(w: World, d: NotRun): NotRunBackView {
   };
 }
 
-/* the word of a pile: what its cards have in common ("19 systems not run": NOT RUN; "32 more provers": MORE PROVERS) */
-type PileFrontView = { texture: string; count: number; label: string };
-export const pileFront = (d: Pile): PileFrontView => ({
-  texture: texture(/not run/i.test(d.label) ? 'Not run' : d.label),
-  count: d.count,
-  label: d.label,
-});
+/* a pile: how many cards, and what they have in common ("19 systems not run", "32 more provers") */
+type PileFrontView = { count: number; label: string };
+export const pileFront = (d: Pile): PileFrontView => ({ count: d.count, label: d.label });

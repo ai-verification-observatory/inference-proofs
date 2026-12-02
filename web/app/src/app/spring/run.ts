@@ -113,6 +113,20 @@ function finish(l: Live, rest: boolean): void {
 function go(l: Live): void {
   requestAnimationFrame(() => launch(l));
 }
+/* what a move hears from the engine: a frame, and its rest. The engine keeps these with the update that gave them, so
+   every update of a move (its launch and each aim) gives them again: an aim without them goes on unseen. */
+function handlers(l: Live, c: Ctrl): { onChange: () => void; onRest: () => void } {
+  return {
+    onChange: () => {
+      if (l.over) return;
+      l.vals = nums(c.get());
+      l.spec.write(l.vals);
+    },
+    onRest: () => {
+      if (!l.over && c.idle) finish(l, true);
+    },
+  };
+}
 function launch(l: Live): void {
   if (l.over || !engine) return;
   const c: Ctrl = new engine.Controller();
@@ -128,14 +142,7 @@ function launch(l: Live): void {
       precision: precisionOf(k, l.spec.precision),
       velocity: l.vel?.[k] ?? 0,
     }),
-    onChange: () => {
-      if (l.over) return;
-      l.vals = nums(c.get());
-      l.spec.write(l.vals);
-    },
-    onRest: () => {
-      if (!l.over && c.idle) finish(l, true);
-    },
+    ...handlers(l, c),
   });
 }
 
@@ -190,6 +197,7 @@ export function spring<K extends string>(key: object, slot: string, spec: Spec<K
       void l.ctrl.start({
         to: l.to,
         config: (k: string) => ({ frequency, damping, precision: precisionOf(k, l.spec.precision) }),
+        ...handlers(l, l.ctrl),
       });
     },
     stop: () => finish(l, false),

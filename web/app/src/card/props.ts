@@ -10,6 +10,7 @@ import {
   type Keep,
   type Kind,
   type Mark,
+  type MarkLook,
   markOf,
   type Pile,
   type Side,
@@ -33,7 +34,7 @@ type Host = Pick<HTMLAttributes<HTMLElement>, 'className' | 'onClick' | 'onPoint
 export type PartListener = (part: string | null, side: Side) => void;
 
 type Show = readonly string[] | null | undefined;
-type NoPrint = { side?: never; show?: never; mark?: never };
+type NoPrint = { side?: never; show?: never; mark?: never; markLook?: never };
 /* answers the pointer and takes the keys (the default), or a picture of a card (tabIndex -1) */
 type Answering = { live?: true; onPart?: PartListener };
 type Picture = { live: false; onPart?: never };
@@ -45,6 +46,8 @@ type Printed = {
   show?: Show;
   /* the part pointed at; null lets go. A part on the side turned away is not marked */
   mark?: string | null;
+  /* how it is shown: bracketed (the default), or under a foil */
+  markLook?: MarkLook;
 };
 type Shape<I extends Item> =
   | (I extends Sided ? Printed & (Answering | Picture) : { size?: FullSize } & NoPrint & Quiet)
@@ -64,12 +67,25 @@ export type Sheet =
 export function sheetOf(
   w: World,
   item: Item,
-  o: { size?: Size | undefined; side?: Side | undefined; show?: Show; mark?: string | null | undefined },
+  o: {
+    size?: Size | undefined;
+    side?: Side | undefined;
+    show?: Show;
+    mark?: string | null | undefined;
+    markLook?: MarkLook | undefined;
+  },
 ): Sheet {
   const size = o.size ?? 'table';
   if (isSmall(size)) return { form: 'small', item, size };
   if (item.kind === 'pile') return { form: 'pile', pile: item.data, size };
   const side = o.side ?? 'front';
   const keep = o.show == null ? null : new Set(o.show);
-  return { form: 'sided', item, size, side, keep, mark: markOf(w, item, size, side, o.mark ?? null) };
+  return {
+    form: 'sided',
+    item,
+    size,
+    side,
+    keep,
+    mark: markOf(w, item, size, side, o.mark ?? null, o.markLook ?? 'key'),
+  };
 }
