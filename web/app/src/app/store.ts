@@ -40,7 +40,8 @@ export type FrameState = {
   nav: Navigator | null;
   /* the address of the axes last drawn (the Provers views' switch of layouts leads back to it), or null before any */
   axes: string | null;
-  /* the prover last walked with in Learn: a step whose address names none is walked with it (set in the browser only) */
+  /* the prover last walked with in Learn: the finder's steps and an article's ways back into the walk name it (set in
+     the browser only) */
   walked: string | null;
 };
 
