@@ -9,13 +9,13 @@ import { addressOf, back, go, here } from '../../app/nav';
 import type { RulesWords } from '../../data/rules';
 import { A } from '../../frame/link';
 import { ProverCard } from '../../frame/ProverCard';
-import { Crumb, Lost } from '../../frame/pieces';
+import { Crumb } from '../../frame/pieces';
 import type { Params } from './address';
 import { Before } from './Before';
 import { Index } from './Index';
 import { type Model, model } from './model';
 import { DefContext, type Opened } from './Opened';
-import { firstSpot, type Spot, secSpots } from './page';
+import { firstSpot, type Spot } from './page';
 import { focusTerm, linkAt, termAt, useOn, useRefs, walk } from './place';
 import { Section } from './Section';
 import { inked } from './Stand';
@@ -26,14 +26,14 @@ export { Autoresearch } from './AutoresearchView';
 const rootApi = getRouteApi('__root__');
 
 /* the data of the leaf route: rules, about or glossary */
-function useRulesData(): { p: Params | null; words: RulesWords; address: string } | null {
+function useRulesData(): { p: Params; words: RulesWords } | null {
   return useMatches({
     select: (ms) => {
       const m = ms[ms.length - 1];
       if (!m) return null;
       if (m.routeId === '/rules/{-$a}/{-$b}/$' || m.routeId === '/about/{-$a}/$' || m.routeId === '/glossary/{-$a}/$') {
         const d = m.loaderData;
-        return d ? { p: d.p, words: d.words, address: m.pathname } : null;
+        return d ? { p: d.p, words: d.words } : null;
       }
       return null;
     },
@@ -46,27 +46,17 @@ export function View() {
   const words = data?.words ?? null;
   const m = useMemo(() => (words ? model(board, view, words) : null), [board, view, words]);
   if (!data || !m) return null;
-  if (!data.p) return <Lost address={data.address} />;
   return <Rules m={m} p={data.p} />;
 }
 
 function Rules({ m, p }: { m: Model; p: Params }) {
   const r = useRefs();
-  const sec = p.sec ? m.ref.sec(p.sec) : null;
-  const item = sec && sec.id !== 'glossary' ? m.ref.findItem(sec, p.item) : null;
-  const termAtSec = sec?.id === 'glossary' ? m.ref.terms.find(p.item) : null;
+  const screen = useMemo(() => m.screen(p.sec, p.item), [m, p.sec, p.item]);
+  const sec = screen.t === 'sec' ? screen.sec : null;
+  const item = screen.t === 'sec' ? screen.item : null;
+  const termAtSec = screen.t === 'sec' ? screen.termAt : null;
   const letter = sec?.id === 'glossary' ? m.ref.letterOf(p.at) : null;
-  const flat = sec?.form === 'flat';
-  const page = useMemo(
-    () => (sec ? m.sec(sec, flat ? null : item, flat ? item : null, termAtSec) : null),
-    [m, sec, flat, item, termAtSec],
-  );
-  const index = useMemo(() => (sec ? null : m.index()), [m, sec]);
-  const spots = useMemo(
-    () =>
-      page ? secSpots(page) : { all: index ? [{ slot: index.lead.slot, terms: index.lead.terms }] : [], open: [] },
-    [page, index],
-  );
+  const { spots } = screen;
 
   /* the term opened: the one the address names, under the text it was opened from, else the first that links it */
   const def = useMemo(() => m.def(p.term), [m, p.term]);
@@ -75,8 +65,8 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   let slot: string | null = null;
   if (picked) slot = pick.slot;
   else if (def) slot = firstSpot(spots, def.id);
-  /* the address shown, with a term opened or none */
-  const termed = (term: string | null): string => m.addr.canon({ ...p, at: null, term });
+  /* the address shown, with a term opened or none (the glossary's letter stays) */
+  const termed = (term: string | null): string => m.canon({ ...p, term });
   const close = (): void => {
     setPick(null);
     go(termed(null), { replace: true });
@@ -126,9 +116,12 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   const onKeyDown = (e: KeyboardEvent): void => {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && walk(r, e.target, e.key === 'ArrowDown')) e.preventDefault();
   };
-  /* Esc closes the term opened, else goes up */
+  /* Esc closes the term opened, else the rule opened (D1.4: a replace, as a click on its name), else does what the
+     crumb does */
   const onEscape = (): undefined => {
+    const shut = m.addr.closed(p);
     if (def) close();
+    else if (shut) go(shut, { replace: true });
     else back();
     return undefined;
   };
@@ -172,8 +165,7 @@ function Rules({ m, p }: { m: Model; p: Params }) {
         </div>
         <DefContext value={opened}>
           <div className="rules-main" ref={r.main}>
-            {page ? <Section vm={page} /> : null}
-            {index ? <Index vm={index} /> : null}
+            {screen.t === 'sec' ? <Section vm={screen.page} /> : <Index vm={screen.index} />}
           </div>
         </DefContext>
       </Before>

@@ -2,6 +2,7 @@
    check's state with its cell, the crumb, the build's note as a tag, the page of nothing at an address. Each draws the
    markup base.css styles, class for class. */
 import type { ReactNode } from 'react';
+import { NOTHING_HERE } from '../app/views';
 import type { Check, Criterion } from '../data/ip';
 import type { Note } from '../data/note';
 import { assertNever } from '../lib/assert';
@@ -131,7 +132,7 @@ export function Lost({ title, address }: { title?: string; address: string }) {
       <Crumb to="/">Provers</Crumb>
       <div className="empty lost">
         <h1 className="h1" data-autofocus="" tabIndex={-1}>
-          {title || 'Nothing at this address'}
+          {title || NOTHING_HERE}
         </h1>
         <p className="data">{address}</p>
       </div>

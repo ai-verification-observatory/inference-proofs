@@ -62,7 +62,7 @@ const DRAWN = [
   '/learn/model-check?prover=sash',
   '/learn/read/method?from=proving&prover=sash',
   '/about?term=pinned-commit',
-  '/rules/checks?term=commitment',
+  '/rules/checks/model?term=commitment',
   '/glossary?at=S',
   '#/p/flashprove?back=1',
   /* an address nothing answers: the host serves 404.html, which the client draws at the address typed */

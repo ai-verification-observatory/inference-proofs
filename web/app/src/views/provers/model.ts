@@ -6,7 +6,7 @@ import type { Board, BoardSystem } from '../../app/board';
 import { val } from '../../card/model';
 import type { NotRun, Rung, System } from '../../data/ip';
 import { fmt } from '../../lib/format';
-import type { Order } from './def';
+import { HOME_H1, type Order } from './def';
 
 /* the family of screens an address left belongs to: the home (''), the axes, side by side, the systems not run, a
    model, a prover; null for any other place, or the first drawing (no address left) */
@@ -22,7 +22,7 @@ export const clamp = (a: number, x: number, b: number): number => Math.max(a, Ma
 
 /* ---------- the site's own words (web/index.html, web/checks.html "Order" and "Systems not run") ---------- */
 export const SITE = {
-  h1: 'Proved inference, by model size',
+  h1: HOME_H1,
   /* web/learn.html: the site's own opening, whole, as the Learn hub prints it (VIEW.learn.lead) */
   lede: "Suppose an AI provider sends back a reply to your prompt. A proof of inference lets anyone check, without seeing the model's weights, that the reply really came from a model committed in advance.",
   models: 'Systems are never ranked across models.',

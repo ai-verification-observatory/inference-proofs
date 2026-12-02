@@ -8,7 +8,9 @@ import { TITLES } from '../../../e2e/titles';
 import { parse as parseAddr } from '../../app/addr';
 import { board } from '../../app/board';
 import { type DataName, parse } from '../../data/load';
+import { addresses as addressesOf } from './address';
 import { addresses, autoresearchMeta, canon, finder, meta, params, type RulesParams } from './def';
+import { reference } from './reference';
 
 const dir = path.resolve(__dirname, '..', '..', '..', 'data');
 const read = <K extends DataName>(name: K) => parse(name, readFileSync(path.join(dir, `${name}.json`), 'utf8'));
@@ -17,7 +19,7 @@ const d = { board: board(read('ip')), view: read('view'), note: read('note') };
 
 const OURS = /^\/(rules|about|glossary)(\/|\?|$)/;
 /* an address as the router hands it to the loader: the path's parts and the query */
-function paramsOf(address: string): RulesParams | null {
+function paramsOf(address: string): RulesParams {
   const r = parseAddr(address);
   const q: { term?: string; at?: string } = {};
   const t = r.q.get('term');
@@ -26,10 +28,7 @@ function paramsOf(address: string): RulesParams | null {
   if (a != null) q.at = a;
   return params(d, W, r.path, q);
 }
-const canonOf = (address: string): string | null => {
-  const p = paramsOf(address);
-  return p ? canon(d, W, p) : null;
-};
+const canonOf = (address: string): string => canon(d, W, paramsOf(address));
 
 describe('every address of these views, as the old app titled it', () => {
   const list = Object.entries(TITLES).filter(([a]) => OURS.test(a));
@@ -39,12 +38,6 @@ describe('every address of these views, as the old app titled it', () => {
   for (const [address, title] of list) {
     it(address, () => {
       const p = paramsOf(address);
-      if (title === 'Nothing here, Inference Proofs') {
-        expect(p).toBeNull();
-        return;
-      }
-      expect(p).not.toBeNull();
-      if (!p) return;
       expect(canon(d, W, p)).toBe(address);
       expect(`${meta(d, W, p).title}, Inference Proofs`).toBe(title);
     });
@@ -58,6 +51,9 @@ describe('every address of these views, as the old app titled it', () => {
 describe('an address written one way', () => {
   const REWRITES: [string, string][] = [
     ['/rules/glyph', '/rules/criteria'],
+    /* an unknown chapter is the contents (D1.6) */
+    ['/rules/nowhere', '/rules'],
+    ['/rules/nowhere/model', '/rules'],
     ['/rules/about', '/about'],
     ['/rules/glossary', '/glossary'],
     ['/rules/checks/nope', '/rules/checks'],
@@ -67,37 +63,44 @@ describe('an address written one way', () => {
     ['/glossary?at=a', '/glossary?at=A'],
     ['/glossary?at=Y', '/glossary'],
     ['/rules/checks?term=nope', '/rules/checks'],
+    /* a term kept only where the page links it: the rule of the model check does, the closed chapter does not */
+    ['/rules/checks?term=commitment', '/rules/checks'],
+    ['/rules/checks/model?term=commitment', '/rules/checks/model?term=commitment'],
     ['/rules/figures/once', '/rules/figures/one-time'],
     ['/rules/criteria/integrity', '/rules/criteria/unforgeable'],
     ['/rules/not-run/nr-licence', '/rules/not-run/licence'],
     ['/glossary/adapter?at=A', '/glossary/adapter'],
     ['/rules?at=A', '/rules'],
-    ['/about?at=A&term=harness', '/about?term=harness'],
+    ['/about?at=A&term=pinned-commit', '/about?term=pinned-commit'],
     ['/rules/figures?term=m', '/rules/figures'],
   ];
   for (const [from, to] of REWRITES) it(`${from} -> ${to}`, () => expect(canonOf(from)).toBe(to));
 });
 
 describe('the way back and the place lit', () => {
-  const upOf = (a: string): string | null => {
-    const p = paramsOf(a);
-    return p ? meta(d, W, p).up : null;
-  };
-  it('goes up one level', () => {
+  const upOf = (a: string): string | null => meta(d, W, paramsOf(a)).up;
+  it('goes where the crumb goes (D1.3)', () => {
     expect(upOf('/rules')).toBe('/');
     expect(upOf('/rules/checks')).toBe('/rules');
-    expect(upOf('/rules/checks/model')).toBe('/rules/checks');
+    expect(upOf('/rules/checks/model')).toBe('/rules');
     expect(upOf('/rules/checks/nope')).toBe('/rules');
+    expect(upOf('/rules/compare/the-checks')).toBe('/rules');
     expect(upOf('/glossary')).toBe('/rules');
-    expect(upOf('/glossary/adapter')).toBe('/glossary');
+    expect(upOf('/glossary/adapter')).toBe('/rules');
     expect(upOf('/about')).toBe('/');
     expect(upOf('/about/ties')).toBe('/');
   });
+  it('closes the rule an address opens first, as a click on its name does', () => {
+    const A = addressesOf(reference(d.board.ip, W));
+    const closedOf = (a: string): string | null => A.closed(paramsOf(a));
+    expect(closedOf('/rules/checks/model')).toBe('/rules/checks');
+    expect(closedOf('/rules/checks')).toBeNull();
+    expect(closedOf('/rules/compare/the-checks')).toBeNull();
+    expect(closedOf('/glossary/adapter')).toBeNull();
+    expect(closedOf('/about/ties')).toBeNull();
+  });
   it('lights Who runs it on its own page only', () => {
-    const placeOf = (a: string) => {
-      const p = paramsOf(a);
-      return p ? meta(d, W, p).place : null;
-    };
+    const placeOf = (a: string) => meta(d, W, paramsOf(a)).place;
     expect(placeOf('/about')).toBe('about');
     expect(placeOf('/about/ties')).toBe('about');
     expect(placeOf('/rules/checks')).toBe('rules');
@@ -145,8 +148,7 @@ describe('the addresses written for the prerender', () => {
     for (const a of list) if (a !== '/autoresearch') expect(canonOf(a)).toBe(a);
   });
   it('hold every address of the old app without a query', () => {
-    for (const a of Object.keys(TITLES))
-      if (OURS.test(a) && !a.includes('?') && TITLES[a] !== 'Nothing here, Inference Proofs') expect(list).toContain(a);
+    for (const a of Object.keys(TITLES)) if (OURS.test(a) && !a.includes('?')) expect(list).toContain(a);
     expect(list).toContain('/autoresearch');
   });
 });

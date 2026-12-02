@@ -100,9 +100,32 @@ test.describe('a term opened in place', () => {
     await expect(def(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test('a term the page holds no link to is dropped from the address', async ({ page, errors }) => {
+    await visit(page, '/rules/checks?term=commitment');
+    expect(at(page)).toBe('/rules/checks');
+    await expect(def(page)).toHaveCount(0);
+    await visit(page, '/rules/checks/model?term=commitment');
+    expect(at(page)).toBe('/rules/checks/model?term=commitment');
+    await expect(def(page)).toHaveAttribute('data-def', 'commitment');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('the glossary letters', () => {
+  test('a term opened and closed keeps the letter in the address', async ({ page, errors }) => {
+    await visit(page, '/glossary?at=S');
+    const term = page.locator('#rules-l-S ~ .rules-item a.term[data-term]').first();
+    const id = await term.getAttribute('data-term');
+    await term.click();
+    await expect.poll(() => at(page)).toBe(`/glossary?term=${id}&at=S`);
+    await expect(def(page)).toHaveCount(1);
+    await page.locator('.rules-defx').click();
+    await expect.poll(() => at(page)).toBe('/glossary?at=S');
+    await expect(def(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('a letter is a replace, and the same letter twice brings the page back to it', async ({ page, errors }) => {
     await visit(page, '/glossary');
     const n = await historyLength(page);
@@ -128,8 +151,12 @@ test.describe('the way back', () => {
     await page.evaluate(() => window.scrollTo(0, 600));
     await page.waitForTimeout(400);
     const y = await scrollY(page);
-    /* a click that moves nothing first (WebKit scrolls a link of the sticky row into view before it clicks it) */
-    await page.locator('.rules-secs a[data-s="order"]').dispatchEvent('click');
+    /* the mouse pressed where the link is drawn, as a reader clicks: the page does not move before the click lands
+       (a locator's click first scrolls the link into view by Playwright's own means, which in WebKit moves a link of
+       the sticky row 16 px: no browser does that for a reader's click) */
+    const box = await page.locator('.rules-secs a[data-s="order"]').boundingBox();
+    if (!box) throw new Error('the chapter is not drawn');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => at(page)).toBe('/rules/order');
     await settled(page, 500);
     expect(await scrollY(page)).toBe(0);
@@ -140,8 +167,9 @@ test.describe('the way back', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Esc closes a term, then goes up a chapter', async ({ page, errors }) => {
+  test('Esc closes a term, then the rule, then goes where the crumb goes', async ({ page, errors }) => {
     await visit(page, '/rules/checks/model');
+    const n = await historyLength(page);
     await page.locator('.rules-item.is-open a.term').first().click();
     await expect(def(page)).toHaveCount(1);
     await press(page, 'Escape');
@@ -149,6 +177,10 @@ test.describe('the way back', () => {
     await expect(def(page)).toHaveCount(0);
     await press(page, 'Escape');
     await expect.poll(() => at(page)).toBe('/rules/checks');
+    await expect(page.locator('.rules-item.is-open')).toHaveCount(0);
+    expect(await historyLength(page)).toBe(n);
+    await press(page, 'Escape');
+    await expect.poll(() => at(page)).toBe('/rules');
     expect(errors).toEqual([]);
   });
 

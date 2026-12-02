@@ -13,13 +13,14 @@ import { plain } from './text';
 export type Params = { sec: SecId | null; item: string | null; term: string | null; at: string | null };
 
 export type Addresses = {
-  /* null: a chapter these places do not have (the frame's page of nothing) */
-  read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params | null;
+  /* a chapter these places do not have is the contents (D1.6: the valid parent) */
+  read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params;
   /* an item, a term, a part or a letter these places do not have is dropped (the chapter stays), a rule answers to
      its own id, Who runs it is /about, the glossary /glossary */
   canon(p: Params): string;
   title(p: Params): string;
   up(p: Params): string;
+  closed(p: Params): string | null;
   finder(): FinderEntry[];
   list(): string[];
 };
@@ -33,21 +34,18 @@ export function addresses(ref: Reference): Addresses {
   const T = ref.terms;
   const secOf = (p: Params) => (p.sec ? ref.sec(p.sec) : null);
 
-  function read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params | null {
+  function read(path: ReadonlyArray<string | undefined>, q: { term: string | null; at: string | null }): Params {
     const [a, b, c] = path;
     const { term, at } = q;
     switch (a) {
-      case 'rules': {
-        if (!b) return { sec: null, item: null, term, at: null };
-        const s = ref.findSec(b);
-        return s ? { sec: s.id, item: c || null, term, at } : null;
-      }
       case 'about':
         return { sec: 'about', item: b || null, term, at: null };
       case 'glossary':
         return { sec: 'glossary', item: b || null, term, at };
-      default:
-        return null;
+      default: {
+        const s = ref.findSec(b);
+        return s ? { sec: s.id, item: c || null, term, at } : { sec: null, item: null, term, at: null };
+      }
     }
   }
   function canon(p: Params): string {
@@ -75,11 +73,17 @@ export function addresses(ref: Reference): Addresses {
     const i = ref.findItem(s, p.item);
     return i && !i.bare ? `${i.name}, ${s.title}` : s.title;
   }
+  /* the crumb's (D1.3): the contents from a chapter and the glossary, whatever they name; Provers from the contents
+     and Who runs it */
   function up(p: Params): string {
     const s = secOf(p);
-    if (!s || s.apart) return '/';
-    const named = s.id === 'glossary' ? T.find(p.item) : ref.findItem(s, p.item);
-    return p.item && named ? ref.secHref(s) : href(['rules']);
+    return !s || s.apart ? '/' : href(['rules']);
+  }
+  /* the rule an address opens, closed: its chapter, the way a click on the rule's name closes it (a replace); null when
+     no rule is open */
+  function closed(p: Params): string | null {
+    const s = secOf(p);
+    return s && s.form === 'fold' && ref.findItem(s, p.item) ? ref.secHref(s) : null;
   }
   /* a row's tag says only what its group's head does not: a rule's chapter; nothing on a check, a criterion, a term */
   function finder(): FinderEntry[] {
@@ -132,5 +136,5 @@ export function addresses(ref: Reference): Addresses {
     out.push('/autoresearch');
     return [...new Set(out)];
   }
-  return { read, canon, title, up, finder, list };
+  return { read, canon, title, up, closed, finder, list };
 }

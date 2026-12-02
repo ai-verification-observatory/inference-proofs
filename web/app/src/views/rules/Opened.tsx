@@ -30,7 +30,7 @@ export function Def({ o }: { o: Opened }) {
   }, [slot, def.id]);
   return (
     <aside className="rules-def" data-def={def.id} ref={el}>
-      <span className={def.letter ? 'd is-letter' : 'd'}>{def.dn}</span>
+      <span className="d">{def.dn}</span>
       {def.body.t === 'text' ? <p>{def.body.text}</p> : <Html as="p" html={def.body.html} />}
       <A className="lnk" href={def.link.href}>
         {def.link.text}

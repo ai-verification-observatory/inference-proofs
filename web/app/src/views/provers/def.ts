@@ -20,8 +20,10 @@ export function homeParams(b: Board, q: { order?: string | undefined; open?: str
 export const homeHref = (order: Order, open: string | null): string =>
   href('', { order: order === 'board' ? null : order, open });
 export const homeCanon = (p: HomeParams): string => homeHref(p.order, p.open);
+/* the home's h1, and its title */
+export const HOME_H1 = 'Proved inference, by model size';
 export const homeMeta = (p: HomeParams): Meta => ({
-  title: 'Provers',
+  title: HOME_H1,
   description: '',
   place: 'provers',
   up: p.open ? homeHref(p.order, null) : null,

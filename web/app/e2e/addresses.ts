@@ -291,7 +291,6 @@ function build(): [Kind, string][] {
   add('lost', '/nothing-here');
   add('lost', '/p/nobody');
   add('lost', '/m/nobody');
-  add('lost', '/rules/nowhere');
   return out;
 }
 
@@ -353,6 +352,7 @@ function rewrites(): Rewrite[] {
     { why: 'an unknown article', from: '/learn/read/nope', to: '/learn' },
     { why: 'an article from an unknown step', from: '/learn/read/method?from=nope', to: '/learn/read/method' },
     { why: 'a chapter by another name', from: '/rules/glyph', to: '/rules/criteria' },
+    { why: 'an unknown chapter', from: '/rules/nowhere', to: '/rules' },
     { why: 'who runs it under rules', from: '/rules/about', to: '/about' },
     { why: 'the glossary under rules', from: '/rules/glossary', to: '/glossary' },
     { why: 'an unknown rule', from: '/rules/checks/nope', to: '/rules/checks' },
@@ -362,6 +362,7 @@ function rewrites(): Rewrite[] {
     { why: 'a letter in lower case', from: '/glossary?at=a', to: '/glossary?at=A' },
     { why: 'a letter no term starts with', from: '/glossary?at=Y', to: '/glossary' },
     { why: 'an unknown term opened in place', from: '/rules/checks?term=nope', to: '/rules/checks' },
+    { why: 'a term the page holds no link to', from: '/rules/checks?term=commitment', to: '/rules/checks' },
     { why: 'autoresearch with more path', from: '/autoresearch/more', to: '/autoresearch' },
   ];
 }

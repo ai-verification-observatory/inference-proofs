@@ -49,9 +49,7 @@ export function Bar({ note, place, finder }: { note: Note; place: Place; finder:
   return (
     <header className={finding ? 'bar is-finding' : 'bar'} id="bar">
       <A className="lockup" href="/" aria-label="Inference Proofs, the provers">
-        <span>Inference</span>
-        <Turnstile className="lockup-ts" />
-        <span>Proofs</span>
+        <span>Inference</span> <Turnstile className="lockup-ts" /> <span>Proofs</span>
       </A>
       <NoteTag note={note} className="bar-note" />
       <nav className="places" aria-label="Places">

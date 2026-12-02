@@ -904,12 +904,6 @@ a.rules-tag:after {
 .rules-def .d {
   line-height: var(--leading-m);
 }
-.rules-def .d.is-letter {
-  font: 500 var(--text-m-l) / var(--leading-m) var(--font-mono);
-  font-stretch: 87.5%;
-  text-transform: none;
-  letter-spacing: 0;
-}
 .rules-defx {
   position: absolute;
   right: 2px;

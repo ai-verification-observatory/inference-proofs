@@ -82,7 +82,12 @@ describe('the items a section has', () => {
 
 describe('the frame’s other knowledge', () => {
   it('/p alone is the frame’s page of nothing', () => {
-    expect(meta(b, paramsOf('/p'))).toEqual({ title: 'Nothing here', description: '', place: null, up: '/' });
+    expect(meta(b, paramsOf('/p'))).toEqual({
+      title: 'Nothing at this address',
+      description: '',
+      place: null,
+      up: '/',
+    });
   });
   it('the finder lists six rows a prover, with no tag', () => {
     const f = finder(b);

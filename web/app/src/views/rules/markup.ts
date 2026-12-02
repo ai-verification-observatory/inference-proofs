@@ -77,8 +77,6 @@ const NO_TERM = [
 ];
 /* a figure's term never links its own rule */
 const SELF_OF: Readonly<Record<string, string>> = { 'cost-vs-serving': 'multiple', 'proving-vs-serving': 'proving' };
-/* the letter m of a formula, where the text names the session's multiple */
-const M_RE = /\b(session|steady multiple|Steady GPU time) m\b/;
 
 type Named = { n: string; kind: CardRef['kind']; id: string; href: string };
 type Pat =
@@ -124,7 +122,6 @@ export function markup(B: Board, ref: Reference): Markup {
     ...refs.map((x): Pat => ({ t: 'ref', re: reOf(x.n), n: x.n, key: `r:${x.self}`, self: x.self, href: x.href })),
     ...auto.map((x): Pat => ({ t: 'term', re: reOf(x.name, 'i'), n: x.name, key: `t:${x.id}`, term: x.id })),
   ].sort((a, b) => b.n.length - a.n.length);
-  const hasM = ref.letter('m') != null;
 
   const termA = (id: string, to: string, word: string): string =>
     `<a class="term" data-term="${esc(id)}" href="${url(to)}">${word}</a>`;
@@ -214,14 +211,6 @@ export function markup(B: Board, ref: Reference): Markup {
           local.add(p.key);
         }
         t = t.slice(0, at) + hold(a) + t.slice(at + word.length);
-      }
-      if (hasM && ctx.self !== 'multiple' && !ctx.seen.has('l:m') && M_RE.test(t)) {
-        ctx.seen.add('l:m');
-        terms.push('m');
-        t = t.replace(
-          M_RE,
-          (_all, w: string) => `${w} ${hold(termA('m', href(['rules', 'figures', 'multiple']), 'm'))}`,
-        );
       }
       return t;
     };

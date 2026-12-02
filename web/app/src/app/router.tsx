@@ -21,7 +21,7 @@ import { preload } from '../views/registry';
 import { canonical } from './addr';
 import { board } from './board';
 import { defs } from './defs';
-import type { Meta } from './views';
+import { type Meta, NOTHING_HERE } from './views';
 
 export type RouterContext = { source: Source };
 
@@ -184,9 +184,6 @@ const learn = createRoute({
 });
 
 /* ---------------- Rules, Who runs it, the glossary ---------------- */
-/* the Meta of an address nothing answers */
-const LOST: Meta = { title: 'Nothing here', description: '', place: null, up: '/' };
-
 const rulesLoader = async (
   context: RouterContext,
   path: ReadonlyArray<string | undefined>,
@@ -195,7 +192,6 @@ const rulesLoader = async (
 ) => {
   const [d, words, rulesDef] = await Promise.all([shared(context), context.source.get('rules'), defs.rules()]);
   const p = rulesDef.params(d, words, path, search);
-  if (!p) return { meta: LOST, p: null, words, lost: true };
   written(shown, rulesDef.canon(d, words, p));
   return { meta: rulesDef.meta(d, words, p), p, words };
 };
@@ -245,6 +241,7 @@ const autoresearch = createRoute({
 });
 
 /* ---------------- an address nothing answers ---------------- */
+const LOST: Meta = { title: NOTHING_HERE, description: '', place: null, up: '/' };
 
 const lost = createRoute({
   getParentRoute: () => rootRoute,

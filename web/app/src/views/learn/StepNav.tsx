@@ -40,11 +40,16 @@ export function StepNav({ nav, shownAt, ref }: Props) {
             <Arrow back />
           </A>
           {nav.next.k === 'step' ? (
-            <A className="learn-next" data-step="" href={nav.next.to} aria-label={`Next: ${nav.next.title}`}>
+            <A
+              className="learn-next"
+              data-step=""
+              href={nav.next.to}
+              aria-label={`Next: ${nav.next.chapter ? `${nav.next.chapter}, ` : ''}${nav.next.title}`}
+            >
               <span>
                 <small>
                   Next{nav.next.chapter ? <span className="learn-nch">{`: ${nav.next.chapter}`}</span> : null}
-                </small>
+                </small>{' '}
                 <b>{nav.next.title}</b>
               </span>
               <Arrow />
@@ -52,8 +57,7 @@ export function StepNav({ nav, shownAt, ref }: Props) {
           ) : (
             <A className="learn-next is-end" href={nav.next.to} aria-label={`Last step. ${nav.next.name}’s page`}>
               <span>
-                <small>Last step</small>
-                <b>{`${nav.next.name}’s page`}</b>
+                <small>Last step</small> <b>{`${nav.next.name}’s page`}</b>
               </span>
               <Arrow />
             </A>
