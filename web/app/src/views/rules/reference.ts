@@ -6,8 +6,8 @@ import type { RulesWords } from '../../data/rules';
 import { type Item, type Sec, type SecId, sections } from './sections';
 import { type Terms, terms } from './terms';
 
-/* a definition opened in place: a glossary term, or a letter of a formula that opens its rule */
-export type Def = { id: string; dn: string; h: string; short: string | null; rule: Item | null };
+/* a definition opened in place: a glossary term */
+export type Def = { id: string; dn: string; h: string; short: string | null };
 
 export type Reference = {
   secs: readonly Sec[];
@@ -26,8 +26,6 @@ export type Reference = {
   /* the name of what an anchor opens */
   nameAt(id: string): string | null;
   def(id: string | null): Def | null;
-  /* a letter of a formula that opens its rule */
-  letter(id: string): Def | null;
   /* the letter of the glossary ?at= names, or null */
   letterOf(at: string | null): string | null;
 };
@@ -109,25 +107,9 @@ export function reference(IP: IP, R: RulesWords): Reference {
     for (const r of i.rows) if (r.id) about.set(r.id, itemHref(i));
   }
 
-  /* the letter m of the multiple's formula opens its rule */
-  const mRow = sec('figures')
-    .items.find((i) => i.id === 'multiple')
-    ?.rows.find((r) => r.k === 'm');
-  const letters = new Map<string, Def>();
-  if (mRow)
-    letters.set('m', {
-      id: 'm',
-      dn: 'm',
-      h: mRow.h ?? '',
-      short: null,
-      rule: findItem(sec('figures'), 'multiple'),
-    });
   const def = (id: string | null): Def | null => {
-    if (!id) return null;
-    const l = letters.get(id);
-    if (l) return l;
     const t = T.find(id);
-    return t ? { id: t.id, dn: t.dn, h: t.h, short: t.short ?? null, rule: null } : null;
+    return t ? { id: t.id, dn: t.dn, h: t.h, short: t.short ?? null } : null;
   };
 
   return {
@@ -143,7 +125,6 @@ export function reference(IP: IP, R: RulesWords): Reference {
     aboutAnchor: (id) => about.get(id) ?? null,
     nameAt: (id) => names.get(id) ?? null,
     def,
-    letter: (id) => letters.get(id) ?? null,
     letterOf: (at) => {
       const L = (at ?? '').toUpperCase();
       return T.letters.includes(L) ? L : null;

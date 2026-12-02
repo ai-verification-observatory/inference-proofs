@@ -51,8 +51,6 @@ export type SecVM = { head: HeadVM; margin: boolean; list: Entry[] };
 export type DefVM = {
   id: string;
   dn: string;
-  /* a letter of a formula, set as one */
-  letter: boolean;
   body: { t: 'text'; text: string } | { t: 'html'; html: SafeHtml };
   link: { href: string; text: string };
 };
@@ -152,11 +150,8 @@ export function defVM(d: PageDeps, id: string | null): DefVM | null {
   return {
     id: t.id,
     dn: t.dn,
-    letter: !!t.rule,
     body: t.short ? { t: 'text', text: words(t.short) } : { t: 'html', html: d.M.bare(t.h, 'first') },
-    link: t.rule
-      ? { href: d.ref.itemHref(t.rule), text: `Rules: ${t.rule.name.toLowerCase()}` }
-      : { href: href(['glossary', t.id]), text: `Glossary: ${t.dn.toLowerCase()}` },
+    link: { href: href(['glossary', t.id]), text: `Glossary: ${t.dn.toLowerCase()}` },
   };
 }
 

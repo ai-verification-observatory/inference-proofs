@@ -116,6 +116,19 @@ describe('where a definition opens', () => {
     const page = m.sec(sec('checks'), null, null, null);
     expect(firstSpot(secSpots(page), 'commitment')).toBeNull();
   });
+  it('every term a page links opens a definition', () => {
+    const linked = new Set<string>();
+    const add = (sc: ReturnType<typeof m.screen>): void => {
+      for (const sp of sc.spots.all) for (const t of sp.terms) linked.add(t);
+    };
+    add(m.screen(null, null));
+    for (const x of m.ref.secs) {
+      add(m.screen(x.id, null));
+      for (const i of x.items) add(m.screen(x.id, i.id));
+    }
+    expect(linked.size).toBeGreaterThan(20);
+    expect([...linked].filter((t) => !m.def(t))).toEqual([]);
+  });
 });
 
 it('Autoresearch: a square of the strip carries the number of its row of the table', () => {
