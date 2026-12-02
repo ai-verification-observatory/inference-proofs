@@ -118,10 +118,8 @@ jobs:
   # learn-draw, card) are excluded since web/app/ has moved past the archived prototype.
   cards-parity:
     if: ${{ github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
-    runs-on: macos-15
-    # one worker on the runner's three cores (the moves are filmed frame by frame), so each browser's suite is cut in
-    # three shards of about 35 minutes
-    timeout-minutes: 75
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -153,7 +151,7 @@ jobs:
         run: npm run cards:build
       - name: the browser (Chrome is the runner's own)
         if: ${{ !cancelled() && matrix.project != 'chromium' }}
-        run: npx playwright install ${{ matrix.project }}
+        run: npx playwright install --with-deps ${{ matrix.project }}
       - name: the browser suite, against the build
         if: ${{ !cancelled() }}
         run: >-
