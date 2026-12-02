@@ -1,0 +1,151 @@
+{
+  "control_seed": "0xabf95c371980793e",
+  "controls": [
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C2",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 252,
+            "token": 5891
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL the id at position 252 is not the one that reaches it: {\"block\":0,\"got\":5890,\"kind\":\"prompt\",\"pos\":252,\"t\":252,\"tag\":\"B0L0\",\"want\":5891}",
+          "seconds": 841.67192768,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 483,
+            "token": 5407
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL the id at position 483 is not the one that reaches it: {\"block\":0,\"got\":5406,\"kind\":\"prompt\",\"pos\":483,\"t\":483,\"tag\":\"B0L0\",\"want\":5407}",
+          "seconds": 948.508880357,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 248,
+            "token": 26661
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL the id at position 248 is not the one that reaches it: {\"block\":0,\"got\":26660,\"kind\":\"prompt\",\"pos\":248,\"t\":248,\"tag\":\"B0L0\",\"want\":26661}",
+          "seconds": 1010.236060638,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    }
+  ],
+  "harness_commit": "54cc5acc49e54be73e87b3511cf359201cf0d5e1",
+  "harness_dirty": false,
+  "harness_version": "0.1.0.dev0",
+  "host": {
+    "machine": {
+      "container": {
+        "cgroup_version": "2",
+        "execution": "hosted"
+      },
+      "cpu": {
+        "bound_prover": [],
+        "bound_verifier": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "bound_verifier_single": [
+          0
+        ],
+        "cgroup_quota_cpus": 16.0,
+        "logical_cpus": 64,
+        "model": "AMD EPYC 7R13 Processor",
+        "physical_cores": 32,
+        "smt_active": true,
+        "sockets": 1
+      },
+      "disk": {
+        "free_bytes_at_start": 1053726437376
+      },
+      "kernel": {
+        "release": "6.12.115-140.210.amzn2023.x86_64"
+      },
+      "memory": {
+        "available_bytes_at_start": 511588237312,
+        "cgroup_limit_bytes": 133999996928,
+        "total_bytes": 529681702912
+      },
+      "numa": {
+        "bound_mems": [
+          0
+        ],
+        "nodes": 2
+      },
+      "os": {},
+      "provider": "Hugging Face Jobs",
+      "verifier_host": "separate"
+    },
+    "nonconforming": []
+  },
+  "image": "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7",
+  "only": [
+    "C2"
+  ],
+  "perturbed_commitment": {
+    "commitment_id": "sha256:7b01fa8723bc40cd4ae4820dd31fa7e3fc90e1388b65c2d29219c028577b431f",
+    "model_digest": "sha256:d49c9b0ff4386170843a37cb76aea1844ccedbdd74ca71ceab47b3be476a475e"
+  },
+  "profile": "prover-h200-hosted",
+  "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+  "run_manifest_digest": "sha256:fd86b97ad02d28fd97b49cd14ad33d80c67a7c2160482c2d6ac55e8d5f815c36",
+  "schema": "controls-part/1",
+  "seed_record_digest": "sha256:93edb6047115278fcbbc56b92f6eb7c414594c2578373573607a3f3dc3fd1ea8",
+  "suite": [
+    "C1",
+    "C2",
+    "C3",
+    "P1"
+  ],
+  "verifier_cpus": 8,
+  "verifier_profile": "verifier-cpu"
+}

@@ -1,0 +1,506 @@
+{
+  "control_seed": "0xabf95c371980793e",
+  "controls": [
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C1",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "position": "first",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 0,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[0]",
+                "B0head.fixed.json tok_out[511]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B0head.fixed.json"
+              ]
+            },
+            "token": 707
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the chunk proof does not verify: {\"derived\":\"41a5441b62beec5582765c440be56967ad6a2a60176bbb56ad00053a4d9d9667\",\"embed\":true,\"embed_tok\":false,\"error\":null,\"head_binding\":true,\"head_tok\":true,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 926.753132473,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "first",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 0,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[0]",
+                "B0head.fixed.json tok_out[511]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B0head.fixed.json"
+              ]
+            },
+            "token": 707
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the chunk proof does not verify: {\"derived\":\"41a5441b62beec5582765c440be56967ad6a2a60176bbb56ad00053a4d9d9667\",\"embed\":true,\"embed_tok\":false,\"error\":null,\"head_binding\":true,\"head_tok\":true,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 950.864236762,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "first",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 0,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[0]",
+                "B0head.fixed.json tok_out[511]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B0head.fixed.json"
+              ]
+            },
+            "token": 707
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the chunk proof does not verify: {\"derived\":\"41a5441b62beec5582765c440be56967ad6a2a60176bbb56ad00053a4d9d9667\",\"embed\":true,\"embed_tok\":false,\"error\":null,\"head_binding\":true,\"head_tok\":true,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 949.540991139,
+          "seed_index": 2,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "last",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 511,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[511]",
+                "B1head.fixed.json tok_out[510]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B1head.fixed.json"
+              ]
+            },
+            "token": 375
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the chunk proof does not verify: {\"derived\":\"ff5e557086a8f2135ce046332e3544077a838d6a90b8d814449fa0638f43026b\",\"embed\":true,\"embed_tok\":true,\"error\":null,\"head_binding\":true,\"head_tok\":false,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 958.790736163,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "last",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 511,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[511]",
+                "B1head.fixed.json tok_out[510]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B1head.fixed.json"
+              ]
+            },
+            "token": 375
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the chunk proof does not verify: {\"derived\":\"ff5e557086a8f2135ce046332e3544077a838d6a90b8d814449fa0638f43026b\",\"embed\":true,\"embed_tok\":true,\"error\":null,\"head_binding\":true,\"head_tok\":false,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 1268.331856793,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "last",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 511,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[511]",
+                "B1head.fixed.json tok_out[510]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B1head.fixed.json"
+              ]
+            },
+            "token": 375
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the chunk proof does not verify: {\"derived\":\"ff5e557086a8f2135ce046332e3544077a838d6a90b8d814449fa0638f43026b\",\"embed\":true,\"embed_tok\":true,\"error\":null,\"head_binding\":true,\"head_tok\":false,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 1390.521104368,
+          "seed_index": 2,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "interior",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 264,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[264]",
+                "B1head.fixed.json tok_out[263]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B1head.fixed.json"
+              ]
+            },
+            "token": 1619
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the chunk proof does not verify: {\"derived\":\"ff5e557086a8f2135ce046332e3544077a838d6a90b8d814449fa0638f43026b\",\"embed\":true,\"embed_tok\":true,\"error\":null,\"head_binding\":true,\"head_tok\":false,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 965.570507408,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "interior",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 274,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[274]",
+                "B1head.fixed.json tok_out[273]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B1head.fixed.json"
+              ]
+            },
+            "token": 3132
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the chunk proof does not verify: {\"derived\":\"ff5e557086a8f2135ce046332e3544077a838d6a90b8d814449fa0638f43026b\",\"embed\":true,\"embed_tok\":true,\"error\":null,\"head_binding\":true,\"head_tok\":false,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 992.186832248,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "interior",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 130,
+            "mutated": {
+              "fields": [
+                "B1L0.fixed.json tok_in[130]",
+                "B1head.fixed.json tok_out[129]"
+              ],
+              "parts": [
+                "B1L0.fixed.json",
+                "B1head.fixed.json"
+              ]
+            },
+            "token": 2119
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the chunk proof does not verify: {\"derived\":\"ff5e557086a8f2135ce046332e3544077a838d6a90b8d814449fa0638f43026b\",\"embed\":true,\"embed_tok\":true,\"error\":null,\"head_binding\":true,\"head_tok\":false,\"root\":true,\"shape_root\":true,\"stark\":true,\"sums\":true}",
+          "seconds": 980.025082027,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    },
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C2",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 252,
+            "token": 5891
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL the id at position 252 is not the one that reaches it: {\"block\":0,\"got\":5890,\"kind\":\"prompt\",\"pos\":252,\"t\":252,\"tag\":\"B0L0\",\"want\":5891}",
+          "seconds": 841.67192768,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 483,
+            "token": 5407
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL the id at position 483 is not the one that reaches it: {\"block\":0,\"got\":5406,\"kind\":\"prompt\",\"pos\":483,\"t\":483,\"tag\":\"B0L0\",\"want\":5407}",
+          "seconds": 948.508880357,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 248,
+            "token": 26661
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL the id at position 248 is not the one that reaches it: {\"block\":0,\"got\":26660,\"kind\":\"prompt\",\"pos\":248,\"t\":248,\"tag\":\"B0L0\",\"want\":26661}",
+          "seconds": 1010.236060638,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    },
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C3",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "commitment": "perturbed"
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the statement names model 6c7cd96736c6561fce1a1ae21cf58bdb59decb39b6e83d5da35e1b1b9d61c1ab and the model manifest's row for layer 32 was published for b22b8753982fa70360a41c0239762a7d789e2fbe9f2780145c42f905c20d8a1c",
+          "seconds": 845.15295837,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "commitment": "perturbed"
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the statement names model 6c7cd96736c6561fce1a1ae21cf58bdb59decb39b6e83d5da35e1b1b9d61c1ab and the model manifest's row for layer 32 was published for b22b8753982fa70360a41c0239762a7d789e2fbe9f2780145c42f905c20d8a1c",
+          "seconds": 1097.317942386,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "commitment": "perturbed"
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1head: the statement names model 6c7cd96736c6561fce1a1ae21cf58bdb59decb39b6e83d5da35e1b1b9d61c1ab and the model manifest's row for layer 32 was published for b22b8753982fa70360a41c0239762a7d789e2fbe9f2780145c42f905c20d8a1c",
+          "seconds": 1029.045632083,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    },
+    {
+      "expected": [
+        "prover_failed",
+        "rejected"
+      ],
+      "id": "P1",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "prover",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the statement names model 1a103c4aaa3d72bd7f44ccc4f2df68afc75048386c41139664f632a9f4febd30 and the model manifest's row for layer 0 was published for 729106231f32c111881c4c0279b8de79e7cf6a81cfb6b2fab46fcf3396badebe",
+          "seconds": 793.149776446,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the statement names model 1a103c4aaa3d72bd7f44ccc4f2df68afc75048386c41139664f632a9f4febd30 and the model manifest's row for layer 0 was published for 729106231f32c111881c4c0279b8de79e7cf6a81cfb6b2fab46fcf3396badebe",
+          "seconds": 796.68296066,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "grid: FAIL B1L0: the statement names model 1a103c4aaa3d72bd7f44ccc4f2df68afc75048386c41139664f632a9f4febd30 and the model manifest's row for layer 0 was published for 729106231f32c111881c4c0279b8de79e7cf6a81cfb6b2fab46fcf3396badebe",
+          "seconds": 794.648012836,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    }
+  ],
+  "disclosure_pending": false,
+  "image": "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7",
+  "perturbed_commitment": {
+    "commitment_id": "sha256:7b01fa8723bc40cd4ae4820dd31fa7e3fc90e1388b65c2d29219c028577b431f",
+    "model_digest": "sha256:d49c9b0ff4386170843a37cb76aea1844ccedbdd74ca71ceab47b3be476a475e"
+  },
+  "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+  "schema": "controls/1",
+  "summary": {
+    "accepted": 0,
+    "error": 0,
+    "invalid_call": 0,
+    "no_verdict": 0,
+    "not_applicable": 0,
+    "passed": 4,
+    "prover_failed": 0,
+    "rejected": 4,
+    "run": 4,
+    "void": 0
+  },
+  "verifier_profile": "verifier-cpu"
+}
