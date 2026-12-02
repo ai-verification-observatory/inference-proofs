@@ -725,7 +725,7 @@ HOW_MULTIPLE = {
     "multiple": "Cost vs serving divides the GPU-seconds each further proved reply took in steady "
     "state (generation included) by the GPU-seconds serving the same reply took with no proof, "
     "at full load, {on}, at the same GPU price on both sides.",
-    # CO-9 (adopted 2026-11-26, Q55): every release after v1.0
+    # CO-9 (adopted 2026-11-26, Q55): every release from v1.0
     "further_reply_multiple": "Cost vs serving divides the GPU-seconds a further proved reply "
     "takes (from the start of the prove call to the last reply, generation included, the "
     "one-time work before it left out) by the GPU-seconds serving the same reply took with no "
@@ -1170,7 +1170,7 @@ CHECK_DECIDE = {
                                "outside our adapter", "us"),
 }  # fmt: skip
 # the figures' rules on a board built by the further-reply rule (RFC-0018 CO-9, Q55: every release
-# after v1.0): Cost vs serving is a further reply's, Proving vs serving its proving part, and the
+# from v1.0): Cost vs serving is a further reply's, Proving vs serving its proving part, and the
 # one-time work stands apart; the other figures' rules are FIGURE_RULE's. 1 % (the adapter
 # phases' tolerance), 5 % and 19 (the one-time work's mark) are CO-9's
 # the two routes of use the pair of multiples reads for, said once at depth 3 (Cost) and in the

@@ -424,7 +424,7 @@ SPLITS = {"multiple": (("proving", "proving_multiple"), ("generation", "generati
 
 def further():
     """Whether the board was built by the further-reply rule (RFC-0018 CO-9, Q55: every release
-    after v1.0): its rows print a further reply's two multiples, the total and the proving part."""
+    from v1.0): its rows print a further reply's two multiples, the total and the proving part."""
     return S.V.get("cost_rule") == "further-reply"
 
 

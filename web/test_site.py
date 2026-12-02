@@ -93,6 +93,8 @@ def test_fidelity_percentages_are_the_boards(release_site: Any) -> None:
         for title, n in PERCENT.findall(text):
             record = re.search(r"record: [^#]+#(/[^;\"]+)", html.unescape(title))
             assert record, (name, title)
+            if "/teacher_forced/" not in record[1]:
+                continue  # a percent of another figure (GPU utilisation, under Cost)
             assert n == f"{resolve(release_site.board, record[1]):.1f}", (name, record[1])
             seen.add(record[1])
     scored = [row["system"] for rung in release_site.board["rungs"]
