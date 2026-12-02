@@ -178,13 +178,11 @@ GONE = {
 }
 
 
-# What Vercel runs in web/ to fill public/ (assets.mjs copies the partners' marks, members/).
-# Vercel refuses a build command over 256 characters, failing the deployment with no other sign.
-BUILD_COMMAND = (
-    "rm -rf public && mkdir -p public/og public/fonts && cp *.html search.json robots.txt "
-    "sitemap.xml llms.txt public/ && cp og/*.png og/*.svg public/og/ && cp fonts/*.woff2 "
-    "public/fonts/ && npm ci --include=dev --ignore-scripts && npm run assets"
-)
+# What Vercel runs in web/ to fill public/: the steps are package.json's `site` script (the pages,
+# the pictures and the fonts copied, then assets.mjs: the partners' marks, members/, and on a
+# preview deployment the cards, built). Vercel refuses a build command over 256 characters,
+# failing the deployment with no other sign.
+BUILD_COMMAND = "npm ci --include=dev --ignore-scripts && npm run site"
 if len(BUILD_COMMAND) > 256:
     raise RuntimeError(
         f"vercel.json: a build command of {len(BUILD_COMMAND)} characters (Vercel takes 256)"
@@ -226,13 +224,14 @@ def vercel_json(pages=()):
             "frame-ancestors 'none'",
         ]
     )
-    # the cards (app/, served on preview deployments only): scripts from their own files, styles
-    # also set on elements (their templates carry `style` attributes), drawings as data: images
+    # the cards (app/, served on preview deployments only): scripts and styles from their own
+    # files (no element carries a style attribute; a value set from script goes through the
+    # CSSOM), the drawn icons of their stylesheets as data: images
     cards_csp = "; ".join(
         [
             "default-src 'self'",
             "script-src 'self'",
-            "style-src 'self' 'unsafe-inline'",
+            "style-src 'self'",
             "img-src 'self' data:",
             "font-src 'self'",
             "connect-src 'self'",
@@ -283,7 +282,11 @@ def vercel_json(pages=()):
             "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . && exit 0 || exit 1"
         ),
         "outputDirectory": "public",
-        "rewrites": [{"source": f"/{route}", "destination": f"/{route}.html"} for route in routes],
+        "rewrites": [
+            *({"source": f"/{route}", "destination": f"/{route}.html"} for route in routes),
+            # an address of the cards nothing answers: their page of it (a file there is served first)
+            {"source": "/app/:path*", "destination": "/app/404.html"},
+        ],
         "redirects": [
             *aliases,
             *(
@@ -304,6 +307,8 @@ def vercel_json(pages=()):
             {"source": "/(words\\.css|words\\.js|search\\.json)", "headers": forever},
             {"source": "/og/(.*)\\.png", "headers": forever},
             {"source": "/fonts/(.*)", "headers": forever},
+            # the cards' bundle, named by its content
+            {"source": "/app/assets/(.*)", "headers": forever},
         ],
     }
 

@@ -1,20 +1,23 @@
 """The cards (`web/app/`): a second front on the same view, written beside the pages.
 
-`web/app/` holds a one-page front (index.html, css/, js/) that shows each prover as a card: the
-provers by model, a prover's page at depth, Learn as one request followed step by step, and the
-rules. It prints the figures of a board built by the further-reply rule (RFC-0018 CO-9), so
-`write` does nothing for a board built by another rule, and the committed site of v1.0 has none.
+`web/app/` holds a one-page front (React and TypeScript, built with Vite: web/README.md) that
+shows each prover as a card: the provers by model, a prover's page at depth, Learn as one request
+followed step by step, and the rules. It prints the figures of a board built by the further-reply
+rule (RFC-0018 CO-9), so `write` does nothing for a board built by another rule, and the committed
+site of v1.0 has none.
 
-For a further-reply board `write` puts into `<out>/app/`:
+For a further-reply board `write` puts the data the app is drawn from into `<out>/app/data/`; the
+app itself is built by Node from that data (`npm run cards:build` with CARDS_DATA and CARDS_OUT,
+which preview/build.py runs), never by this build:
 
-- index.html, css/ and js/, copied from `web/app/` when the site is written elsewhere;
 - data/fonts.css: the site's faces, from fonts/faces.json;
-- data/view.js (`window.VIEW`): the view the pages are drawn from, whole;
-- data/ip.js (`window.IP`): that view reduced to what a card prints (`summary`). Every figure is a
-  value the board stores, copied with its unit, n and range, or null with its reason;
-- data/prover.js, data/learn.js, data/rules.js: the site's own sentences, read from the pages just
+- data/view.json: the view the pages are drawn from, whole;
+- data/ip.json: that view reduced to what a card prints (`summary`). Every figure is a
+  value the board stores, copied with its unit, n and range, or null with its reason in the
+  site's words;
+- data/prover.json, data/learn.json, data/rules.json: the site's own sentences, read from the pages just
   built (app_prover, `learn_words`, app_rules), so no sentence is written twice;
-- data/note.js (`window.NOTE`): what the build says about its own data, null here. A build on
+- data/note.json: what the build says about its own data, null here. A build on
   records that are not a release's (preview/build.py) writes its note there, and the cards print it.
 
 No page links to the cards. The committed `web/app/data/` is preview/build.py's, on the development
@@ -24,18 +27,14 @@ production never does.
 
 import html
 import json
-import pathlib
 import re
-import shutil
 
 from . import app_prover, app_rules
 from . import state as S
 from .chrome import font_faces
-from .words import CHECK_NAME, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
+from .words import CHECK_NAME, NULL_WORD, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
 
 RULE = "further-reply"
-SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app"
-STATIC = ("index.html", "css", "js")
 GRADES = ("Met", "Mostly met", "Partly met", "Not met", "Failed", "Not stated", "Not decided")
 CHECKS = ("run", "model", "prompt", "reply", "no_weight_file", "fidelity")
 CRITERIA = ("unforgeable", "weights_hidden", "faithful_model", "machine_checked",
@@ -47,14 +46,17 @@ MACHINE = ("gpu_model", "gpus_bound", "cpu_model", "verifier_cpus", "provider")
 
 
 def fig(f):
-    """A board figure as a card holds it: value, unit, n, range; or null with its reason."""
+    """A board figure as a card holds it: value, unit, n, range; or null with its reason, stored
+    (`reason`, the board's null_reason) and in the site's words for it (`why`, NULL_WORD, as a
+    system page prints it)."""
     if not f:
         return None
     stats = f.get("stats") or {}
     out = {"v": f.get("value"), "unit": f.get("unit"), "n": f.get("n"), "min": stats.get("min"),
            "max": stats.get("max")}  # fmt: skip
     if f.get("value") is None:
-        out["why"] = f.get("null_reason")
+        out["reason"] = f["null_reason"]
+        out["why"] = NULL_WORD[f["null_reason"]]
     return out
 
 
@@ -151,7 +153,7 @@ def model(rung):
 
 
 def summary():
-    """`window.IP`: the view reduced to what the cards print."""
+    """data/ip.json: the view reduced to what the cards print."""
     V = S.V
     return {
         "release": V["release"], "request": V["request"], "level": V["level"]["name"],
@@ -206,24 +208,9 @@ def learn_words(checks_page):
     }  # fmt: skip
 
 
-def script(name, value):
-    """`window.<name> = <value>;` as one line of JSON a browser reads as a script."""
-    body = json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
-    return f"window.{name} = {body.replace('</', '<\\/')};\n"
-
-
-def copy_source(out):
-    """The cards' own files (index.html, css/, js/), unless `out` is the folder they live in."""
-    if SOURCE.resolve() == out.resolve():
-        return
-    if not (SOURCE / "index.html").is_file():
-        raise RuntimeError(f"no cards at {SOURCE}")
-    out.mkdir(parents=True, exist_ok=True)
-    for name in STATIC:
-        if (SOURCE / name).is_dir():
-            shutil.copytree(SOURCE / name, out / name, dirs_exist_ok=True)
-        else:
-            shutil.copyfile(SOURCE / name, out / name)
+def as_json(value):
+    """One line of JSON: a data file the cards load (and check against its schema, app/src/data/)."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
 
 
 def write(pages):
@@ -235,19 +222,17 @@ def write(pages):
     provers = {page: row["system"] for page, row in S.PAGE.items()}
     if len(set(provers.values())) != len(provers):
         raise RuntimeError("the cards name a prover by its system: two rows share one")
-    out = S.HERE / "app"
-    copy_source(out)
-    data = out / "data"
+    data = S.HERE / "app" / "data"
     data.mkdir(parents=True, exist_ok=True)
     files = {
         "fonts.css": font_faces("../../fonts/", site=True) + "\n",
-        "view.js": script("VIEW", S.V),
-        "ip.js": script("IP", summary()),
-        "prover.js": script("PROVER_DATA", {system: app_prover.words(built[page], S.PAGE[page])
-                                            for page, system in provers.items()}),
-        "learn.js": script("LearnData", learn_words(built["checks"])),
-        "rules.js": script("RULES", app_rules.words(built, provers)),
-        "note.js": script("NOTE", None),
+        "view.json": as_json(S.V),
+        "ip.json": as_json(summary()),
+        "prover.json": as_json({system: app_prover.words(built[page], S.PAGE[page])
+                             for page, system in provers.items()}),
+        "learn.json": as_json(learn_words(built["checks"])),
+        "rules.json": as_json(app_rules.words(built, provers)),
+        "note.json": as_json(None),
     }  # fmt: skip
     for name, text in files.items():
         S.WRITE_TEXT(data / name, text)

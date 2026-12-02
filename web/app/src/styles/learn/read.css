@@ -1,0 +1,266 @@
+/* learn/read.css: an article; a finger, a pointer. */
+
+/* ---------- an article: the way back, 12 px, the label, 8 px, the title ---------- */
+.learn-rhead {
+  max-width: 980px;
+}
+.learn-rhead .h1 {
+  margin-top: var(--spacing-s2);
+}
+.learn-rsum {
+  font: 800 var(--text-d-s) / 1.2 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.012em;
+  color: var(--color-soft);
+  max-width: 36em;
+  margin-top: 18px;
+  text-wrap: pretty;
+}
+.learn-rsum a {
+  color: var(--color-white);
+}
+.learn-rgrid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--spacing-s8);
+  margin-top: var(--spacing-s7);
+  align-items: start;
+}
+/* the contents stay in sight; on a window shorter than they are, they scroll in their own box */
+.learn-toc {
+  position: sticky;
+  top: calc(var(--stick) + var(--spacing-s5));
+  max-height: calc(100vh - var(--stick) - 40px);
+  overflow-y: auto;
+}
+.learn-toc ol {
+  border-top: 1px solid var(--color-rule);
+}
+.learn-toc li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-s3);
+  border-bottom: 1px solid var(--color-hair);
+  font: 500 var(--text-m-s) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+}
+.learn-toc a[data-sec] {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-s3);
+  padding: 11px 0 9px;
+  min-width: 0;
+  color: var(--color-muted);
+  transition: color var(--duration-d1);
+}
+.learn-toc a[data-sec].is-on,
+.learn-toc a[data-sec]:active {
+  color: var(--color-white);
+}
+.learn-tostep {
+  flex: none;
+  white-space: nowrap;
+}
+.learn-others-read {
+  margin-top: var(--spacing-s7);
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.learn-others-read a {
+  font: 800 var(--text-d-xs) / 1.1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  transition: color var(--duration-d1);
+}
+.learn-others-read a:active {
+  color: var(--color-white);
+}
+.learn-toc a:focus-visible {
+  outline-offset: -2px;
+}
+.learn-article {
+  min-width: 0;
+}
+.learn-article p,
+.learn-article li,
+.learn-article td {
+  font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
+  font-stretch: 87.5%;
+  text-wrap: pretty;
+}
+.learn-article p,
+.learn-article li {
+  max-width: 68ch;
+}
+.learn-article .scroll {
+  max-width: 980px;
+}
+.learn-block p {
+  color: var(--color-soft);
+}
+.learn-article p + p,
+.learn-article ul + p,
+.learn-article p + ul,
+.learn-article blockquote + p {
+  margin-top: var(--spacing-s4);
+}
+.learn-article .h2 {
+  margin: var(--spacing-s7) 0 var(--spacing-s4);
+  scroll-margin-top: calc(var(--stick) + var(--spacing-s5));
+  outline: 0;
+}
+.learn-article li {
+  position: relative;
+  padding-left: 22px;
+}
+.learn-article li + li {
+  margin-top: 10px;
+}
+.learn-article li:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.75em;
+  width: 10px;
+  height: 2px;
+  background: var(--color-rule);
+}
+.learn-article code,
+.learn-whyb code,
+.learn-mean code {
+  font: inherit;
+  background: var(--color-lift2);
+  padding: 1px 5px;
+}
+.learn-article b {
+  font-weight: 600;
+}
+.learn-block {
+  margin: var(--spacing-s5) 0;
+  padding: 2px 0 2px 20px;
+  border-left: 2px solid var(--color-rule);
+}
+.learn-block > .label {
+  margin-bottom: 6px;
+}
+.learn-article .learn-block + p,
+.learn-article .scroll + p {
+  margin-top: var(--spacing-s4);
+}
+.learn-toc a[data-sec].is-on .label {
+  color: var(--color-white);
+}
+.learn-toc a[data-sec] b {
+  font: 800 var(--text-d-xs) / 1.1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.learn-quote {
+  margin: var(--spacing-s5) 0;
+  padding: 2px 0 2px 20px;
+  border-left: 2px solid var(--color-white);
+}
+.learn-quote cite {
+  display: block;
+  margin-top: 10px;
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+  font-style: normal;
+}
+.learn-article .scroll {
+  margin: var(--spacing-s5) 0;
+}
+.learn-article table.ledger td,
+.learn-article table.ledger th {
+  vertical-align: top;
+  white-space: normal;
+}
+.learn-article table.ledger td {
+  font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+}
+.learn-article table.ledger {
+  table-layout: fixed;
+}
+.learn-rsrc {
+  margin-top: var(--spacing-s7);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- a finger: a small link answers 9 px beyond its letters (nothing is drawn) ---------- */
+@media (hover: none) {
+  .learn-deep a,
+  .learn-terms a,
+  .learn-reading,
+  .learn-tostep,
+  .learn-rail .crumb,
+  .learn-five a[data-step],
+  .learn-turn,
+  .learn-under .lnk {
+    position: relative;
+  }
+  .learn-deep a:after,
+  .learn-terms a:after,
+  .learn-reading:after,
+  .learn-tostep:after,
+  .learn-rail .crumb:after,
+  .learn-five a[data-step]:after,
+  .learn-turn:after,
+  .learn-under .lnk:after {
+    content: "";
+    position: absolute;
+    inset: -9px -4px;
+  }
+  .learn-deep {
+    gap: var(--spacing-s4) var(--spacing-s5);
+  }
+}
+
+/* ---------- a pointer over a thing: never on a touch screen, where a tap would leave it behind ---------- */
+@media (hover: hover) {
+  .learn-prev:hover {
+    border-color: var(--color-white);
+  }
+  .learn-prev:hover .arw {
+    transform: scaleX(-1) translateX(3px);
+  }
+  .learn-next:hover,
+  .learn-start:hover {
+    background: var(--color-soft);
+    border-color: var(--color-soft);
+  }
+  .learn-next:hover .arw,
+  .learn-start:hover .arw,
+  .learn-src:hover .arw {
+    transform: translateX(3px);
+  }
+  .learn-pickb:hover {
+    border-color: var(--color-white);
+  }
+  .learn-list a:hover {
+    background: var(--color-lift2);
+    box-shadow: inset 2px 0 0 var(--color-blue);
+  }
+  .learn-chs a:hover .learn-chn,
+  .learn-tab:hover,
+  .learn-others-read a:hover {
+    color: var(--color-white);
+  }
+  .learn-chapters ul a:hover,
+  .learn-toc a[data-sec]:hover,
+  .learn-five a[data-step]:hover,
+  .learn-chap:hover b,
+  .learn-entry:hover b {
+    box-shadow: inset 0 -2px 0 var(--color-blue);
+  }
+  .learn-walkhead .h1 a:hover {
+    box-shadow: inset 0 -3px 0 var(--color-blue);
+  }
+}

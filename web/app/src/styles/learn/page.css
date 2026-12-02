@@ -1,0 +1,440 @@
+/* learn/page.css: the page of Learn: its two columns, the card's column and the prover field, the card as the steps
+   print it, the phone's foot, the rail and the row of tabs. */
+
+.learn {
+  position: relative;
+  --learn-fig: 7rem;
+  --learn-pre: var(--text-d-s);
+  --learn-side: 384px;
+  --learn-foot: 0px;
+  --learn-pad: 20px;
+  --learn-trim: 236px;
+  --learn-h: calc(100vh - var(--stick));
+  --learn-sh: min(var(--learn-h), 900px);
+  /* the card follows the window's height, never under the narrowest full card */
+  --learn-card: clamp(var(--card-min), calc((var(--learn-sh) - var(--learn-trim)) / 1.52), var(--learn-side));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--learn-side);
+  column-gap: var(--spacing-s8);
+  align-items: start;
+  min-height: var(--learn-h);
+}
+.page.learn {
+  padding-block: 0;
+}
+.learn-main {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  padding: 16px 0 40px;
+}
+.learn .arw {
+  transition: transform var(--duration-d2) var(--ease-arrive);
+}
+
+/* ---------- the card's column: the field stands over it, first after the bar for the keys ---------- */
+/* its margin box is as tall as the card's column, so at the page's end the two leave together (the card never slides under the field) */
+.learn-pick {
+  position: sticky;
+  top: calc(var(--stick) + var(--learn-pad));
+  z-index: 30;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  margin-top: var(--learn-pad);
+  margin-bottom: calc(var(--learn-sh) - var(--learn-pad) - 44px);
+}
+.learn-side {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: var(--stick);
+  height: var(--learn-sh);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--learn-pad) + 44px) 0 24px;
+}
+.learn-cardbox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --card-w: var(--learn-card);
+}
+.learn-under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-s4);
+  min-height: 36px;
+  font: 500 var(--text-m-m) / var(--leading-m) var(--font-mono);
+  font-stretch: 87.5%;
+}
+.learn-nav {
+  display: flex;
+  gap: var(--spacing-s2);
+  margin-top: var(--spacing-s4);
+  min-height: 56px;
+}
+.learn-prev,
+.learn-next {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-rule);
+  transition:
+    border-color var(--duration-d1),
+    background var(--duration-d1);
+}
+.learn-prev {
+  width: 56px;
+  justify-content: center;
+  flex: none;
+}
+.learn-next {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: var(--spacing-s3);
+  padding: 0 18px;
+  background: var(--color-white);
+  border-color: var(--color-white);
+  color: var(--color-night);
+}
+.learn-next:active,
+.learn-prev:active {
+  transform: translateY(1px);
+}
+.learn-next > span {
+  min-width: 0;
+}
+.learn-next small {
+  display: block;
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-rule);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.learn-next b {
+  display: block;
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the prover field: the step stays, the prover changes */
+.learn-pickb {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-s3);
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-night);
+  text-align: left;
+  transition: border-color var(--duration-d1);
+}
+.learn-pick.is-open .learn-pickb {
+  border-color: var(--color-white);
+}
+.learn-pickb b {
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding-top: 1px;
+}
+.learn-pickm {
+  flex: 1;
+  min-width: 0;
+}
+.learn-chev {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-right: var(--stroke) solid var(--color-white);
+  border-bottom: var(--stroke) solid var(--color-white);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--duration-d2) var(--ease-arrive);
+}
+.learn-pick.is-open .learn-chev {
+  transform: translateY(2px) rotate(225deg);
+}
+.learn-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  max-height: min(62vh, 540px);
+  background: var(--color-lift);
+  border: 1px solid var(--color-rule);
+  padding: 4px 0 8px;
+}
+.learn-lh {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-s2);
+  padding: 12px 14px 6px;
+  font: 500 var(--text-m-s) / var(--leading-s) var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.learn-lh i {
+  width: 10px;
+  height: 10px;
+  background: var(--m);
+  flex: none;
+}
+.learn-list a {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-s3);
+  min-height: 40px;
+  padding: 6px 14px;
+}
+.learn-list a b {
+  flex: 1;
+  min-width: 0;
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What the steps have not printed yet is not printed: the card's own rule (black at full strength, or nothing). The
+   rules of the sheet stay, in a tenth of its ink, as the form the steps fill. A head crosses a part as it is laid. */
+.learn .ipc {
+  --ghost: rgba(10, 11, 15, 0.16);
+}
+.learn .ipc .is-unprinted,
+.learn .ipc .ipc-field.is-unprinted > * {
+  opacity: 1;
+  visibility: visible;
+}
+.learn
+  .ipc
+  .is-unprinted
+  :is(.ipc-lead, .ipc-v, .ipc-chip, .ipc-det, .ipc-cell, .ipc-ask, .ipc-per, .ipc-rank, .ipc-lab, .ipc-fl, .ipc-cn),
+.learn .ipc .ipc-cr.is-unprinted > .ipc-d:not(.ipc-cn),
+.learn .ipc .ipc-per.is-unprinted,
+.learn .ipc [data-part="position"].is-unprinted {
+  visibility: hidden;
+}
+/* the side that is down shows nothing (WebKit draws what is made visible again on a face turned away) */
+.learn .ipc[data-side="front"]:not(.is-turning) .ipc-back .is-unprinted,
+.learn .ipc[data-side="front"]:not(.is-turning) .ipc-back .ipc-field.is-unprinted > *,
+.learn .ipc[data-side="back"]:not(.is-turning) .ipc-front .is-unprinted,
+.learn .ipc[data-side="back"]:not(.is-turning) .ipc-front .ipc-field.is-unprinted > * {
+  visibility: hidden;
+}
+.learn .ipc .ipc-field.is-unprinted {
+  background: none;
+  box-shadow:
+    inset 0 1px 0 var(--ghost),
+    inset 0 -1px 0 var(--ghost);
+}
+.learn .ipc .ipc-fig.is-unprinted {
+  border-left-color: var(--ghost);
+}
+.learn .ipc .ipc-crit.is-unprinted {
+  border-top-color: var(--ghost);
+}
+.learn .ipc .learn-head-pass {
+  position: absolute;
+  z-index: 2;
+  width: 2px;
+  background: #0a0b0f;
+  pointer-events: none;
+}
+/* a figure on its way from its sentence to the card: white as it leaves, the card's black as it lands; under the bar
+   (fly.ts lays each copy over the ghost) */
+.learn-ghost {
+  position: fixed;
+  z-index: 55;
+  pointer-events: none;
+  transform-origin: 0 0;
+  white-space: nowrap;
+}
+.learn-gin {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.learn-g2,
+.learn-g2 .fig {
+  color: #0a0b0f;
+}
+
+/* one column: the card's small form in the fixed foot, and beside it what this step printed. Until the figure is
+   printed the small card has no field */
+.learn-strip {
+  display: none;
+}
+/* the shortcut around what was printed and the arrow: no box of its own */
+.learn-stripgo {
+  display: contents;
+  text-align: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  line-height: inherit;
+}
+.learn-strip.is-noband .ipc-mf {
+  display: none;
+}
+.learn-strip.is-nochip .ipc-chip {
+  visibility: hidden;
+}
+
+/* ---------- the rail: six chapters, a tick a step; then the steps of the chapter one is in ---------- */
+.learn-rail {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-s6);
+  min-height: 44px;
+}
+.learn-rail .crumb {
+  height: 29px;
+  margin-bottom: 0;
+}
+.learn-chs {
+  display: flex;
+  gap: var(--spacing-s5);
+  min-width: 0;
+  flex: none;
+}
+.learn-chs a {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+.learn-list a:focus-visible,
+.learn-list a:active {
+  background: var(--color-lift2);
+  outline: 0;
+  box-shadow: inset 2px 0 0 var(--color-blue);
+}
+.learn-list a[aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--color-white);
+}
+.learn-chn {
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
+  font-stretch: 100%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  transition: color var(--duration-d1);
+}
+.learn-chs li.is-on .learn-chn,
+.learn-chs a:active .learn-chn {
+  color: var(--color-white);
+}
+.learn-chs li.is-done .learn-chn {
+  color: var(--color-soft);
+}
+.learn-tk {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  height: var(--stroke);
+}
+.learn-tk i {
+  width: 13px;
+  height: var(--stroke);
+  background: var(--color-hair);
+}
+.learn-tk i.is-done {
+  background: var(--color-muted);
+}
+.learn-tk i.is-on {
+  background: var(--color-blue);
+}
+.learn-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-s5);
+  margin-top: 10px;
+  border-top: 1px solid var(--color-hair);
+  border-bottom: 1px solid var(--color-hair);
+}
+.learn-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-s2);
+  height: 40px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  white-space: nowrap;
+  transition: color var(--duration-d1);
+}
+.learn-tab:active {
+  color: var(--color-white);
+}
+.learn-tab[aria-current] {
+  color: var(--color-white);
+  border-bottom-color: var(--color-blue);
+}
+.learn-tab:focus-visible {
+  outline-offset: -2px;
+}
+/* a step the chosen prover has no figure for says so beside its name */
+.learn-tab small,
+.learn-chapters ul small {
+  font: 500 var(--text-m-s) / 1 var(--font-mono);
+  font-stretch: 87.5%;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.learn-chapters ul small {
+  margin-left: var(--spacing-s1);
+}
+
+/* state marks, always beside the words that name the state */
+.learn-sq {
+  display: block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--c, transparent);
+}
+.learn-sq.is-hollow {
+  box-shadow: inset 0 0 0 var(--stroke) var(--color-white);
+}
+.learn-cell {
+  display: block;
+  width: 8px;
+  height: 14px;
+  flex: none;
+  background: var(--c, transparent);
+}
+.learn-cell.is-lower {
+  background: linear-gradient(0deg, var(--c) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 var(--stroke) var(--c);
+}
+.learn-cell.is-hollow {
+  box-shadow: inset 0 0 0 var(--stroke) var(--color-white);
+}

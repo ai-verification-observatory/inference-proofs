@@ -1,0 +1,22 @@
+/* The card: the component, its world, its flight, and the pure reading of the record every view shares. */
+export { Card } from './Card';
+export { CardWorld, useCardWorld } from './context';
+export { controlOf, focusCard, partClicked } from './control';
+export { flight } from './flight';
+export type { CardHandle } from './handle';
+export {
+  ask,
+  copies,
+  type Item,
+  ink,
+  partSide,
+  parts,
+  reading,
+  type Side,
+  type Size,
+  type Standing,
+  standing,
+  type World,
+  world,
+} from './model';
+export type { CardOptions, CardProps } from './props';

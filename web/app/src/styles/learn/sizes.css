@@ -1,0 +1,454 @@
+/* learn/sizes.css: the sizes of Learn: two columns, one column, a short window, a phone. */
+
+/* ---------- sizes: two columns ---------- */
+@media (min-width: 1700px) and (min-height: 1000px) {
+  .learn {
+    --learn-fig: 9rem;
+    --learn-pre: var(--text-d-m);
+    --learn-side: 460px;
+    column-gap: var(--spacing-s9);
+  }
+}
+@media (min-width: 1100px) and (max-width: 1180px) {
+  .learn {
+    --learn-fig: 5.5rem;
+    --learn-side: 320px;
+    column-gap: var(--spacing-s6);
+  }
+  .learn-rail {
+    gap: var(--spacing-s5);
+  }
+  .learn-chs {
+    gap: var(--spacing-s4);
+  }
+  .learn-tk i {
+    width: 10px;
+  }
+  .learn-rgrid {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--spacing-s6);
+  }
+}
+@media (min-width: 1100px) and (max-height: 800px) {
+  .learn {
+    --learn-fig: 5.5rem;
+  }
+}
+/* a window under 760 px high: the column gives its own margins to the card (262 px wide at 650) */
+@media (min-width: 1100px) and (max-height: 759px) {
+  .learn {
+    --learn-pad: 12px;
+    --learn-trim: 196px;
+  }
+  .learn-side {
+    padding-bottom: 16px;
+  }
+}
+
+/* ---------- one column: the reading column, then the field and the card; Back and Next stay at the foot ---------- */
+@media (max-width: 1099px), (max-height: 649px) {
+  .learn {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    --learn-fig: 5.5rem;
+    --learn-foot: 137px;
+    /* the whole card between the bar and the foot, on the height the browser really shows; never under the narrowest full card */
+    --learn-card: min(
+      340px,
+      calc(100vw - 2 * var(--gut)),
+      max(var(--card-min), calc((100svh - var(--stick) - var(--learn-foot) - 24px) / 1.52))
+    );
+    padding-bottom: calc(var(--learn-foot) + var(--spacing-s5));
+  }
+  .learn[data-mode="hub"] {
+    --learn-foot: 0px;
+    padding-bottom: var(--spacing-s6);
+  }
+  .learn-main {
+    max-width: 720px;
+    padding: 4px 0 24px;
+  }
+  .learn-side {
+    position: static;
+    height: auto;
+    width: var(--learn-card);
+    padding: 0;
+  }
+  /* the field stands under the reading column, over the card, as wide as the card */
+  .learn-main {
+    order: -1;
+  }
+  .learn-pick {
+    position: relative;
+    top: auto;
+    width: var(--learn-card);
+    margin-top: var(--spacing-s3);
+    margin-bottom: 0;
+  }
+  .learn-list {
+    max-height: min(62vh, 540px, calc(100svh - var(--stick) - var(--learn-foot) - 82px));
+  }
+  .learn-cardbox {
+    flex: none;
+    padding-top: var(--spacing-s4);
+  }
+  .learn-under {
+    margin-top: var(--spacing-s5);
+  }
+  .learn-src {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px var(--spacing-s4);
+  }
+  .learn-src span {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .learn-src .arw {
+    grid-row: 1 / span 2;
+  }
+  /* the foot: the card's small form and what this step printed, over Back and Next; aligned on the page column */
+  .learn-strip:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 69px;
+    z-index: 40;
+    height: 68px;
+    padding: 0 var(--gut);
+    background: var(--color-night);
+    border-top: 1px solid var(--color-hair);
+  }
+  .learn-stripc {
+    flex: none;
+    width: 172px;
+    --card-w: 172px;
+  }
+  .learn-slot {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 7px;
+    align-content: center;
+    align-self: stretch;
+    padding-left: 2px;
+  }
+  .learn-slot small {
+    font: 500 var(--text-m-s) / 1 var(--font-mono);
+    font-stretch: 87.5%;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .learn-slot b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font: 800 var(--text-d-s) / 1 var(--font-disp);
+    font-stretch: 100%;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .learn-slot b i:not(.cell) {
+    font-style: normal;
+    font-size: var(--text-m-m);
+    letter-spacing: 0.03em;
+    align-self: flex-end;
+    margin-left: -3px;
+    padding-bottom: 1px;
+  }
+  .learn-slot b .cell {
+    height: 16px;
+  }
+  .learn-down {
+    flex: none;
+    width: 10px;
+    height: 18px;
+    fill: none;
+    stroke: var(--color-muted);
+    stroke-width: 1.6;
+  }
+  .learn-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    margin: 0;
+    padding: 10px var(--gut);
+    min-height: 0;
+    background: var(--color-night);
+    border-top: 1px solid var(--color-hair);
+  }
+  .learn-nav:empty {
+    display: none;
+  }
+  .learn-prev,
+  .learn-next {
+    height: 48px;
+  }
+  .learn-prev {
+    width: 48px;
+  }
+}
+@media (max-width: 1099px) {
+  .learn-rgrid {
+    display: block;
+    margin-top: var(--spacing-s6);
+  }
+  .learn-toc {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .learn-others-read {
+    display: none;
+  }
+}
+/* one column, from 761 px: a reading column of 720 px; the index of articles in two columns */
+@media (min-width: 761px) and (max-width: 1099px), (min-width: 761px) and (max-height: 649px) {
+  .learn-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-s5) var(--spacing-s6);
+  }
+}
+/* one column on a window 760 px high or less: the foot is one row (Back, the small card, Next) */
+@media (max-width: 1099px) and (max-height: 760px), (max-height: 649px) {
+  .learn {
+    --learn-foot: 64px;
+  }
+  .learn-nav {
+    height: 64px;
+    padding: 8px var(--gut);
+    border-top: 1px solid var(--color-hair);
+  }
+  .learn-next {
+    margin-left: calc(172px + var(--spacing-s2));
+    padding: 0 14px;
+  }
+  .learn-strip:not([hidden]) {
+    left: calc(var(--gut) + 56px);
+    right: auto;
+    bottom: 0;
+    z-index: 41;
+    width: 172px;
+    height: 64px;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .learn-slot,
+  .learn-down {
+    display: none;
+  }
+}
+/* there the word Next alone on a narrow window, and the arrow alone on the narrowest (the link keeps its name for a reader) */
+@media (max-width: 599px) and (max-height: 760px) {
+  .learn-next b,
+  .learn-nch {
+    display: none;
+  }
+  .learn-next small {
+    color: var(--color-night);
+  }
+}
+@media (max-width: 379px) and (max-height: 760px) {
+  .learn-next {
+    justify-content: center;
+    padding: 0;
+  }
+  .learn-next > span {
+    display: none;
+  }
+}
+/* a short window: the set piece is the phone's, the drawing stands closer to the tabs */
+@media (max-height: 560px) {
+  .learn {
+    --learn-fig: 3.75rem;
+  }
+  .learn-draw {
+    --dw-room: var(--spacing-s5);
+  }
+}
+
+/* ---------- a phone: its type sizes, and the rows that fold ---------- */
+@media (max-width: 760px) {
+  .learn {
+    --learn-fig: 3.75rem;
+  }
+  .learn-side,
+  .learn-pick {
+    margin-inline: auto;
+  }
+  .learn-rail {
+    gap: var(--spacing-s5);
+  }
+  .learn-chs {
+    gap: var(--spacing-s4);
+  }
+  .learn-tk {
+    gap: 2px;
+  }
+  .learn-tk i {
+    width: 6px;
+  }
+  /* the steps of a chapter on one line, which scrolls under the finger from edge to edge */
+  .learn-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--gut));
+    padding-inline: var(--gut);
+    margin-top: 4px;
+  }
+  .learn-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  /* the current step's tab stands in the middle of the row from the first frame: a snap point the row holds until the
+     reader moves it, then a row that scrolls freely. The middle is a gutter right of the row's */
+  .learn-tabs:not(.is-free) {
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: calc(2 * var(--gut));
+  }
+  .learn-tabs:not(.is-free) .learn-tab[aria-current] {
+    scroll-snap-align: center;
+  }
+  .learn-chapters ul a {
+    padding-block: 7px 6px;
+  }
+  .learn-draw {
+    --dw-room: var(--spacing-s5);
+  }
+  .learn-call {
+    margin-top: var(--spacing-s2);
+  }
+  .learn-lab {
+    letter-spacing: 0.04em;
+  }
+  .learn-hero {
+    margin: 6px 0 9px -2px;
+  }
+  .learn-sides {
+    gap: var(--spacing-s3);
+  }
+  .learn-sides > div {
+    flex: 1 1 0;
+  }
+  .learn-sides p {
+    min-height: 30px;
+    gap: 5px;
+    font-size: var(--text-m-s);
+  }
+  .learn-sides p .fig {
+    font-size: var(--text-d-s);
+  }
+  .learn-sides em {
+    font-size: var(--text-d-xs);
+    width: 13px;
+  }
+  .learn-sides .is-res {
+    min-width: 0;
+  }
+  .learn-sides .is-res .fig {
+    font-size: var(--text-d-m);
+  }
+  .learn-sides .is-res em {
+    font-size: var(--text-d-s);
+  }
+  .learn-len {
+    margin-left: 18px;
+    margin-bottom: 9px;
+    --bar: 96px;
+  }
+  .learn-five {
+    margin-top: var(--spacing-s4);
+  }
+  .learn-five li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--spacing-s3);
+    padding: 7px 0 6px;
+    min-height: 0;
+  }
+  .learn-five .mark {
+    justify-self: end;
+  }
+  .learn-five .learn-reading {
+    grid-column: 2;
+    justify-self: end;
+    margin-top: 2px;
+  }
+  .learn-track .learn-reading {
+    margin-left: 8px;
+  }
+  .learn-ln {
+    width: 10px;
+    margin: 0 5px;
+  }
+  .learn-rule > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .learn-walkhead {
+    display: block;
+  }
+  .learn-start {
+    margin-top: var(--spacing-s4);
+    justify-content: space-between;
+  }
+  .learn-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-s4);
+  }
+  .learn-index {
+    grid-template-columns: 1fr;
+    margin-top: var(--spacing-s7);
+  }
+  .learn-index > div + div {
+    margin-top: var(--spacing-s5);
+  }
+}
+/* under 600 px the six chapters take a row of their own, under the way back */
+@media (max-width: 600px) {
+  .learn-rail {
+    flex-wrap: wrap;
+    min-height: 0;
+    gap: 0;
+  }
+  .learn-rail .crumb {
+    margin-bottom: var(--spacing-s1);
+  }
+  .learn-chs {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .learn-chs a {
+    padding: 8px 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .learn-alt.is-cyc,
+  .learn-verdict,
+  .learn-alt,
+  .learn-altln,
+  .learn-altlab,
+  .learn-strike,
+  .learn-pf,
+  .learn-pfl,
+  .learn-it.is-play .learn-tok,
+  .learn-it.is-born,
+  .learn-mname.is-born,
+  .learn-it.is-scan .learn-vs {
+    animation: none;
+  }
+}
