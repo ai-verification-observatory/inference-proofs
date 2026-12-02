@@ -76,9 +76,12 @@ When tested on 2026-11-15, the teacher-forced scores reproduced identically. The
 
 ```bash
 uv run iproofs validate --all        # schemas, claim cards, derivations, pins, licences, words
-uv run iproofs site build --out /tmp/site
-diff -rq /tmp/site web | grep -v '^Only in web'   # empty: the committed pages are the built ones
+uv run python preview/build.py /tmp/preview      # writes the site's data, web/app/data/, again
+git status --porcelain -- web/app/data           # empty: the committed data is the built data
+cd web && npm ci && npm run cards:build          # the site itself, prerendered into web/app/dist/
 ```
+
+The committed data is built by the further-reply rule (RFC-0018 CO-9) on the development sessions in `preview/`, which `preview/build.py` places in a copy of the tree; a release built by that rule is written by `uv run iproofs site data` alone.
 
 ## Tier 2: verify the proofs again (CPU, needs the proof bytes)
 

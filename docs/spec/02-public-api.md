@@ -41,7 +41,7 @@ iproofs fetch-model WORKLOAD [--headers-only]      # --headers-only: no weights;
 iproofs prompts build WORKLOAD --seed SEED [--out FILE]
 iproofs release freeze RELEASE
 iproofs release plan RELEASE
-iproofs site build [--out DIR]                     # writes web/ (default) from the newest frozen release (RFC-0009 §Site)
+iproofs site data [--board PATH] [--out DIR] [--note preview|none]  # writes web/app/data/ (default) from the newest frozen release's board (RFC-0009 §Site)
 ```
 
 CLI guarantees:

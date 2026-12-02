@@ -53,7 +53,7 @@ hf buckets sync "hf://buckets/$NS/iproofs-dev-runs/$R2" "$D/run" --exclude 'io/*
 uv run iproofs results import "$D/run"                       # prints the run id it was given
 uv run iproofs results import "$D/run" --add-to results/v1.0/sash/<that run id>   # adds reverify/
 uv run iproofs release board v1.0 && uv run iproofs release board v1.0 --check
-uv run iproofs site build
+uv run python preview/build.py "$D/preview"                 # the site's data, web/app/data/, again
 ```
 
 - Once imported, slot 2 uses the new session if it is eligible (passing self-test, CPU reverified, and all proofs accepted). The board still lists `2026-11-13-...-hosted-2` and `2026-11-12-...-hosted-2` along with the reason each was excluded. Until this replacement lands, SASH shows "not passed yet" once ineligible sessions are filtered out.

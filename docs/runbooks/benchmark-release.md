@@ -8,4 +8,4 @@ Use this checklist to cut a benchmark release (`v<release>`), following [docs/sp
 4. List all claim cards by digest in the release record ([RFC-0002 §Claim class](../../rfcs/0002-claim-card.md#claim-class), [RFC-0009 §Release record](../../rfcs/0009-results-and-publication.md#release-record)).
 5. Write the release report using [reports/TEMPLATE.md](../../reports/TEMPLATE.md) ([RFC-0009 §Reports](../../rfcs/0009-results-and-publication.md#reports)).
 6. Run `iproofs release freeze`, merge `index.json`, and tag that commit as `v<release>` ([RFC-0009 §Freeze algorithm](../../rfcs/0009-results-and-publication.md#freeze-algorithm)).
-7. Run `iproofs site build` to generate `web/` from the frozen release, then publish the site from the tagged commit ([RFC-0009 §Site](../../rfcs/0009-results-and-publication.md#site)).
+7. Run `iproofs site data` to write `web/app/data/` from the frozen release, commit it, and deploy the site from that commit; Vercel builds the application in `web/app/` ([RFC-0009 §Site](../../rfcs/0009-results-and-publication.md#site)).
