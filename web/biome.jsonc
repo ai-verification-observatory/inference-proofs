@@ -75,6 +75,12 @@
       // where textContent, which this rule prefers for speed, holds the markup's every word
       "includes": ["app/e2e/**"],
       "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+    },
+    {
+      // a box that scrolls must take the keyboard focus to be scrolled without a pointer (WCAG 2.1.1, axe
+      // scrollable-region-focusable): this one component renders it, named by its label, with tabIndex 0
+      "includes": ["app/src/views/rules/ScrollRegion.tsx"],
+      "linter": { "rules": { "a11y": { "noNoninteractiveTabindex": "off" } } }
     }
   ]
 }

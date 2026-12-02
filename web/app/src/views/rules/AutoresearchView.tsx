@@ -1,7 +1,7 @@
 /* Autoresearch (the view `autoresearch`), a page beside the board: its head, the mock-up of a task and its loop, the
    parts of its article. A term opens in place under its text, and the address stays as it is. */
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useKeys } from '../../app/keys';
 import { back } from '../../app/nav';
 import { frame } from '../../app/store';
@@ -13,11 +13,14 @@ import { model } from './model';
 import { arriveArticle } from './moves';
 import { DefContext, type Opened, Rich } from './Opened';
 import { focusTerm, termAt, useOn, useRefs } from './place';
+import { ScrollRegion } from './ScrollRegion';
 
 const rootApi = getRouteApi('__root__');
 const autoApi = getRouteApi('/autoresearch/$');
 
 function Mock({ vm, label }: { vm: MockVM; label: string }) {
+  const codeHead = useId();
+  const loopHead = useId();
   return (
     <figure className="rules-mock sheet" aria-label={label}>
       <p className="rules-mock-bar">
@@ -29,8 +32,12 @@ function Mock({ vm, label }: { vm: MockVM; label: string }) {
         <div className="rules-mock-task">
           <p className="label">{vm.heads[0]}</p>
           <Html as="p" className="rules-mock-st" html={vm.statement} />
-          <p className="label">{vm.heads[1]}</p>
-          <pre className="rules-code scroll">{vm.code}</pre>
+          <p className="label" id={codeHead}>
+            {vm.heads[1]}
+          </p>
+          <ScrollRegion className="rules-code" labelledBy={codeHead}>
+            {vm.code}
+          </ScrollRegion>
           <dl className="ledger">
             {vm.facts.map((f) => (
               <div key={f.k}>
@@ -41,7 +48,9 @@ function Mock({ vm, label }: { vm: MockVM; label: string }) {
           </dl>
         </div>
         <div className="rules-mock-loop">
-          <p className="label">{vm.heads[2]}</p>
+          <p className="label" id={loopHead}>
+            {vm.heads[2]}
+          </p>
           <p className="rules-mock-cells" aria-hidden="true">
             {vm.cells.map((c) => (
               <span key={c.key} className="rules-mock-c">
@@ -50,7 +59,7 @@ function Mock({ vm, label }: { vm: MockVM; label: string }) {
               </span>
             ))}
           </p>
-          <div className="rules-mock-tw scroll">
+          <ScrollRegion className="rules-mock-tw" labelledBy={loopHead}>
             <table className="ledger rules-mock-t">
               <thead>
                 <tr>
@@ -75,7 +84,7 @@ function Mock({ vm, label }: { vm: MockVM; label: string }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </div>
       </div>
     </figure>
