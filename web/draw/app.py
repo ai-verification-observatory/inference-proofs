@@ -15,8 +15,9 @@ which preview/build.py runs), never by this build:
 - data/ip.json: that view reduced to what a card prints (`summary`). Every figure is a
   value the board stores, copied with its unit, n and range, or null with its reason in the
   site's words;
-- data/prover.json, data/learn.json, data/rules.json: the site's own sentences, read from the pages just
-  built (app_prover, `learn_words`, app_rules), so no sentence is written twice;
+- data/prover.json, data/learn.json: written by the harness (iproofs.site.cards.provers,
+  iproofs.site.learn), no page read; data/rules.json: the site's own sentences, read from the
+  pages just built (app_rules), so no sentence is written twice;
 - data/note.json: what the build says about its own data, null here. A build on
   records that are not a release's (preview/build.py) writes its note there, and the cards print it.
 
@@ -30,7 +31,7 @@ from pathlib import Path
 from iproofs.site import cards, learn
 from iproofs.site.cards import RULE, as_json
 
-from . import app_prover, app_rules
+from . import app_rules
 from . import state as S
 from .chrome import font_faces
 from .words import NAMES
@@ -53,8 +54,7 @@ def write(pages):
         "fonts.css": font_faces("../../fonts/", site=True) + "\n",
         "view.json": as_json(S.V),
         "ip.json": as_json(cards.summary(S.V, NAMES)),
-        "prover.json": as_json({system: app_prover.words(built[page], S.PAGE[page])
-                             for page, system in provers.items()}),
+        "prover.json": as_json(cards.provers(ROOT, S.V, NAMES)),
         "learn.json": as_json(learn.learn_words(ROOT, S.V, NAMES)),
         "rules.json": as_json(app_rules.words(built, provers)),
         "note.json": as_json(None),

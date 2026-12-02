@@ -201,6 +201,7 @@ from .words import (
     PREFIX,
     PROOFS_HEAD,
     PROVED_LINK,
+    PROVER_WORDS,
     RATE_PER,
     RATE_PROVED,
     READ_AS,
@@ -1718,9 +1719,7 @@ def checks_block(row):
 
 
 # what each figure of the Cost block means, in a few words under it
-COST_MEAN = {"rate": "served over proved is the cost vs serving",
-             "parts": "each over a served reply's GPU time, as the whole is",
-             "check-time": "verifier wall time", "proof-size": "every proof file, as written"}  # fmt: skip
+COST_MEAN = dict(PROVER_WORDS["cost"]["mean"])
 
 
 def on_point(html, whole, frac):
@@ -2036,7 +2035,7 @@ def cost_block(row):
                 + (once + routes if once else "") + by_side(row) + (plot or "")
                 + tiles([*cells, *further_cells(row, bool(once))], "drawn" if plot else "")
                 + ("" if once else routes)
-                + dig("GPU time, hardware and serving", cost_html(row, setups=not once)))  # fmt: skip
+                + dig(PROVER_WORDS["cost"]["summary"], cost_html(row, setups=not once)))  # fmt: skip
     if split := parts_tile(row):
         cells.append((defined(PARTS_HEAD, "multiple"), split, "parts"))
     for k, f in (("check-time", figs["verify_seconds_per_reply"]),
@@ -2060,7 +2059,7 @@ def cost_block(row):
         scope_html(scope, gpus, tier)
         + (plot or "")
         + tiles(cells, "drawn" if plot else "")
-        + dig("GPU time, hardware and serving", cost_html(row))
+        + dig(PROVER_WORDS["cost"]["summary"], cost_html(row))
     )
 
 
@@ -2162,15 +2161,15 @@ def fidelity_block(row):
             i = ids.index(bar["control"])
             at = f"{fid['record']}/controls/{i}/mean_prefix"
             lines.append(("pass bar", plain(bar["mean_prefix"], "tokens", at)))
-        said += lines_html(lines) + mean("matched leading tokens, mean")
-    cells.append((defined("Fidelity check", "fidelity"), said, ""))
+        said += lines_html(lines) + mean(PROVER_WORDS["fidelity"]["check_mean"])
+    cells.append((defined(PROVER_WORDS["fidelity"]["check_head"], "fidelity"), said, ""))
     kl = (row["fidelity"] or {}).get("kl")
     cells.append((defined(FIGURE_NAME["kl"], "kl"),
                   fig_html(kl) if has(kl) else '<span class="na">not measured</span>', ""))  # fmt: skip
     return (
         (plot or "")
         + tiles(cells, "drawn" if plot else "")
-        + dig("The copies, the tests and the sources", fidelity_html(row))
+        + dig(PROVER_WORDS["fidelity"]["summary"], fidelity_html(row))
     )
 
 

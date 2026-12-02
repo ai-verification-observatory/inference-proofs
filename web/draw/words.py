@@ -14,11 +14,14 @@ from iproofs.site.criteria.words import (
     sig,
 )
 from iproofs.site.names import names
+from iproofs.site.notes import prover_file
 
 # the names of the records' ids (web/learn/names.yaml), the one source the cards' data reads too
 NAMES = names(Path(__file__).resolve().parents[2])
 # the rules behind a row in plain sentences (web/learn/checks.yaml), which Learn prints too
 CHECKS_WORDS = checks(Path(__file__).resolve().parents[2])
+# what a prover's page prints about its Cost and Fidelity figures (web/learn/prover.yaml)
+PROVER_WORDS = prover_file(Path(__file__).resolve().parents[2])
 
 
 def _step(key):
@@ -295,9 +298,9 @@ FIGURE_NAME = {"multiple": "Cost vs serving", "proving": "Proving vs serving",
 # not; and the surface names fidelity, not the metric (KL and the matched tokens' bar are under
 # Fidelity on a system's page)
 FIGURE_HEAD = {"multiple": "Cost vs serving", "proving": "Proving vs serving",
-               "one-time": "One-time work", "cost": "Cost", "check-time": "Verify time",
-               "proof-size": "Proof size", "fidelity": "Fidelity", "serving": "Serving",
-               "rate": "Tokens per second"}  # fmt: skip
+               "one-time": "One-time work", "cost": "Cost", "check-time": PROVER_WORDS["cost"]["head"]["check-time"],
+               "proof-size": PROVER_WORDS["cost"]["head"]["proof-size"], "fidelity": "Fidelity", "serving": "Serving",
+               "rate": PROVER_WORDS["cost"]["head"]["rate"]}  # fmt: skip
 # where a head links on the checks page, where its anchor is not its key: the Fidelity figure has
 # a rule of its own there, apart from the check it does not set (SI-9)
 FIGURE_ANCHOR = {"fidelity": "fidelity-figure"}
@@ -337,7 +340,9 @@ HOW_MULTIPLE = {
     "the same reply took with no proof, at full load, {on}, at the same GPU price on both sides.",
 }
 HOW_ON = {True: "both on {gpu} GPUs", False: "proved on {gpu}, served on {serving}"}
-SERVING_GPU = "H200"  # CO-4: the serving baseline runs on the fewest H200 that hold the model
+SERVING_GPU = PROVER_WORDS["cost"][
+    "serving_gpu"
+]  # CO-4: the serving baseline runs on the fewest H200 that hold the model
 # CO-8 (adopted 2026-11-16): reply tokens per GPU-second under Cost (depth 3); amended 2026-11-16,
 # 2026-11-23: on the ladder the proved rate prints under the multiple (`ladder.rate_html`) and the
 # served rate once on its model's divider (`ladder.served_html`)
@@ -752,9 +757,7 @@ CHECK_DECIDE = {
 # phases' tolerance), 5 % and 19 (the one-time work's mark) are CO-9's
 # the two routes of use the pair of multiples reads for, said once at depth 3 (Cost) and in the
 # rule (CO-9)
-ROUTES = ("Letting the system write the reply costs about the total; serving with another "
-          "engine and proving afterwards costs about the proving part, a route no run of this "
-          "release measures.")  # fmt: skip
+ROUTES = PROVER_WORDS["cost"]["routes"]
 FIGURE_RULE_FURTHER = {
     "multiple": (
         ("multiple", "A further proved reply's GPU time c divided by serving baseline b on the same "
@@ -811,10 +814,7 @@ def figure_rules(rule):
 CHECK_CAUSE_LEAD = CHECKS_WORDS["undecided"]["lead"]
 
 # ------------------------------------------------------------------ labels of a stored figure
-SCOPE_SHORT = {None: "", "prove.steady": "steady", "prove.session": "further reply",
-               "whole_wall": "session", "verify": "verify", "commit": "commit",
-               "setup": "setup", "verify.single_thread": "verify, one thread",
-               "serving": "full load"}  # fmt: skip
+SCOPE_SHORT = {None: "", **NAMES.scope}
 WHOLE_WALL_SPAN = "from commit to the last proof"  # what a whole session's time runs over
 SCOPE_WORD = {
     None: "not a timed number",
@@ -876,9 +876,9 @@ BATCH_MANY = "{n:,} replies per proof"
 NOT_SPLIT = "not measured"
 # the Cost block of a further-reply board: the further reply's two parts, the one-time work and
 # its mark, the two routes the pair reads for (said once, at depth 3), the diagnostics
-FURTHER_PARTS_HEAD = "Further reply, in two parts"
+FURTHER_PARTS_HEAD = PROVER_WORDS["cost"]["head"]["parts"]
 ONE_TIME_MARK = "at most 5\u00a0% of the total from"
-ADAPTER_SPLIT = "generation as the adapter reports it, its phases within {tol} of the prove call"
+ADAPTER_SPLIT = PROVER_WORDS["cost"]["adapter_split"]
 NO_SPLIT = "not split"
 # the Cost block's drawing of a further-reply board (CO-9): the one-time work and the replies after
 # it on one scale of GPU time, up to the one-time work's mark, then one reply in its parts with a
@@ -886,16 +886,15 @@ NO_SPLIT = "not split"
 ONCE_SCALE = "GPU time, to scale"
 # CO-10 (proposed): the further reply's proving on the prompt side and on the reply side, drawn
 # under the Cost block's first figure; each side by its name, the engine's word for it after
-SIDE_NAME = {"prompt": "Prompt side", "reply": "Reply side"}
-SIDE_GLOSS = {"prompt": "prefill", "reply": "decode"}
+SIDE_NAME = dict(PROVER_WORDS["cost"]["sides"]["name"])
+SIDE_GLOSS = dict(PROVER_WORDS["cost"]["sides"]["gloss"])
 SIDES_HEAD = "by side"
-SIDES_WHOLE = "whole reply"
+SIDES_WHOLE = PROVER_WORDS["cost"]["sides"]["whole"]
 SIDES_PROVED = "proving"
 # how the proving is divided between the two sides (the board's `proving_core` and `positions`)
-SIDES_BY_POSITION = "proving apportioned by position: {p:,} prompt, {r:,} reply"
-SIDES_CORE = ("proving of each side as the adapter reports it, the rest apportioned by position: "
-              "{p:,} prompt, {r:,} reply")  # fmt: skip
-SIDES_TABLE = "Prompt side and reply side"
+SIDES_BY_POSITION = PROVER_WORDS["cost"]["sides"]["by_position"]
+SIDES_CORE = PROVER_WORDS["cost"]["sides"]["core"]
+SIDES_TABLE = PROVER_WORDS["cost"]["sides"]["table"]
 SIDES_COLS = ("Side", "Served", "Proving", "Proving vs serving", "Generation", "Further reply",
               "Cost vs serving")  # fmt: skip
 ONCE_SERVED = "served"
@@ -968,11 +967,11 @@ TF_SUB = "median {median}"
 TF_FAILED = "{k:,} of {n:,} prompts failed (counted as 0)"
 TF_TEST = "{name} above it: {above} · below it: {below}"  # each p as `p_said` reads it
 # FI-16 (adopted 2026-11-14): the row's pass against its proofs, a cell of the Fidelity block
-PROOFS_HEAD = "Against the proofs"
+PROOFS_HEAD = PROVER_WORDS["fidelity"]["proofs_head"]
 TF_PROVED = "{agreeing:,} of {positions:,} positions"
 TF_PROVED_SPLIT = "{agreeing:,} of {positions:,} where the two replies diverge"
-TF_PROVED_MEAN = "wherever a proof fixes the model's token, {name}'s scoring code matched it"
-TF_NOT_PROVED = "this row does not have a proved reply for every prompt"
+TF_PROVED_MEAN = PROVER_WORDS["fidelity"]["proved_mean"]
+TF_NOT_PROVED = PROVER_WORDS["fidelity"]["not_proved"]
 TF_KL_SUB = "n\u00a0=\u00a0{n:,}"  # under a KL figure whose n is not the block's
 
 

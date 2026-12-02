@@ -1,7 +1,7 @@
 """The site's names for the records' ids (`web/learn/names.yaml`): a check's name, a criterion's
 name and plain question, a criterion's stored step in words, the grades in scale order, why a
-figure is null, and a reference copy's precision. One file, read here for the cards' data and by
-the pages alike."""
+figure is null, a reference copy's precision, and a stored figure's scope. One file, read here
+for the cards' data and by the pages alike."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,6 +22,7 @@ class Names:
     grades: tuple[str, ...]
     null: Mapping[str, str]
     precision: Mapping[str, str]
+    scope: Mapping[str, str]
     steps: Mapping[str, Any]
 
     def step(self, step: str | None, cause: str | None) -> str:
@@ -57,5 +58,6 @@ def names(root: Path) -> Names:
         grades=tuple(str(g) for g in doc.get("grades") or ()),
         null=_words(doc, "null_reason"),
         precision=_words(doc, "precision"),
+        scope=_words(doc, "scope"),
         steps=steps,
     )

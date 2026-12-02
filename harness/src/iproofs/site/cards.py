@@ -10,9 +10,13 @@ written: one line of JSON, which the app checks against its schema when it reads
 
 import json
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
+from iproofs.site.criteria import state as criteria_state
+from iproofs.site.criteria.cards import criteria_words
 from iproofs.site.names import Names
+from iproofs.site.notes import prover_file, prover_words
 
 Json = dict[str, Any]
 
@@ -145,3 +149,12 @@ def summary(view: Mapping[str, Any], n: Names) -> Json:
 def as_json(value: object) -> str:
     """One line of JSON: a data file the cards load."""
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
+
+
+def provers(root: Path, view: Mapping[str, Any], n: Names) -> Json:
+    """`prover.json`: each row's criteria and kept trials (`criteria.cards.criteria_words`) and its
+    Cost and Fidelity notes (`notes.prover_words`), by system, in the board's order."""
+    criteria_state.setup(view, n)
+    words = prover_file(root)
+    return {row["system"]: {**criteria_words(row), **prover_words(row, view, words, n)}
+            for rung in view["rungs"] for row in rung["rows"]}  # fmt: skip
