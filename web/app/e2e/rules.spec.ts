@@ -113,6 +113,19 @@ test.describe('a term opened in place', () => {
 });
 
 test.describe('the glossary letters', () => {
+  test('a term opened and closed keeps the letter in the address', async ({ page, errors }) => {
+    await visit(page, '/glossary?at=S');
+    const term = page.locator('#rules-l-S ~ .rules-item a.term[data-term]').first();
+    const id = await term.getAttribute('data-term');
+    await term.click();
+    await expect.poll(() => at(page)).toBe(`/glossary?term=${id}&at=S`);
+    await expect(def(page)).toHaveCount(1);
+    await page.locator('.rules-defx').click();
+    await expect.poll(() => at(page)).toBe('/glossary?at=S');
+    await expect(def(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('a letter is a replace, and the same letter twice brings the page back to it', async ({ page, errors }) => {
     await visit(page, '/glossary');
     const n = await historyLength(page);

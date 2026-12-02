@@ -65,8 +65,8 @@ function Rules({ m, p }: { m: Model; p: Params }) {
   let slot: string | null = null;
   if (picked) slot = pick.slot;
   else if (def) slot = firstSpot(spots, def.id);
-  /* the address shown, with a term opened or none */
-  const termed = (term: string | null): string => m.canon({ ...p, at: null, term });
+  /* the address shown, with a term opened or none (the glossary's letter stays) */
+  const termed = (term: string | null): string => m.canon({ ...p, term });
   const close = (): void => {
     setPick(null);
     go(termed(null), { replace: true });
