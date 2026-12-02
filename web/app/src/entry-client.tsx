@@ -19,7 +19,12 @@ if (!root) throw new Error('no #root');
 /* read before an address of the hash-routed app ('#/p/flashprove') is rewritten to the path it names */
 const fresh = notWritten(document, location) || !root.firstChild;
 const old = location.hash.startsWith('#/');
+/* a static host may answer a folder's address with a slash added ('/p/sash/', the page of /p/sash): the app's
+   addresses have none, and the router, which reads them without it, would otherwise redirect to the same address
+   without end */
+const slashed = !old && location.pathname.length > base.length && location.pathname.endsWith('/');
 if (old) history.replaceState(null, '', base + location.hash.slice(2));
+if (slashed) history.replaceState(null, '', location.pathname.replace(/\/+$/, '') + location.search + location.hash);
 
 const nav = new Navigator(() =>
   createAppRouter({ history: createBrowserHistory(), source: fetched(base), isServer: false, base }),

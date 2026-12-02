@@ -1,4 +1,4 @@
-/* data/ip.json: the view reduced to what a card prints (web/draw/app.py `summary`). Every figure is a value the
+/* data/ip.json: the view reduced to what a card prints (iproofs.site.cards `summary`). Every figure is a value the
    board stores, copied with its unit, n and range, or null with the board's reason. Nothing here is computed. */
 import { z } from 'zod/mini';
 

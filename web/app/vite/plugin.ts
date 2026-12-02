@@ -1,7 +1,7 @@
 /* The cards' Vite plugin.
    Head: every page loads the faces first, and runs src/boot.ts, built as a classic script of its own, before its body
    is drawn (it keeps an address the prerender did not write unseen until the client draws it: app/fresh.ts).
-   Dev: serves the data files at <base>data/ and the site's faces and icons at /fonts/ and /og/, as the deployment does.
+   Dev: serves the data files at <base>data/, as the deployment does (public/ is Vite's own).
    Build: once the client bundle is written, builds the server entry (src/entry-server.tsx), then writes every address
    of the app as its own HTML (prerender.ts), and copies the data files beside them. */
 import { createHash } from 'node:crypto';
@@ -15,15 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
 const web = path.resolve(app, '..');
 
-const TYPES: Record<string, string> = {
-  '.json': 'application/json',
-  '.css': 'text/css',
-  '.woff2': 'font/woff2',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-};
-
-type Options = { data: string; out: string; base: string };
+type Options = { data: string; out: string; base: string; site: string };
 
 /* src/boot.ts as one classic script (a module script would run after the first paint) */
 async function boot(): Promise<string> {
@@ -46,7 +38,7 @@ function isServerEntry(m: unknown): m is ServerEntry {
   return typeof m === 'object' && m !== null && 'render' in m && 'addresses' in m && 'loadData' in m && 'unstable' in m;
 }
 
-export function cards({ data, out, base }: Options): Plugin[] {
+export function cards({ data, out, base, site }: Options): Plugin[] {
   let ssr = false;
   /* the head script's address: <base>boot.js in dev, a file named by its content in a build */
   let bootFile = 'boot.js';
@@ -68,13 +60,14 @@ export function cards({ data, out, base }: Options): Plugin[] {
       order: 'post',
       handler: () => [
         { tag: 'script', attrs: { src: `${base}${bootFile}` }, injectTo: 'head-prepend' },
-        { tag: 'link', attrs: { rel: 'icon', href: `${base}../og/icon.svg`, type: 'image/svg+xml' }, injectTo: 'head' },
+        { tag: 'link', attrs: { rel: 'icon', href: `${base}og/icon.svg`, type: 'image/svg+xml' }, injectTo: 'head' },
         {
           tag: 'link',
-          attrs: { rel: 'icon', href: `${base}../og/icon-32.png`, sizes: '32x32', type: 'image/png' },
+          attrs: { rel: 'icon', href: `${base}og/icon-32.png`, sizes: '32x32', type: 'image/png' },
           injectTo: 'head',
         },
-        { tag: 'link', attrs: { rel: 'stylesheet', href: `${base}data/fonts.css` }, injectTo: 'head' },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${base}og/icon.png` }, injectTo: 'head' },
+        { tag: 'link', attrs: { rel: 'stylesheet', href: `${base}fonts/faces.css` }, injectTo: 'head' },
       ],
     },
   };
@@ -97,9 +90,8 @@ export function cards({ data, out, base }: Options): Plugin[] {
           return;
         }
         if (url.startsWith(`${base}data/`)) file = path.join(data, url.slice(`${base}data/`.length));
-        else if (url.startsWith('/fonts/') || url.startsWith('/og/')) file = path.join(web, url);
         if (!file || !existsSync(file)) return next();
-        res.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream');
+        res.setHeader('Content-Type', 'application/json');
         res.end(readFileSync(file));
       });
     },
@@ -127,7 +119,7 @@ export function cards({ data, out, base }: Options): Plugin[] {
         mkdirSync(target, { recursive: true });
         cpSync(data, target, { recursive: true });
       }
-      const n = await prerender(entry, { data, out, base });
+      const n = await prerender(entry, { data, out, base, site, vercel: path.join(web, 'vercel.json') });
       rmSync(tmp, { recursive: true, force: true });
       console.log(`cards: ${n} pages written to ${out}`);
     },

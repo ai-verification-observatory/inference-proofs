@@ -1,55 +1,49 @@
-"""CLI-4: the same inputs give the same site, byte for byte, whatever the git state.
-Compared: the files `iproofs site build` writes (pages, search index, `vercel.json`, preview-card
-sources), not the static assets it copies.
+"""CLI-4: the same inputs give the same site data, byte for byte, whatever the git state.
+Compared: the files `iproofs site data` writes (view, ip, prover, learn, note), from v1.0's stored
+records boarded by the further-reply rule (RFC-0018 CO-9), in this tree and in a copy of it with
+no git.
 """
 
 import contextlib
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 
-from fixtures.builds import SiteBuild, writable_copy
-from fixtures.placeholder_release import build_site
-from fixtures.repo import commit, git
 from iproofs import cli
+from iproofs.board import build_board
 
-GENERATED = ("*.html", "search.json", "vercel.json", "og/*.html", "og/icon.svg")
-
-
-def generated(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes()
-            for pattern in GENERATED for p in sorted(root.glob(pattern))}  # fmt: skip
+ROOT = Path(__file__).resolve().parents[3]
+# what the data is not written from: caches, dependencies, builds and git
+SKIP = (".git", ".venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
+        ".ruff_cache", ".hypothesis", ".claude", "dist")  # fmt: skip
 
 
 @pytest.fixture(scope="module")
-def site(extras_build: SiteBuild) -> Path:
-    """The placeholder release with every test-only case (`extras=True`), frozen and built
-    (the shared build, fixtures/builds)."""
-    return extras_build.out
+def board(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """v1.0's stored records boarded by the further-reply rule, written outside the tree."""
+    path = tmp_path_factory.mktemp("board") / "board.json"
+    path.write_text(json.dumps(build_board(ROOT, "v1.0", "L1", "further-reply")))
+    return path
 
 
-def test_two_builds_same_bytes(site: Path, tmp_path: Path) -> None:
+def written(tree: Path, board: Path, out: Path) -> dict[str, bytes]:
+    """`iproofs site data --board board --out out`, run inside `tree`; the bytes of each file."""
+    with contextlib.chdir(tree):
+        assert cli.main(["site", "data", "--board", str(board), "--out", str(out)]) == 0
+    return {p.name: p.read_bytes() for p in sorted(out.iterdir())}
+
+
+def test_two_writes_same_bytes(board: Path, tmp_path: Path) -> None:
     """CLI-4: the same inputs give the same bytes."""
-    again = build_site(tmp_path / "repo", tmp_path / "out", extras=True)
-    assert generated(again) == generated(site)
+    assert written(ROOT, board, tmp_path / "a") == written(ROOT, board, tmp_path / "b")
 
 
-def test_build_ignores_git(extras_build: SiteBuild, tmp_path: Path) -> None:
-    """CLI-4: the build reads no git history and no tracking state, so a full clone, a depth-1
-    clone (site.yml, Vercel) and a tree with no `.git` give the same bytes (#320 plan R4)."""
-    full = writable_copy(extras_build.repo, tmp_path / "full")  # built and frozen (exit 0)
-    commit(full, "freeze v0.1")  # the index committed, as a release pull request does
-    shallow = tmp_path / "shallow"
-    git(tmp_path, "clone", "-q", "--depth", "1", full.resolve().as_uri(), str(shallow))
+def test_data_ignores_git(board: Path, tmp_path: Path) -> None:
+    """CLI-4: the data reads no git history and no tracking state: a copy of the tree with no
+    `.git` gives the same bytes (site.yml checks the committed data on a shallow clone)."""
     bare = tmp_path / "bare"
-    shutil.copytree(full, bare, ignore=shutil.ignore_patterns(".git"))
-    built = {}
-    for tree in (full, shallow, bare):
-        out = tmp_path / f"out-{tree.name}"
-        with contextlib.chdir(tree):
-            assert cli.main(["site", "build", "--out", str(out)]) == 0
-        built[tree.name] = generated(out)
+    shutil.copytree(ROOT, bare, ignore=shutil.ignore_patterns(*SKIP), symlinks=True)
     assert not (bare / ".git").exists()
-    assert built["full"] == built["shallow"] == built["bare"]
-    assert "index.html" in built["full"]
+    assert written(bare, board, tmp_path / "out-bare") == written(ROOT, board, tmp_path / "out")

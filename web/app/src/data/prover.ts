@@ -1,5 +1,5 @@
-/* data/prover.json: a prover's page's own sentences, read from the pages the site build wrote (web/draw/app_prover.py),
-   by system id. Sentences only: where one needs a figure it holds a slot ({batch}, {tolerance}) the page fills from the
+/* data/prover.json: a prover's page's own sentences, written by the harness (iproofs.site.cards `provers`), by
+   system id. Sentences only: where one needs a figure it holds a slot ({batch}, {tolerance}) the page fills from the
    record. Text fields hold the site's markup (a quote is <a data-c="qt">). Learn reads cost.sides_note too.
 
    Below it, what a prover's page reads of data/view.json beside what the card reads: data/view.ts spreads these shapes

@@ -32,7 +32,7 @@ const TYPES: Record<string, string> = {
 function fileOf(p: string): string | null {
   const old = oldTree();
   let f: string | null = null;
-  if (p.startsWith('/fonts/')) f = path.join(WEB, p);
+  if (p.startsWith('/fonts/')) f = path.join(WEB, 'app', 'public', p);
   else if (p.startsWith('/og/')) f = path.join(old, p);
   else if (p.startsWith('/app/')) f = path.join(old, p);
   else if (p.startsWith('/lab/data/')) f = path.join(WEB, 'app', 'data', p.slice('/lab/data/'.length));

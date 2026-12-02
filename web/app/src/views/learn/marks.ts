@@ -47,9 +47,32 @@ export function rich(text: string, route: Route): Rich {
     })
     .replace(/\*\*([^*]+)\*\*/g, (_x, a: string) => wrap({ k: 'b' }, a))
     .replace(/(^|[^*\w])\*([^*]+)\*(?=[^*\w]|$)/g, (_x, p: string, a: string) => p + wrap({ k: 'em' }, a))
-    .replace(/`([^`]+)`/g, (_x, a: string) => wrap({ k: 'code' }, a))
-    .replace(/(\b2|\/2)\^(-?\d+)/g, (_x, a: string, e: string) => a + wrap({ k: 'sup' }, e.replace('-', '−')));
-  return tree(s, heads);
+    .replace(/`([^`]+)`/g, (_x, a: string) => wrap({ k: 'code' }, a));
+  /* a power (2^-128, 10^39): its exponent raised, after a word or a bracket; code is read as written */
+  const raised = outsideCode(s, heads, (t) =>
+    t.replace(/(?<=[\w)}])\^(-?\w+)/g, (_x, e: string) => wrap({ k: 'sup' }, e.replace('-', '−'))),
+  );
+  return tree(raised, heads);
+}
+
+/* the text with `f` applied outside the code marks read so far, a code mark's text left as written */
+function outsideCode(s: string, heads: readonly Head[], f: (t: string) => string): string {
+  const opens = new Set(heads.flatMap((h, n) => (h.k === 'code' ? [BASE + 2 * n] : [])));
+  let out = '';
+  let plain = '';
+  let end: number | null = null;
+  for (const c of s) {
+    const code = c.charCodeAt(0);
+    if (end != null) {
+      out += c;
+      if (code === end) end = null;
+    } else if (opens.has(code)) {
+      out += f(plain) + c;
+      plain = '';
+      end = code + 1;
+    } else plain += c;
+  }
+  return out + f(plain);
 }
 
 /* the characters back to nodes; a mark ends where its end stands, and one left open ends with the text */

@@ -1,9 +1,11 @@
-/* Every address of the app written as real HTML at build time, so a page reads without JavaScript, has its own title
-   and description, and works on any static host: <out>/<address>/index.html, and <out>/404.html for an address
-   nothing answers. The client hydrates a page when the address shown is the one it was written for (entry-client.tsx);
-   the continuous values of the pages (a fitted size, a place on a chart, a model's ink) are rules of one stylesheet,
-   <out>/vars.css, so no element carries a style attribute. */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+/* Every address of the app written as real HTML at build time, so a page reads without JavaScript, has its own title,
+   description, canonical address and share tags, and works on any static host: <out>/<address>/index.html, and
+   <out>/404.html for an address nothing answers. The client hydrates a page when the address shown is the one it was
+   written for (entry-client.tsx); the continuous values of the pages (a fitted size, a place on a chart, a model's
+   ink) are rules of one stylesheet, <out>/vars.css, so no element carries a style attribute. Beside the pages: the
+   sitemap (every address), llms.txt (the site in a few lines for agents) and a check that every redirect of
+   web/vercel.json leads to a page written here or a file served as it is. */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export type Page = { html: string; title: string; description: string };
@@ -19,9 +21,42 @@ export interface ServerEntry {
 const esc = (t: string): string =>
   t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
-/* the page: the template Vite wrote, with the address's markup, title and description */
-export function page(template: string, p: Page, base: string, lost = false): string {
-  const head = `<title>${esc(p.title)}</title>\n<meta name="description" content="${esc(p.description)}">\n<link rel="stylesheet" href="${base}vars.css">`;
+/* the share picture every page names (public/og/home.png) */
+const SHARE = 'og/home.png';
+
+/* the head of a page: its title and description, then, where it has an address of its own (null for the lost page),
+   its canonical address and its share tags */
+function headOf(p: Page, base: string, at: { site: string; address: string } | null): string {
+  const lines = [
+    `<title>${esc(p.title)}</title>`,
+    `<meta name="description" content="${esc(p.description)}">`,
+    `<link rel="stylesheet" href="${base}vars.css">`,
+  ];
+  if (at) {
+    const url = `${at.site}${at.address}`;
+    lines.push(
+      `<link rel="canonical" href="${esc(url)}">`,
+      '<meta property="og:type" content="website">',
+      '<meta property="og:site_name" content="Inference Proofs">',
+      `<meta property="og:title" content="${esc(p.title)}">`,
+      `<meta property="og:description" content="${esc(p.description)}">`,
+      `<meta property="og:url" content="${esc(url)}">`,
+      `<meta property="og:image" content="${esc(`${at.site}/${SHARE}`)}">`,
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+  }
+  return lines.join('\n');
+}
+
+/* the page: the template Vite wrote, with the address's markup and head */
+export function page(
+  template: string,
+  p: Page,
+  base: string,
+  at: { site: string; address: string } | null,
+  lost = false,
+): string {
+  const head = headOf(p, base, at);
   const out = template
     .replace(/<title>[^<]*<\/title>/, () => head)
     .replace('<div id="root"></div>', () => `<div id="root">${p.html}</div>`)
@@ -39,19 +74,82 @@ export function fileOf(address: string): string {
   return path.join(...parts, 'index.html');
 }
 
-export async function prerender(entry: ServerEntry, o: { data: string; out: string; base: string }): Promise<number> {
+/* the sitemap: every address written */
+export function sitemap(site: string, list: readonly string[]): string {
+  const urls = list.map((a) => `<url><loc>${esc(`${site}${a}`)}</loc></url>\n`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}</urlset>\n`;
+}
+
+/* llms.txt: what the site is, then its places and the page of each prover, model and article, with their titles */
+const LLMS_HEAD = [
+  '# Inference Proofs',
+  '',
+  '> An open benchmark for provable inference on open-weights models.',
+  '',
+  'Systems are compared within one model. Passing the six checks does not certify AI safety. Read each',
+  "system's scope, sample sizes, grades and source records before citing a result.",
+  '',
+  '## Pages',
+  '',
+];
+const LISTED = /^\/([a-z-]*|axes\/size\/proving|[pm]\/[a-z0-9.-]+|learn\/read\/[a-z0-9-]+)$/;
+export function llms(site: string, pages: ReadonlyArray<{ address: string; page: Page }>): string {
+  const lines = pages
+    .filter(({ address }) => LISTED.test(address))
+    .map(({ address, page: p }) => `- [${p.title}](${site}${address})${p.description ? `: ${p.description}` : ''}`);
+  return [
+    ...LLMS_HEAD,
+    ...lines,
+    '',
+    '## Records',
+    '',
+    '- [Source repository](https://github.com/ai-verification-observatory/inference-proofs)',
+    `- [Sitemap](${site}/sitemap.xml)`,
+    '',
+  ].join('\n');
+}
+
+/* every redirect of web/vercel.json leads to an address written here or a file served as it is (a pattern's, with
+   :name in it, is the host's to fill and is left) */
+export function strayRedirects(vercel: string, written: ReadonlySet<string>, out: string): string[] {
+  const config: unknown = JSON.parse(readFileSync(vercel, 'utf8'));
+  const redirects =
+    typeof config === 'object' && config !== null && 'redirects' in config && Array.isArray(config.redirects)
+      ? (config.redirects as unknown[])
+      : [];
+  const stray: string[] = [];
+  for (const r of redirects) {
+    const to = typeof r === 'object' && r !== null && 'destination' in r ? String(r.destination) : '';
+    if (to.includes(':')) continue;
+    const address = to.split(/[?#]/)[0] ?? '';
+    if (!written.has(address) && !existsSync(path.join(out, address))) stray.push(to);
+  }
+  return stray;
+}
+
+export async function prerender(
+  entry: ServerEntry,
+  o: { data: string; out: string; base: string; site: string; vercel: string },
+): Promise<number> {
   const template = readFileSync(path.join(o.out, 'index.html'), 'utf8');
   const data = entry.loadData(o.data);
   const list = await entry.addresses(data);
   if (new Set(list).size !== list.length) throw new Error('an address is listed twice');
+  const written: { address: string; page: Page }[] = [];
   for (const address of list) {
     const p = await entry.render(address, data);
     const file = path.join(o.out, fileOf(address));
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, page(template, p, o.base));
+    writeFileSync(file, page(template, p, o.base, { site: o.site, address }));
+    written.push({ address, page: p });
   }
   /* an address nothing answers: the page of the lost view, drawn again by the client at the address typed */
-  writeFileSync(path.join(o.out, '404.html'), page(template, await entry.render(entry.LOST, data), o.base, true));
+  writeFileSync(path.join(o.out, '404.html'), page(template, await entry.render(entry.LOST, data), o.base, null, true));
+  writeFileSync(path.join(o.out, 'sitemap.xml'), sitemap(o.site, list));
+  writeFileSync(path.join(o.out, 'llms.txt'), llms(o.site, written));
+  const stray = strayRedirects(o.vercel, new Set(list), o.out);
+  if (stray.length)
+    throw new Error(`web/vercel.json redirects to addresses the build did not write:\n${stray.join('\n')}`);
   writeFileSync(path.join(o.out, 'vars.css'), entry.varsCss());
   /* a choice of words or of a line break is one for every engine (lib/measure.ts); checked once vars.css is written, as
      the check draws every card a second time */

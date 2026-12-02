@@ -35,7 +35,7 @@ def test_not_yet_run_needs_no_source_and_a_run_system_is_not_listed() -> None:
 
 
 def test_stored_reasons_follow_the_rule() -> None:
-    rows = json.loads((ROOT / "web/_data/facts.json").read_text())["rows"]
+    rows = json.loads((ROOT / "web/content/facts.json").read_text())["rows"]
     reasons = {k: rows[k]["reason"] for k in ("deepprove", "jolt-atlas", "zkllm", "zkgpt")}
     assert reasons == {"deepprove": "no public verifier", "jolt-atlas": "no public verifier",
                        "zkllm": "no public verifier", "zkgpt": "a different statement"}  # fmt: skip

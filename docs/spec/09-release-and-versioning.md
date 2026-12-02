@@ -85,7 +85,7 @@ Every deprecation is announced in `CHANGELOG.md`, identifying both the deprecate
 4. List all claim cards by digest in `release.yaml`.
 5. Draft the release report.
 6. Run [`iproofs release freeze RELEASE`](../../harness/src/iproofs/release.py) (which halts with exit code 1 on the first failing check), merge the generated `index.json`, and tag that commit as `v<release>`.
-7. Run `iproofs site build` and publish the static site from the tagged commit.
+7. Run `iproofs site data`, commit `web/app/data/`, and deploy the site from that commit.
 
 ## Licence split
 

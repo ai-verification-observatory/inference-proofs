@@ -1,18 +1,16 @@
-"""The placeholder release builds several test modules read, built once per session (#344).
+"""The placeholder release several test modules read, built once per session (#344).
 
-`placeholder_build` is the deployed build (`extras=False`), `extras_build` the build with every
+`placeholder_build` is the deployed release (`extras=False`), `extras_build` the one with every
 test-only case (`extras=True`): each the placeholder tree at `repo`, frozen by `iproofs release
-freeze`, and the site `iproofs site build` wrote from it at `out`
-(`fixtures.placeholder_release.build_site`, which raises when either command exits non-zero).
-Under xdist each worker builds the ones its tests ask for, once.
+freeze` (`fixtures.placeholder_release.build_release`, which raises when the freeze exits
+non-zero). Under xdist each worker builds the ones its tests ask for, once.
 
 Both are shared, so no test may change them: their files and directories are made read-only
-while the session runs, and at its end the fixture fails if any file under `repo` or `out`
-differs from what the build wrote (the digest also catches a write by root, which ignores the
-modes) or any of their modes differs from the read-only one it was given (a chmod would
-otherwise be undone silently when the modes are put back). A test that edits a tree works on
-`writable_copy` of it. Bytecode caches (`__pycache__/`, written when a test loads the tree's
-`web/build.py`) are left out of both checks.
+while the session runs, and at its end the fixture fails if any file under `repo` differs from
+what the build wrote (the digest also catches a write by root, which ignores the modes) or any of
+their modes differs from the read-only one it was given (a chmod would otherwise be undone
+silently when the modes are put back). A test that edits a tree works on `writable_copy` of it.
+Bytecode caches (`__pycache__/`) are left out of both checks.
 """
 
 import contextlib
@@ -30,9 +28,8 @@ WRITE = stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH
 
 
 @dataclass(frozen=True)
-class SiteBuild:
+class ReleaseBuild:
     repo: Path  # the placeholder release tree, frozen
-    out: Path  # the site built from it
 
 
 def _walk(root: Path) -> Iterator[Path]:
@@ -104,22 +101,21 @@ def kept_unchanged(*roots: Path) -> Iterator[None]:
     assert not problems, f"a test changed a shared build: {'; '.join(problems)}"
 
 
-def _shared(factory: pytest.TempPathFactory, name: str, *, extras: bool) -> Iterator[SiteBuild]:
-    from fixtures.placeholder_release import build_site  # noqa: PLC0415 (heavy, used here only)
+def _shared(factory: pytest.TempPathFactory, name: str, *, extras: bool) -> Iterator[ReleaseBuild]:
+    from fixtures.placeholder_release import build_release  # noqa: PLC0415 (heavy, here only)
 
-    root = factory.mktemp(name)
-    built = SiteBuild(root / "repo", build_site(root / "repo", root / "out", extras=extras))
-    with kept_unchanged(built.repo, built.out):
+    built = ReleaseBuild(build_release(factory.mktemp(name) / "repo", extras=extras))
+    with kept_unchanged(built.repo):
         yield built
 
 
 @pytest.fixture(scope="session")
-def placeholder_build(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SiteBuild]:
-    """The deployed placeholder build (`extras=False`), shared and read-only (module doc)."""
+def placeholder_build(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ReleaseBuild]:
+    """The deployed placeholder release (`extras=False`), shared and read-only (module doc)."""
     yield from _shared(tmp_path_factory, "placeholder", extras=False)
 
 
 @pytest.fixture(scope="session")
-def extras_build(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SiteBuild]:
-    """The placeholder build with every test-only case (`extras=True`), shared and read-only."""
+def extras_build(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ReleaseBuild]:
+    """The placeholder release with every test-only case (`extras=True`), shared and read-only."""
     yield from _shared(tmp_path_factory, "placeholder-extras", extras=True)

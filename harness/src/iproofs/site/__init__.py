@@ -1,65 +1,69 @@
-"""`iproofs site build`: the public site (RFC-0018 §Site).
+"""`iproofs site data`: the data the site is built from (RFC-0018 §Site).
 
-One generator. `view.site_view` computes every value the pages print from the level file, the
-newest Level 1 release's board file (or a board file given for a preview), the claim cards and
-`web/_data/facts.json` (`inputs` reads them; no git call, no clock). `build` hands that view to
-the renderer in the tree's `web/build.py`, which draws the pages, search index, preview-card
-sources and `vercel.json`, and writes them with the canonical writers of `iproofs.serialize`.
+The site is the application in `web/app/`, built and prerendered by Node from the files this
+command writes into `web/app/data/` (committed: the host runs no Python). `view.site_view`
+computes every value the site prints from the level file, a board file (the newest Level 1
+release's, or the one given for a preview), the claim cards and the authored words of
+`web/content/` (`inputs` reads them; no git call, no clock). From that view:
+
+- view.json: the view, whole;
+- ip.json: the view reduced to what a card prints (`cards.summary`): every figure copied from the
+  board with its unit, n and range, or null with its reason;
+- prover.json: each row's criteria, kept trials and Cost and Fidelity notes (`cards.provers`);
+- learn.json: the rules behind a row in plain sentences (`learn.learn_words`);
+- note.json: what the data is when it is not a release's, else null.
+
+The cards print the figures of a board built by the further-reply rule (RFC-0018 CO-9): any other
+board is refused.
 """
 
-import importlib.util
-import shutil
+from collections.abc import Mapping
 from pathlib import Path
-from types import ModuleType
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.serialize import write_json, write_text
+from iproofs.serialize import write_text
+from iproofs.site.cards import RULE, as_json, provers, summary
 from iproofs.site.inputs import REPOSITORY
+from iproofs.site.learn import learn_words
+from iproofs.site.names import names
 
-__all__ = ["ASSETS", "REPOSITORY", "build", "renderer"]
+__all__ = ["DATA", "NOTES", "REPOSITORY", "data"]
 
-RENDERER = "web/build.py"
-# What the renderer reads from its output folder and does not write: copied there first when the
-# site is written anywhere other than the tree's own web/.
-ASSETS = ("words.css", "words.js", "styles.json", "fonts", "members", "og/cards.json", "og/*.png")
-
-
-def renderer(root: Path) -> ModuleType:
-    """The tree's `web/build.py`, loaded as a module of its own (no `sys.path` change)."""
-    path = root / RENDERER
-    spec = importlib.util.spec_from_file_location("iproofs_site_renderer", path)
-    if spec is None or spec.loader is None or not path.is_file():
-        raise IProofsError(ErrorKind.CONFIG, f"site: no renderer at {RENDERER}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+DATA = "web/app/data"
+# what the cards print about their data (note.json): none for a release's, the preview's words for
+# records that are not results (preview/build.py)
+NOTES: Mapping[str, Mapping[str, str] | None] = {
+    "none": None,
+    "preview": {
+        "tag": "Preview",
+        "text": "Development sessions for the release after v1.0, not results.",
+    },
+}
 
 
-def copy_assets(web: Path, out: Path) -> None:
-    for pattern in ASSETS:
-        for src in sorted(web.glob(pattern)):
-            dst = out / src.relative_to(web)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if src.is_dir():
-                shutil.copytree(src, dst, dirs_exist_ok=True)
-            else:
-                shutil.copyfile(src, dst)
-
-
-def build(root: Path, out: Path, board: Path | None = None) -> list[Path]:
-    """Write the site under `root` into `out` (from the board file `board`, else the newest
-    Level 1 release's); returns the pages written, sorted. Never removes `out` or a file in it:
-    the renderer fails, before it writes anything, on a page or card source it no longer writes,
-    so a stale page stops the build (a config error) instead of being deployed."""
+def data(root: Path, out: Path, board: Path | None = None, note: str = "none") -> list[Path]:
+    """Write the site's data for the tree `root` into `out` (from the board file `board`, else the
+    newest Level 1 release's); returns the files written, in order."""
     from iproofs.site.view import site_view  # noqa: PLC0415 (view reads the release tree)
 
+    if note not in NOTES:
+        raise IProofsError(ErrorKind.CONFIG, f"site: no note {note!r} (one of {', '.join(NOTES)})")
     view = site_view(root, board)
+    if view.get("cost_rule") != RULE:
+        raise IProofsError(
+            ErrorKind.CONFIG,
+            f"site: the board is built by the {view.get('cost_rule') or 'per-reply'} rule; the "
+            f"site prints a board built by the {RULE} rule (RFC-0018 CO-9)",
+        )
+    n = names(root)
+    files = {
+        "view.json": view,
+        "ip.json": summary(view, n),
+        "prover.json": provers(root, view, n),
+        "learn.json": learn_words(root, view, n),
+        "note.json": NOTES[note],
+    }
     out.mkdir(parents=True, exist_ok=True)
-    if out.resolve() != (root / "web").resolve():
-        copy_assets(root / "web", out)
-    try:
-        pages: list[Path] = renderer(root).render(view, out, write_json=write_json,
-                                                  write_text=write_text)  # fmt: skip
-    except RuntimeError as e:  # the renderer's own checks (stale pages and card sources)
-        raise IProofsError(ErrorKind.CONFIG, f"site: {e}") from e
-    return pages
+    for name, value in files.items():
+        write_text(out / name, as_json(value))
+    return [out / name for name in files]

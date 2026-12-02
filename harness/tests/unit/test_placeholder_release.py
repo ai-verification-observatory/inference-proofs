@@ -1,7 +1,7 @@
 """The synthetic frozen release the site tests build from (fixtures/placeholder_release).
 
 Every number below is a placeholder fixture value, not a result: the expected digits are the
-ones the site's data snapshot printed before #320 (`web/_data/` at 39662bf), recomputed here by
+ones the site's data snapshot printed before #320 (`web/content/` at 39662bf), recomputed here by
 hand from the fixture's raw values (module docstring of the fixture).
 """
 
@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from fixtures import placeholder_release as ph
-from fixtures.builds import SiteBuild
+from fixtures.builds import ReleaseBuild
 from iproofs.validate import check_derived
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,13 +30,13 @@ def frozen(root: Path, *, extras: bool = False) -> dict[str, Any]:
 
 
 @pytest.fixture(scope="module")
-def tree(placeholder_build: SiteBuild) -> Path:
+def tree(placeholder_build: ReleaseBuild) -> Path:
     """The deployed tree, frozen (the shared build: its freeze must exit 0, fixtures/builds)."""
     return placeholder_build.repo
 
 
 @pytest.fixture(scope="module")
-def extras(extras_build: SiteBuild) -> Path:
+def extras(extras_build: ReleaseBuild) -> Path:
     """The tree with every test-only case, frozen (shared, as `tree`)."""
     return extras_build.repo
 
@@ -256,23 +256,22 @@ def test_repetitions_scale(tmp_path: Path) -> None:
         ph.build_placeholder(tmp_path / "none", repetitions=0)
 
 
-# What the build reads, so a change to any of it runs site.yml: the placeholder tree's copies
-# (`COPY`, the systems, web/), the release records, the harness and its fixtures, and the
-# pytest plugin `uv run pytest web` loads (pyproject addopts).
+# What the site's data is written from, so a change to any of it runs site.yml: the placeholder
+# tree's copies (`COPY`, the systems, web/), the release and development records, and the harness
+# and its fixtures.
 SITE_INPUTS = {"systems/**", "workloads/**", "releases/**", "results/**", "targets/**",
-               "harness/src/iproofs/**", "harness/tests/fixtures/**", "web/**",
-               "harness/tests/quarantine_plugin.py", "pyproject.toml", "uv.lock",
-               ".github/workflows/site.yml"}  # fmt: skip
+               "preview/**", "harness/src/iproofs/**", "harness/tests/fixtures/**", "web/**",
+               "pyproject.toml", "uv.lock", ".github/workflows/site.yml"}  # fmt: skip
 
 
 def test_site_workflow_runs_this_command() -> None:
-    """site.yml builds the frozen release with `iproofs site build`, and runs on a change to any
-    input of the build, on pull requests and on main alike."""
+    """site.yml writes the site's data again (preview/build.py, `iproofs site data`) and holds the
+    committed data to it, on a change to any of its inputs, on pull requests and on main alike."""
     doc = yaml.safe_load((ROOT / ".github/workflows/site.yml").read_text())
     on = doc.get("on", doc.get(True))  # YAML 1.1 reads the key `on` as true
-    steps = doc["jobs"]["built"]["steps"]
-    build = next(s for s in steps if "site build" in s.get("run", ""))
-    assert build["run"] == "uv run iproofs site build"
+    runs = [s.get("run", "") for s in doc["jobs"]["data"]["steps"]]
+    assert 'uv run python preview/build.py "$RUNNER_TEMP/p"' in runs
+    assert "git diff --exit-code -- web/app/data" in runs
     assert on["pull_request"]["paths"] == on["push"]["paths"]
     paths = set(on["push"]["paths"])
     # a top-level file by its name, anything else by its top folder

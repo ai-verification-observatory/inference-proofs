@@ -6,7 +6,6 @@ import { IP } from './ip';
 import { LearnWords } from './learn';
 import { Note } from './note';
 import { ProverWords } from './prover';
-import { RulesWords } from './rules';
 import { View } from './view';
 
 export type Data = {
@@ -14,11 +13,10 @@ export type Data = {
   view: View;
   prover: ProverWords;
   learn: LearnWords;
-  rules: RulesWords;
   note: Note;
 };
 export type DataName = keyof Data;
-export const NAMES: readonly DataName[] = ['ip', 'view', 'prover', 'learn', 'rules', 'note'];
+export const NAMES: readonly DataName[] = ['ip', 'view', 'prover', 'learn', 'note'];
 
 function check<T>(name: DataName, schema: z.ZodMiniType<T>, text: string): T {
   const r = schema.safeParse(JSON.parse(text));
@@ -34,7 +32,6 @@ const PARSE: { [K in DataName]: (text: string) => Data[K] } = {
   view: (t) => check('view', View, t),
   prover: (t) => check('prover', ProverWords, t),
   learn: (t) => check('learn', LearnWords, t),
-  rules: (t) => check('rules', RulesWords, t),
   note: (t) => check('note', Note, t),
 };
 
@@ -66,7 +63,6 @@ export function fetched(base: string): Source {
     view: once('view'),
     prover: once('prover'),
     learn: once('learn'),
-    rules: once('rules'),
     note: once('note'),
   };
   return { get: (name) => files[name]() };

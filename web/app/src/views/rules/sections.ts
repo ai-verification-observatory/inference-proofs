@@ -1,6 +1,6 @@
-/* The reference as these places draw it, read from rules.json: Who runs it and the glossary, each a list of items.
-   Text fields keep the site's markup; markup.ts draws it. */
-import type { Block, RuleRow, RulesWords } from '../../data/rules';
+/* The reference as these places draw it, read from the source (source.ts): Who runs it and the glossary, each a list
+   of items. Text fields keep the site's markup; markup.ts draws it. */
+import type { AboutRow, Block, Source } from './source';
 import { esc, shown } from './text';
 
 export type SecId = 'about' | 'glossary';
@@ -10,8 +10,8 @@ export type Item = {
   sec: SecId;
   /* the name shown */
   name: string;
-  rows: RuleRow[];
-  blocks: Block[];
+  rows: readonly AboutRow[];
+  blocks: readonly Block[];
   /* the first part of Who runs it: headed by the page's h1, no name of its own, no small cards */
   bare: boolean;
 };
@@ -24,27 +24,21 @@ export type Sec = {
   items: Item[];
 };
 
-const PART_NAME: Readonly<Record<string, string>> = { ties: 'Disclosures and ties' };
-
-export function sections(R: RulesWords): Sec[] {
+export function sections(S: Source): Sec[] {
   return [
     {
       id: 'about',
-      title: 'About',
-      lead: [esc(R.mandate.belief)],
-      items: R.mandate.sections.map((s) => ({
-        id: s.id,
+      title: S.about.title,
+      lead: [esc(S.about.belief)],
+      items: S.about.parts.map((p, i) => ({
+        id: p.id,
         sec: 'about',
-        name: shown(PART_NAME[s.id] ?? s.title),
-        rows: s.rows,
+        name: shown(p.title),
+        rows: p.rows,
         blocks: [],
-        bare: s.id === 'who-runs-it',
+        bare: i === 0,
       })),
     },
-    { id: 'glossary', title: R.glossary.title, lead: [esc(R.glossary.summary)], items: [] },
+    { id: 'glossary', title: S.glossary.title, lead: [esc(S.glossary.summary)], items: [] },
   ];
 }
-
-/* the grades in the order the glossary's term of the grades draws them over its text */
-export const gradesOf = (R: RulesWords): string[] | null =>
-  R.checks.sections.find((s) => s.id === 'glyph')?.scale ?? null;

@@ -93,8 +93,8 @@ def test_g2_claim_card_and_failing_example(repo: Path) -> None:
 
 
 def test_g2_site_facts(repo: Path) -> None:
-    """RFC-0013 §G2 input: web/_data/facts.json validates against site-facts/1."""
-    facts = "web/_data/facts.json"
+    """RFC-0013 §G2 input: web/content/facts.json validates against site-facts/1."""
+    facts = "web/content/facts.json"
     doc = json.loads((ROOT / "schema/site-facts/examples/valid/facts.json").read_text())
     write(repo, facts, doc)
     registry = SchemaRegistry.from_tree(repo / "schema")

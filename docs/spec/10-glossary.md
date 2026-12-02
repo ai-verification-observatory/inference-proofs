@@ -4,7 +4,7 @@ This file is the canonical vocabulary for the entire specification corpus. Every
 
 Because this document quotes the language rule and its banned words, it is explicitly allowlisted by the language lint ([RFC-0013](../../rfcs/0013-validation-and-ci.md)).
 
-The website's Learn glossary ([`web/learn/glossary.md`](../../web/learn/glossary.md), served at `/glossary`) explains these same terms in accessible language for site visitors, while this file remains authoritative on any nuance. The web glossary also introduces general cryptographic and ML terms used across the corpus without local redefinition (such as soundness, zero knowledge, security level, trusted setup, prover, verifier, and witness).
+The website's Learn glossary ([`web/content/glossary.md`](../../web/content/glossary.md), served at `/glossary`) explains these same terms in accessible language for site visitors, while this file remains authoritative on any nuance. The web glossary also introduces general cryptographic and ML terms used across the corpus without local redefinition (such as soundness, zero knowledge, security level, trusted setup, prover, verifier, and witness).
 
 ## Terms
 

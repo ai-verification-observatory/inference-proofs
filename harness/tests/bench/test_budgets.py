@@ -5,6 +5,7 @@ summary named by IPROOFS_BENCH_SUMMARY. A time between the target and twice the 
 passes; the summary line says so and a maintainer opens a `type:perf` issue.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -94,12 +95,16 @@ def test_budget_freeze(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_budget_site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B-SITE: `iproofs site build` from the example board file (RFC-0018 §Site): the site reads
-    the level file, one board file, the claim cards and the facts file, never the run records."""
+    """B-SITE: `iproofs site data` from one board file (RFC-0018 §Site): the data reads the level
+    file, the board file, the claim cards and the authored words, never the run records. The board
+    is v1.0's records boarded by the further-reply rule, written before the clock starts."""
+    from iproofs.board import build_board  # noqa: PLC0415 (only this benchmark builds a board)
+
     root = Path(__file__).resolve().parents[3]
+    board = tmp_path / "board.json"
+    board.write_text(json.dumps(build_board(root, "v1.0", "L1", "further-reply")))
     monkeypatch.chdir(root)
     start = time.monotonic()
-    board = "harness/tests/fixtures/board/v1.0-example.json"
-    assert cli_main(["site", "build", "--board", board, "--out", str(tmp_path / "out")]) == 0
-    report("B-SITE", "iproofs site build from one board file",
+    assert cli_main(["site", "data", "--board", str(board), "--out", str(tmp_path / "out")]) == 0
+    report("B-SITE", "iproofs site data from one board file",
            time.monotonic() - start, 60.0)  # fmt: skip

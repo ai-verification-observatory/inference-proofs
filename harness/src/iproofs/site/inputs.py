@@ -1,7 +1,7 @@
 """Typed readers of every file the site reads (RFC-0018 §Site).
 
 The level file, the board file of the newest Level 1 release (or one given for a preview), the
-claim cards, `web/_data/facts.json` and the Learn pages' words (`web/learn/`). No git call and
+claim cards, `web/content/facts.json` and the Learn pages' words (`web/content/`). No git call and
 no clock: the same files give the same view in a full clone, a depth-1 clone or a tree with no
 `.git` (CLI-4). Each file is read once per build.
 """
@@ -19,10 +19,13 @@ from iproofs.schema import SchemaRegistry, parse_tree
 from iproofs.serialize import load_yaml
 
 REPOSITORY = "https://github.com/ai-verification-observatory/inference-proofs"
-FACTS = "web/_data/facts.json"
+FACTS = "web/content/facts.json"
 LEVEL = "levels/L1.yaml"
 BOARD = "board.json"
-LEARN = "web/learn"  # the Learn pages' words: index.yaml and one Markdown file per page
+LEARN = "web/content"  # the Learn pages' words: index.yaml and one Markdown file per page
+ABOUT = "about.yaml"  # About's words, beside index.yaml
+MOCK = "autoresearch-mock.yaml"  # the Autoresearch page's mock-up, beside index.yaml
+SLOT = re.compile(r"\{([a-z][a-z0-9_]*)\}")  # a slot of the site's words: {lead}, {se3a}
 SLUG = re.compile(r"^[a-z][a-z0-9-]{1,31}$")  # a Learn page's address, as a system's name is
 # RFC-0018 SI-4: the one fixed reason a system not run is listed with
 REASONS = ("licence", "no public verifier", "no configuration at the request",
@@ -92,7 +95,7 @@ def _learn_page(root: Path, entry: dict[str, Any], seen: set[str]) -> dict[str, 
 
 
 def learn(root: Path) -> dict[str, Any] | None:
-    """The Learn pages' words: `web/learn/index.yaml` (the hub's words, the tracks and their
+    """The Learn pages' words: `web/content/index.yaml` (the hub's words, the tracks and their
     pages in reading order, the glossary, the Autoresearch page) with each listed page's Markdown
     text beside it, or None in a tree that holds none. Words only: the renderer draws them, and
     every figure a page prints still comes from the board file."""
@@ -118,14 +121,91 @@ def learn(root: Path) -> dict[str, Any] | None:
             "glossary": _learn_page(root, doc["glossary"], seen),
             # the Autoresearch page's words: under its own tab, not on the hub
             "autoresearch": (
-                _learn_page(root, doc["autoresearch"], seen) if "autoresearch" in doc else None
+                _autoresearch(root, doc["autoresearch"], seen) if "autoresearch" in doc else None
             ),
         }
     except (KeyError, TypeError) as e:
         raise config(f"{LEARN}/index.yaml: a field is missing or of the wrong type ({e})") from e
 
 
-ERRATA = "web/_data/errata.json"
+def _autoresearch(root: Path, entry: dict[str, Any], seen: set[str]) -> dict[str, Any]:
+    """The Autoresearch page: its words as a Learn page's, the word under its title while the
+    track is not open, and its mock-up (`MOCK`), words only."""
+    path = root / LEARN / MOCK
+    if not path.is_file():
+        raise config(f"no mock-up at {LEARN}/{MOCK}")
+    return {**_learn_page(root, entry, seen), "soon": str(entry["soon"]), "mock": read_yaml(path)}
+
+
+def fill(text: str, slots: dict[str, str]) -> str:
+    """`text` with each {slot} it names replaced by its value; a slot `slots` lacks stops the
+    build (a word typed in place of a record would go stale)."""
+
+    def one(m: re.Match[str]) -> str:
+        if m[1] not in slots:
+            raise config(f"no value for the slot {{{m[1]}}} in {text[:60]!r}")
+        return slots[m[1]]
+
+    return SLOT.sub(one, text)
+
+
+def _filled(value: Any, slots: dict[str, str]) -> Any:
+    if isinstance(value, str):
+        return fill(value, slots)
+    if isinstance(value, list):
+        return [_filled(v, slots) for v in value]
+    if isinstance(value, dict):
+        return {k: _filled(v, slots) for k, v in value.items()}
+    return value
+
+
+def about_sessions(root: Path) -> dict[str, dict[str, str]]:
+    """About's sentences on the board's replaced (`se3a`) and ineligible (`se3b`) sessions: each
+    the clause of a row that has any (`row`) and the words for none (`none`); {} in a tree
+    without About's words."""
+    path = root / LEARN / ABOUT
+    if not path.is_file():
+        return {}
+    return {k: {"row": str(v["row"]), "none": str(v["none"])}
+            for k, v in (read_yaml(path).get("sessions") or {}).items()}  # fmt: skip
+
+
+def about(root: Path, slots: dict[str, str]) -> dict[str, Any] | None:
+    """About's words (`ABOUT`): its title, its headline and its parts, each a list of rows (a key,
+    an anchor, the sources cited as [words, address], a text, a list), every slot filled from
+    `slots`; None in a tree without them."""
+    path = root / LEARN / ABOUT
+    if not path.is_file():
+        return None
+    doc = read_yaml(path)
+    try:
+        parts = [
+            {
+                "id": str(p["id"]),
+                "title": str(p["title"]),
+                "rows": [
+                    {
+                        "k": str(r["k"]),
+                        "id": r.get("id"),
+                        "src": [
+                            {"label": str(s[0]), "href": str(s[1])} for s in r.get("src") or ()
+                        ],
+                        "text": r.get("text"),
+                        "list": r.get("list"),
+                    }
+                    for r in p["rows"]
+                ],
+            }
+            for p in doc["parts"]
+        ]
+        found = {"title": str(doc["title"]), "belief": str(doc["belief"]), "parts": parts}
+    except (KeyError, TypeError, IndexError) as e:
+        raise config(f"{LEARN}/{ABOUT}: a field is missing or of the wrong type ({e})") from e
+    filled: dict[str, Any] = _filled(found, slots)
+    return filled
+
+
+ERRATA = "web/content/errata.json"
 CORPUS = "workloads/prompts/corpus.yaml"
 
 

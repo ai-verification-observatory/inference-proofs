@@ -41,7 +41,7 @@ The table below lists all schemas from the RFC-0012 catalogue that are currently
 | `release-index/1` | `releases/<release>/index.json` | none (read as a tree) |
 | `target/1` | `targets/<author>/<id>.yaml` | none (read as a tree) |
 | `perturbed-commitment/1` | `results/<release>/<system>/_controls/<workload>/perturbed.json` | `PerturbedCommitmentRecord` |
-| `site-facts/1` | `web/_data/facts.json` | `SiteFacts`, `SiteInfo`, `ModelFacts`, `RowFacts`, `LicenceFacts`, `StatusFacts` |
+| `site-facts/1` | `web/content/facts.json` | `SiteFacts`, `SiteInfo`, `ModelFacts`, `RowFacts`, `LicenceFacts`, `StatusFacts` |
 | `criteria/1` | `web/_data/criteria.json` (deleted on 2026-11-15; it stored RFC-0016's vocabulary, such as Formally verified "yes" from documents, which no page uses anymore; the v0.1 record remains in git history at `b9dfa3e`) | none (read as a tree) |
 | `level/1` | `levels/L<k>.yaml` (RFC-0018) | none (read by `iproofs.level`) |
 | `beacon/1` | `levels/L<k>-beacon.json`, the drand round used to draw prompts (RFC-0018 PR-2) | none (read as a tree) |

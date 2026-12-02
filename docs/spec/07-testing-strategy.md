@@ -66,9 +66,9 @@ Each adapter directory `systems/<name>/tests/` stores small captured upstream ou
 
 ### Golden
 
-- `golden/site/`: snapshots every generated file written by `iproofs site build` (HTML pages, `search.json`, `vercel.json`, and preview-card sources, excluding copied static assets) for the placeholder release with test-only edge cases (`harness/tests/fixtures/placeholder_release.py`, `extras=True`): two systems across two workloads (one with two claim cards), two reference rows whose runs all failed, a failed run, a superseded run, an ineligible run, a withdrawn run, an override, an unexpected control outcome, and one relying-party target. `test_site_golden.py` also verifies reproducibility across repeated builds, a depth-1 clone, and a copy without `.git` (CLI-4), checking all assertions in [RFC-0009 §Testing Strategy](../../rfcs/0009-results-and-publication.md#testing-strategy). Regenerate golden files only with `uv run pytest --update-golden` in a pull request that explains the diff.
+- `golden/site/`: snapshots the data files `iproofs site data` writes (`view.json`, `ip.json`, `learn.json`, `prover.json`, `note.json`) for the placeholder release frozen under the further-reply rule (`harness/tests/fixtures/placeholder_release.py`), byte for byte, and checks they are the same across repeated builds, a depth-1 clone and a copy without `.git` (CLI-4).
 - `golden/index/`: byte-exact snapshot of `index.json` for the fixture release built by `harness/tests/fixtures/release_tree.py`.
-- End-to-end site test (`integration/test_site_e2e.py`): runs `iproofs derive --check` on the placeholder release's synthetic runs, executes `iproofs release freeze` and `iproofs site build` through the CLI, and verifies that every rendered figure points to an `index.json` statistic and prints its exact value. In addition, `web/test_*.py` (`uv run pytest web -q`, run by the `site` workflow) validates sort keys, preview cards, and search results against hand-computed cases.
+- Site data (`unit/test_site_cards.py`): every figure, state and step a card holds equals the board's, and no `{slot}` of the authored words is left unfilled. The application's own checks run in `web/` (`npm run cards:types`, `cards:lint`, `cards:unit`, `cards:build`, and the Playwright suite in `web/app/e2e/`).
 
 ### Fake-system integration
 

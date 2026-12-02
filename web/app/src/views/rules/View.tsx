@@ -6,7 +6,6 @@ import { useMemo, useState } from 'react';
 import { canonical, parse } from '../../app/addr';
 import { useKeys } from '../../app/keys';
 import { addressOf, back, go, here } from '../../app/nav';
-import type { RulesWords } from '../../data/rules';
 import type { View as ViewData } from '../../data/view';
 import { Crumb } from '../../frame/pieces';
 import type { Params } from './address';
@@ -17,6 +16,7 @@ import { PartnersContext } from './Partners';
 import { firstSpot, type Spot } from './page';
 import { focusTerm, linkAt, termAt, useOn, useRefs, walk } from './place';
 import { Section } from './Section';
+import { source } from './source';
 import { usePage } from './usePage';
 
 export { Autoresearch } from './AutoresearchView';
@@ -24,27 +24,23 @@ export { Autoresearch } from './AutoresearchView';
 const rootApi = getRouteApi('__root__');
 
 /* the data of the leaf route: about or glossary */
-function useRulesData(): { p: Params; words: RulesWords } | null {
+function useRulesParams(): Params | null {
   return useMatches({
     select: (ms) => {
       const m = ms[ms.length - 1];
       if (!m) return null;
-      if (m.routeId === '/about/{-$a}/$' || m.routeId === '/glossary/{-$a}/$') {
-        const d = m.loaderData;
-        return d ? { p: d.p, words: d.words } : null;
-      }
+      if (m.routeId === '/about/{-$a}/$' || m.routeId === '/glossary/{-$a}/$') return m.loaderData?.p ?? null;
       return null;
     },
   });
 }
 
 export function View() {
-  const data = useRulesData();
+  const p = useRulesParams();
   const { board, view } = rootApi.useLoaderData();
-  const words = data?.words ?? null;
-  const m = useMemo(() => (words ? model(board, words) : null), [board, words]);
-  if (!data || !m) return null;
-  return <Rules m={m} p={data.p} members={view.credit.members} />;
+  const m = useMemo(() => model(board, source(view, board)), [board, view]);
+  if (!p) return null;
+  return <Rules m={m} p={p} members={view.credit.members} />;
 }
 
 function Rules({ m, p, members }: { m: Model; p: Params; members: ViewData['credit']['members'] }) {

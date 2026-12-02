@@ -67,7 +67,7 @@ def test_every_command_has_a_handler() -> None:
     parser = cli.build_parser()
     leaves = [["validate"], ["derive", "x"], ["controls"], ["machine-record"], ["fetch-model", "w"],
               ["prompts", "build", "w", "--seed", "0"],
-              ["release", "freeze", "v"], ["release", "plan", "v"], ["site", "build"]]  # fmt: skip
+              ["release", "freeze", "v"], ["release", "plan", "v"], ["site", "data"]]  # fmt: skip
     for argv in leaves:
         assert callable(parser.parse_args(argv).handler), argv
 

@@ -41,7 +41,7 @@ iproofs fetch-model WORKLOAD [--headers-only]      # --headers-only: no weights;
 iproofs prompts build WORKLOAD --seed SEED [--out FILE]
 iproofs release freeze RELEASE
 iproofs release plan RELEASE
-iproofs site build [--out DIR]                     # writes web/ (default) from the newest frozen release (RFC-0009 §Site)
+iproofs site data [--board PATH] [--out DIR] [--note preview|none]  # writes web/app/data/ (default) from the newest frozen release's board (RFC-0009 §Site)
 ```
 
 CLI guarantees:
@@ -49,8 +49,8 @@ CLI guarantees:
 - **CLI-1 Exit codes.** Exit code 0 means success; 1 means a check failed; 2 means a usage error; 3 means the environment does not satisfy the profile; 4 means a job executed and was recorded as failed; 5 means an internal error. These meanings stay fixed within a harness major version.
 - **CLI-2 No measurement flags.** No CLI flag alters what is measured or how timing works. Workloads, shapes, profiles, timeouts, and forbidden flags always come from reviewed files in the repository.
 - **CLI-3 Machine-readable output.** Data-emitting commands (`machine-record`, `prompts build`, and `fetch-model --headers-only`) write canonical JSON to stdout. Human progress lines go to stderr and can be muted with `--quiet`.
-- **CLI-4 Determinism.** `validate`, `derive`, `release freeze`, and `site build` produce byte-identical output for identical inputs across all supported platforms.
-- **CLI-5 Offline checks.** `validate`, `derive`, `release freeze`, and `site build` require neither network access nor a GPU, and work using only the base Python installation without optional extras.
+- **CLI-4 Determinism.** `validate`, `derive`, `release freeze`, and `site data` produce byte-identical output for identical inputs across all supported platforms.
+- **CLI-5 Offline checks.** `validate`, `derive`, `release freeze`, and `site data` require neither network access nor a GPU, and work using only the base Python installation without optional extras.
 
 ## File schemas
 
