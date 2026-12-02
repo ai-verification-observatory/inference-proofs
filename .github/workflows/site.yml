@@ -111,13 +111,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts load.spec.ts --project chromium
 
-  # The parity suite, on a pull request to main, a push to main, or by hand (Actions, "Run
-  # workflow"): the card's lab, then the browser suite in each engine against the hand-written app.
-  # macOS, as the faces' table (app/src/lib/metrics.json) is Chrome's canvas there: Chrome is the
-  # runner's own, WebKit and Firefox are Playwright's. The suite's reference pictures are taken
-  # here, from the hand-written app at the commit e2e/site.ts names (read from git, hence the whole
-  # history), so both apps are drawn by the same browser on the same machine. Each check runs
-  # whatever the one before it found, so a run shows every failure.
+  # The full multi-browser E2E suite for the cards app (web/app/), on a pull request to main, a
+  # push to main, or by hand (Actions, "Run workflow"): accessibility (axe), routing/history,
+  # zero-shift hydration, keyboard navigation, responsive layouts, animations, and views across
+  # Chromium, WebKit, and Firefox. Old hand-written app visual parity specs (shots, sweep,
+  # learn-draw, card) are excluded since web/app/ has moved past the archived prototype.
   cards-parity:
     if: ${{ github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
     runs-on: macos-15
@@ -153,15 +151,13 @@ jobs:
       - name: the build, every address prerendered
         if: ${{ !cancelled() }}
         run: npm run cards:build
-      - name: the card's lab
-        if: ${{ !cancelled() }}
-        run: npx vite build --config app/lab.config.ts
       - name: the browser (Chrome is the runner's own)
         if: ${{ !cancelled() && matrix.project != 'chromium' }}
         run: npx playwright install ${{ matrix.project }}
-      - name: the reference pictures, from the hand-written app
-        if: ${{ !cancelled() }}
-        run: CARDS_TARGET=old npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }} --update-snapshots --grep @shot
       - name: the browser suite, against the build
         if: ${{ !cancelled() }}
-        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts --project ${{ matrix.project }} --shard ${{ matrix.shard }}/3
+        run: >-
+          CARDS_TARGET=new npx playwright test --config app/playwright.config.ts
+          --project=${{ matrix.project }} --shard=${{ matrix.shard }}/3
+          axe.spec.ts back.spec.ts crawl.spec.ts hydration.spec.ts keys.spec.ts layouts.spec.ts
+          learn-hydrate.spec.ts learn.spec.ts load.spec.ts moves.spec.ts prover.spec.ts rules.spec.ts

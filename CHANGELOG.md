@@ -6,9 +6,28 @@ Every pull request that changes the public API, a schema, or the methodology add
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
 ### Added
 
-- Added the cards (`web/app/`), a second front for the release after v1.0, drafted and not linked from any page: one page that shows each prover as a card by model, a prover's page at depth, Learn as one request followed step by step, and the rules. `iproofs site build` writes them into `<out>/app/` only for a board built by the further-reply rule (RFC-0018 CO-9), with their data (`web/draw/app.py`): the view, the view reduced to what a card prints (board figures copied with unit, n and range, none computed), and the site's own sentences read from the pages the same build wrote. v1.0's pages are unchanged. The committed `web/app/data/` is `preview/build.py`'s output on the development sessions of the release after v1.0, marked "Preview ... not results" on the cards; a Vercel preview deployment serves the cards from it at `/` (`web/assets.mjs`), production never does.
+- Added the TypeScript cards app (`web/app/`): React 19, Vite, and TanStack Router on real paths (`/app/p/flashprove` in place of `/app/#/p/flashprove`, which redirects to it), 294 prerendered routes, zod schemas at the data boundary, strict CSP (no inline styles), zero-JS fallback, interactive card tilt and foil cross-highlighting, and plain UI copy (#436, #437, #439, #442, #443, #444). `iproofs site build` writes the cards' JSON data (`web/draw/app.py`) only for boards built by the further-reply rule (RFC-0018 CO-9); Vercel previews build and serve the cards from `web/app/data/` while production continues serving the frozen v1.0 static pages (`web/assets.mjs`).
+- Added per-step `adapter_phases` recording to `run/1` and `iproofs run` (each accepted adapter phase recorded as a labelled value in seconds, grade measured, tier reported, source adapter).
+- Added SASH reusable setups (`systems/sash/`): builds kernels once during `commit`/`setup` and reuses setup artifacts across sessions, with a pinned image and preview build tooling (`preview/`).
+
+### Changed
+
+- Hardened harness commitment, trace, output, and measurement checks alongside validation gates, Level 1 checks, negative controls, reference adapters, and runbooks (#438).
+- Added `site/cards` CI checks on every pull request and multi-browser E2E coverage for `web/app/` on merges to `main`.
+
+### Methodology
+
+- [RFC-0018](rfcs/0018-level-1-ladder.md) CO-9 (for the release after v1.0): separates one-time setup work from marginal per-reply cost (further-reply total and proving-only multiples relative to serving). Published `releases/v1.0/board.json` figures and v1.0 pages are unchanged.
+- [RFC-0018](rfcs/0018-level-1-ladder.md) CO-10 (proposed): separates prompt-side (prefill) and reply-side (decode) overhead as diagnostics. Adds a 512-token prompt / 1-token reply serving run (request A) to split serving prefill from decode, computes per-side prover multiples in `board/1`, and updates the SASH and FlashProve adapters to report per-side phase timings (with shared work apportioned by token position and labelled).
+
+## [0.1.0] - 2026-11-24
+
+### Added
+
 - Added `stopped` status with a `stop` cause to `proof-build/1` (RFC-0018 MC-4a), optional `formal.build` to `board/1` (GL-5), the `iproofs proof-build record` command, and `docs/runbooks/proof-build.sh` to run a publisher's proof build unpatched on Hugging Face Jobs. Recorded FlashProve's full check (`scripts/check.py`) at `9e2bdd8` using Lean 4.29.1, which exited 0 in 68,494 s and placed Formally verified at Mostly met (RFC-0018 Q42, Q43).
 - Added optional top-level `number_format` to `properties/2` (RFC-0018 SI-9, Q38) to record the proved copy's weight and activation formats (`integer`, `fixed_point`, `floating_point`, or `not_stated`) with publisher quotes at the pin. Recorded formats for FlashProve (integer weights, fixed-point activations) and SASH (integer weights, bf16 activations). This field sets no state.
 - Added reply tokens per GPU-second over whole sessions (RFC-0018 CO-8, adopted 2026-11-16) via `iproofs.derive.reply_tokens_per_gpu_second` (D-L1-REPLY-TOKENS), stored per row as `session_reply_tokens_per_gpu_second` in `board/1` with unit `token/gpu_s` in `quantity/1`. FlashProve measures 2.03 reply tokens/GPU-s (2.01 to 2.04, n = 3 whole sessions, 1 × H200) and SASH measures 0.186 (0.183 to 0.188, n = 3 whole sessions), derived from our runs only. Displayed once on each system page under Cost.
@@ -21,7 +40,6 @@ Every pull request that changes the public API, a schema, or the methodology add
 
 ### Changed
 
-- Rewrote the cards (`web/app/`) in TypeScript: React, Vite and TanStack Router on real paths (`/app/p/flashprove` in place of `/app/#/p/flashprove`, which is rewritten to it), every address prerendered as its own page, zod schemas at the data boundary, and a Playwright suite that holds the rewrite to the hand-written app screen by screen in Chromium, WebKit and Firefox. The cards' data files are JSON (`web/app/data/*.json`, in place of `window.X` scripts, the same objects). `iproofs site build` writes the data alone; the app is built by Node (`npm run cards:build`, `preview/build.py`, a preview deployment). The cards' Content-Security-Policy no longer allows inline styles. v1.0's pages are unchanged.
 - Updated the FlashProve adapter's `verify` step to map `cp_verify` exit code 1 to `reject` only when its final line matches the documented `NO: <name>` format, mapping `NO: internal-*` to `no_verdict` and treating any other exit-1 final line as an adapter failure. All stored rejections end with `NO: proof-refused`, so no stored outcome changes.
 - Added `iproofs release board v1.0 --check` to CI's validate job so the committed board must recompute byte-for-byte from `results/`.
 - Updated `board/1` in place (RFC-0012 amendment of 2026-11-13): every petal now requires `step`, `cause`, and `lowered_by`; the fourth petal is `machine_checked` (carrying `formal`); Weights hidden carries `visible`; `basis` is `statement` or `test`; and petals may include `reading: true` when their decision relies on a reviewer reading (which carries a note). Because no release is frozen yet, the single stored board (`releases/v1.0/board.json`) was recomputed by `iproofs release board` in the same change without altering the meaning of any stored record.

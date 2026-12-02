@@ -30,7 +30,7 @@ test('a step this prover has no figure for is passed over; its tab still opens i
   await page.locator('#stage .learn-next').click();
   await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove');
   await settled(page, 500);
-  await page.locator('#stage .learn-tab', { hasText: 'Reading, writing' }).click();
+  await page.locator('#stage .learn-tab', { hasText: 'Prompt and reply' }).click();
   await expect.poll(() => at(page)).toBe('/learn/two-sides?prover=flashprove');
   expect(errors).toEqual([]);
 });
