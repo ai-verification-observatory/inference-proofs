@@ -1500,6 +1500,35 @@
           },
           "type": "array"
         },
+        "archived_sessions": {
+          "$comment": "SE-3c: a run made with another image than the row's pin (the image of its latest eligible session), eligible or not; kept as a record, it enters no figure and no check, RUN's attempts included. Absent from a board built before the rule (the v0.2 archive)",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "image": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "run_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "slot": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "run_id",
+              "slot",
+              "image"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
         "level_statement": {
           "$comment": "RFC-0018 SI-4a: the publisher's statement, recorded at the pin in the properties file, that an accept means the reply is the committed model's own computation, decoded greedily, on the prompt. A passed row without it takes no position.",
           "additionalProperties": false,

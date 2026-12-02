@@ -193,8 +193,9 @@ class Session:
 @dataclass(frozen=True)
 class RowSessions:
     """SE-3: per slot the first complete session by start time; every incomplete one. `all`
-    holds the eligible sessions; `ineligible` the runs RFC-0014 §Eligibility keeps out of the
-    release (SE-3b), each with its reason codes."""
+    holds the eligible sessions at the row's pin; `archived` the runs made at an earlier pin,
+    eligible or not (`row_sessions`); `ineligible` the runs at the row's pin RFC-0014
+    §Eligibility keeps out of the release (SE-3b), each with its reason codes."""
 
     counted: dict[int, Session]
     incomplete: list[Session]
@@ -202,6 +203,7 @@ class RowSessions:
     control_runs: list[Session] = field(default_factory=list)  # CH-1b: P1 from these
     replaced: list[tuple[Session, Session, str]] = field(default_factory=list)  # SE-3a
     ineligible: list[tuple[Session, tuple[str, ...]]] = field(default_factory=list)  # SE-3b
+    archived: list[Session] = field(default_factory=list)  # made at an earlier pin
 
     def counted_in_order(self) -> list[Session]:
         return [self.counted[k] for k in sorted(self.counted)]
@@ -276,7 +278,14 @@ def row_sessions(
     """The row's sessions among the release's runs: the system's runs of the rung's workload
     whose manifest names this level by digest, controls excluded, ordered by start time. A run
     RFC-0014 makes ineligible for the release is kept apart with its reasons (SE-3b): it is never
-    counted, never an incomplete attempt, never a replacement and never a control run."""
+    counted, never an incomplete attempt, never a replacement and never a control run.
+
+    The row runs one pin, the image of its latest eligible session (`run_image`; the image holds
+    the upstream commit and the adapter files built over it). A session made with another image
+    is archived, eligible or not: kept as a record and listed in the board, never counted, never
+    an attempt (as SE-5 treats a refusal at another pin), and a control run counts only at the
+    counted sessions' pin (CH-1b). The pin is read from the records, so a later change of
+    system.yaml leaves a release's rows as they are."""
     workload = rung_workload(level, rung, system)
     n = int_of(rung_of(level, rung), "requests_per_session", 0)
     digest = digest or level_digest(root, level)
@@ -309,6 +318,13 @@ def row_sessions(
         found.append(Session(run, rel(root, path), slot, started_at(run), cause is None, cause))
     found.sort(key=lambda s: (s.started, s.run_id))
     kept_out.sort(key=lambda x: (x[0].started, x[0].run_id))
+    pin_in_force = run_image(found[-1].run) if found else None
+    elsewhere = [s for s in found if run_image(s.run) != pin_in_force]
+    found = [s for s in found if run_image(s.run) == pin_in_force]
+    if pin_in_force is not None:  # a run at another pin is archived, eligible or not
+        elsewhere += [s for s, _ in kept_out if run_image(s.run) != pin_in_force]
+        kept_out = [(s, r) for s, r in kept_out if run_image(s.run) == pin_in_force]
+    archived = sorted(elsewhere, key=lambda s: (s.started, s.run_id))
     counted: dict[int, Session] = {}
     for s in found:
         if s.complete and s.slot is not None and s.slot not in counted:
@@ -318,16 +334,20 @@ def row_sessions(
     replaced = _replace_for_ch4(counted, found)
     return RowSessions(
         counted, [s for s in found if not s.complete], found, same_pin, replaced=replaced,
-        ineligible=kept_out,
+        ineligible=kept_out, archived=archived,
     )  # fmt: skip
+
+
+def run_image(run: RunView) -> object:
+    """The image reference a run was made with (manifest `system.image.ref`)."""
+    image = run.get("manifest", "system", "image")
+    return image.get("ref") if isinstance(image, dict) else image
 
 
 def _pin(s: Session) -> tuple[object, object]:
     """The image and adapter commit a run was made with (CH-1b: a control run counts only at
     the pin of the row's counted sessions)."""
-    image = s.run.get("manifest", "system", "image")
-    ref = image.get("ref") if isinstance(image, dict) else image
-    return ref, s.run.get("manifest", "system", "adapter_commit")
+    return run_image(s.run), s.run.get("manifest", "system", "adapter_commit")
 
 
 # ---------------------------------------------------------------- RUN

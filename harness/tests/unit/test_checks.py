@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -395,6 +396,44 @@ def test_a_gpu_host_session_without_kept_proofs_gives_its_slot_to_a_later_one(tr
 def failed_self_test(m: dict[str, object]) -> None:
     failed = [{"name": "ST-SAMPLER", "passed": False}, {"name": "ST-JITTER", "passed": False}]
     m["self_test"] = {"passed": False, "checks": failed}
+
+
+EARLIER_IMAGE = "ghcr.io/example/prover@sha256:" + "e" * 64
+
+
+def at_earlier_image(m: dict[str, Any]) -> None:
+    m["system"]["image"] = {**m["system"]["image"], "ref": EARLIER_IMAGE}
+
+
+def test_sessions_at_an_earlier_pin_are_archived(tree: Tree) -> None:
+    """SE-3 at the pin: the row runs the image of its latest session. Three complete sessions
+    and five failed runs of slot 3 made with an earlier image, then two complete sessions with
+    the next: the later two count, slot 3 has none (RUN not run, the five failures are no
+    attempts at this pin), and the eight earlier runs are archived."""
+    failure = {"exit_code": 1, "step": "prove", "message": "prove exited 1", "kind": "adapter",
+               "last_lines": ["oom"], "at": "2026-12-01T00:00:00Z"}  # fmt: skip
+    earlier = three_sessions(tree, manifest_edit=at_earlier_image)
+    earlier += [session(tree, 3, k, failure=failure, manifest_edit=at_earlier_image)
+                for k in range(4, 9)]  # fmt: skip
+    later = [session(tree, 1, 1, day=2, control_doc=controls()), session(tree, 2, 2, day=2)]
+    rows = row_sessions(tree.root, RELEASE, tree.level, RUNG, SYSTEM)
+    assert {k: s.path.split("/")[-1] for k, s in rows.counted.items()} == {
+        1: later[0].name, 2: later[1].name}  # fmt: skip
+    assert rows.incomplete == []
+    assert sorted(s.path.split("/")[-1] for s in rows.archived) == sorted(p.name for p in earlier)
+    assert states(tree)["run"] == ("undecided", "not run")
+    session(tree, 3, 3, day=2)
+    assert states(tree)["run"] == ("held", None)
+
+
+def test_sessions_at_the_pin_all_count(tree: Tree) -> None:
+    """One image throughout: nothing is archived and the earliest complete run of each slot
+    counts."""
+    first = three_sessions(tree)
+    session(tree, 2, 4, day=2)
+    rows = row_sessions(tree.root, RELEASE, tree.level, RUNG, SYSTEM)
+    assert [s.path.split("/")[-1] for s in rows.counted_in_order()] == [p.name for p in first]
+    assert rows.archived == []
 
 
 def test_an_ineligible_session_never_counts_or_replaces(tree: Tree) -> None:

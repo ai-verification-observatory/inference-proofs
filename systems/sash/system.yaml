@@ -1,5 +1,5 @@
 # SASH zk-inference-prover (RFC-0005). Values and their upstream sources: systems/sash/README.md.
-# RFC-0014 B7: upstream's source, toolchain and built programs are those of the image v1.0's
+# RFC-0014 B7: upstream's source, toolchain and built programs are those of the image v0.2's
 # sessions ran (14defac4..., images workflow run 43160774801, PR #36, README.md); the adapter files
 # over them are this repository's at b6547ec360ad1848e74fabfd3f9e844b9ff83407 (adapter_dirty false),
 # layered by Dockerfile.score at that commit (images workflow run 45982236795). A setup run and

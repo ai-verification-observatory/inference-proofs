@@ -1,6 +1,6 @@
 """RFC-0018 CO-9 (adopted 2026-11-26, Q55): the cost of a further reply, its generation and
 proving parts, both multiples, and the one-time work apart with its 5 % mark, on hand-computed
-cases; and the release's cost rule (v1.0 stays whole-session)."""
+cases; and the release's cost rule (v0.2 stays whole-session, v1.0 and later take CO-9)."""
 
 import json
 import math
@@ -124,17 +124,18 @@ def test_formula_ids_are_registered() -> None:
 # ---------------------------------------------------------------- the rule a release uses
 
 
-def test_v1_0_keeps_the_whole_session_rule_and_later_releases_take_co_9() -> None:
-    assert cost_rule("v1.0") == WHOLE_SESSION
+def test_v0_2_keeps_the_whole_session_rule_and_later_releases_take_co_9() -> None:
+    assert cost_rule("v0.2") == WHOLE_SESSION
+    assert cost_rule("v1.0") == FURTHER_REPLY
     assert cost_rule("v1.1") == FURTHER_REPLY
-    assert cost_rule("v1.0", FURTHER_REPLY) == FURTHER_REPLY  # a preview's override
+    assert cost_rule("v1.0", WHOLE_SESSION) == WHOLE_SESSION  # a preview's override
     with pytest.raises(IProofsError):
         cost_rule("v1.1", "per-token")
 
 
 def test_a_whole_session_board_has_no_co_9_field(tree: Tree) -> None:
     three_sessions(tree, prove_start=35.0)
-    board = build_board(tree.root, RELEASE, tree.level)
+    board = build_board(tree.root, RELEASE, tree.level, WHOLE_SESSION)
     assert "cost_rule" not in board
     assert "further_reply_gpu_seconds" not in row_of(board)
     assert "further_reply" not in row_of(board)["sessions"][0]
@@ -307,7 +308,7 @@ def test_or_3_falls_back_on_the_further_reply(tree: Tree, monkeypatch: pytest.Mo
                    groups=((100, 1), (110, 1), (300, 3)))  # fmt: skip
     fidelity(tree, {SYSTEM: fidelity_row(), "other": fidelity_row()})
     baseline(tree, monkeypatch)
-    whole = build_board(tree.root, RELEASE, tree.level)
+    whole = build_board(tree.root, RELEASE, tree.level, WHOLE_SESSION)
     further = build_board(tree.root, RELEASE, tree.level, FURTHER_REPLY)
     valid(further)
     assert [(r["system"], r["position"]) for r in whole["rungs"][1]["rows"]] == [  # type: ignore[index]
@@ -323,19 +324,17 @@ def test_the_board_by_co_9_is_deterministic(tree: Tree) -> None:
 
 
 def test_stored_v1_0_records_by_co_9() -> None:
-    """The v1.0 records by CO-9 (a preview: the stored board is not written): FlashProve's
-    further reply is its whole session less the one-time work before prove, the parts add up,
-    and the served rate over the proved one is the total multiple."""
-    board = build_board(ROOT, "v1.0", "L1", FURTHER_REPLY)
-    valid(board)
-    stored = json.loads((ROOT / "releases" / "v1.0" / "board.json").read_text())
-    rung = board["rungs"][0]  # type: ignore[index]
+    """The v1.0 board, built by CO-9: FlashProve's further reply is its whole session less the
+    one-time work before prove, the parts add up, and the served rate over the proved one is
+    the total multiple."""
+    board = json.loads((ROOT / "releases" / "v1.0" / "board.json").read_text())
+    assert board["cost_rule"] == FURTHER_REPLY
+    rung = board["rungs"][0]
     (r,) = rung["rows"]
-    (old,) = stored["rungs"][0]["rows"]
     assert r["system"] == "flashprove"
     n = rung["requests_per_session"]
-    for s, o in zip(r["sessions"], old["sessions"], strict=True):
-        assert math.isclose(s["further_reply"] + s["one_time"] / n, o["session"], rel_tol=1e-12)
+    for s in r["sessions"]:
+        assert math.isclose(s["further_reply"] + s["one_time"] / n, s["session"], rel_tol=1e-12)
     total = r["further_reply_gpu_seconds"]["value"]
     parts = (r["further_reply_generation_gpu_seconds"]["value"]
              + r["further_reply_proving_gpu_seconds"]["value"])  # fmt: skip

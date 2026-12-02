@@ -174,6 +174,30 @@ def test_board_from_stored_records(tree: Tree) -> None:
     assert board["date"] == "2026-12-01"
 
 
+def test_board_takes_figures_from_the_pin_and_lists_earlier_sessions(tree: Tree) -> None:
+    """Three sessions made with an earlier image release a reply every 20 s (m = 20), three
+    later ones every 10 s (m = 10): the row's figures are the later sessions', and the earlier
+    three are listed as archived with their image."""
+    earlier = "ghcr.io/example/prover@sha256:" + "e" * 64
+
+    def at_earlier(m: dict[str, Any]) -> None:
+        m["system"]["image"] = {**m["system"]["image"], "ref": earlier}
+
+    old = three_sessions(tree, manifest_edit=at_earlier,
+                         groups=((100, 1), (120, 1), (140, 1), (160, 1), (180, 1)))  # fmt: skip
+    new = three_sessions(tree, day=2)
+    fidelity(tree, {SYSTEM: fidelity_row()})
+    board = build_board(tree.root, RELEASE, tree.level)
+    valid(board)
+    (r,) = board["rungs"][1]["rows"]  # type: ignore[index]
+    assert [s["run_id"] for s in r["sessions"]] == [p.name for p in new]
+    assert math.isclose(r["steady_gpu_seconds_per_reply"]["value"], 10.0)
+    assert r["steady_gpu_seconds_per_reply"]["stats"]["n"] == 3
+    assert r["archived_sessions"] == [
+        {"run_id": p.name, "slot": k, "image": earlier} for k, p in enumerate(old, start=1)
+    ]
+
+
 def test_board_multiple_and_unsteady_rows(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:
     """With a baseline of 0.5 GPU-seconds per reply the steady row's multiple is m / 0.5; a row
     whose sessions have three groups has no steady state, no multiple and ranks after."""
