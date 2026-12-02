@@ -94,11 +94,11 @@ function rankOf(w: World, s: Sys): Rank | null {
   if (passed <= 1) return null;
   const word = nth(s.position);
   /* on the narrowest card on the table the tail is cut to "of 3" when the line has no room for "of 3 passed" */
-  const onW = line(`on ${r ? shortModel(r.model) : s.rung}`, 700, 0.035) * SMALL_PX;
+  const onW = line(`on ${r ? shortModel(r.model) : s.rung}`, 800, 0.035) * SMALL_PX;
   /* the place in its box, measured at the weight it is printed at (card.css .ipc-rank b) */
   const box = (Math.max(1.36, em(word.toUpperCase(), 800) + 0.44) + 0.36) * SMALL_PX;
   const long = `of ${passed} passed`;
-  const fits = onW + 8 + box + line(long, 700, 0.035) * SMALL_PX <= TABLE_MIN * 0.888;
+  const fits = onW + 8 + box + line(long, 800, 0.035) * SMALL_PX <= TABLE_MIN * 0.888;
   return { at: 'placed', n: s.position, of: passed, word, long, short: fits ? long : `of ${passed}` };
 }
 
@@ -117,7 +117,7 @@ export function standing(w: World, s: Sys): Standing {
   const chip = line(s.standing, 800, 0.05) + 0.8;
   const chipPx = chip * SMALL_PX;
   const last = all[all.length - 1] ?? '';
-  const fitted = (room: number, size: number): string => all.find((f) => line(f, 700, 0.035) * size <= room) ?? last;
+  const fitted = (room: number, size: number): string => all.find((f) => line(f, 800, 0.035) * size <= room) ?? last;
   return {
     word: s.standing,
     passed: s.passed,
@@ -150,7 +150,7 @@ export function checkWords(s: Sys): (c: Check) => [string, string] {
   const nForms = Math.max(1, ...und.map((c) => checkForms(c).length));
   const pick = (f: string[], at: number): string => f[Math.min(at, f.length - 1)] ?? '';
   let at = 0;
-  while (at < nForms - 1 && und.some((c) => longest + line(pick(checkForms(c), at), 700, 0.035) + 0.4 > room)) at++;
+  while (at < nForms - 1 && und.some((c) => longest + line(pick(checkForms(c), at), 800, 0.035) + 0.4 > room)) at++;
   return (c) => {
     switch (c.state) {
       case 'held':

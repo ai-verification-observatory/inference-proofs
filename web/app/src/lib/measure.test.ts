@@ -1,5 +1,7 @@
 /* The table against the canvas: every real name, standing, question and figure of metrics.check.json, at every weight
    a card is set in, measured as Chrome's canvas measured it (metrics.gen.ts). */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod/mini';
 import { em, known, width } from './measure';
@@ -27,7 +29,32 @@ describe('measure', () => {
   it('scales with the size, and reads em at its own size', () => {
     expect(width('SASH', 900, 50)).toBeCloseTo(width('SASH', 900, 100) / 2, 10);
     expect(em('SASH')).toBeCloseTo(width('SASH') / 100, 10);
-    /* 600 and 700 are drawn at 800: the face is declared 800 to 900 */
-    expect(em('Are fake replies ruled out?', 600)).toBe(em('Are fake replies ruled out?', 800));
+  });
+});
+
+/* data/fonts.css declares the display face from 800 to 900: a weight outside is drawn at 800. The card and the frame
+   set it, and the table measures it, only at a weight it is drawn at. */
+describe('the display face', () => {
+  const read = (...p: string[]): string => readFileSync(path.resolve(__dirname, '..', ...p), 'utf8');
+  const declared = [
+    ...read('..', 'data', 'fonts.css').matchAll(/Big Shoulders Display";[^}]*font-weight:(\d+) (\d+)/g),
+  ];
+  it('is declared from 800 to 900', () => {
+    expect(declared.length).toBeGreaterThan(0);
+    for (const m of declared) expect([m[1], m[2]]).toEqual(['800', '900']);
+  });
+  it('is set at 800 or 900 in the card and the frame', () => {
+    for (const sheet of ['card.css', 'base.css']) {
+      const set = [...read('styles', sheet).matchAll(/font: (\d+) [^;]*var\(--font-disp\)/g)].map((m) => m[1]);
+      expect(set.length, sheet).toBeGreaterThan(0);
+      expect(
+        set.filter((w) => w !== '800' && w !== '900'),
+        sheet,
+      ).toEqual([]);
+    }
+  });
+  it('is measured at 800 or 900 only', () => {
+    expect(known('SASH', 800) && known('SASH', 900)).toBe(true);
+    expect(() => width('SASH', 700)).toThrow();
   });
 });

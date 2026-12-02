@@ -21,7 +21,7 @@ function figWidth(text: string, size: number): number {
   if (f.times) return num + 0.06 * size * 0.6 + width('×', 900, size * 0.6);
   if (!f.unit) return num;
   const u = Math.max(12, size * 0.5);
-  return num + 0.24 * u + width(f.unit, 700, u) + 0.03 * u * [...f.unit].length;
+  return num + 0.24 * u + width(f.unit, 800, u) + 0.03 * u * [...f.unit].length;
 }
 
 export function firstFrame(b: Board, p: AxesParams, sc: Scales): Frame {
@@ -45,7 +45,7 @@ export function firstSizes(cols: Column[], facet: boolean): Sizes {
   for (const c of cols) {
     const tv = smallValues(c.W) ? 17 : 22;
     for (const m of c.marks) {
-      if (m.kind === 'group') out[m.key] = { w: Math.round(width(`${m.list.length} provers`, 700, 17) * 1.15), h: 29 };
+      if (m.kind === 'group') out[m.key] = { w: Math.round(width(`${m.list.length} provers`, 800, 17) * 1.15), h: 29 };
       else if (facet) out[m.key] = PLATE;
       else out[m.key] = { w: Math.round(PLATE.w + 10 + figWidth(m.text[0] ?? '', tv)), h: PLATE.h };
     }

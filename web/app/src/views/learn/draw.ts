@@ -29,7 +29,7 @@ export function figW(text: string, px: number): number {
   if (times) w += 0.06 * 0.6 * px + width('×', 900, 0.6 * px, 'disp');
   else if (unit) {
     const u = Math.max(12, 0.5 * px);
-    w += 0.24 * u + width(unit, 700, u, 'disp') + 0.03 * u * [...unit].length;
+    w += 0.24 * u + width(unit, 800, u, 'disp') + 0.03 * u * [...unit].length;
   }
   return w;
 }

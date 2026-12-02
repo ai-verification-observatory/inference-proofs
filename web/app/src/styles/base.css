@@ -201,7 +201,7 @@ div[tabindex="-1"]:focus-visible {
   letter-spacing: 0.02em;
 }
 .d {
-  font-weight: 700;
+  font-weight: 800;
   font-size: var(--text-d-xs);
   line-height: 1;
   letter-spacing: 0.04em;
@@ -292,7 +292,7 @@ kbd {
 }
 .fig i {
   font-style: normal;
-  font-weight: 700;
+  font-weight: 800;
   font-size: max(12px, 0.5em);
   margin-left: 0.24em;
   letter-spacing: 0.03em;
@@ -318,7 +318,7 @@ kbd {
   letter-spacing: -0.012em;
 }
 .fig:where(.is-nil) b {
-  font-weight: 700;
+  font-weight: 800;
   font-size: var(--text-d-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -353,7 +353,7 @@ kbd {
 /* ---------- the standing, on the night ground ---------- */
 .standing {
   display: inline-block;
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -421,7 +421,7 @@ kbd {
   color: var(--color-white);
 }
 .mark > b {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -594,7 +594,7 @@ table.ledger td:last-child {
   align-items: center;
   gap: 9px;
   height: 32px;
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -871,7 +871,7 @@ table.ledger td:last-child {
 .places a {
   display: flex;
   align-items: center;
-  font: 700 var(--text-d-nav) / 1 var(--font-disp);
+  font: 800 var(--text-d-nav) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1168,7 +1168,7 @@ html[data-drawing] #root > * {
   min-height: 38px;
 }
 .find-row b {
-  font: 700 var(--text-d-xs) / var(--leading-m) var(--font-disp);
+  font: 800 var(--text-d-xs) / var(--leading-m) var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1330,7 +1330,7 @@ html[data-drawing] #root > * {
   .bar-who {
     margin-right: 4px;
     padding-inline: 2px;
-    font: 700 var(--text-m-m) / var(--text-m-s) var(--font-disp);
+    font: 800 var(--text-m-m) / var(--text-m-s) var(--font-disp);
     font-stretch: 100%;
     letter-spacing: 0.05em;
     gap: 0.3em;
