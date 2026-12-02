@@ -41,11 +41,13 @@ const SHOTS: Shot[] = [
   { name: 'not-run-card', address: '/not-run/licence?s=ezkl' },
   { name: 'model', address: '/m/llama-4-maverick', whole: true },
   { name: 'model-empty', address: '/m/gpt-2' },
-  { name: 'prover', address: '/p/flashprove', whole: true },
-  { name: 'prover-back', address: '/p/flashprove?back=1' },
-  { name: 'prover-section', address: '/p/sash/cost' },
-  { name: 'prover-fold-open', address: '/p/flashprove/statement/claim-card' },
-  { name: 'prover-criterion-open', address: '/p/flashprove/criteria/integrity' },
+  /* a prover's rail: the old app's held the tabs alone, the new one is led by the way back to Provers (prover.spec.ts
+     holds it) */
+  { name: 'prover', address: '/p/flashprove', whole: true, hide: '.prover-rail' },
+  { name: 'prover-back', address: '/p/flashprove?back=1', hide: '.prover-rail' },
+  { name: 'prover-section', address: '/p/sash/cost', hide: '.prover-rail' },
+  { name: 'prover-fold-open', address: '/p/flashprove/statement/claim-card', hide: '.prover-rail' },
+  { name: 'prover-criterion-open', address: '/p/flashprove/criteria/integrity', hide: '.prover-rail' },
   { name: 'learn-hub', address: '/learn', whole: true },
   { name: 'learn-step', address: '/learn/proving?prover=flashprove', whole: true },
   { name: 'learn-step-check', address: '/learn/model-check?prover=sash' },

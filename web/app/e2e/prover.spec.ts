@@ -110,3 +110,56 @@ test('a fold closed by the reader drops its item from the address', async ({ pag
   expect((await state(page)).open).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+/* The way back from a section: the crumb leads the sticky row, beside the tabs, at a desktop's width and on a phone
+   (where the name strip rides over the row). From a section scrolled into, the keyboard reaches it from a tab without
+   the page moving, and it leads to the provers in one step back; Forward returns to the section, scrolled as it was. */
+for (const size of [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+] as const)
+  test.describe(size.name, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+    test('the crumb of the sticky row, from a section', async ({ page, errors, browserName }) => {
+      await visit(page, '/');
+      await page.click('#stage [data-key="card:flashprove"]');
+      await expect.poll(() => at(page)).toBe('/p/flashprove');
+      await settled(page, 900);
+      const length = await page.evaluate(() => history.length);
+      await page.evaluate(() => {
+        const n = document.querySelector('.prover-sec[data-sec="fidelity"]');
+        if (n) window.scrollTo(0, n.getBoundingClientRect().top + scrollY - 100);
+      });
+      await expect.poll(() => at(page)).toBe('/p/flashprove/fidelity');
+      await page.waitForTimeout(600);
+      const y = await page.evaluate(() => Math.round(scrollY));
+      const crumb = page.locator('#stage .prover-rail .crumb');
+      await expect(crumb).toBeInViewport();
+      await expect(crumb).toHaveText('Provers');
+
+      /* the keyboard: back from the first tab to the crumb, the page still (Firefox puts the row of tabs, which scrolls
+         on a phone, in the tab order on the way) */
+      await page.focus('#stage [data-tab="criteria"]');
+      const back = browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab';
+      await page.keyboard.press(back);
+      if (await page.evaluate(() => document.activeElement?.classList.contains('prover-tabs')))
+        await page.keyboard.press(back);
+      await expect(crumb).toBeFocused();
+      expect(await page.evaluate(() => Math.round(scrollY))).toBe(y);
+      expect(at(page)).toBe('/p/flashprove/fidelity');
+
+      /* it leads to the provers, one step back */
+      await page.keyboard.press('Enter');
+      await expect.poll(() => at(page)).toBe('/');
+      await settled(page, 500);
+      expect(await page.evaluate(() => history.length)).toBe(length);
+
+      /* Forward: the section, as it was */
+      await page.goForward();
+      await expect.poll(() => at(page)).toBe('/p/flashprove/fidelity');
+      await settled(page, 600);
+      expect((await state(page)).tab).toBe('fidelity');
+      expect(Math.abs((await page.evaluate(() => Math.round(scrollY))) - y)).toBeLessThanOrEqual(2);
+      expect(errors).toEqual([]);
+    });
+  });

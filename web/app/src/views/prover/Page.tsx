@@ -67,7 +67,7 @@ export function Page({ p, c }: { p: ProverParams; c: Ctx }) {
   const root = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLElement>(null);
-  const rail = useRef<HTMLElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const acts = useRef<HTMLDivElement>(null);
 
   /* ---------- the page's state: an address handed over, or a link to the one shown, is met in the same draw ---------- */

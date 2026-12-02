@@ -19,7 +19,8 @@
              motion --duration-d1 120ms --duration-d2 220ms --duration-d3 320ms --duration-d4 420ms (the turn only); --ease-arrive (arrive) --ease-travel (travel) --ease-leave (leave)
    Pieces    .page .h1 .h2 .h3 .d .label .prose .data      type and the page column
              .fig (b + i)  .standing  .ledger  .disclosure  .btn  .seg  .sheet  .lnk  .term  .kbd
-             .crumb (the way back: a block of its own, 12 px to whatever follows; in a row the view sets margin-bottom:0)
+             .crumb (the way back: a block of its own, 12 px to whatever follows; .is-row, the lead of a sticky row of
+                    tabs, as tall as the row with a rule after it)
              .tag (a label, never a button: filled, no border)  .tag.is-note (the build's note, amber)
              .u (a unit inside an upper-cased label keeps its case: <span class="u">GPU-h</span>)
              .here (the one mark of "you are here" on a row of tabs: a 2 px cobalt line under the current tab)
@@ -624,6 +625,21 @@ table.ledger td:last-child {
 }
 .crumb:active {
   color: var(--color-white);
+}
+/* the lead of a sticky row of tabs (Rules' chapters, a prover's sections): as tall as the row, a rule after it */
+.crumb.is-row {
+  flex: none;
+  height: auto;
+  margin-bottom: 0;
+  padding-top: 1px;
+}
+.crumb.is-row:after {
+  content: "";
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin-left: 15px;
+  background: var(--color-rule);
 }
 /* the drawn icons (frame/pieces.tsx): the arrow of the way back, pointing right (is-back mirrors it), the turn, the cross, the way out */
 .arw,

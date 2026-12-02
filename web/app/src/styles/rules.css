@@ -61,20 +61,6 @@
   min-width: 0;
   flex: 1 1 auto;
 }
-.rules-row > .crumb {
-  flex: none;
-  height: auto;
-  margin-bottom: 0;
-  padding-top: 1px;
-}
-.rules-row > .crumb:after {
-  content: "";
-  align-self: center;
-  width: 1px;
-  height: 18px;
-  margin-left: 15px;
-  background: var(--color-rule);
-}
 .rules[data-sec="index"] .rules-row > .crumb {
   display: none;
 }

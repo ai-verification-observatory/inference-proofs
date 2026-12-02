@@ -116,10 +116,11 @@ export function NoteTag({ note, className }: { note: Note; className?: string })
   return <span className={className ? `tag is-note ${className}` : 'tag is-note'}>{note.tag}</span>;
 }
 
-/* ---------- the way back: a block of its own, named after the screen it leads to ---------- */
-export function Crumb({ to, children }: { to: string; children: ReactNode }) {
+/* ---------- the way back: a block of its own, named after the screen it leads to; or the lead of a sticky row of tabs
+   (row: as tall as the row, a rule after it), in sight wherever the page is ---------- */
+export function Crumb({ to, row = false, children }: { to: string; row?: boolean; children: ReactNode }) {
   return (
-    <A className="crumb" href={to}>
+    <A className={row ? 'crumb is-row' : 'crumb'} href={to}>
       {children}
     </A>
   );

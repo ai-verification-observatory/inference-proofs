@@ -197,12 +197,23 @@ test.describe('the way back', () => {
         const crumb = way.crumb;
         test('the crumb', async ({ page, errors }) => {
           await arrive(page, way);
-          /* the crumb is at the head of the page: a reader scrolls to it first (a prover's page then names no section) */
-          const c = page.locator('#stage .crumb').first();
-          await c.scrollIntoViewIfNeeded();
-          await page.waitForTimeout(300);
+          /* the crumb a reader takes: one in sight (a prover's section has one in its sticky row, so the address keeps
+             the section and Forward comes back to it), else the one at the head of the page, scrolled to first */
+          const crumbs = page.locator('#stage .crumb');
+          const seen = await crumbs.evaluateAll((cs) =>
+            cs.findIndex((c) => {
+              const r = c.getBoundingClientRect();
+              return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight;
+            }),
+          );
+          const c = crumbs.nth(Math.max(0, seen));
+          if (seen < 0) {
+            await c.scrollIntoViewIfNeeded();
+            await page.waitForTimeout(300);
+          }
           const left = at(page),
             length = await historyLength(page);
+          if (seen >= 0) expect(left, 'a crumb in sight: the screen left is the one reached').toBe(way.here);
           await c.click();
           await wentUp(page, left, crumb, length);
           if (way.focus) {

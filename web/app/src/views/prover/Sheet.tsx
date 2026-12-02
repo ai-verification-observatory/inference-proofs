@@ -41,7 +41,7 @@ export function Sheet({
   onCrit: (slug: string, open: boolean) => void;
   openOther: (id: string, el: HTMLElement) => void;
   head: Ref<HTMLElement>;
-  rail: Ref<HTMLElement>;
+  rail: Ref<HTMLDivElement>;
 }) {
   return (
     <>

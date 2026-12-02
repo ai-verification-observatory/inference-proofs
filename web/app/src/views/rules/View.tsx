@@ -136,7 +136,9 @@ function Rules({ m, p }: { m: Model; p: Params }) {
       <Before at={at} take={take} give={give}>
         <div className={cols.length ? 'rules-band has-cols' : 'rules-band'} ref={r.band}>
           <div className="rules-row" ref={r.row}>
-            <Crumb to="/rules">Rules</Crumb>
+            <Crumb to="/rules" row>
+              Rules
+            </Crumb>
             <nav className="rules-secs" aria-label="Chapters of the rules" ref={r.nav}>
               {m.ref.row.map((s) => (
                 <A

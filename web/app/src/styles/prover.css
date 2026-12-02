@@ -587,7 +587,8 @@
 }
 
 /* ================= the rail: where the reader is ================= */
-/* one mark says it: a 2 px cobalt line under the current tab. Pointing at the card lights a row of the page, never a tab. */
+/* one mark says it: a 2 px cobalt line under the current tab. Pointing at the card lights a row of the page, never a tab.
+   The way back to Provers leads the row (base.css .crumb.is-row), then the tabs. */
 .prover-rail {
   position: sticky;
   top: var(--stick);
@@ -596,12 +597,18 @@
   border-top: 1px solid var(--color-rule);
   border-bottom: 1px solid var(--color-hair);
 }
+.prover-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--spacing-s4);
+  height: var(--prover-rail-h);
+}
 .prover-tabs {
   position: relative;
   display: flex;
   align-items: stretch;
   gap: var(--spacing-s6);
-  height: var(--prover-rail-h);
+  min-width: 0;
 }
 .prover-tabs a {
   display: flex;
@@ -1895,9 +1902,10 @@
 }
 
 /* ================= narrower: the card stands at the head, the strip takes over once it is out of sight =================
-   The rail sticks at the bar. Once it does, the name strip slides down from under the bar, opaque, and the tabs go down by
-   its height with it: the page never shows between the bar and the tabs. When the rail leaves, the strip slides back
-   under the bar (it is fixed to the window, not to the rail: it never rides with the page), and the tabs go back. */
+   The rail sticks at the bar. Once it does, the name strip slides down from under the bar, opaque, and the row (the way
+   back and the tabs) goes down by its height with it: the page never shows between the bar and the row. When the rail
+   leaves, the strip slides back under the bar (it is fixed to the window, not to the rail: it never rides with the
+   page), and the row goes back. */
 @media (max-width: 1179px) {
   .prover {
     --prover-id-h: 44px;
@@ -1917,7 +1925,7 @@
     margin-inline: calc(-1 * var(--gut));
     border-bottom: 0;
   }
-  .prover-tabs {
+  .prover-row {
     padding-inline: var(--gut);
     background: var(--color-night);
     border-bottom: 1px solid var(--color-hair);
@@ -1970,12 +1978,12 @@
       transform var(--duration-d2) var(--ease-arrive),
       visibility 0s;
   }
-  .prover.is-stuck .prover-tabs {
+  .prover.is-stuck .prover-row {
     transform: translateY(var(--prover-id-h));
   }
   /* the rail stuck or let go in one frame: nothing moves (dom.ts useStuck: quiet) */
   .prover.is-flat .prover-id,
-  .prover.is-flat .prover-tabs {
+  .prover.is-flat .prover-row {
     transition: none;
   }
   .prover-sec {
@@ -2020,8 +2028,14 @@
   .prover-facts .is-wide dd {
     margin-top: 6px;
   }
-  /* six tabs at their one size: where the window is narrower than the row, the row scrolls and brings the current tab in */
+  /* six tabs at their one size: where the window is narrower than the row, the tabs scroll, out to the window's edge,
+     and bring the current tab in */
+  .prover-row {
+    padding-right: 0;
+  }
   .prover-tabs {
+    flex: 1 1 auto;
+    padding-right: var(--gut);
     justify-content: space-between;
     gap: var(--spacing-s2);
     overflow-x: auto;
