@@ -1,5 +1,7 @@
 # SASH slot 2 again, and its weakened-prover controls
 
+Status, 2026-12-02: historical. The sessions on this page ran image `sha256:14defac4…d3a5` and count in v0.2, the board published in November 2026 as v1.0. v1.0 counts SASH's sessions of 2026-11-27 at its later image and archives these (RFC-0018 SE-3c, Q57), so `iproofs release board v1.0` below now builds v1.0's board, not the one these steps produced.
+
 Prepared 2026-11-15. Steps 1 through 3 ran on 2026-11-16: the replacement session is `2026-11-16-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1` (self-test passed, 5 of 5 proofs accepted; the `h200` job ran 20,174 s as measured by the provider, n = 1), and CPU-only reverification took 1,539 to 2,164 s per proof (job log, n = 5, 8 CPUs of an AMD EPYC 7R13). Steps 4 and 5 have not been run yet.
 
 This runbook replaces SASH's Level 1 session in slot 2 on a host that passes its self-test, reverifies the proofs on a CPU-only host, and then runs two of SASH's registered soundness switches as control jobs. Every job runs through [`hf-job.sh`](hf-job.sh) using the shell setup from [`hf-jobs.md` §The job command](hf-jobs.md#the-job-command), and follows the spend log and stop rule defined there.

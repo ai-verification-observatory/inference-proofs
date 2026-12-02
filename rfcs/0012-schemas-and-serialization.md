@@ -417,6 +417,9 @@ Amendment of 2026-11-26 (setup records, `iproofs.setups`). Additive; no stored r
 - `quantity/1`: adds unit `gpu_s` (GPU-seconds) to the unit enum and INV-QTY-3, for a setup's `gpu_seconds` (bound GPUs times wall seconds, `iproofs.setups.gpu_seconds`), and null reason `setup_reused`. A session that reused a setup records `commit_seconds` and `whole_wall_seconds` null with `setup_reused` and source `run.json#/setup`: its commit step only checks the restored state, so a figure timed from it would leave the setup's commitment and build out under the same labels. Formulas over them (D-COMMIT-AMORT-H1, -H1000, rates at `whole_wall`) are null with that reason, and the Level 1 board reads no session figure from such a run (RFC-0018 CO-1 times a session from the start of its commit).
 - `run/1`: adds optional `kernels` (`commit`, `prove`: each step's adapter-out/1 `kernels` as the adapter reported it, or null), so a run without `--keep-io` still shows the store a session proved from and how many replies rebuilt it; `setup` adds optional `build_key`, the store build key the setup record names.
 
+Amendment of 2026-12-02 ([RFC-0018](0018-level-1-ladder.md) Q57, SE-3c). Additive; no stored record changes:
+- `board/1`: adds optional per-row `archived_sessions` (`run_id`, `slot`, `image`), the eligible sessions made with another image than the row's pin. The board published as v1.0 and archived as v0.2 (`releases/v0.2/board.json`) predates it and carries none; where an earlier amendment here names v1.0's board, it means that archived board.
+
 ## Testing Strategy
 
 Unit tests in `harness/tests/unit/`:
