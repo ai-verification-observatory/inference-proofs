@@ -151,8 +151,12 @@ test.describe('the way back', () => {
     await page.evaluate(() => window.scrollTo(0, 600));
     await page.waitForTimeout(400);
     const y = await scrollY(page);
-    /* a click that moves nothing first (WebKit scrolls a link of the sticky row into view before it clicks it) */
-    await page.locator('.rules-secs a[data-s="order"]').dispatchEvent('click');
+    /* the mouse pressed where the link is drawn, as a reader clicks: the page does not move before the click lands
+       (a locator's click first scrolls the link into view by Playwright's own means, which in WebKit moves a link of
+       the sticky row 16 px: no browser does that for a reader's click) */
+    const box = await page.locator('.rules-secs a[data-s="order"]').boundingBox();
+    if (!box) throw new Error('the chapter is not drawn');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => at(page)).toBe('/rules/order');
     await settled(page, 500);
     expect(await scrollY(page)).toBe(0);
