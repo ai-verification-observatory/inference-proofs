@@ -8,7 +8,25 @@ import type { View } from '../../data/view';
 import { gradeInk } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
 import { fmt as F, sig } from '../../lib/format';
+import { cap } from '../../lib/text';
 import type { Item } from './sections';
+
+/* Format a raw rule-engine criterion reason into readable sentences instead of lowercase semicolon chains. */
+function cleanReason(reason: string | null): string | null {
+  if (!reason) return null;
+  const parts = reason
+    .split(/;\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const text = parts
+    .map((p) => {
+      const s = cap(p);
+      return /[.!?]$/.test(s) ? s : `${s}.`;
+    })
+    .join(' ');
+  return text;
+}
 
 /* what stands in the cell: a state or a grade (with a note under it), a figure, a count, a word for what is not */
 export type How =
@@ -190,7 +208,7 @@ export function stands(V: View, usdPerGpuHour: number): Stands {
           ...base({ t: 'mark', word: c.grade, ink: gradeInk(c), note: g?.reading ? 'our reading' : null }),
           grade: c.grade,
           group: c.grade,
-          reason: c.reason,
+          reason: cleanReason(c.reason),
           to: page('criteria'),
         };
       }

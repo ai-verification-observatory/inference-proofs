@@ -104,18 +104,23 @@ export function sessionsView(c: Ctx): SessionsView {
     }),
     groups: first?.proof_groups ? `${plural(first.proof_groups.length, 'release group')} in each session` : null,
     why: whyLine || null,
-    kept: row
-      ? {
-          words: `not counted: ${KEPT.map((k) => `${(row[k] ?? []).length} ${k}`).join(' · ')}`,
-          runs: KEPT.flatMap((k) =>
-            (row[k] ?? []).map((x) => ({
-              key: `${k}:${x.run_id || x.id || ''}`,
-              what: k,
-              run: ` ${x.run_id || x.id || ''} `,
-              cause: x.cause || x.reason || '',
-            })),
-          ),
-        }
-      : null,
+    kept: (() => {
+      if (!row) return null;
+      const runs = KEPT.flatMap((k) =>
+        (row[k] ?? []).map((x) => ({
+          key: `${k}:${x.run_id || x.id || ''}`,
+          what: k,
+          run: ` ${x.run_id || x.id || ''} `,
+          cause: x.cause || x.reason || '',
+        })),
+      );
+      if (!runs.length) return null;
+      return {
+        words: `not counted: ${KEPT.filter((k) => (row[k] ?? []).length > 0)
+          .map((k) => `${(row[k] ?? []).length} ${k}`)
+          .join(' · ')}`,
+        runs,
+      };
+    })(),
   };
 }

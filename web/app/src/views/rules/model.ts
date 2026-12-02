@@ -2,6 +2,7 @@
    runs it, the glossary and Autoresearch drawn from it. Pure: the server and the browser draw the same pages. */
 import type { Board, BoardSystem } from '../../app/board';
 import { ink, world } from '../../card/model';
+import type { Note } from '../../data/note';
 import type { RulesWords } from '../../data/rules';
 import type { View } from '../../data/view';
 import { type Addresses, addresses, type Params } from './address';
@@ -52,7 +53,7 @@ export type Model = {
 const COLS = 2;
 
 /* built once a view's data is in (the view keeps it while its data stays the same) */
-export function model(B: Board, V: View, R: RulesWords): Model {
+export function model(B: Board, V: View, R: RulesWords, note?: Note): Model {
   const W = world({ ip: B.ip });
   const inkOf = (rungId: string): string => ink(W, { id: rungId });
   const ref = reference(B.ip, R);
@@ -60,6 +61,7 @@ export function model(B: Board, V: View, R: RulesWords): Model {
   const stand = stands(V, B.ip.usd_per_gpu_hour);
   const cols = B.systems.length <= COLS ? B.systems : [];
   const sysInk = (s: BoardSystem): string => inkOf(s.rungRef.id);
+  const tag = note?.tag ?? null;
   const deps: ItemDeps = {
     IP: B.ip,
     M,
@@ -70,8 +72,8 @@ export function model(B: Board, V: View, R: RulesWords): Model {
     ink: sysInk,
     /* no rule of an article names a grade */
     ticks: () => [],
-    board: () => boardFig(B, inkOf),
-    serving: () => servingFig(B, inkOf),
+    board: () => boardFig(B, inkOf, tag),
+    serving: () => servingFig(B, inkOf, tag),
   };
   const page: PageDeps = {
     ...deps,

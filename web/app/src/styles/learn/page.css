@@ -219,10 +219,9 @@
   text-overflow: ellipsis;
 }
 
-/* What the steps have not printed yet is not printed: the card's own rule (black at full strength, or nothing). The
-   rules of the sheet stay, in a tenth of its ink, as the form the steps fill. A head crosses a part as it is laid. */
+/* What the steps have not printed yet stays faintly ghosted so the card reads as a blueprint waiting to fill in. */
 .learn .ipc {
-  --ghost: rgba(10, 11, 15, 0.16);
+  --ghost: rgba(10, 11, 15, 0.14);
 }
 .learn .ipc .is-unprinted,
 .learn .ipc .ipc-field.is-unprinted > * {
@@ -236,7 +235,8 @@
 .learn .ipc .ipc-cr.is-unprinted > .ipc-d:not(.ipc-cn),
 .learn .ipc .ipc-per.is-unprinted,
 .learn .ipc [data-part="position"].is-unprinted {
-  visibility: hidden;
+  opacity: 0.14;
+  visibility: visible;
 }
 /* the side that is down shows nothing (WebKit draws what is made visible again on a face turned away) */
 .learn .ipc[data-side="front"]:not(.is-turning) .ipc-back .is-unprinted,

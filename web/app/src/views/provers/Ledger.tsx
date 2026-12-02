@@ -150,7 +150,7 @@ function Under({ under }: { under: Extract<Row, { kind: 'values' }>['under'] }) 
         <td className="provers-under" colSpan={3}>
           {under.list.map((s) => (
             <span key={s.id} className="provers-miss" data-cell={`standing:u-${s.id}`}>
-              <b>{s.name}</b>
+              <b>{`${s.name}:`}</b>
               {` ${s.text}`}
             </span>
           ))}

@@ -175,10 +175,11 @@ export function tokensView(c: Ctx): TokensView {
     };
   };
   const cause = q == null && r.serving.cause ? `served: ${r.serving.cause}` : null;
+  const note = d?.cost?.tokens_note ? 'Served ÷ proved tokens/s equals total cost vs. serving.' : null;
   return {
     scale: sc ? { ticks: logTicks(sc) } : null,
     rows: [row('proved', p, true), row('served', q, false)],
     unit: `tokens/s per ${gpu}`,
-    foot: cause ?? (d?.cost?.tokens_note || null),
+    foot: cause ?? note,
   };
 }

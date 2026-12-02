@@ -27,34 +27,31 @@ export const SITE = {
   lede: "Suppose an AI provider sends back a reply to your prompt. A proof of inference lets anyone check, without seeing the model's weights, that the reply really came from a model committed in advance.",
   models: 'Systems are never ranked across models.',
   notRun:
-    'Systems without a row on the ladder are listed below with a single reason: the first criterion below that applies in their documentation, checked in order. Each entry cites and links the specific fact behind its classification.',
+    'Systems not benchmarked here are grouped by the first exclusion rule that applies in their public documentation. Each card cites the source behind its classification.',
   reasons: [
     [
       'another kind of check',
-      'Does not produce a cryptographic proof of inference; instead uses hardware attestation, re-execution, a dispute game, or an activation fingerprint.',
+      'Uses hardware enclaves, re-execution, a dispute game, or activation fingerprints instead of a cryptographic proof of inference.',
     ],
     [
       'a different statement',
-      "Proves a different claim from Level 1's requirement that the reply is the committed model's greedy output for a prompt given to the verifier.",
+      'Proves a different claim than our benchmark requires (that a committed model produced this exact greedy reply for this prompt).',
     ],
     [
       'no public verifier',
-      'No public repository to pin, or no standalone public program that verifies a stored proof against an externally supplied commitment (including provers and verifiers that only run together, or verifiers that read the commitment from inside the proof file).',
+      'No public repository to pin, or no standalone verifier that checks a stored proof against an externally supplied model commitment.',
     ],
     [
       'licence',
-      'No licence file at the repository root, or a licence granting no use rights. Licences permitting internal testing and evaluation cover our own runs, though they do not permit redistributing the software.',
+      'No licence file at the repository root, or a licence that does not permit running benchmark evaluations.',
     ],
     [
       'no configuration at the request',
-      "No documented configuration proves a reply to Level 1's request on any Level 1 model.",
+      'No documented setup proves a 512-token prompt and 512-token reply on any model in this benchmark.',
     ],
   ],
 } as const;
-/* on this page a system is a card, not a row: the first clause of the site's sentence, cut at its colon (the rest is the
-   lede of the chapter of Rules the link under it opens) */
-export const notRunLede = (): string =>
-  `${(SITE.notRun.split(':')[0] ?? '').replace('without a row on the ladder', 'without a card')}.`;
+export const notRunLede = (): string => SITE.notRun;
 
 /* ---------- by model: the orders of a hand ---------- */
 type OrderDef = {

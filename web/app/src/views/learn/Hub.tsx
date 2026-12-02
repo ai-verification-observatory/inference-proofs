@@ -18,9 +18,6 @@ export function HubHead({ L, T, start, count }: { L: View['learn']; T: Texts; st
       <p className="learn-lead">
         <Rich r={T.words(L.lead)} />
       </p>
-      <p className="learn-mean">
-        <Rich r={T.gdef('Prover')} />
-      </p>
       <div className="learn-walkhead">
         <h1 className="h1" data-autofocus="" tabIndex={-1}>
           <A href={start}>{HUB_H1}</A>
@@ -41,7 +38,7 @@ export function HubBelow({ L, T, chapters, ref }: Props) {
   const refs = [
     { title: L.glossary.title, sub: `${T.GLOSS.size} terms`, to: termAddr() },
     { title: 'Rules', sub: 'Checks, figures, ranking, criteria, and grades', to: rule() },
-    { title: 'About', sub: '', to: href('about') },
+    { title: 'About', sub: 'Who runs the benchmark, disclosures, and change log', to: href('about') },
   ];
   return (
     <div className="learn-below" ref={ref}>

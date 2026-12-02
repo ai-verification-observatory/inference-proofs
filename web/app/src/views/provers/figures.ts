@@ -6,10 +6,6 @@ import { val } from '../../card/model';
 import type { Rung } from '../../data/ip';
 import { params } from '../../lib/format';
 
-/* 'a, b and c' */
-const andList = (a: readonly (string | number)[]): string =>
-  a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : String(a[0]);
-
 export type Serving =
   /* no figure: the reason the board gives */
   | { kind: 'none'; cause: string }
@@ -60,8 +56,6 @@ export function figures(B: Board, r: Rung): Figures {
   if (t0) t0.at = 'start';
   if (tn && tn !== t0) tn.at = 'end';
   const nof = r.systems.filter((s) => s.fidelity.percent == null);
-  let copiesSaid = '';
-  if (cps.length) copiesSaid = ` (${andList(cps.map((c) => `${c.bits}-bit`))} baselines)`;
   return {
     meta: `${r.publisher || ''}, ${params(r.parameters_total)} parameters${r.parameters_active && r.parameters_active !== r.parameters_total ? `, ${params(r.parameters_active)} active` : ''}`,
     serving,
@@ -74,7 +68,7 @@ export function figures(B: Board, r: Rung): Figures {
     ladderOn: `Replies per GPU-second${sv.gpus ? ` on ${sv.gpus} × ${sv.gpu_model}` : ''}`,
     fid: rows.length
       ? {
-          title: `Token match vs. original${copiesSaid}`,
+          title: 'Token match vs. original',
           lo,
           rows,
           ticks,

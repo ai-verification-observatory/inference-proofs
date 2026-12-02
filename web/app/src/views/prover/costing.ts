@@ -54,7 +54,9 @@ export function costView(c: Ctx): CostView {
         }
       : null,
     servedSub: val(r.serving.gpu_s) == null ? r.serving.cause || '' : dc?.served_note || '',
-    routes: dc?.routes || null,
+    routes: dc?.routes
+      ? 'Generating and proving inside this system costs the total multiple; serving elsewhere and proving afterwards costs only the proving share (not benchmarked here).'
+      : null,
     partsNote:
       dc && sp && sp.source === 'adapter_phases' && sp.tolerance != null
         ? fill(dc.parts_note, { tolerance: plain(sp.tolerance * 100) })

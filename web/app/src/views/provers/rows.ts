@@ -42,8 +42,8 @@ export function missing(s: BoardSystem, st: { detail: string; open: string }): s
   const failed = s.checks.filter((c) => c.state === 'failed');
   const und = s.checks.filter((c) => c.state !== 'held' && c.state !== 'failed');
   const bits: string[] = [];
-  if (failed.length) bits.push(`${failed.map((c) => c.name).join(', ')} failed`);
-  if (und.length) bits.push(`${und.map((c) => c.name).join(', ')} ${st.open}`);
+  if (failed.length) bits.push(`${failed.length} failed (${failed.map((c) => c.name).join(', ')})`);
+  if (und.length) bits.push(`${und.length} ${st.open} (${und.map((c) => c.name).join(', ')})`);
   return bits.join('; ');
 }
 
@@ -90,7 +90,7 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
       k: 'proving',
       part: 'proving',
       sep: true,
-      name: 'Proving vs serving',
+      name: 'Proving cost',
       get: num((s) => s.proving_x, fmt.x),
       bar: true,
     },
@@ -103,7 +103,13 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
           ? { kind: 'nil', word: 'not stated' }
           : { kind: 'fig', t: String(s.replies_per_proof), n: s.replies_per_proof },
     },
-    { k: 'total', part: 'total', name: 'Cost vs serving', get: num((s) => s.total_x, fmt.x), bar: true },
+    {
+      k: 'total',
+      part: 'total',
+      name: 'Total cost',
+      get: num((s) => s.total_x, fmt.x),
+      bar: true,
+    },
     { k: 'once', part: 'one-time', name: 'One-time work', get: num((s) => s.once.gpu_s, fmt.gpuh), bar: true },
     { k: 'size', part: 'proof-size', name: 'Proof size', get: num((s) => s.proof_bytes, fmt.mb), bar: true },
     { k: 'verify', part: 'verify-time', name: 'Verify time', get: num((s) => s.verify_s, fmt.s), bar: true },

@@ -805,6 +805,16 @@ table.ledger td:last-child {
 .lost .h1 {
   color: var(--color-white);
 }
+.lost-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-s2);
+  margin-top: var(--spacing-s2);
+}
+.lost-hint {
+  margin-left: var(--spacing-s2);
+}
 .hand-size {
   --card-w: var(--card-hand);
 }

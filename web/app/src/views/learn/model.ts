@@ -44,7 +44,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
   const { words, gtext, art, page, clip, STATEMENT } = T;
   const copyPct = (c: Ctx, id: string): number | null => c.r.fidelity_copies.find((x) => x.id === id)?.percent ?? null;
   const passage = (k: keyof LearnWords['passages']): string => D.passages[k];
-  const judge: Judge = { T, S, D, IP: b.ip, w };
+  const judge: Judge = { T, S, D, IP: b.ip, w, PW: W.PW };
 
   const BODIES: Readonly<Record<string, (c: Ctx) => Draft>> = {
     request: () => ({

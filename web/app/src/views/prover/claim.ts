@@ -56,6 +56,12 @@ export function statementView(c: Ctx): StatementView {
     quotes: (r.said ?? []).map((q) => ({ n: ++qn, ...q })),
   }));
   const e = st.erratum;
+  let caveat: string | null = null;
+  if (st.proof_caveat) {
+    caveat = st.proof_caveat.includes('--unsound-skip')
+      ? 'Caveat: the adapter does not yet reject proofs generated with --unsound-skip-* flags (not tested). '
+      : `${st.proof_caveat.replace(/^b/, 'B')}. `;
+  }
   return {
     kind: 'card',
     program: st.program ?? undefined,
@@ -72,7 +78,7 @@ export function statementView(c: Ctx): StatementView {
     },
     proof: {
       words: `${files(st.proof_files ?? 0)}${st.reply === 'proof' ? ', and the verifier reads the reply from them' : ''}`,
-      caveat: st.proof_caveat ? `${st.proof_caveat.replace(/^b/, 'B')}. ` : null,
+      caveat,
       quotes: said('proof'),
     },
     decoding: { words: `${dec}, at every reply position`, quotes: said('decoding') },

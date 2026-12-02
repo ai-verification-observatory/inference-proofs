@@ -80,10 +80,10 @@ describe('more provers than the margin has columns', () => {
 });
 
 describe('a flat chapter', () => {
-  it('every part open: its first row, the margin, its other rows', () => {
+  it('every part open: renders its rows without empty margin columns', () => {
     const { vm } = open('order', 'position');
     expect(vm.at).toBe(true);
-    expect(laid(vm.rest)).toEqual(['row@1', 'cells/1']);
+    expect(laid(vm.rest)).toEqual(['row@1']);
   });
   it('the first part of Who runs it is headed by the page', () => {
     const page = m.sec(sec('about'), null, null, null);

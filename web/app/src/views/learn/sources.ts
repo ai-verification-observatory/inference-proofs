@@ -13,7 +13,6 @@ import {
 import type { LearnWords } from '../../data/learn';
 import { fmt, splitFig } from '../../lib/format';
 import { cap } from '../../lib/text';
-import { retire } from './def';
 import { type Ctx, has } from './kinds';
 import type { Rich } from './marks';
 import { textOf } from './marks';
@@ -31,7 +30,7 @@ export function sources(
   side: 'front' | 'back',
   printed: readonly string[],
 ): Source[] {
-  const { words, gtext, clip, sents } = T;
+  const { words, gtext } = T;
   const s = c.s;
   const gpus = (o: Parameters<typeof val>[0]): string => fmt.gpus(val(o) ?? 0);
   const passage = (k: keyof LearnWords['passages']): string => D.passages[k];
@@ -79,25 +78,25 @@ export function sources(
           {
             part: 'proof-size',
             label: 'Proof size',
-            r: words(clip(D.figures['proof-size'] ?? '', ' (')),
+            r: textOf('Average stored proof size per reply.'),
             step: 'proof-size',
           },
           {
             part: 'verify-time',
             label: 'Verify time',
-            r: words(clip(D.figures['check-time'] ?? '', ', averaged')),
+            r: textOf('Average CPU time to verify one reply.'),
             step: 'checking',
           },
           {
             part: 'fidelity',
             label: 'Token match',
-            r: words(clip(D.figures['fidelity-figure'] ?? '', ' when fed')),
+            r: textOf('Share of reply tokens matching the original model.'),
             step: 'fidelity',
           },
           {
             part: 'criteria',
             label: `${s.criteria.length} criteria`,
-            r: textOf(cap(retire((sents(passage('not_tested'))[1] ?? '').replace(/^.*instead, /, '')))),
+            r: textOf('Five security and fidelity properties graded from published docs and tests.'),
             step: 'criteria',
           },
           {

@@ -247,7 +247,11 @@ export function NotRunView() {
             ) : null}
           </div>
           <div className="provers-decka" ref={decka}>
-            {deck.held ? <DeckActions src={src ?? null} step={step} putAway={putAway} /> : null}
+            {deck.held ? (
+              <DeckActions src={src ?? null} step={step} putAway={putAway} />
+            ) : (
+              <p className="label provers-deckhint">Select any system to read its source</p>
+            )}
           </div>
         </aside>
       </div>

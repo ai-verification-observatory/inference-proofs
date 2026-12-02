@@ -6,9 +6,13 @@ describe('retired words', () => {
     expect(words('The glyph shows five petals on each system page.')).toBe(
       "The criteria show five criteria on each prover's page.",
     );
-    expect(words('At Level 1, every rung has a model.')).toBe('On the ladder, every model has a model.');
-    expect(words('Level 1 is frozen.')).toBe('The ladder is frozen.');
+    expect(words('At Level 1, every rung has a model.')).toBe('In this benchmark, every model has a model.');
+    expect(words('Level 1 is frozen.')).toBe('This benchmark is frozen.');
     expect(words('Contest a row')).toBe('Contest a card');
+    expect(words('Open an issue naming the row.')).toBe('Open an issue naming the prover.');
+    expect(words("c converted to USD at the release's hourly H200 price; the one-time work likewise, once.")).toBe(
+      "Further-reply GPU time converted to USD at the release's hourly H200 price, plus one-time work once.",
+    );
     expect(words('takes 5 s')).toBe('takes 5 s');
   });
   it('leaves code and a link that leaves the site as they are', () => {

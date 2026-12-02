@@ -243,7 +243,7 @@ export function sections(IP: IP, R: RulesWords, T: Terms): Sec[] {
       'Ranking rules',
       {
         form: 'flat',
-        stand: true,
+        stand: false,
         lead: R.method.summary
           .split(/(?<=\.)\s+/)
           .slice(1, 2)

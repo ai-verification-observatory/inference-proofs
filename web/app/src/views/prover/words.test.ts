@@ -135,7 +135,7 @@ describe('the board read for a page', () => {
     if (!crit) throw new Error('a criterion');
     const v = critView(c, crit, 0);
     expect(v.slug).toBe('integrity');
-    expect(v.counts.split(' · ')[0]).toBe(`Publisher’s quotes at ${s.commit.slice(0, 7)} (${v.g?.quotes?.length})`);
+    expect(v.counts.split(' · ')[0]).toBe(`Quotes (${v.g?.quotes?.length})`);
     /* the missing items are numbered through the row, and the steps reached hold none */
     const items = v.steps.flatMap((st) => st.items);
     expect(items.map((it) => it.n)).toEqual(items.map((_, i) => i + 1));

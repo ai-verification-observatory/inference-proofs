@@ -155,6 +155,7 @@ export function Walk() {
   ]);
 
   const chs = chapters(S, c, sc.i, H);
+  const activeCount = chs.reduce((n, ch) => n + ch.steps.filter((s) => !s.nil).length, 0);
   const small = stripParts(S, sc);
   return (
     <div
@@ -178,7 +179,7 @@ export function Walk() {
         </div>
         <div className="learn-head" ref={head}>
           {sc.k === 'hub' ? (
-            <HubHead L={L} T={T} start={H.step(0)} count={S.list.length} />
+            <HubHead L={L} T={T} start={H.step(0)} count={activeCount} />
           ) : (
             <h1 className="sr">{sc.st.title}</h1>
           )}

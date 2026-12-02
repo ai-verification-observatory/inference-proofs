@@ -33,11 +33,11 @@ export const OFF_SCALE: ReadonlyArray<readonly [string, string]> = [
 ];
 type CountKey = 'quotes' | 'forms' | 'visible' | 'notes' | 'docs';
 const COUNTS: ReadonlyArray<readonly [CountKey, string]> = [
-  ['quotes', 'Publisher’s quotes at {commit}'],
-  ['forms', 'Zero knowledge, as stated'],
-  ['visible', 'What stays visible'],
-  ['notes', 'Our reading notes'],
-  ['docs', 'Documents checked'],
+  ['quotes', 'Quotes'],
+  ['forms', 'ZK scope'],
+  ['visible', 'Visible items'],
+  ['notes', 'Reading notes'],
+  ['docs', 'Docs checked'],
 ];
 
 /* a sentence of data/prover.json with its slots filled from the record; null when a slot has no record */

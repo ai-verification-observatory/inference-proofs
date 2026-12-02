@@ -112,8 +112,8 @@ export const RETIRED: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bA petal grade\b/g, 'A grade'],
   [/\bpetals\b/g, 'criteria'],
   [/\bpetal\b/g, 'criterion'],
-  [/\bAt Level 1, /g, 'On the ladder, '],
-  [/\bLevel 1\b/g, 'the ladder'],
+  [/\bAt Level 1, /g, 'In this benchmark, '],
+  [/\bLevel 1\b/g, 'the benchmark'],
   [/\bmodel rung\b/g, 'model'],
   [/\bOn a system page, the proof file\b/g, 'The proof file'],
   /* the site's rows are cards here */

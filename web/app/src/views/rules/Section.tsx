@@ -1,5 +1,6 @@
 /* A chapter, Who runs it or the glossary: the head (its title, its Learn pages, its lead, the scale of the grades, the
    glossary's letters, the margin's columns), then its rules, or the glossary's letters and terms. */
+import { useState } from 'react';
 import { A } from '../../frame/link';
 import { Mark } from '../../frame/pieces';
 import { assertNever } from '../../lib/assert';
@@ -34,7 +35,21 @@ export function Letters({ letters, className }: { letters: Letter[]; className?:
   ));
 }
 
-function Head({ head, margin }: { head: HeadVM; margin: boolean }) {
+function Head({
+  head,
+  margin,
+  filter,
+  onFilter,
+  shownCount,
+  totalCount,
+}: {
+  head: HeadVM;
+  margin: boolean;
+  filter: string;
+  onFilter: (v: string) => void;
+  shownCount: number;
+  totalCount: number;
+}) {
   return (
     <header className="rules-head">
       <h1 className="h1" data-autofocus="" tabIndex={-1}>
@@ -55,9 +70,22 @@ function Head({ head, margin }: { head: HeadVM; margin: boolean }) {
         ))}
         {head.scale ? <ScaleView scale={head.scale} /> : null}
         {head.letters ? (
-          <nav className="rules-letters" aria-label="Letters">
-            <Letters letters={head.letters} className="d rules-lt" />
-          </nav>
+          <>
+            <div className="rules-filter-bar">
+              <input
+                type="search"
+                className="rules-filter"
+                value={filter}
+                onChange={(e) => onFilter(e.target.value)}
+                placeholder={`Filter ${totalCount} terms`}
+                aria-label="Filter glossary terms"
+              />
+              {filter.trim() ? <span className="label">{`${shownCount} of ${totalCount}`}</span> : null}
+            </div>
+            <nav className="rules-letters" aria-label="Letters">
+              <Letters letters={head.letters} className="d rules-lt" />
+            </nav>
+          </>
         ) : null}
       </div>
       {margin ? (
@@ -124,13 +152,48 @@ const keyOf = (e: Entry): string => {
 };
 
 export function Section({ vm }: { vm: SecVM }) {
+  const [filter, setFilter] = useState('');
+  const isGlossary = !!vm.head.letters;
+  const q = isGlossary ? filter.trim().toLowerCase() : '';
+  const terms = isGlossary ? vm.list.filter((e) => e.t === 'term') : [];
+  const filtered = (() => {
+    if (!q) return vm.list;
+    const out: Entry[] = [];
+    let pendingLetter: Entry | null = null;
+    for (const e of vm.list) {
+      if (e.t === 'letter') {
+        pendingLetter = e;
+      } else if (e.t === 'term') {
+        const hay = `${e.vm.dn} ${e.vm.p.html.replace(/<[^>]+>/g, ' ')}`.toLowerCase();
+        if (hay.includes(q)) {
+          if (pendingLetter) {
+            out.push(pendingLetter);
+            pendingLetter = null;
+          }
+          out.push(e);
+        }
+      } else {
+        out.push(e);
+      }
+    }
+    return out;
+  })();
+  const shownCount = q ? filtered.filter((e) => e.t === 'term').length : terms.length;
   return (
     <>
-      <Head head={vm.head} margin={vm.margin} />
+      <Head
+        head={vm.head}
+        margin={vm.margin}
+        filter={filter}
+        onFilter={setFilter}
+        shownCount={shownCount}
+        totalCount={terms.length}
+      />
       <div className={vm.margin ? 'rules-list has-cols' : 'rules-list'}>
-        {vm.list.map((e) => (
+        {filtered.map((e) => (
           <EntryView key={keyOf(e)} e={e} />
         ))}
+        {q && !shownCount ? <p className="prose muted">No glossary terms match “{filter.trim()}”.</p> : null}
       </div>
     </>
   );
