@@ -125,6 +125,26 @@ test('an article: a section of the contents moves the page, not the address', as
   expect(errors).toEqual([]);
 });
 
+/* what stands over the drawing keeps 6 px clear of the head above it: the drawing starts lower when a caption asks
+   for it, the cross over the model taken away included */
+for (const width of [390, 700, 1440])
+  test(`at ${width} px wide the captions over the drawing keep clear of the head`, async ({ page, errors }) => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const address of ['/learn/verify-check?prover=sash', '/learn/model-check?prover=sash']) {
+      await visit(page, address);
+      const gaps = await page.evaluate(() => {
+        const head = document.querySelector('#stage .learn-head')?.getBoundingClientRect().bottom ?? 0;
+        return [...document.querySelectorAll('#stage .learn-draw :is(.learn-altlab, .learn-verdict)')].map((e) => ({
+          text: e.textContent,
+          gap: e.getBoundingClientRect().top - head,
+        }));
+      });
+      expect(gaps.length, address).toBeGreaterThan(0);
+      for (const g of gaps) expect(g.gap, `${address}: ${g.text}`).toBeGreaterThanOrEqual(5.5);
+    }
+    expect(errors).toEqual([]);
+  });
+
 test('the pages written by the server hold no style attribute', async () => {
   test.skip(TARGET === 'old', 'the old app wrote style attributes');
   for (const a of ['learn', 'learn/request', 'learn/proving', 'learn/reply-check', 'learn/card', 'learn/read/method']) {
