@@ -214,7 +214,7 @@
   color: var(--color-white);
 }
 .prover-x h3 {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   margin: var(--spacing-s6) 0 var(--spacing-s3);
@@ -1342,7 +1342,8 @@
 .prover-table .prover-sub {
   margin-top: 3px;
 }
-.prover-table b {
+/* a table's words in bold (the mono); a state mark keeps its own face and weight (base.css .mark) */
+.prover-table :not(.mark) > b {
   font-weight: 600;
 }
 /* a figure not measured in the head's claims, set at the size of the figure it stands for */
@@ -2376,7 +2377,7 @@
   }
   .prover-table.prover-stack td[data-l="Slot"] {
     grid-column: 1 / -1;
-    font: 700 var(--text-d-xs) / 1 var(--font-disp);
+    font: 800 var(--text-d-xs) / 1 var(--font-disp);
     font-stretch: 100%;
     letter-spacing: 0.04em;
     text-transform: uppercase;

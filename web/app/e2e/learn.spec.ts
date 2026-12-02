@@ -125,6 +125,43 @@ test('an article: a section of the contents moves the page, not the address', as
   expect(errors).toEqual([]);
 });
 
+test('the last step names each line in its own case, set in capitals by the style sheet', async ({ page, errors }) => {
+  await visit(page, '/learn/card?prover=flashprove');
+  const name = page.locator('#stage .learn-src[data-part="proof-size"] b');
+  await expect(name).toHaveText('Proof size');
+  expect(await name.evaluate((e) => getComputedStyle(e).textTransform)).toBe('uppercase');
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, the foot says a grade is our reading apart from the grade', async ({ page, errors }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, '/learn/integrity?prover=flashprove');
+  /* the criterion, its grade, and "our reading" on a line of its own under the grade */
+  await expect(page.locator('#stage .learn-slot b')).toHaveText('Partly met');
+  await expect(page.locator('#stage .learn-slot small')).toHaveText(['Integrity', 'our reading']);
+  expect(errors).toEqual([]);
+});
+
+/* what stands over the drawing keeps 6 px clear of the head above it: the drawing starts lower when a caption asks
+   for it, the cross over the model taken away included */
+for (const width of [390, 700, 1440])
+  test(`at ${width} px wide the captions over the drawing keep clear of the head`, async ({ page, errors }) => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const address of ['/learn/verify-check?prover=sash', '/learn/model-check?prover=sash']) {
+      await visit(page, address);
+      const gaps = await page.evaluate(() => {
+        const head = document.querySelector('#stage .learn-head')?.getBoundingClientRect().bottom ?? 0;
+        return [...document.querySelectorAll('#stage .learn-draw :is(.learn-altlab, .learn-verdict)')].map((e) => ({
+          text: e.textContent,
+          gap: e.getBoundingClientRect().top - head,
+        }));
+      });
+      expect(gaps.length, address).toBeGreaterThan(0);
+      for (const g of gaps) expect(g.gap, `${address}: ${g.text}`).toBeGreaterThanOrEqual(5.5);
+    }
+    expect(errors).toEqual([]);
+  });
+
 test('the pages written by the server hold no style attribute', async () => {
   test.skip(TARGET === 'old', 'the old app wrote style attributes');
   for (const a of ['learn', 'learn/request', 'learn/proving', 'learn/reply-check', 'learn/card', 'learn/read/method']) {

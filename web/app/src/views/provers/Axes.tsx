@@ -20,7 +20,7 @@ import { ProverCard } from '../../frame/ProverCard';
 import { params } from '../../lib/format';
 import { vars } from '../../lib/vars';
 import { type AxesParams, axesCanon, axesMeta, MEASURE_NAME, type Measure, XS, type YMeasure, YS } from './def';
-import { firstFrame, firstSizes, smallValues } from './first';
+import { firstFrame, firstSizes } from './first';
 import { planeInput, tagSizes } from './measure';
 import { MEAS } from './measures';
 import { SITE } from './model';
@@ -51,7 +51,6 @@ export function Axes() {
       f,
       sizes: firstSizes(
         B.rungs.map((r, i) => column(B, w, r, i, f, sc)),
-        f,
         !!sc.mX,
       ),
       laid: false,
@@ -153,12 +152,11 @@ export function Axes() {
     '--n': B.rungs.length,
     '--provers-hstack': px(stackedHeight(B, p.x, p.y)),
     '--g': px(f.G),
-    '--tv': smallValues(f) ? 'var(--text-d-xs)' : 'var(--text-d-s)',
   });
   return (
     <div className="page provers provers-axes" ref={root}>
       <Top
-        at="axes"
+        at={{ k: 'axes', address: axesCanon(p) }}
         from={from}
         title={(h1) => (
           <h1 {...h1} className="h1 provers-h1" aria-label={axesMeta(p).title}>

@@ -4,6 +4,7 @@ import { standing as cardStanding, reading, type World } from '../../card';
 import {
   checkInk as cardCheckInk,
   gradeInk as cardGradeInk,
+  causeOf,
   checkName,
   checkWords,
   val as cval,
@@ -20,8 +21,8 @@ import type { Texts } from './text';
 
 export type Source = { part: string; label: string; r: Rich; step: string };
 
-/* the last step: one row a thing printed on the card, on one side. A row is named as the card names that thing (its
-   label, in capitals where the card prints them so) */
+/* the last step: one row a thing printed on the card, on one side. A row is named as the card names that thing, in
+   its own case (the style sheet sets the names in capitals) */
 export function sources(
   T: Texts,
   D: LearnWords,
@@ -34,6 +35,7 @@ export function sources(
   const s = c.s;
   const gpus = (o: Parameters<typeof val>[0]): string => fmt.gpus(val(o) ?? 0);
   const passage = (k: keyof LearnWords['passages']): string => D.passages[k];
+  const why = causeOf(c.sv.gpu_s, c.sv.cause);
   const rows: Source[] =
     side === 'back'
       ? [
@@ -49,11 +51,11 @@ export function sources(
           },
           {
             part: 'replies-per-proof',
-            label: s.replies_per_proof === 1 ? 'REPLY PER PROOF' : 'REPLIES PER PROOF',
+            label: s.replies_per_proof === 1 ? 'Reply per proof' : 'Replies per proof',
             r: textOf('The replies one proof covers'),
             step: 'proving',
           },
-          { part: 'one-time', label: 'ONE-TIME WORK', r: words(gtext('One-time work'), 1), step: 'one-time-work' },
+          { part: 'one-time', label: 'One-time work', r: words(gtext('One-time work'), 1), step: 'one-time-work' },
           {
             part: 'checks',
             label: `Our ${s.checks.length} checks`,
@@ -76,19 +78,19 @@ export function sources(
           },
           {
             part: 'proof-size',
-            label: 'PROOF SIZE',
+            label: 'Proof size',
             r: words(clip(D.figures['proof-size'] ?? '', ' (')),
             step: 'proof-size',
           },
           {
             part: 'verify-time',
-            label: 'TO CHECK IT',
+            label: 'To check it',
             r: words(clip(D.figures['check-time'] ?? '', ', averaged')),
             step: 'checking',
           },
           {
             part: 'fidelity',
-            label: 'SAME TOKENS',
+            label: 'Same tokens',
             r: words(clip(D.figures['fidelity-figure'] ?? '', ' when fed')),
             step: 'fidelity',
           },
@@ -104,7 +106,7 @@ export function sources(
             r: textOf(
               has(c.sv.gpu_s)
                 ? `Serving one reply takes ${gpus(c.sv.gpu_s)}`
-                : `Serving one reply: not measured${c.sv.cause ? `, ${c.sv.cause}` : ''}`,
+                : `Serving one reply: not measured${why ? `, ${why}` : ''}`,
             ),
             step: 'models',
           },
@@ -112,10 +114,14 @@ export function sources(
   return rows.filter((r) => printed.includes(r.part));
 }
 
-/* what a step printed, beside the card's small form on a phone: the part's label and its figure, its state or grade */
+/* what a step printed, beside the card's small form on a phone: the part's label and its figure, its state or grade
+   (and whether the grade is our reading) */
 export type Slot = {
   label: string;
-  v: { k: 'fig'; num: string; unit: string } | { k: 'none' } | { k: 'mark'; ink: string; text: string };
+  v:
+    | { k: 'fig'; num: string; unit: string }
+    | { k: 'none' }
+    | { k: 'mark'; ink: string; text: string; reading: boolean };
 };
 
 export function slot(w: World, c: Ctx, part: string): Slot | null {
@@ -131,12 +137,16 @@ export function slot(w: World, c: Ctx, part: string): Slot | null {
   if (part === 'verify-time') return fig('To check it', of(cval(s.verify_s), fmt.s));
   if (part === 'fidelity') return fig('Same tokens', of(s.fidelity.percent, fmt.pct));
   const ck = part.startsWith('check:') ? s.checks.find((x) => `check:${x.id}` === part) : undefined;
-  if (ck) return { label: checkName(ck), v: { k: 'mark', ink: cardCheckInk(ck), text: checkWords(s)(ck)[1] } };
+  if (ck)
+    return {
+      label: checkName(ck),
+      v: { k: 'mark', ink: cardCheckInk(ck), text: checkWords(s)(ck)[1], reading: false },
+    };
   const cr = part.startsWith('criterion:') ? s.criteria.find((x) => `criterion:${x.id}` === part) : undefined;
   if (cr)
     return {
       label: cr.name,
-      v: { k: 'mark', ink: cardGradeInk(cr), text: `${reading(w, s, cr.id) ? 'our reading' : ''}${cr.grade}` },
+      v: { k: 'mark', ink: cardGradeInk(cr), text: cr.grade, reading: reading(w, s, cr.id) },
     };
   return null;
 }

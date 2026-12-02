@@ -24,7 +24,7 @@ export const stateOf = (state: string | undefined): readonly [string, string] =>
 export const CAUSE: Readonly<Record<string, string>> = { 'not run': 'not run yet' };
 /* why a figure is absent */
 const WHY: Readonly<Record<string, string>> = { missing_input: 'not measured', not_applicable: 'not applicable' };
-export const nilWord = (o: Figure | null | undefined): string => (o?.why && WHY[o.why]) || 'not measured';
+export const nilWord = (o: Figure | null | undefined): string => (o?.reason && WHY[o.reason]) || 'not measured';
 
 /* a quantity keeps the card's unit (GPU-s, MB, s); the table of each figure's record keeps the stored units */
 export const UNIT = {

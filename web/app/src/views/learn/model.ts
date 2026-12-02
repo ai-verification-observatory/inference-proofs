@@ -4,7 +4,7 @@
 import { href, model as modelAddr, rule } from '../../app/addr';
 import type { Board } from '../../app/board';
 import { standing as cardStanding, type World } from '../../card';
-import { shortModel } from '../../card/model';
+import { causeOf, shortModel } from '../../card/model';
 import type { LearnWords } from '../../data/learn';
 import { fmt } from '../../lib/format';
 import { cap } from '../../lib/text';
@@ -59,7 +59,13 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
     }),
     serving: (c) => ({
       ...empty,
-      call: figure('Serving one reply takes', serveOf(c), '', 'Serving one reply, in GPU time', c.sv.cause ?? ''),
+      call: figure(
+        'Serving one reply takes',
+        serveOf(c),
+        '',
+        'Serving one reply, in GPU time',
+        causeOf(c.sv.gpu_s, c.sv.cause),
+      ),
       terms: ['Serving baseline'],
       mean: [textOf('Every multiple that follows is a cost divided by this time.')],
       deep: [
@@ -164,7 +170,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
           ? [
               ...pre(`${c.name}’s multiples would be divided by the time to serve one reply on ${c.model}`),
               ...nil,
-              ...post(c.sv.cause),
+              ...post(causeOf(c.sv.gpu_s, c.sv.cause)),
             ]
           : [...pre(`${c.name}’s multiples are all divided by`), ...hero(sv), ...post(`${c.model}’s serving time`)];
       return {

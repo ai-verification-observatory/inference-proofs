@@ -33,7 +33,7 @@ export function figSize(texts: readonly (string | null)[], room: number, max: nu
   for (const t of texts) {
     if (!t) continue;
     const [n, u] = splitUnit(t);
-    const unit = u ? (em(u, 700) + u.length * 0.02 + 0.24) * fd : 0;
+    const unit = u ? (em(u, 800) + u.length * 0.02 + 0.24) * fd : 0;
     fs = Math.min(fs, (room - unit) / em(n, 800));
   }
   return +Math.max(4, fs).toFixed(2);
@@ -68,7 +68,7 @@ export const leadSize = (t: string, max: number, unit = 0.32): number =>
 export const nilSize = (t: string, max: number): number => +Math.min(max, 87 / em(t.toUpperCase())).toFixed(2);
 /* a criterion's question on a card in hand: the size at which the longest of them fits */
 export const askSize = (asks: readonly string[]): number =>
-  +Math.min(3.3, 83 / Math.max(...asks.map((a) => em(a, 600) + a.length * 0.02))).toFixed(2);
+  +Math.min(3.3, 83 / Math.max(...asks.map((a) => em(a, 800) + a.length * 0.02))).toFixed(2);
 
 /* ---------- the small cards, in px ---------- */
 /* The lead figure is one size on every small card: the block is as wide as its figure needs. The field of every

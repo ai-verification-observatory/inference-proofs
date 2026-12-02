@@ -13,7 +13,8 @@ which preview/build.py runs), never by this build:
 - data/fonts.css: the site's faces, from fonts/faces.json;
 - data/view.json: the view the pages are drawn from, whole;
 - data/ip.json: that view reduced to what a card prints (`summary`). Every figure is a
-  value the board stores, copied with its unit, n and range, or null with its reason;
+  value the board stores, copied with its unit, n and range, or null with its reason in the
+  site's words;
 - data/prover.json, data/learn.json, data/rules.json: the site's own sentences, read from the pages just
   built (app_prover, `learn_words`, app_rules), so no sentence is written twice;
 - data/note.json: what the build says about its own data, null here. A build on
@@ -31,7 +32,7 @@ import re
 from . import app_prover, app_rules
 from . import state as S
 from .chrome import font_faces
-from .words import CHECK_NAME, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
+from .words import CHECK_NAME, NULL_WORD, PETAL_ASK, PETAL_NAME, STEP_WORD, step_key
 
 RULE = "further-reply"
 GRADES = ("Met", "Mostly met", "Partly met", "Not met", "Failed", "Not stated", "Not decided")
@@ -45,14 +46,17 @@ MACHINE = ("gpu_model", "gpus_bound", "cpu_model", "verifier_cpus", "provider")
 
 
 def fig(f):
-    """A board figure as a card holds it: value, unit, n, range; or null with its reason."""
+    """A board figure as a card holds it: value, unit, n, range; or null with its reason, stored
+    (`reason`, the board's null_reason) and in the site's words for it (`why`, NULL_WORD, as a
+    system page prints it)."""
     if not f:
         return None
     stats = f.get("stats") or {}
     out = {"v": f.get("value"), "unit": f.get("unit"), "n": f.get("n"), "min": stats.get("min"),
            "max": stats.get("max")}  # fmt: skip
     if f.get("value") is None:
-        out["why"] = f.get("null_reason")
+        out["reason"] = f["null_reason"]
+        out["why"] = NULL_WORD[f["null_reason"]]
     return out
 
 

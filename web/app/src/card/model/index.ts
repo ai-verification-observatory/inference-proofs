@@ -10,6 +10,7 @@ export {
   ask,
   COPIES,
   type Copy,
+  causeOf,
   checkInk,
   checkName,
   copies,

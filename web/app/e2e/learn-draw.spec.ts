@@ -98,7 +98,16 @@ function grab(): Geo {
     list.push(v);
     out[k] = list;
   };
-  add('draw', [o.width, o.height, getComputedStyle(d).marginTop].join(','));
+  /* what stands over the drawing keeps 6 px clear of what is above it: the drawing starts lower when a caption asks for
+     it. The hand-written app missed it under the cross over the model taken away (its sum met the cross's svg, which
+     has no offsetTop, and came out NaN): its drawing is compared as it would have stood, and what is under it with it */
+  const margin = Number.parseFloat(getComputedStyle(d).marginTop) || 0;
+  /* what is laid out (a list not shown has no box, and no place) */
+  const tops = [...d.querySelectorAll('.learn-fx > :not(svg)')]
+    .filter((e) => e.getClientRects().length > 0)
+    .map((e) => e.getBoundingClientRect().top - o.y);
+  const lower = Math.max(0, 6 - Math.min(0, ...tops) - margin);
+  add('draw', [o.width, o.height, `${Math.ceil(margin + lower)}px`].join(','));
   for (const g of d.querySelectorAll<SVGGElement>('svg .learn-it')) {
     for (const st of ['learn-on', 'learn-off']) {
       const grp = g.querySelector(`:scope > .${st}`);
@@ -178,7 +187,7 @@ function grab(): Geo {
   for (const e of document.querySelectorAll('.learn-pick')) {
     if (!e.getClientRects().length) continue;
     const r = e.getBoundingClientRect();
-    add('pick', [r.x, r.y + scrollY, r.width, r.height].join(','));
+    add('pick', [r.x, r.y + scrollY + (r.y > o.bottom ? lower : 0), r.width, r.height].join(','));
   }
   return out;
 }

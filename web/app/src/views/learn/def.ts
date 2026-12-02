@@ -29,10 +29,10 @@ export type LearnParams = { at: 'hub' | 'step' | 'read'; step: string | null; ar
 const pages = (d: Shared) => d.view.learn.tracks.flatMap((t) => t.pages.map((p) => ({ ...p, track: t.name })));
 const page = (d: Shared, slug: string) => pages(d).find((p) => p.slug === slug) ?? null;
 
-/* the prover a step is walked with: the address's, else the one last walked with, else the board's first */
+/* the prover a screen is walked with: the address's, else the board's first, the one the server draws. The address
+   alone decides it: the prover last walked with only fills the links that lead back into the walk */
 export function proverOf(b: Board, id: string | null | undefined): BoardSystem | null {
-  const walked = frame().walked;
-  return (id ? b.system(id) : null) ?? (walked ? b.system(walked) : null) ?? b.systems[0] ?? null;
+  return (id ? b.system(id) : null) ?? b.systems[0] ?? null;
 }
 
 export const stepHref = (id: string, q?: Record<string, string | null | undefined>): string => href(['learn', id], q);

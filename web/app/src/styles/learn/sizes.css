@@ -162,7 +162,6 @@
   .learn-slot b i:not(.cell) {
     font-style: normal;
     font-size: var(--text-m-m);
-    font-weight: 700;
     letter-spacing: 0.03em;
     align-self: flex-end;
     margin-left: -3px;

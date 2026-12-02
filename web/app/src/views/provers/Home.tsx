@@ -93,7 +93,7 @@ export function Home() {
   return (
     <div className="page provers provers-home" ref={root}>
       <Top
-        at="home"
+        at={{ k: 'home' }}
         from={from}
         title={(h1) => (
           <>

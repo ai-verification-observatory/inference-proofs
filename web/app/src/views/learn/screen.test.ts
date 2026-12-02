@@ -6,6 +6,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { board } from '../../app/board';
 import { type DataName, parse } from '../../data/load';
+import { costBodies, whyNot } from './cost';
 import { drawView, missed } from './drawModel';
 import { ctx } from './kinds';
 import { figParts } from './lines';
@@ -78,5 +79,28 @@ describe('the drawing for a step', () => {
     expect(v.fx).toMatchObject({ alt: 'model', strike: false, caption: '1 weight altered' });
     expect(v.fxs).toContain('alt-model');
     expect(drawView(null, c, [], '').lit).toHaveLength(6);
+  });
+});
+
+describe('a step with no figure for this prover', () => {
+  /* FlashProve with no multiples, their reason "the step that records it failed" (NULL_WORD step_failed) */
+  const why = 'the step that records it failed';
+  const failed = { v: null, unit: 'ratio', n: null, min: null, max: null, reason: 'step_failed', why };
+  const fp = sys('flashprove');
+  const noX = { ...fp, proving_x: failed, total_x: failed };
+  const E = { S, W: { D: read('learn'), PW: read('prover'), rules: read('rules') }, NP: 1, NR: 1 };
+  it("says the figure's own reason after not measured", () => {
+    const c = ctx(noX);
+    expect(whyNot(c, noX.proving_x)).toBe(why);
+    for (const step of ['proving', 'writing'] as const)
+      expect(costBodies(E)[step]?.(c).call, step).toEqual(
+        expect.arrayContaining([{ k: 'nil' }, { k: 'post', text: why }]),
+      );
+  });
+  it("says the model's serving cause where the serving is what is missing", () => {
+    const gpt2 = b.rungs.find((r) => r.id === 'gpt-2')?.serving;
+    if (!gpt2) throw new Error('no GPT-2');
+    const c = ctx({ ...noX, rungRef: { ...noX.rungRef, serving: gpt2 } });
+    expect(whyNot(c, noX.proving_x)).toBe('no baseline run stored');
   });
 });

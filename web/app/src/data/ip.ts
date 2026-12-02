@@ -2,15 +2,24 @@
    board stores, copied with its unit, n and range, or null with the board's reason. Nothing here is computed. */
 import { z } from 'zod/mini';
 
-/* a board figure as a card holds it (app.py `fig`) */
-export const Figure = z.object({
-  v: z.nullable(z.number()),
-  unit: z.nullable(z.string()),
-  n: z.nullable(z.number()),
-  min: z.nullable(z.number()),
-  max: z.nullable(z.number()),
-  why: z.optional(z.nullable(z.string())),
-});
+/* a board figure as a card holds it (app.py `fig`): a value, or none with the board's reason, as stored (`reason`,
+   its null_reason: missing_input, not_applicable...) and in the site's words for it (`why`, "a number it is calculated
+   from is missing"), which a card prints as the cause */
+export const Figure = z
+  .object({
+    v: z.nullable(z.number()),
+    unit: z.nullable(z.string()),
+    n: z.nullable(z.number()),
+    min: z.nullable(z.number()),
+    max: z.nullable(z.number()),
+    reason: z.optional(z.string()),
+    why: z.optional(z.string()),
+  })
+  .check(
+    z.refine((f) => (f.v === null) === (f.reason !== undefined && f.why !== undefined), {
+      message: 'a figure holds a value, or none with its reason and the words for it',
+    }),
+  );
 export type Figure = z.infer<typeof Figure>;
 const Fig = z.nullable(Figure);
 

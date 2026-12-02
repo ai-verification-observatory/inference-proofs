@@ -145,7 +145,7 @@ export function Side() {
       {/* the page's form is read here, from the page's width and the window's (provers.css --provers-narrow) */}
       <div className="provers-sidei" ref={inner}>
         <Top
-          at="side"
+          at={{ k: 'side' }}
           from={from}
           title={(h1) => (
             <h1 {...h1} className="h1">

@@ -653,6 +653,29 @@ test('every card at every size: fitted as the old card fitted it in this browser
   await Promise.all([a.close(), b.close()]);
 });
 
+/* The table's widths scale with the size only where the engine sets a text at its geometric widths: Chrome on Linux
+   with hinting on rounds each advance to a whole pixel at the size drawn, and the fitted lines ran up to 17 px past
+   their box there. Every text of every kind of card is set so. */
+test('every text of a card is set at its geometric widths, as the table measures it', async ({ browser }) => {
+  const b = await browser.newPage();
+  await openNew(b);
+  for (const s of [
+    { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' },
+    { kind: 'prover', id: 'flashprove', size: 'table', side: 'back' },
+    { kind: 'model', id: 'llama-4-maverick', size: 'mini', side: 'front' },
+    { kind: 'pile', id: 'not-run', size: 'plate', side: 'front' },
+  ] as const) {
+    await drawNew(b, s);
+    const other = await b.evaluate(() =>
+      [...document.querySelectorAll('#host .ipc, #host .ipc *')]
+        .map((e) => getComputedStyle(e).textRendering.toLowerCase())
+        .filter((t) => t !== 'geometricprecision'),
+    );
+    expect(other, `${s.kind} ${s.size}`).toEqual([]);
+  }
+  await b.close();
+});
+
 /* The same cards with other words and figures, so that the fit meets more lines than the data's: every name, model,
    question, reason and figure drawn at random (a seed a board), set by both cards in this browser. The letters are
    the data's own; the ones that kern the most (A T V W Y f r t v y, and at a space) are drawn more often. */

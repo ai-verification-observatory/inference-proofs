@@ -3,8 +3,9 @@
    Needs data/fonts.css (the two faces).
 
    Type: four steps, each a multiple of the card's unit: the numeral, the name, a figure, and one small size (--fd) for
-   every label, detail, unit, chip and criterion, in Big Shoulders 700 (800 for the name of a row). A question, the line
-   on a changed pin and a cited fact are sentences: sentence case, on a card in hand only. The imprint alone is in the mono.
+   every label, detail, unit, chip and criterion, in Big Shoulders 800 (the face is drawn at 800 and 900 only). A
+   question, the line on a changed pin and a cited fact are sentences: sentence case, on a card in hand only. The
+   imprint alone is in the mono.
    Both faces have a cap height of .8 em, so a line set at line-height .8 is a box that hugs its capitals.
    Every single-line piece of print is such a box, and every gap below is a real distance between capitals.
 
@@ -15,6 +16,10 @@
    card's figure, in px). The moves (src/card/motion) write on the layers while they run and leave nothing at rest. */
 
 .ipc {
+  /* the card sizes its type from the faces' table, measured at 100 px: the text is set at its geometric widths, so a
+     width scales with the size in every engine. Chrome on Linux with hinting on rounds each advance to a whole pixel
+     at the size drawn otherwise, and a fitted line runs up to 17 px past its box; elsewhere this changes nothing */
+  text-rendering: geometricPrecision;
   --w: var(--card-w, 280px);
   --u: calc(var(--w) / 100);
   /* the card's own inks, beside the theme's (stock, the state inks, white, the dark stock): its black, the cut edge
@@ -248,7 +253,7 @@
 /* ---- pieces of print ---- */
 .ipc-lab,
 .ipc-d {
-  font: 700 var(--fd) / 0.8 var(--font-disp);
+  font: 800 var(--fd) / 0.8 var(--font-disp);
   letter-spacing: 0.035em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -530,17 +535,17 @@
   align-self: flex-end;
 }
 .ipc-v small {
-  font: 700 var(--fd) / 0.8 var(--font-disp);
+  font: 800 var(--fd) / 0.8 var(--font-disp);
   margin-left: 0.24em;
   letter-spacing: 0.02em;
 }
 .ipc-v.is-nil {
-  font: 700 var(--fd) / 0.8 var(--font-disp);
+  font: 800 var(--fd) / 0.8 var(--font-disp);
   letter-spacing: 0.035em;
   text-transform: uppercase;
 }
 .ipc-fl {
-  font: 700 var(--fd) / 0.8 var(--font-disp);
+  font: 800 var(--fd) / 0.8 var(--font-disp);
   letter-spacing: 0.035em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -606,14 +611,14 @@
 .ipc-ask {
   display: none;
   grid-column: 1 / span 2;
-  font: 600 max(14px, calc(var(--u) * var(--as, 3.3))) / 0.9 var(--font-disp);
+  font: 800 max(14px, calc(var(--u) * var(--as, 3.3))) / 0.9 var(--font-disp);
   letter-spacing: 0.02em;
   margin-top: max(4px, calc(var(--u) * 1.1));
   white-space: nowrap;
 }
 .ipc-rd {
   display: none;
-  font: 600 var(--fq) / 0.8 var(--font-disp);
+  font: 800 var(--fq) / 0.8 var(--font-disp);
   letter-spacing: 0.02em;
   text-transform: none;
   padding-right: 0.5em;
@@ -717,7 +722,7 @@
   margin: 0 var(--px);
   padding: calc(var(--u) * 1.9) 0 calc(var(--u) * 1.7);
   border-top: var(--hair) solid var(--ink);
-  font: 600 var(--fq) / 1 var(--font-disp);
+  font: 800 var(--fq) / 1 var(--font-disp);
   letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
@@ -749,7 +754,7 @@
 .ipc-model .ipc-kind + .ipc-id {
   padding-top: calc(var(--u) * 3.2);
 }
-/* rows: a name (800) and its value (700), at the small size */
+/* rows: a name and its value, at the small size */
 .ipc-list {
   flex: 1;
   min-height: 0;
@@ -781,7 +786,7 @@
 }
 .ipc-li .ipc-lv,
 .ipc-row .ipc-rv {
-  font: 700 var(--fd) / 0.8 var(--font-disp);
+  font: 800 var(--fd) / 0.8 var(--font-disp);
   letter-spacing: 0.035em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -926,7 +931,7 @@
   overflow: hidden;
   margin: 0 var(--px);
   padding: calc(var(--u) * 4.4) 0 0;
-  font: 700 max(15px, calc(var(--u) * 6.2)) / 1.1 var(--font-disp);
+  font: 800 max(15px, calc(var(--u) * 6.2)) / 1.1 var(--font-disp);
   letter-spacing: 0.008em;
   text-wrap: pretty;
 }
@@ -941,7 +946,7 @@
   flex: none;
   margin: 0 var(--px);
   padding: calc(var(--u) * 1.9) 0 calc(var(--u) * 2.2);
-  font: 600 var(--fq) / 1 var(--font-disp);
+  font: 800 var(--fq) / 1 var(--font-disp);
   letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;

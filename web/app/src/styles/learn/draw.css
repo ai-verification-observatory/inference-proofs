@@ -962,11 +962,6 @@
 .learn-draw[data-fx] {
   --dw-need: calc(6px - min(0px, var(--dw-yp), var(--dw-yl), var(--dw-yf), var(--dw-yv)));
 }
-/* with the cross over a part taken away, no margin is kept over the drawing: a caption may stand a little into the
-   tabs on a phone (a known fault, kept as it is for now) */
-.learn-draw[data-fx~="strike"] {
-  --dw-need: 0px;
-}
 .learn-draw[data-fx~="pt"] {
   --dw-xp0: round(down, max(0px, min(var(--dw-fx), var(--dw-W) - var(--nc-pt) * var(--dw-ch))) + 0.5005px, 1px);
   --dw-yp: calc(

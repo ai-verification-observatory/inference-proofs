@@ -5,7 +5,7 @@
   margin-top: 14px;
 }
 .learn-pre {
-  font: 700 var(--learn-pre) / 1.12 var(--font-disp);
+  font: 800 var(--learn-pre) / 1.12 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.012em;
   max-width: 30em;
@@ -31,7 +31,7 @@
   margin-top: 10px;
 }
 .learn-sub {
-  font: 700 var(--text-d-s) / 1.16 var(--font-disp);
+  font: 800 var(--text-d-s) / 1.16 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.012em;
   color: var(--color-soft);
@@ -157,7 +157,7 @@
   font-size: var(--text-d-m);
 }
 .learn-sum em {
-  font: 700 var(--text-d-s) / 1 var(--font-disp);
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
   font-stretch: 100%;
   font-style: normal;
   color: var(--color-muted);
@@ -186,7 +186,7 @@
   margin-top: 16px;
 }
 .learn-others b {
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -231,7 +231,7 @@
   color: var(--color-white);
 }
 .learn-sides em {
-  font: 700 var(--text-d-m) / 1 var(--font-disp);
+  font: 800 var(--text-d-m) / 1 var(--font-disp);
   font-stretch: 100%;
   font-style: normal;
   color: var(--color-muted);

@@ -8,7 +8,8 @@
    How: a page that loads the two faces as data/fonts.css declares them (the same files, the same unicode ranges) is
    opened in Chrome; every character of the set below is measured alone, and every ordered pair of them, with canvas
    measureText at 100 px. A pair's kerning is its width less its two advances. A weight that draws exactly as another
-   one (the display face is declared 800 to 900: 600 and 700 are drawn at 800) is written as an alias of it.
+   one is written as an alias of it. The display face is declared 800 to 900 (data/fonts.css): nothing is set in it
+   at another weight.
    metrics.check.json holds real names and figures of the data with the width the canvas gave them: measure.test.ts
    checks the table against them.
 
@@ -28,7 +29,7 @@ const SIZE = 100;
 
 /* the faces and the weights a card is set in (card.css); the mono for the imprint and the frame */
 const FACES = {
-  disp: { family: 'Big Shoulders Display', stretch: 'normal', weights: [900, 800, 700, 600] },
+  disp: { family: 'Big Shoulders Display', stretch: 'normal', weights: [900, 800] },
   mono: { family: 'Martian Mono', stretch: 'semi-condensed', weights: [500, 400] },
 } as const;
 type FaceName = keyof typeof FACES;

@@ -34,6 +34,7 @@ function SlotOf({ slot }: { slot: Slot }) {
             <i className={`cell ${v.ink}`} />
             {v.text}
           </b>
+          {v.reading ? <small>our reading</small> : null}
         </>
       );
     default:

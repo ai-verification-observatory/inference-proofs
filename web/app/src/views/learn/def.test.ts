@@ -10,7 +10,7 @@ import { parse as parseAddr } from '../../app/addr';
 import { board } from '../../app/board';
 import { useFrame } from '../../app/store';
 import { type DataName, parse } from '../../data/load';
-import { addresses, canon, finder, type LearnSearch, meta, params } from './def';
+import { addresses, canon, finder, type LearnSearch, meta, params, proverOf } from './def';
 import { ctx } from './kinds';
 import { steps } from './steps';
 
@@ -136,11 +136,12 @@ describe('the way back', () => {
   });
 });
 
-describe('the prover last walked with', () => {
-  it('titles a step whose address names none', () => {
+describe('a screen whose address names no prover', () => {
+  it("is walked with the board's first, whoever was walked with last", () => {
     useFrame.setState({ walked: 'sash' });
     const { p, q } = read2('/learn/request');
-    expect(meta(d, p, q).title).toBe('One request, SASH, Learn');
+    expect(meta(d, p, q).title).toBe('One request, FlashProve, Learn');
+    expect(proverOf(d.board, q.prover)?.id).toBe('flashprove');
   });
 });
 
