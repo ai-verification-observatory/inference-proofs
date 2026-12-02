@@ -20,8 +20,8 @@ import type { Texts } from './text';
 
 export type Source = { part: string; label: string; r: Rich; step: string };
 
-/* the last step: one row a thing printed on the card, on one side. A row is named as the card names that thing (its
-   label, in capitals where the card prints them so) */
+/* the last step: one row a thing printed on the card, on one side. A row is named as the card names that thing, in
+   its own case (the style sheet sets the names in capitals) */
 export function sources(
   T: Texts,
   D: LearnWords,
@@ -49,11 +49,11 @@ export function sources(
           },
           {
             part: 'replies-per-proof',
-            label: s.replies_per_proof === 1 ? 'REPLY PER PROOF' : 'REPLIES PER PROOF',
+            label: s.replies_per_proof === 1 ? 'Reply per proof' : 'Replies per proof',
             r: textOf('The replies one proof covers'),
             step: 'proving',
           },
-          { part: 'one-time', label: 'ONE-TIME WORK', r: words(gtext('One-time work'), 1), step: 'one-time-work' },
+          { part: 'one-time', label: 'One-time work', r: words(gtext('One-time work'), 1), step: 'one-time-work' },
           {
             part: 'checks',
             label: `Our ${s.checks.length} checks`,
@@ -76,19 +76,19 @@ export function sources(
           },
           {
             part: 'proof-size',
-            label: 'PROOF SIZE',
+            label: 'Proof size',
             r: words(clip(D.figures['proof-size'] ?? '', ' (')),
             step: 'proof-size',
           },
           {
             part: 'verify-time',
-            label: 'TO CHECK IT',
+            label: 'To check it',
             r: words(clip(D.figures['check-time'] ?? '', ', averaged')),
             step: 'checking',
           },
           {
             part: 'fidelity',
-            label: 'SAME TOKENS',
+            label: 'Same tokens',
             r: words(clip(D.figures['fidelity-figure'] ?? '', ' when fed')),
             step: 'fidelity',
           },

@@ -125,6 +125,14 @@ test('an article: a section of the contents moves the page, not the address', as
   expect(errors).toEqual([]);
 });
 
+test('the last step names each line in its own case, set in capitals by the style sheet', async ({ page, errors }) => {
+  await visit(page, '/learn/card?prover=flashprove');
+  const name = page.locator('#stage .learn-src[data-part="proof-size"] b');
+  await expect(name).toHaveText('Proof size');
+  expect(await name.evaluate((e) => getComputedStyle(e).textTransform)).toBe('uppercase');
+  expect(errors).toEqual([]);
+});
+
 /* what stands over the drawing keeps 6 px clear of the head above it: the drawing starts lower when a caption asks
    for it, the cross over the model taken away included */
 for (const width of [390, 700, 1440])
