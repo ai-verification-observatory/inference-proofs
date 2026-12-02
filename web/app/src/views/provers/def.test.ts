@@ -142,35 +142,35 @@ describe('the finder', () => {
   it('holds the three layouts and each measure by model size', () => {
     expect(finder({ board: B })).toEqual([
       { label: 'By model', kind: 'place', href: '/' },
-      { label: 'On two axes', kind: 'place', href: '/axes/size/proving' },
-      { label: 'Side by side', kind: 'place', href: '/side' },
+      { label: 'Plot', kind: 'place', href: '/axes/size/proving', keys: 'chart scatter axes' },
+      { label: 'Compare', kind: 'place', href: '/side', keys: 'side by side' },
       {
         label: 'Proving vs serving by model size',
         kind: 'place',
         href: '/axes/size/proving',
-        sub: 'On two axes',
-        keys: 'Proving one reply, times serving it',
+        sub: 'Plot',
+        keys: 'Proving cost vs. serving',
       },
       {
         label: 'Proof size by model size',
         kind: 'place',
         href: '/axes/size/proof',
-        sub: 'On two axes',
-        keys: 'Proof of one reply, MB',
+        sub: 'Plot',
+        keys: 'Proof size per reply (MB)',
       },
       {
-        label: 'Time to check by model size',
+        label: 'Verify time by model size',
         kind: 'place',
         href: '/axes/size/verify',
-        sub: 'On two axes',
-        keys: 'Checking one reply, seconds',
+        sub: 'Plot',
+        keys: 'Verification time per reply (s)',
       },
       {
-        label: 'Same tokens by model size',
+        label: 'Token match by model size',
         kind: 'place',
         href: '/axes/size/fidelity',
-        sub: 'On two axes',
-        keys: 'Reply tokens that match the original model’s, %',
+        sub: 'Plot',
+        keys: 'Reply tokens matching the original model (%)',
       },
     ]);
   });

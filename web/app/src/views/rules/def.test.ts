@@ -129,7 +129,7 @@ describe('the finder', () => {
       '/rules/criteria/no_trusted_party',
     ]);
     expect(list.some((e) => e.href === '/about/who-runs-it')).toBe(false);
-    expect(list.find((e) => e.href === '/rules/not-run')?.label).toBe('Why a system is not run');
+    expect(list.find((e) => e.href === '/rules/not-run')?.label).toBe('Exclusion criteria');
   });
   it('tags a rule with its chapter alone, and nothing else', () => {
     expect(list.find((e) => e.href === '/rules/figures/fidelity-figure')?.sub).toBe('Figures');

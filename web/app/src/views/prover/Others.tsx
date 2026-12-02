@@ -16,7 +16,7 @@ export function Others({ c, open }: { c: Ctx; open: (id: string, el: HTMLElement
     <>
       {list.length ? (
         <footer className="prover-others">
-          <p className="label">{T(`Also on ${s.rungRef.model}`)}</p>
+          <p className="label">{T(`Other provers on ${s.rungRef.model}`)}</p>
           <div
             className="prover-minis"
             data-minis={list
@@ -37,10 +37,10 @@ export function Others({ c, open }: { c: Ctx; open: (id: string, el: HTMLElement
       ) : null}
       <p className="prover-ends">
         <A className="lnk" href={href(['about', 'changes-and-corrections'])}>
-          Contest this card
+          Dispute a result
         </A>
         <A className="lnk" href={ruleAddr('compare', 'getting-a-row')}>
-          Getting a card
+          Submit a prover
         </A>
       </p>
     </>

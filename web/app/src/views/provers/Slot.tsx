@@ -128,7 +128,7 @@ function Change({
     onPick: (id) => go(to(k, id)),
     cards: true,
     up: () => !narrow,
-    label: 'Change the prover on this side',
+    label: 'Change prover',
   });
   return (
     <span className="provers-pick">

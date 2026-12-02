@@ -30,7 +30,7 @@ function Lines({ c }: { c: Ctx }) {
           </dd>
         </div>
       ) : null}
-      <Kv k="Reading the prompt, writing the reply">{v.sidesWhy ? T(v.sidesWhy) : null}</Kv>
+      <Kv k="Prompt and reply breakdown">{v.sidesWhy ? T(v.sidesWhy) : null}</Kv>
     </>
   );
 }
@@ -77,7 +77,7 @@ export function Conditions({ c }: { c: Ctx }) {
       <Kv k="Split">{v.split ? T(v.split) : null}</Kv>
       {w ? (
         <div>
-          <dt className="label">Writing</dt>
+          <dt className="label">Generation</dt>
           <dd>
             {w.html ? <Html as="span" html={html(w.html, c.s.id)} /> : null}
             {w.html && w.fig ? ' · ' : null}

@@ -217,7 +217,7 @@ export function Walk() {
           />
         ) : null}
       </div>
-      <aside className="learn-side" aria-label="The card">
+      <aside className="learn-side" aria-label="Prover card preview">
         <div className="learn-cardbox" ref={cardBox}>
           <ProverCard
             ref={card}
@@ -247,10 +247,10 @@ export function Walk() {
             onClick={() => mv.turn()}
           >
             <TurnIcon />
-            <span>Turn over</span>
+            <span>Flip card</span>
           </button>
           <A className="lnk" href={proverAddr(c.s.id)}>
-            {`${c.name}’s page`}
+            {`View ${c.name}`}
           </A>
         </div>
         <StepNav ref={navEl} nav={N} shownAt={mv.shownAt} />

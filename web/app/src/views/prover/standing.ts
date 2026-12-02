@@ -15,7 +15,7 @@ export function standingWords(s: Pick<BoardSystem, 'checks'>): string {
   const open = s.checks.filter((c) => c.state !== 'held' && c.state !== 'failed');
   const why = open.every((c) => c.cause === 'not run') ? 'not run yet' : 'not decided';
   const rest = [failed ? `${failed} failed` : '', open.length ? `${open.length} ${why}` : ''].filter(Boolean);
-  return `${held} of our ${n} checks passed${rest.length ? `, ${rest.join(', ')}` : ''}`;
+  return `${held} of ${n} checks passed${rest.length ? `, ${rest.join(', ')}` : ''}`;
 }
 export function modelWords(r: Pick<Rung, 'publisher' | 'parameters_total' | 'parameters_active'>): string {
   const t = r.parameters_total;
@@ -81,7 +81,7 @@ export function headView(c: Ctx): HeadView {
   const tps = val(s.tokens_per_gpu_s);
   const parts =
     gen != null && prov != null && served != null
-      ? `${num(gen, 'gpus')} GPU-s writing + ${num(prov, 'gpus')} GPU-s proving, over ${num(served, 'gpus')} GPU-s serving`
+      ? `${num(gen, 'gpus')} GPU-s generation + ${num(prov, 'gpus')} GPU-s proving, vs. ${num(served, 'gpus')} GPU-s serving`
       : null;
   return {
     standing: standingWords(s),

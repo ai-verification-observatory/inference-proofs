@@ -24,7 +24,7 @@ export function Model() {
   const { board: B } = rootApi.useLoaderData();
   const r = B.rung(p.id);
   /* no model at this address: the frame's page for it, in one column */
-  if (!r) return <Lost title="No model at this address" address={`/m/${p.id}`} />;
+  if (!r) return <Lost title="Model not found" address={`/m/${p.id}`} />;
   return <ModelPage r={r} />;
 }
 
@@ -98,7 +98,7 @@ function ModelPage({ r }: { r: Rung }) {
               onClick={turn}
             >
               <TurnIcon />
-              <span>Turn over</span>
+              <span>Flip card</span>
             </button>
             <div className="seg">
               {NEAR.map((d) => (
@@ -131,7 +131,7 @@ function NearLink({ d, o, linkRef }: { d: Near; o: Rung | null; linkRef: (el: HT
       data-near={String(d)}
       href={url(o ? `/m/${o.id}` : '/')}
       hidden={!o}
-      aria-label={o ? `${d < 0 ? 'The larger model, ' : 'The smaller model, '}${name}` : undefined}
+      aria-label={o ? `${d < 0 ? 'Larger model: ' : 'Smaller model: '}${name}` : undefined}
     >
       {o && d < 0 ? (
         <>

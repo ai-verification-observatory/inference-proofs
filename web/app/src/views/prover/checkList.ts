@@ -113,6 +113,6 @@ export function checksView(c: Ctx): ChecksView {
   return {
     rows,
     causes: s.checks.some((x) => x.cause),
-    fold: { items, summary: `Every record and trial (${plural(records, 'record')})`, record: row.record ?? null },
+    fold: { items, summary: `Records and trials (${plural(records, 'record')})`, record: row.record ?? null },
   };
 }

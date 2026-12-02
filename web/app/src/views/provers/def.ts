@@ -21,7 +21,7 @@ export const homeHref = (order: Order, open: string | null): string =>
   href('', { order: order === 'board' ? null : order, open });
 export const homeCanon = (p: HomeParams): string => homeHref(p.order, p.open);
 /* the home's h1, and its title */
-export const HOME_H1 = 'Proved inference, by model size';
+export const HOME_H1 = 'Proved inference by model';
 export const homeMeta = (p: HomeParams): Meta => ({
   title: HOME_H1,
   description: '',
@@ -39,14 +39,14 @@ export const MEASURE_NAME: Record<Measure, string> = {
   size: 'Model size',
   proving: 'Proving vs serving',
   proof: 'Proof size',
-  verify: 'Time to check',
-  fidelity: 'Same tokens',
+  verify: 'Verify time',
+  fidelity: 'Token match',
 };
 const MEASURE_CAP: Record<YMeasure, string> = {
-  proving: 'Proving one reply, times serving it',
-  proof: 'Proof of one reply, MB',
-  verify: 'Checking one reply, seconds',
-  fidelity: 'Reply tokens that match the original model’s, %',
+  proving: 'Proving cost vs. serving',
+  proof: 'Proof size per reply (MB)',
+  verify: 'Verification time per reply (s)',
+  fidelity: 'Reply tokens matching the original model (%)',
 };
 const isY = (m: string | undefined): m is YMeasure => YS.some((x) => x === m);
 const isX = (m: string | undefined): m is Measure => XS.some((x) => x === m);
@@ -88,7 +88,7 @@ export function sideMeta(b: Board, p: SideParams): Meta {
   const sa = p.a ? b.system(p.a) : null;
   const sb = p.b ? b.system(p.b) : null;
   return {
-    title: sa && sb ? `${sa.name} and ${sb.name}, side by side` : 'Side by side',
+    title: sa && sb ? `${sa.name} vs ${sb.name}` : 'Compare',
     description: '',
     place: 'provers',
     up: '/',
@@ -125,22 +125,22 @@ export function notRunMeta(b: Board, p: NotRunParams): Meta {
 export type ModelParams = { id: string };
 export function modelMeta(b: Board, p: ModelParams): Meta {
   const r = b.rung(p.id);
-  return { title: r ? r.model : 'No model at this address', description: '', place: 'provers', up: '/' };
+  return { title: r ? r.model : 'Model not found', description: '', place: 'provers', up: '/' };
 }
 
 /* ---------- the finder's entries of this place: the three layouts, and each measure going up by model size ---------- */
 export function finder(_d: { board: Board }): FinderEntry[] {
   const out: FinderEntry[] = [
     { label: 'By model', kind: 'place', href: '/' },
-    { label: 'On two axes', kind: 'place', href: axesCanon({ x: 'size', y: 'proving' }) },
-    { label: 'Side by side', kind: 'place', href: '/side' },
+    { label: 'Plot', kind: 'place', href: axesCanon({ x: 'size', y: 'proving' }), keys: 'chart scatter axes' },
+    { label: 'Compare', kind: 'place', href: '/side', keys: 'side by side' },
   ];
   for (const k of YS)
     out.push({
       label: `${MEASURE_NAME[k]} by model size`,
       kind: 'place',
       href: axesCanon({ x: 'size', y: k }),
-      sub: 'On two axes',
+      sub: 'Plot',
       keys: MEASURE_CAP[k],
     });
   return out;

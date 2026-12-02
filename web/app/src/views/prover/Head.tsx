@@ -45,7 +45,7 @@ function ClaimFig({ claim, size }: { claim: Claim; size: 'is-l' | 'is-m' }) {
   return (
     <p className="prover-claim-fig">
       {claim.n == null ? <FigOf o={claim.o} kind="x" cls={size} /> : <F n={claim.n} u="×" cls={size} />}
-      {claim.n == null ? null : <span className="label">serving it</span>}
+      {claim.n == null ? null : <span className="label">vs. serving</span>}
     </p>
   );
 }
@@ -71,12 +71,12 @@ function FactValue({ f }: { f: Fact }) {
         <span className="muted">not stated</span>
       );
     case 'Paper':
-      return <Out href={f.href}>PDF, at the pinned commit</Out>;
+      return <Out href={f.href}>PDF (pinned commit)</Out>;
     case 'Scope':
       return (
         <>
-          <Term word="further reply">one more proved reply</Term>
-          {', after the one-time work'}
+          <Term word="further reply">further reply</Term>
+          {', excluding one-time work'}
           <span className="prover-sub">{T(f.words)}</span>
         </>
       );
@@ -128,7 +128,7 @@ export function Head({ c, ref }: { c: Ctx; ref?: Ref<HTMLElement> }) {
         <div className={cx('prover-claim is-lead', lit('proving') && 'is-lit')} data-part="proving">
           <p className="label">
             <Rule section="figures" item="proving">
-              {h.lead.n == null ? 'Proving vs serving' : 'Proving one reply costs'}
+              {h.lead.n == null ? 'Proving vs serving' : 'Proving one reply'}
             </Rule>
           </p>
           <ClaimFig claim={h.lead} size="is-l" />
@@ -140,7 +140,7 @@ export function Head({ c, ref }: { c: Ctx; ref?: Ref<HTMLElement> }) {
         <div className={cx('prover-claim is-total', lit('total') && 'is-lit')} data-part="total">
           <p className="label">
             <Rule section="figures" item="multiple">
-              {h.total.n == null ? 'Cost vs serving' : 'Writing a reply this prover’s way, then proving it, costs'}
+              {h.total.n == null ? 'Cost vs serving' : 'Generating and proving one reply'}
             </Rule>
           </p>
           <ClaimFig claim={h.total} size="is-m" />

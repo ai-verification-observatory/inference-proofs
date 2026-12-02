@@ -58,7 +58,7 @@ export function SidesBlock({ c }: { c: Ctx }) {
           <Rule section="figures" item="proving">
             Proving vs serving
           </Rule>
-          {', reading and writing'}
+          {' (prompt and reply)'}
         </span>
         <span className="label">log scale</span>
       </p>

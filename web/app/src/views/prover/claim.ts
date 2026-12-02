@@ -28,11 +28,11 @@ export type StatementView =
     };
 
 const NAMES: Readonly<Record<string, string>> = {
-  commit_record: 'From our commit record',
-  request: 'From the request',
-  proof: 'From the proof',
+  commit_record: 'From commitment record',
+  request: 'From request',
+  proof: 'From proof',
   decoding: 'Decoding',
-  unchecked: 'Not checked by any call',
+  unchecked: 'Not verified',
   architecture: 'Architecture',
 };
 
@@ -81,7 +81,7 @@ export function statementView(c: Ctx): StatementView {
       words: st.architecture_visible ? `visible: ${st.architecture_visible}` : null,
       quotes: said('architecture'),
     },
-    full: { summary: `Claim card in full (${plural(qn, 'quote')})`, rows: full },
+    full: { summary: `Full claim card (${plural(qn, 'quote')})`, rows: full },
     erratum: e
       ? {
           fields: e.fields,

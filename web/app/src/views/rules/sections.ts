@@ -67,8 +67,8 @@ type Init = Partial<Omit<Item, 'sec' | 'name' | 'count'>> & { id: string; name: 
 
 /* the two multiples, as a card says them: each row of Figures says which sentence it rules */
 const ON_CARD = {
-  proving: 'Proving one reply costs N× serving it',
-  multiple: 'Writing a reply this prover’s way, then proving it, costs N× serving it',
+  proving: 'Proving one reply: N× vs. plain serving',
+  multiple: 'Generating and proving one reply: N× vs. plain serving',
 };
 const FIG_MORE: Readonly<Record<string, { card?: string; gloss: string }>> = {
   proving: { card: ON_CARD.proving, gloss: 'proving-vs-serving' },
@@ -77,9 +77,9 @@ const FIG_MORE: Readonly<Record<string, { card?: string; gloss: string }>> = {
 };
 /* other names a rule is looked for by: never printed, the finder reads them */
 export const FIG_FIND: ReadonlyMap<string, string> = new Map([
-  ['multiple', 'multiple writing then proving total'],
-  ['check-time', 'verify time time to check'],
-  ['fidelity-figure', 'same tokens'],
+  ['multiple', 'multiple generating proving total'],
+  ['check-time', 'verify time'],
+  ['fidelity-figure', 'token match'],
   ['proving', 'proving cost proving multiple'],
 ]);
 const FIG_ALSO: Readonly<Record<string, string[]>> = {
@@ -98,12 +98,12 @@ const FIG_LEAD = ['proving', 'multiple', 'one-time'];
 const FIG_TERM: Readonly<Record<string, string>> = { proving: 'proving-vs-serving', 'one-time': 'one-time-work' };
 /* names this file gives to what the site's page heads with one word: the anchors stay the site's */
 const ORDER_NAME: Readonly<Record<string, string>> = {
-  above: 'Ranks ahead when',
-  below: 'After the ranked',
-  criteria: 'Criteria do not count',
-  models: 'Never across models',
+  above: 'Ranking criteria',
+  below: 'Unranked provers',
+  criteria: 'Criteria do not affect rank',
+  models: 'No cross-model ranking',
 };
-const PART_NAME: Readonly<Record<string, string>> = { ties: 'Our ties to the systems' };
+const PART_NAME: Readonly<Record<string, string>> = { ties: 'Disclosures and ties' };
 
 const noGlyph = (id: string): string => id.replace(/glyph/g, 'criteria');
 const isGradeRow = (r: RuleRow): boolean => /^<span data-grade=/.test(r.h ?? '');
@@ -240,7 +240,7 @@ export function sections(IP: IP, R: RulesWords, T: Terms): Sec[] {
     sec('figures', 'Figures', { stand: true, lead: aboutRow('how-to-check-us', 'Labels') }, figItems()),
     sec(
       'order',
-      'Order of the cards',
+      'Ranking rules',
       {
         form: 'flat',
         stand: true,
@@ -273,7 +273,7 @@ export function sections(IP: IP, R: RulesWords, T: Terms): Sec[] {
     ),
     sec(
       'not-run',
-      'Why a system is not run',
+      'Exclusion criteria',
       { lead: notRun.lead.map((l) => l.h) },
       notRun.entries.map((e) =>
         entry(e, {
@@ -291,7 +291,7 @@ export function sections(IP: IP, R: RulesWords, T: Terms): Sec[] {
     ),
     sec(
       'about',
-      'Who runs it',
+      'About',
       { form: 'flat', apart: true, lead: [esc(R.mandate.belief)] },
       R.mandate.sections.map((s) => ({
         id: s.id,

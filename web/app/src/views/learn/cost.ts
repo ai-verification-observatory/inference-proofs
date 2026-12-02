@@ -92,8 +92,8 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
         call: figure(
           'Proving one reply costs',
           shown(c.s.proving_x, fmt.x),
-          'serving it',
-          'Proving one reply, as a multiple of serving it',
+          'plain serving',
+          'Proving cost relative to serving',
           whyNot(c, c.s.proving_x),
         ),
         terms: ['Proving vs serving'],
@@ -107,7 +107,7 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
       if (!sd || !two || !bySide(c))
         return {
           ...empty,
-          call: [...pre('Proving each side, as a multiple of serving that side'), ...nil, ...post(sd?.cause)],
+          call: [...pre('Proving cost vs. serving for prompt and reply separately'), ...nil, ...post(sd?.cause)],
           mean: sd ? [] : [textOf(notBySide(E))],
           deep,
         };
@@ -117,8 +117,8 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
       const rs = val(sd.reply.serving_gpu_s) ?? 0;
       const hi = pp > rp && ps < rs && (val(sd.prompt.proving_gpu_s) ?? 0) <= (val(sd.reply.proving_gpu_s) ?? 0) * 1.02;
       const say = hi
-        ? 'The prompt side’s multiple is higher because a prompt is cheaper to serve, not costlier to prove.'
-        : 'Each side has its own multiple: its proving time divided by its own serving time.';
+        ? 'The prompt multiple is higher because prompt processing is cheaper to serve, not costlier to prove.'
+        : 'Each phase has its own multiple: proving time divided by its own serving time.';
       return {
         ...empty,
         call: [
@@ -136,20 +136,16 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
       const call: Line[] =
         whole(c) && total != null && gpu != null && sv != null
           ? [
-              ...pre('Writing a reply this prover’s way, then proving it, costs'),
+              ...pre('Generating and proving one reply costs'),
               ...hero(total),
-              ...post('serving it'),
+              ...post('plain serving'),
               { k: 'sum', total: gpu, serve: sv },
             ]
-          : [
-              ...pre('Writing a reply this prover’s way, then proving it, as a multiple of serving it'),
-              ...nil,
-              ...post(whyNot(c, c.s.total_x)),
-            ];
+          : [...pre('Generating and proving one reply, relative to serving'), ...nil, ...post(whyNot(c, c.s.total_x))];
       return {
         ...empty,
         places: [
-          { at: 'model', fig: shown(c.s.generation_gpu_s, fmt.gpus), lab: 'for the prover to write it', lab2: '' },
+          { at: 'model', fig: shown(c.s.generation_gpu_s, fmt.gpus), lab: 'to generate it', lab2: '' },
           { at: 'proof', fig: shown(c.s.proving_gpu_s, fmt.gpus), lab: 'to prove it', lab2: '' },
         ],
         call,
@@ -160,10 +156,10 @@ export function costBodies(E: Env): Readonly<Record<string, (c: Ctx) => Draft>> 
     'one-time-work': (c) => ({
       ...empty,
       call: figure(
-        'Before any reply, the prover spends',
+        'Before proving any replies, the prover spends',
         shown(c.s.once.gpu_s, fmt.gpuh),
-        'once, whatever the request',
-        'GPU time spent once, before any reply',
+        'on one-time setup',
+        'One-time GPU setup time',
         causeOf(c.s.once.gpu_s, null),
       ),
       terms: ['One-time work'],

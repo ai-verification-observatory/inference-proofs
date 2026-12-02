@@ -22,7 +22,7 @@ function Told({ told }: { told: NotRunBackView['told'] }) {
   }
   return (
     <span className="ipc-list">
-      {told.names.length ? <span className="ipc-lh ipc-lab">For the same reason</span> : null}
+      {told.names.length ? <span className="ipc-lh ipc-lab">Same reason</span> : null}
       {told.names.map((n) => (
         <span key={n.id} className="ipc-li">
           <span className="ipc-cn ipc-d">{n.name}</span>
@@ -48,7 +48,7 @@ export function NotRunBack({ p, d }: { p: Print; d: NotRun }) {
         </span>
       </span>
       <span className="ipc-field">
-        <span className="ipc-lab">Not run because</span>
+        <span className="ipc-lab">Reason</span>
         <span className={cx('ipc-why', vars({ '--ls': b.why.size }))}>
           <span>
             <Lines lines={b.why.lines} />

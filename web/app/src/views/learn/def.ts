@@ -73,7 +73,7 @@ export function canon(d: Shared, p: LearnParams, q: LearnSearch): string {
 }
 
 /* the hub's h1: its title is the h1 and the place, as a step's is */
-export const HUB_H1 = 'One request, start to end';
+export const HUB_H1 = 'How inference proofs work';
 
 export function meta(d: Shared, p: LearnParams, q: LearnSearch): Meta {
   const L = d.view.learn;

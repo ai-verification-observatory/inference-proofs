@@ -26,7 +26,7 @@ export function notRunBack(w: World, d: NotRun): NotRunBackView {
   return {
     name: backName(d.name),
     why: fitTwo(d.reason, 13, 87, 7),
-    count: `${same.length} of the ${all.length} not run`,
+    count: `${same.length} of ${all.length} not run`,
     told: cited
       ? { at: 'cited', cited }
       : {

@@ -19,9 +19,7 @@ export function Final({ side, rows, pointed, hrefOf, point, ref }: Props) {
   return (
     <div className="learn-below" ref={ref}>
       <p className="learn-pre learn-finalp">
-        {side === 'back'
-          ? 'The other side of this card: where each line on it comes from'
-          : 'Where each line of this card comes from'}
+        {side === 'back' ? 'Back of card: where each metric comes from' : 'Front of card: where each metric comes from'}
       </p>
       <ol
         className="learn-srcs"

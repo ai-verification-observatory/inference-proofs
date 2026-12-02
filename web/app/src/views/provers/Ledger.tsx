@@ -51,7 +51,7 @@ export function Ledger({
   return (
     <table
       className={`provers-ledger${none ? ' is-none' : ''}${inkOf ? ` ${inked(inkOf)}` : ''}`}
-      aria-label="The two provers, one quantity a row"
+      aria-label="Side-by-side comparison"
       aria-hidden={none ? 'true' : undefined}
       ref={tableRef}
       onPointerLeave={() => mark(null)}

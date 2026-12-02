@@ -72,7 +72,7 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
         get: (s) => ({ kind: 'chip', rung: s.rungRef }),
         under: { kind: 'models' },
       },
-      { k: 'serving', part: '', name: 'Serving, GPU time', get: num((s) => s.rungRef.serving.gpu_s, fmt.gpus) },
+      { k: 'serving', part: '', name: 'Serving baseline', get: num((s) => s.rungRef.serving.gpu_s, fmt.gpus) },
     );
   } else if (any) rows.push({ kind: 'whole', k: 'model', part: 'model', both: !!(a && b), rung: any.rungRef });
   const miss = [a, b].filter((s): s is BoardSystem => !!s && !s.passed);
@@ -80,7 +80,7 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
     {
       k: 'standing',
       part: 'standing',
-      name: `Our ${any ? any.checks.length : Object.keys(ip.check_names).length} checks`,
+      name: `${any ? any.checks.length : Object.keys(ip.check_names).length} checks`,
       get: (s) => ({ kind: 'standing', s }),
       under: miss.length
         ? { kind: 'miss', list: miss.map((s) => ({ id: s.id, name: s.name, text: missing(s, standing(w, s)) })) }
@@ -106,11 +106,11 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
     { k: 'total', part: 'total', name: 'Cost vs serving', get: num((s) => s.total_x, fmt.x), bar: true },
     { k: 'once', part: 'one-time', name: 'One-time work', get: num((s) => s.once.gpu_s, fmt.gpuh), bar: true },
     { k: 'size', part: 'proof-size', name: 'Proof size', get: num((s) => s.proof_bytes, fmt.mb), bar: true },
-    { k: 'verify', part: 'verify-time', name: 'Time to check', get: num((s) => s.verify_s, fmt.s), bar: true },
+    { k: 'verify', part: 'verify-time', name: 'Verify time', get: num((s) => s.verify_s, fmt.s), bar: true },
     {
       k: 'fidelity',
       part: 'fidelity',
-      name: 'Same tokens',
+      name: 'Token match',
       get: (s) =>
         s.fidelity.percent == null
           ? { kind: 'nil', word: 'not measured' }

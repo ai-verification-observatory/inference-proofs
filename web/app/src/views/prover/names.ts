@@ -49,9 +49,9 @@ export const noteOf = (note: string): string =>
 
 /* a copy of the model, by its id: a quantized copy by its bits, the others by what they are */
 const COPIES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^reference/, 'the original, run again'],
-  [/^smaller-model$/, 'a smaller model'],
-  [/^drop-every-4th-block$/, 'a quarter of blocks cut'],
+  [/^reference/, 'original model (rerun)'],
+  [/^smaller-model$/, 'smaller model'],
+  [/^drop-every-4th-block$/, 'every 4th block dropped'],
 ];
 export function copyName(id: string): string {
   const q = /^q(\d+)_/.exec(id);

@@ -60,11 +60,11 @@ function captionOf(alt: Alt | null, strike: boolean): string | null {
     case 'prompt':
       return '1 token altered';
     case 'reply':
-      return '1 token altered, in turn';
+      return '1 token altered at a time';
     case 'model':
       return '1 weight altered';
     default:
-      return strike ? 'Taken away' : null;
+      return strike ? 'Removed' : null;
   }
 }
 

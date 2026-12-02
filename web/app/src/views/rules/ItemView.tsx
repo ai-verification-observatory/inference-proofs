@@ -75,7 +75,7 @@ export function ItemView({ vm }: { vm: ItemVM }) {
           </h2>
         ) : null}
         {vm.sub ? <p className="label">{vm.sub}</p> : null}
-        {vm.card ? <p className="rules-oncard">{`On a card: ${vm.card}`}</p> : null}
+        {vm.card ? <p className="rules-oncard">{`Card label: ${vm.card}`}</p> : null}
         {vm.onward.length ? (
           <p className="rules-onward">
             {vm.onward.map((o) => (

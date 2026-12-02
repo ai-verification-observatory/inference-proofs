@@ -140,7 +140,7 @@ export function CopiesFold({ c }: { c: Ctx }) {
         <div className="prover-scroll scroll">
           <table
             className={v.six ? 'prover-table prover-cps prover-stack is-six' : 'prover-table prover-cps prover-stack'}
-            aria-label="The copies and this prover, one row each"
+            aria-label="Fidelity comparison across reference copies"
           >
             <colgroup>
               <col className="prover-c-copy" />

@@ -87,15 +87,15 @@ export function Top({
       </div>
       <div className="provers-ctl">
         {before}
-        <nav className="seg provers-seg" aria-label="The table, laid three ways">
+        <nav className="seg provers-seg" aria-label="View mode">
           <SegLink k="home" at={at.k} here={here} to="/">
             By model
           </SegLink>
           <SegLink k="axes" at={at.k} here={here} to={axes}>
-            On two axes
+            Plot
           </SegLink>
           <SegLink k="side" at={at.k} here={here} to="/side">
-            Side by side
+            Compare
           </SegLink>
         </nav>
         {after}

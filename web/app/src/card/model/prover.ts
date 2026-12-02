@@ -58,20 +58,20 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     on: onModel(w, s),
     place: place(st),
     proving: sentence({
-      before: 'Proving one reply costs',
+      before: 'Proving one reply',
       figure: s.proving_x,
-      after: 'serving it',
+      after: 'vs. plain serving',
       max: 26.5,
       cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
       note: perProof(s),
-      noun: 'Proving one reply, times serving it',
+      noun: 'Proving cost vs. serving',
     }),
     /* the share of same tokens holds no cause of its own in the record */
     figs: figRow(
       [
         { k: 'size', part: 'proof-size', label: 'Proof size', text: texts[0], cause: causeOf(s.proof_bytes, null) },
-        { k: 'verify', part: 'verify-time', label: 'To check it', text: texts[1], cause: causeOf(s.verify_s, null) },
-        { k: 'fid', part: 'fidelity', label: 'Same tokens', text: texts[2], cause: '' },
+        { k: 'verify', part: 'verify-time', label: 'Verify time', text: texts[1], cause: causeOf(s.verify_s, null) },
+        { k: 'fid', part: 'fidelity', label: 'Token match', text: texts[2], cause: '' },
       ],
       24,
       size,
@@ -113,13 +113,13 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
     standing: standing(w, s),
     on: onModel(w, s),
     total: sentence({
-      before: 'Writing a reply this prover’s way, then proving it, costs',
+      before: 'Generating and proving one reply',
       figure: s.total_x,
-      after: 'serving it',
+      after: 'vs. plain serving',
       max: 17,
       cause: causeOf(s.total_x, noBase(rungOf(w, s))),
       note: '',
-      noun: 'Writing it, then proving it, times serving it',
+      noun: 'Total cost vs. serving',
     }),
     /* replies per proof missing are "not stated": the words are the cause */
     figs: figRow(

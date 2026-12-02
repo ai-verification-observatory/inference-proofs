@@ -29,7 +29,7 @@ export function Rail({ hubTitle, hub, chapters, at }: Props) {
   });
   return (
     <>
-      <nav className="learn-rail" aria-label="The chapters">
+      <nav className="learn-rail" aria-label="Chapters">
         <A className="crumb" href={hub}>
           {hubTitle}
         </A>

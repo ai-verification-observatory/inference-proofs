@@ -50,10 +50,10 @@ export function Held({
       <div className="prover-acts" ref={acts}>
         <button className="btn" type="button" data-turn="" aria-pressed={back} onClick={onTurn}>
           <TurnIcon />
-          <span>Turn over</span>
+          <span>Flip card</span>
         </button>
         <A className="btn" data-pair="" hidden={!any} href={sideAddr(s.id, sib ? sib.id : null)}>
-          {sib ? `Side by side with ${sib.name}` : 'Side by side'}
+          {sib ? `Compare with ${sib.name}` : 'Compare'}
         </A>
       </div>
     </>

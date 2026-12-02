@@ -34,7 +34,7 @@ export function ModelFigures({
       {/* the serving ladder: replies per GPU-second by replies served at once */}
       {fg.ladder.length ? (
         <section className="provers-sec">
-          <h2 className="h3">Replies served at once</h2>
+          <h2 className="h3">Concurrent requests</h2>
           <p className="label">{fg.ladderOn}</p>
           <ol className={`provers-lad ${vars({ '--n': fg.ladder.length })}`}>
             {fg.ladder.map((l) => (
@@ -50,7 +50,7 @@ export function ModelFigures({
       ) : null}
       {fg.fid ? <SameTokens fid={fg.fid} /> : null}
       <section className="provers-sec">
-        <h2 className="h3">{r.systems.length ? 'Provers run on it' : 'No prover run yet'}</h2>
+        <h2 className="h3">{r.systems.length ? 'Provers tested' : 'No provers yet'}</h2>
         <div className="provers-on">
           {r.systems.map((s) => {
             const sys = B.system(s.id);
@@ -67,7 +67,7 @@ function ServingOne({ s, prompt, reply }: { s: Figures['serving']; prompt: numbe
   if (s.kind === 'none')
     return (
       <section className="provers-sec">
-        <h2 className="h3">Serving one reply</h2>
+        <h2 className="h3">Baseline serving</h2>
         <p className="provers-nilp">
           <NilFig word="not measured" />
           <span className="label">{s.cause}</span>
@@ -78,8 +78,8 @@ function ServingOne({ s, prompt, reply }: { s: Figures['serving']; prompt: numbe
   const fb = vars({ '--provers-f': s.scale?.b ?? '1 1 0' });
   return (
     <section className="provers-sec">
-      <h2 className="h3">Serving one reply</h2>
-      <p className="label">{`GPU time, ${prompt} prompt tokens and ${reply} reply tokens`}</p>
+      <h2 className="h3">Baseline serving</h2>
+      <p className="label">{`GPU time for ${prompt} prompt tokens and ${reply} reply tokens`}</p>
       {s.scale ? (
         <div className="provers-two" aria-hidden="true">
           <i className={fa} />
@@ -91,15 +91,15 @@ function ServingOne({ s, prompt, reply }: { s: Figures['serving']; prompt: numbe
         </p>
       )}
       {s.prompt == null && s.reply == null ? (
-        <p className="label provers-nos">Reading the prompt, writing the reply: not measured</p>
+        <p className="label provers-nos">Prompt and reply breakdown: not measured</p>
       ) : (
         <dl className="provers-split">
           <div className={fa}>
-            <dt className="label">Reading the prompt</dt>
+            <dt className="label">Prompt processing</dt>
             <dd>{s.prompt == null ? <NilFig word="not measured" /> : <Fig text={fmt.gpus(s.prompt)} />}</dd>
           </div>
           <div className={fb}>
-            <dt className="label">Writing the reply</dt>
+            <dt className="label">Reply generation</dt>
             <dd>{s.reply == null ? <NilFig word="not measured" /> : <Fig text={fmt.gpus(s.reply)} />}</dd>
           </div>
         </dl>
@@ -114,7 +114,7 @@ function SameTokens({ fid }: { fid: NonNullable<Figures['fid']> }) {
   return (
     <section className="provers-sec">
       <h2 className="h3">{fid.title}</h2>
-      <p className="label">{`Reply tokens that match the original model’s, from ${fid.lo} % to 100 %`}</p>
+      <p className="label">{`Reply tokens matching the original model (${fid.lo}% to 100%)`}</p>
       <ul className={`provers-fid ${vars({ '--ticks': fid.ticks.length - 1 })}`}>
         <li className="provers-fax" aria-hidden="true">
           <span />

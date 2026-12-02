@@ -149,7 +149,7 @@ export function Side() {
           from={from}
           title={(h1) => (
             <h1 {...h1} className="h1">
-              Side by side
+              Compare
             </h1>
           )}
           before={
@@ -161,7 +161,7 @@ export function Side() {
               onClick={turn}
             >
               <TurnIcon />
-              <span>{sa && sb ? 'Turn both' : 'Turn over'}</span>
+              <span>{sa && sb ? 'Flip both' : 'Flip card'}</span>
             </button>
           }
         />

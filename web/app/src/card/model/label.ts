@@ -30,15 +30,15 @@ function prover(w: World, d: Sys, side: Side): string {
     const tx = val(d.total_x);
     const cost =
       tx == null
-        ? `Writing a reply this prover's way, then proving it, against serving it: ${miss(d.total_x)}`
-        : `Writing a reply this prover's way, then proving it, costs ${times(tx)} serving it`;
-    return `${d.name}, the other side. ${cost}. Our checks: ${st.detail}.`;
+        ? `Generating and proving one reply vs. serving: ${miss(d.total_x)}`
+        : `Generating and proving one reply costs ${times(tx)} plain serving`;
+    return `${d.name} (back). ${cost}. Checks: ${st.detail}.`;
   }
   const px = val(d.proving_x);
   const cost =
     px == null
-      ? `Proving one reply against serving it: ${miss(d.proving_x)}`
-      : `Proving one reply costs ${times(px)} serving it`;
+      ? `Proving one reply vs. serving: ${miss(d.proving_x)}`
+      : `Proving one reply costs ${times(px)} plain serving`;
   return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(st.rank)}. ${cost}.`;
 }
 

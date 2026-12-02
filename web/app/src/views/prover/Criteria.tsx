@@ -52,7 +52,7 @@ function Foot({ c }: { c: Ctx }) {
         </A>
       </p>
       {d?.criteria?.foot ? (
-        <Fold at="criteria/scope" summary="Stated security, and which code it covers">
+        <Fold at="criteria/scope" summary="Stated security and scope">
           <X h={d.criteria.foot.html} id={s.id} />
           <ReadFrom path={row.security?.source} />
         </Fold>

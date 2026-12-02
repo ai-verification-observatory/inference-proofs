@@ -67,7 +67,7 @@ export function onceView(c: Ctx): OnceView | null {
   const words = [
     served != null ? `served ${num(served, 'gpus')}, ` : '',
     prov != null ? `proving ${num(prov, 'gpus')}, ` : '',
-    gen != null ? `writing ${num(gen, 'gpus')} ` : '',
+    gen != null ? `generation ${num(gen, 'gpus')} ` : '',
   ].join('');
   return {
     top: topOf(c, per),
@@ -101,9 +101,9 @@ export function sidesView(c: Ctx): SidesView | null {
   const r = s.rungRef;
   if (!sd || val(sd.prompt.proving_x) == null) return null;
   const list = [
-    ['prompt', 'Reading the prompt', sd.prompt.proving_x, sd.prompt.serving_gpu_s, sd.prompt.proving_gpu_s],
-    ['reply', 'Writing the reply', sd.reply.proving_x, sd.reply.serving_gpu_s, sd.reply.proving_gpu_s],
-    ['all', 'Whole reply', s.proving_x, r.serving.gpu_s, s.proving_gpu_s],
+    ['prompt', 'Prompt processing', sd.prompt.proving_x, sd.prompt.serving_gpu_s, sd.prompt.proving_gpu_s],
+    ['reply', 'Reply generation', sd.reply.proving_x, sd.reply.serving_gpu_s, sd.reply.proving_gpu_s],
+    ['all', 'Full reply', s.proving_x, r.serving.gpu_s, s.proving_gpu_s],
   ] as const;
   const all = list.flatMap((x) => [val(x[3]), val(x[4])]).filter((v): v is number => v != null && v > 0);
   const sc = logScale(Math.min(...all), Math.max(...all));
@@ -135,7 +135,7 @@ export function sidesView(c: Ctx): SidesView | null {
         label: `${name}: served ${num(sv, 'gpus')}, proving ${num(pv, 'gpus')} GPU-seconds per reply`,
       };
     }),
-    foot: `${note}${sd.cause ? ` · writing: ${sd.cause}` : ''}`,
+    foot: `${note}${sd.cause ? ` · generation: ${sd.cause}` : ''}`,
   };
 }
 

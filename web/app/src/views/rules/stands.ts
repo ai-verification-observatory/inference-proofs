@@ -43,7 +43,7 @@ const CHECK: Readonly<Record<string, [string, string]>> = {
 };
 const UNDECIDED: [string, string] = ['Not decided', 'is-hollow'];
 const SCOPE: Readonly<Record<string, string>> = {
-  'prove.session': 'one more proved reply',
+  'prove.session': 'further reply',
   'prove.steady': 'steady',
   whole_wall: 'whole sessions',
 };

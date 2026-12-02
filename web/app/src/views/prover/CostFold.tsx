@@ -15,10 +15,7 @@ function SidesTable({ c }: { c: Ctx }) {
     <>
       <h3 className="d prover-h4">{T(v.head)}</h3>
       <div className="prover-scroll scroll">
-        <table
-          className="prover-table prover-sdt prover-stack"
-          aria-label="Reading the prompt and writing the reply, one row each"
-        >
+        <table className="prover-table prover-sdt prover-stack" aria-label="Prompt and reply breakdown">
           <thead>
             <tr>
               <th className="label">
@@ -64,7 +61,7 @@ function Ladder({ c }: { c: Ctx }) {
   return (
     <>
       <h3 className="d prover-h4">{T(v.head)}</h3>
-      <table className="prover-table prover-ladder" aria-label="Replies served at once, one row a load">
+      <table className="prover-table prover-ladder" aria-label="Serving throughput by concurrency">
         <thead>
           <tr>
             <th className="label n">Concurrent requests</th>
@@ -100,9 +97,9 @@ function Records({ c }: { c: Ctx }) {
   if (!list) return null;
   return (
     <>
-      <h3 className="d prover-h4">Each figure’s record</h3>
+      <h3 className="d prover-h4">Recorded metrics</h3>
       <div className="prover-scroll scroll">
-        <table className="prover-table prover-rec prover-stack" aria-label="Each figure’s record, one row a figure">
+        <table className="prover-table prover-rec prover-stack" aria-label="Recorded metrics">
           <thead>
             <tr>
               <th className="label">Figure</th>

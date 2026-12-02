@@ -82,7 +82,7 @@ export function copies(r: Pick<Rung, 'fidelity_copies'> | null): Copy[] {
   }
   return out.sort((a, b) => b.bits - a.bits);
 }
-export const COPIES = 'Same tokens as the original';
+export const COPIES = 'Token match vs. original';
 
 /* ---------- grades and checks ---------- */
 /* the criterion is Fidelity; the check says it is a check */
@@ -116,7 +116,7 @@ export function checkInk(c: Pick<Check, 'state'>): string {
 /* the head of the list of checks: whose they are, and how many are ours to run ("Our 6 checks, 4 not run yet") */
 export function checksHead(s: Sys): string {
   const notRun = s.checks.filter((c) => isOpen(c) && c.cause === 'not run').length;
-  return `Our ${plural(s.checks.length, 'check')}${notRun ? `, ${notRun} not run yet` : ''}`;
+  return `${plural(s.checks.length, 'check')}${notRun ? ` (${notRun} not run yet)` : ''}`;
 }
 
 /* ---------- lines of a prover's card ---------- */

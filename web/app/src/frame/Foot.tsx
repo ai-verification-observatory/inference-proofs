@@ -14,11 +14,11 @@ export function Foot({ ip, view, note }: { ip: IP; view: View; note: Note }) {
       {note?.text ? <span className="foot-note">{note.text}</span> : null}
       <span className="foot-rest">
         <span>
-          {note?.tag ? note.tag : `Release ${ip.release.id}`}, runs to {ip.release.date}
+          {note?.tag ? note.tag : `Release ${ip.release.id}`}, data through {ip.release.date}
         </span>
         <span>{view.licence}</span>
         <A className="lnk" href="/about">
-          Who runs it
+          About
         </A>
         <A className="lnk" href="/autoresearch">
           Autoresearch

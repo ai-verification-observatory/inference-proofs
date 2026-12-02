@@ -67,12 +67,12 @@ describe('words', () => {
       cause,
       note: null,
     });
-    expect(standingWords({ checks: [c('held'), c('held')] })).toBe('2 of our 2 checks passed');
+    expect(standingWords({ checks: [c('held'), c('held')] })).toBe('2 of 2 checks passed');
     expect(standingWords({ checks: [c('held'), c('undecided', 'not run'), c('undecided', 'not run')] })).toBe(
-      '1 of our 3 checks passed, 2 not run yet',
+      '1 of 3 checks passed, 2 not run yet',
     );
     expect(standingWords({ checks: [c('held'), c('failed'), c('undecided', 'other')] })).toBe(
-      '1 of our 3 checks passed, 1 failed, 1 not decided',
+      '1 of 3 checks passed, 1 failed, 1 not decided',
     );
   });
   it('the model', () => {
@@ -93,7 +93,7 @@ describe('words', () => {
   });
   it('the copies', () => {
     expect(copyName('q4_k_m')).toBe('4-bit copy');
-    expect(copyName('reference-again')).toBe('the original, run again');
+    expect(copyName('reference-again')).toBe('original model (rerun)');
     expect(copyTerm('q8_0')).toBe('q8-0-and-q4-k-m');
     expect(copyTerm('q2_k')).toBe('quantization');
   });
@@ -171,7 +171,7 @@ describe('the board read for a page', () => {
     const t =
       '<table data-c="scard"><thead><tr><td></td><th>Bound, as stated</th></tr></thead><tbody><tr><th>Soundness</th><td><a href="https://x.org">100 bits</a></td></tr></tbody></table>';
     expect(resolveHtml(t, 'sash', url, true)).toBe(
-      '<table data-c="scard" aria-label="Stated security, one row a property"><thead><tr><td></td><th>Bound, as stated</th></tr></thead><tbody><tr><th>Soundness</th><td><a href="https://x.org" aria-label="100 bits: Soundness, Bound, as stated" class="ext">100 bits</a></td></tr></tbody></table>',
+      '<table data-c="scard" aria-label="Stated security scope"><thead><tr><td></td><th>Bound, as stated</th></tr></thead><tbody><tr><th>Soundness</th><td><a href="https://x.org" aria-label="100 bits: Soundness, Bound, as stated" class="ext">100 bits</a></td></tr></tbody></table>',
     );
   });
 });

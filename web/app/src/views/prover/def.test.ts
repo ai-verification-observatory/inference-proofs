@@ -83,7 +83,7 @@ describe('the items a section has', () => {
 describe('the frame’s other knowledge', () => {
   it('/p alone is the frame’s page of nothing', () => {
     expect(meta(b, paramsOf('/p'))).toEqual({
-      title: 'Nothing at this address',
+      title: 'Page not found',
       description: '',
       place: null,
       up: '/',

@@ -71,7 +71,7 @@ function forms(s: Sys, held: Check[], failed: Check[], und: Check[], ours: boole
   else if (ours)
     all = [
       one,
-      `${und.length} of our ${n} checks not run yet`,
+      `${und.length} of ${n} checks not run yet`,
       `${und.length} checks not run yet`,
       `${und.length} not run yet`,
     ];

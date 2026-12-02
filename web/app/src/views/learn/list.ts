@@ -21,7 +21,7 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'serving',
       ch: 0,
-      title: 'Serving',
+      title: 'Baseline serving',
       lit: ['prompt', 'model', 'reply'],
       brk: [['prompt', 'reply']],
       mark: 'model',
@@ -53,7 +53,7 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'two-sides',
       ch: 1,
-      title: 'Reading, writing',
+      title: 'Prompt and reply',
       mark: 'proving',
       lit: ['prompt', 'reply'],
       brk: [
@@ -65,7 +65,7 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'writing',
       ch: 1,
-      title: 'Writing, then proving',
+      title: 'Generating and proving',
       part: 'total',
       side: 'back',
       lit: ['prompt', 'model', 'reply', 'proof'],
@@ -100,7 +100,7 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'checking',
       ch: 2,
-      title: 'Checking the proof',
+      title: 'Verify time',
       part: 'verify-time',
       side: 'front',
       lit: ['prompt', 'reply', 'proof', 'verifier'],
@@ -111,7 +111,7 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'fidelity',
       ch: 2,
-      title: 'The proved copy',
+      title: 'Model fidelity',
       part: 'fidelity',
       side: 'front',
       lit: ['model', 'reply'],
@@ -139,7 +139,7 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'standing',
       ch: 3,
-      title: 'Passed, or not yet',
+      title: 'Overall standing',
       part: 'standing',
       also: ['position'],
       side: 'front',
@@ -164,12 +164,12 @@ export function stepList(ip: IP): Step[] {
     {
       id: 'models',
       ch: 5,
-      title: 'One model at a time',
+      title: 'Comparing within a model',
       mark: 'model',
       lit: ['model'],
       brk: [['model', 'model']],
       nil: (c) => !has(c.sv.gpu_s),
     },
-    { id: 'card', ch: 5, title: 'The card', final: true, lit: [], brk: [] },
+    { id: 'card', ch: 5, title: 'Reading the card', final: true, lit: [], brk: [] },
   ];
 }

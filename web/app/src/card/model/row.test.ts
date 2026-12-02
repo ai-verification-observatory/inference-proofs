@@ -57,7 +57,7 @@ describe('a row of figures with a figure missing', () => {
   });
   it('names the figures where their causes differ', () => {
     const s: Sys = { ...fp, proof_bytes: none('not_applicable', NA), verify_s: none('step_failed', FAILED) };
-    expect(proverFront(W, s, 'hand').figs.cause?.text).toBe(`Proof size: ${NA}; To check it: ${FAILED}`);
+    expect(proverFront(W, s, 'hand').figs.cause?.text).toBe(`Proof size: ${NA}; Verify time: ${FAILED}`);
   });
   it('prints no cause the record does not name', () => {
     const s: Sys = { ...fp, proof_bytes: null, fidelity: { ...fp.fidelity, percent: null } };
@@ -87,7 +87,7 @@ describe('the fit of a row with a figure missing', () => {
     FAILED,
     NA,
     'not observable from outside the system',
-    `Proof size: ${NA}; To check it: ${FAILED}`,
+    `Proof size: ${NA}; Verify time: ${FAILED}`,
   ];
   it('holds the cause on one line of the sheet, at the small size of a card in hand where it can', () => {
     for (const why of causes) {

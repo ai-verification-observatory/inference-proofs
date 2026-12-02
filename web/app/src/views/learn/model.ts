@@ -52,7 +52,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       call: [
         ...pre('Every prover receives the exact same request'),
         ...hero(`${NP} + ${NR}`),
-        ...post('tokens: a prompt read, a reply written'),
+        ...post(`tokens (${NP} prompt, ${NR} reply)`),
       ],
       terms: ['Prover', 'Token'],
       deep: [{ label: 'Rules: the six checks', to: rule('checks') }],
@@ -63,11 +63,11 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         'Serving one reply takes',
         serveOf(c),
         '',
-        'Serving one reply, in GPU time',
+        'Baseline serving time per reply',
         causeOf(c.sv.gpu_s, c.sv.cause),
       ),
       terms: ['Serving baseline'],
-      mean: [textOf('Every multiple that follows is a cost divided by this time.')],
+      mean: [textOf('Every cost multiple below is divided by this baseline time.')],
       deep: [
         { label: c.model, to: modelAddr(c.r.id) },
         { label: 'Rules: Cost vs serving', to: rule('figures', 'multiple') },
@@ -89,7 +89,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
     ...costBodies({ S, W, NP, NR }),
     'proof-size': (c) => ({
       ...empty,
-      call: figure('The proof weighs', shown(c.s.proof_bytes, fmt.mb), 'per reply', 'Proof size per reply', ''),
+      call: figure('Proof size is', shown(c.s.proof_bytes, fmt.mb), 'per reply', 'Proof size per reply', ''),
       terms: ['Proof'],
       mean: [words(clip(D.figures['proof-size'] ?? '', ' ('))],
       deep: [
@@ -100,10 +100,10 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
     checking: (c) => ({
       ...empty,
       call: figure(
-        'Checking the proof takes',
+        'Verifying the proof takes',
         shown(c.s.verify_s, fmt.s),
         'per reply',
-        'Time to check the proof, per reply',
+        'Verification time per reply',
         '',
       ),
       terms: ['Verifier'],
@@ -122,7 +122,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       if (f == null)
         return {
           ...empty,
-          call: [...pre('Reply positions where the proved copy picks the original model’s token'), ...nil],
+          call: [...pre('Reply positions where the proved model matches the original'), ...nil],
           terms: ['Quantization'],
           deep,
         };
@@ -132,13 +132,13 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       return {
         ...empty,
         call: [
-          ...pre('The proved copy picks the original model’s token at'),
+          ...pre('The proved model matches the original token at'),
           ...hero(fmt.pct(f)),
           ...post('of reply positions'),
           ...pair,
         ],
         terms: ['Quantization'],
-        note: `Drawing: ${NR - Math.round((NR * f) / 100)} of ${NR} positions dimmed, not the real ones.`,
+        note: `Illustration only: ${NR - Math.round((NR * f) / 100)} of ${NR} tokens dimmed to show the match rate, not actual token positions.`,
         deep,
       };
     },
@@ -178,7 +178,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         call: [...lead, { k: 'others', models: others }],
         mean: [art('how-a-check-works', 'Systems on different models')],
         deep: [
-          { label: 'Rules: Order of the cards', to: rule('order') },
+          { label: 'Rules: Ranking rules', to: rule('order') },
           { label: c.model, to: modelAddr(c.r.id) },
         ],
       };

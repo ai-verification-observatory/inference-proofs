@@ -40,8 +40,8 @@ type Props = { L: View['learn']; T: Texts; chapters: readonly Chapter[]; ref?: R
 export function HubBelow({ L, T, chapters, ref }: Props) {
   const refs = [
     { title: L.glossary.title, sub: `${T.GLOSS.size} terms`, to: termAddr() },
-    { title: 'Rules', sub: 'Checks, figures, order, criteria and grades', to: rule() },
-    { title: 'Who runs it', sub: '', to: href('about') },
+    { title: 'Rules', sub: 'Checks, figures, ranking, criteria, and grades', to: rule() },
+    { title: 'About', sub: '', to: href('about') },
   ];
   return (
     <div className="learn-below" ref={ref}>

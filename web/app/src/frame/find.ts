@@ -6,15 +6,15 @@ import type { FinderEntry } from '../app/views';
 
 export const GROUPS: ReadonlyArray<readonly [string, string]> = [
   ['prover', 'Provers'],
-  ['prover page', 'On a prover’s page'],
+  ['prover page', 'Prover sections'],
   ['model', 'Models'],
-  ['check', 'Our checks'],
+  ['check', 'Checks'],
   ['criterion', 'Criteria'],
   ['rule', 'Rules'],
   ['learn', 'Learn'],
   ['term', 'Glossary'],
   ['not run', 'Systems not run'],
-  ['place', 'Places'],
+  ['place', 'Pages'],
 ];
 
 const escapeRe = (w: string): string => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

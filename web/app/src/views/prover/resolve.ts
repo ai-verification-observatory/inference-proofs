@@ -73,9 +73,7 @@ function nameBounds(table: string): string {
   const heads = [
     ...(/<thead>([\s\S]*?)<\/thead>/.exec(table)?.[1] ?? '').matchAll(/<(t[hd])\b[^>]*>([\s\S]*?)<\/\1>/g),
   ].map((m) => textOf(m[2] ?? '').trim());
-  const named = table.replace(/^<table\b[^>]*>/, (t) =>
-    t.replace(/>$/, ' aria-label="Stated security, one row a property">'),
-  );
+  const named = table.replace(/^<table\b[^>]*>/, (t) => t.replace(/>$/, ' aria-label="Stated security scope">'));
   const row = (tr: string, inner: string): string => {
     const rh = /<th\b[^>]*>([\s\S]*?)<\/th>/.exec(inner);
     const rhText = rh ? textOf(rh[1] ?? '').trim() : '';

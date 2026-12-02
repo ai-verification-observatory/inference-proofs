@@ -30,7 +30,7 @@ export function Rail({ id, name, ref }: { id: string; name: string; ref?: Ref<HT
         <Crumb to="/" row>
           Provers
         </Crumb>
-        <nav className="prover-tabs" aria-label={`Sections of ${name}’s page`} ref={tabs}>
+        <nav className="prover-tabs" aria-label={`${name} page sections`} ref={tabs}>
           {SECTIONS.map(([k, label]) => (
             <A
               key={k}
