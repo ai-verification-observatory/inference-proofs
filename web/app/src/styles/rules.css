@@ -169,7 +169,7 @@
   display: inline-block;
   background: var(--m);
   color: var(--color-night);
-  font: 700 var(--text-d-xs) / 1 var(--font-disp);
+  font: 800 var(--text-d-xs) / 1 var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -413,7 +413,8 @@ a.rules-tag:after {
   font-size: max(12px, 0.8em);
   line-height: 0;
 }
-.rules-v b {
+/* a rule's words in bold (the mono); a state mark keeps its own face and weight (base.css .mark) */
+.rules-v :not(.mark) > b {
   font-weight: 600;
 }
 .rules-def + p,
@@ -613,7 +614,7 @@ a.rules-tag:after {
 }
 .rules-nil {
   display: inline-block;
-  font: 700 var(--text-d-xs) / var(--leading-l) var(--font-disp);
+  font: 800 var(--text-d-xs) / var(--leading-l) var(--font-disp);
   font-stretch: 100%;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1061,7 +1062,7 @@ table.rules-bt th[scope="rowgroup"] .rules-tag {
   display: grid;
   place-items: center;
   padding: 2px 8px 0;
-  font: 700 var(--text-d-s) / 1 var(--font-disp);
+  font: 800 var(--text-d-s) / 1 var(--font-disp);
   font-stretch: 100%;
   transition: color var(--duration-d1);
 }
@@ -1334,7 +1335,7 @@ table.rules-tb td:last-child {
     display: inline-block;
     background: var(--m);
     color: var(--color-night);
-    font: 700 var(--text-d-xs) / 1 var(--font-disp);
+    font: 800 var(--text-d-xs) / 1 var(--font-disp);
     font-stretch: 100%;
     letter-spacing: 0.04em;
     text-transform: uppercase;

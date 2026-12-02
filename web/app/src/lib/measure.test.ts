@@ -43,9 +43,12 @@ describe('the display face', () => {
     expect(declared.length).toBeGreaterThan(0);
     for (const m of declared) expect([m[1], m[2]]).toEqual(['800', '900']);
   });
-  it("is set at 800 or 900 in the card, the frame, Learn, a prover's page and Provers", () => {
-    const learn = readdirSync(path.resolve(__dirname, '..', 'styles', 'learn')).map((f) => `learn/${f}`);
-    const set = ['card.css', 'base.css', 'prover.css', 'provers.css', 'learn.css', ...learn].flatMap((sheet) =>
+  it('is set at 800 or 900 in every style sheet', () => {
+    const sheets = readdirSync(path.resolve(__dirname, '..', 'styles'), { recursive: true, encoding: 'utf8' }).filter(
+      (f) => f.endsWith('.css'),
+    );
+    expect(sheets).toContain('rules.css');
+    const set = sheets.flatMap((sheet) =>
       [...read('styles', sheet).matchAll(/font: (\d+) [^;]*var\(--font-disp\)/g)].map((m) => `${sheet} ${m[1]}`),
     );
     expect(set.length).toBeGreaterThan(20);
