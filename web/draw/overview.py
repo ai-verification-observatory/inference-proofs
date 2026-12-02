@@ -26,6 +26,13 @@ systems not run stand by their reason. No quotient computed here is printed.
 import math
 import re
 
+from iproofs.site.criteria.shared import (
+    name_of,
+)
+from iproofs.site.criteria.words import (
+    e,
+)
+
 from . import state as S
 from .chrome import (
     OVERVIEW_PAGE,
@@ -43,7 +50,6 @@ from .ladder import (
     ROW_GLYPH,
     fidelity_row,
     href,
-    name_of,
     not_run_html,
     states,
     states_words,
@@ -63,7 +69,6 @@ from .words import (
     SCALE_LOG,
     SCALE_NOT_RUN,
     SCALE_SERVING,
-    e,
     number,
     params,
     shown,

@@ -8,9 +8,25 @@ a position's count, "Passed" beside a position, "proved" on the rate under the m
 screen reader still hears it. Also the figure cells the system pages use.
 """
 
+from iproofs.site import content
+from iproofs.site.criteria.glossary import term
+from iproofs.site.criteria.shared import (
+    CHECKS_PAGE,
+    bits_words,
+    name_of,
+    rung_of,
+)
+from iproofs.site.criteria.words import (
+    CAUSE_WORD,
+    CONTROL_NAME,
+    PROVED_HEAD,
+    e,
+    safe_href,
+    sig,
+)
+
 from . import state as S
 from .chrome import (
-    CHECKS_PAGE,
     MANDATE_PAGE,
     ONLY_RUN,
     batch_words,
@@ -28,18 +44,15 @@ from .chrome import (
     page,
     proving_figure,
     rate_pair,
-    rung_of,
     serving_gpu,
     version,
 )
-from .glossary import term
 from .hexagon import glyph_svg
 from .words import (
     BASIS_BITS,
-    CAUSE_WORD,
     CHECK_NAME,
     CHECK_PLAIN,
-    CONTROL_NAME,
+    CHECKS_WORDS,
     COPY_FIG_TITLE,
     COPY_WORD,
     FIDELITY_AGAINST,
@@ -51,22 +64,20 @@ from .words import (
     FIGURE_ASK,
     FIGURE_ASK_FURTHER,
     FIGURE_HEAD,
-    FORMAT_WORD,
     FULL_LOAD_WORD,
     FURTHER,
     GRADE_WORD,
     LADDER_COLS,
     LADDER_HEAD_FURTHER,
+    NAMES,
     NOT_SPLIT,
     NULL_WORD,
     PETAL_NAME,
     PETAL_PLAIN,
-    PROVED_HEAD,
     RATE_HOW,
     RATE_IS,
     RATE_PER,
     RATE_PROVED,
-    REFERENCE_WORD,
     SCALE_NOT_RUN,
     SCOPE_WORD,
     SEP,
@@ -77,33 +88,20 @@ from .words import (
     WHY_HEAD,
     WHY_TOP_TOKEN,
     css_url,
-    e,
     labels,
     number,
     params,
     petal_step,
     range_words,
-    safe_href,
     session_count,
     shown,
-    sig,
     sub_words,
 )
 
 # what the checks do not test (the checks page, #not-tested; RFC-0018 Non-Goals)
-NOT_TESTED = (
-    "None of our checks try to forge a proof. Soundness and weight secrecy are not tested by "
-    "our harness; instead, the glyph grades what each publisher states and proves."
-)
+NOT_TESTED = CHECKS_WORDS["passages"]["not_tested"]
 # the binding-only gap (RFC-0018 SI-4, SI-4a), on the checks page beside NOT_TESTED
-BINDING_GAP = (
-    "Three checks alter one input that the verifier must reject, and the other three test "
-    "honest runs. A trivial system whose proof is just a keyed hash of the commitment, prompt, "
-    "and reply computed from the weights would pass all six checks and appear on the ladder as "
-    "Passed. However, it would receive no ranking position: ranking requires a recorded "
-    "publisher statement (or our reading of one) that an accepted proof guarantees the "
-    "committed model's own greedy reply."
-)
+BINDING_GAP = CHECKS_WORDS["passages"]["binding"]
 ROW_GLYPH = 3  # a glyph's unit in px where its arms carry their names (159 by 87 px)
 # the ladder row's glyph, at every width (amended 2026-11-23, Q54): its arms without their names
 # (50 by 62 px); each arm's name and grade are one hover away (words.js, from `states_words`) and
@@ -132,10 +130,6 @@ def states_words(row):
     row's header reads the name and standing only."""
     return "; ".join(f'<span data-plain="{e(PETAL_PLAIN[p["id"]])}"><b>{e(PETAL_NAME[p["id"]])}'
                      f"</b>: {e(petal_words(p))}</span>" for p in row["glyph"])  # fmt: skip
-
-
-def name_of(row):
-    return S.V["systems"][row["system"]]["name"]
 
 
 def href(row):
@@ -411,39 +405,6 @@ def fidelity_row(row):
     return mine
 
 
-def bits_words(bits):
-    """Weight bits at 3 significant digits, whole when integral ("4.84", "8")."""
-    return f"{bits:,.0f}" if float(bits).is_integer() else sig(bits, 3)
-
-
-def proved_words(row):
-    """What the row proves (RFC-0018 SI-9, amended 2026-11-16): its weight bits from the workload
-    record and its number format from the properties file, where that records one (never
-    inferred from a format's name), then its activations, the part of the weights the bits cover
-    where they cover a part, and "number format not stated" where the publisher states none:
-    "proved: 4.84-bit integer weights, integer activations". Printed on the system page (the
-    Fidelity block's Proved line, the Fidelity criterion), not on the ladder since 2026-11-23
-    (Q54). "" where the row has no precision record."""
-    p = row.get("precision") or {}
-    if not p:
-        return ""
-    fmt = p.get("number_format") or {}
-    w, a = (
-        FORMAT_WORD.get((fmt.get(k) or {}).get("value", "")) for k in ("weights", "activations")
-    )
-    bits = p.get("bits")
-    head = f"{bits_words(bits)}-bit " if isinstance(bits, int | float) else ""
-    said = f"{PROVED_HEAD}: {head}{w + ' ' if w else ''}weights"
-    if a:
-        said += f", {a} activations"
-    if p.get("bits_covers") == "part":
-        said += ", for part of the weights"
-    if fmt and not (w and a):  # recorded, and the publisher states no format for a part
-        said += ("; number format not stated" if not (w or a)
-                 else f"; {'activations' if w else 'weights'}' format not stated")  # fmt: skip
-    return said
-
-
 def proved_title(row):
     """The proved copy in a Fidelity figure's title: its id, its bits and how they were found,
     and what they cover."""
@@ -559,26 +520,12 @@ def standing_html(row, page=None):
 
 def reference_words():
     """Each model's reference precision (FI-1): "16-bit for A and B, 32-bit for C"."""
-    by: dict[str, list[str]] = {}
-    for rung in S.V["rungs"]:
-        by.setdefault(REFERENCE_WORD[rung["reference_dtype"]], []).append(rung["model"])
-    return ", ".join(f"{word} for {' and '.join(models)}" for word, models in by.items())
+    return content.reference_words(S.V, NAMES)
 
 
 def filled(text):
-    """A rule of `words` with the level file's constants in it."""
-    r, c = S.V["request"], S.V["constants"]
-    return text.format(
-        gap=f"{c['group_gap_s']:g}\u202fs",
-        reference=reference_words(),
-        slots=c["slots"],
-        attempts=c["attempts_per_slot"],
-        reply_tokens=f"{r['output_tokens']:,}",
-        full=f"{(1 - c['plateau']) * 100:g}\u202f%",
-        top=f"{c['ladder_top']:,}",
-        margin=f"{S.V['order_margin'] * 100:g}\u202f%",
-        request=request_words().capitalize(),
-    )
+    """A rule of `words` with the level file's constants in it (iproofs.site.content)."""
+    return content.fill(text, S.V, NAMES)
 
 
 # the figure columns, in the row's order (SI-1, amended 2026-11-16: proof size in the place of
@@ -725,9 +672,7 @@ def model_html(rung):
 
 
 def request_words():
-    r = S.V["request"]
-    return (f"{r['prompt_tokens']:,} prompt tokens, {r['output_tokens']:,} reply tokens, "
-            f"{r['decoding']}, every reply token checked")  # fmt: skip
+    return content.request_words(S.V)
 
 
 def engine_words():

@@ -12,6 +12,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from iproofs.site.criteria import petal
+
 WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 
@@ -228,7 +230,7 @@ def test_criterion_tracks_by_hand(board_site: Any) -> None:
     highest one the board lists items for, with one item per square (none where reaching the
     grade above takes it too). Unlisted: a grade past that one. A decision or a repair stands in
     a column before Partly met. Items number from 1 in the board's order."""
-    track = board_site.build.draw.petal.track
+    track = petal.track
 
     def g(to: str | None, kind: str, *by: str) -> dict[str, Any]:
         return {
@@ -660,7 +662,7 @@ def test_fidelity_row_figures_are_the_boards(board_site: Any) -> None:
     board's one decimal; none at Met. On the stored release by hand: FlashProve 29.66 (8-bit
     65.71, 4-bit 30.29), Mostly met at 48.0; SASH 31.00 (8-bit 106.1, 4-bit 5.267), Mostly met at
     55.7."""
-    figures = board_site.build.draw.petal.fidelity_figures
+    figures = petal.fidelity_figures
     board = json.loads((WEB.parent / "releases/v1.0/board.json").read_text())
     petals = {row["system"]: next(p for p in row["glyph"] if p["id"] == "faithful_model")
               for row in rows(board)}  # fmt: skip

@@ -22,10 +22,34 @@ colons or parentheses (AGENTS.md, Writing style).
 import html
 import re
 
+from iproofs.site.criteria.glossary import (
+    Halt,
+    defs,
+    glossary,
+    glossary_entries,
+    plain,
+    slug,
+    squeeze,
+)
+from iproofs.site.criteria.shared import (
+    link,
+)
+from iproofs.site.criteria.words import (
+    curly,
+    e,
+    quoted,
+)
+
 from . import state as S
-from .chrome import AUTORESEARCH_PAGE, LEARN_PAGE, MANDATE_PAGE, footer, header, link, page
+from .chrome import (
+    AUTORESEARCH_PAGE,
+    LEARN_PAGE,
+    MANDATE_PAGE,
+    footer,
+    header,
+    page,
+)
 from .figures import EXPLORERS, FIGURES, MEASURED, STAGE_WORD, autoresearch
-from .glossary import Halt, defs, glossary, glossary_entries, plain, slug, squeeze, term  # noqa: F401
 from .ladder import nobreak
 from .pages import mandate_parts, title_band
 from .words import (
@@ -33,9 +57,6 @@ from .words import (
     AUTORESEARCH_SOON,
     AUTORESEARCH_TITLE,
     MANDATE_BELIEF,
-    curly,
-    e,
-    quoted,
 )
 
 # ------------------------------------------------------------------ inline

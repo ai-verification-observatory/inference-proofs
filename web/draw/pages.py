@@ -9,9 +9,45 @@ model's controls and the sessions.
 import math
 import re
 
+from iproofs.site.criteria.glossary import term
+from iproofs.site.criteria.petal import (
+    chip,
+    control_name,
+    criteria_section,
+    quote_links,
+    scope_head_html,
+    state_word,
+)
+from iproofs.site.criteria.plots import (
+    hbar,
+)
+from iproofs.site.criteria.shared import (
+    CHECKS_PAGE,
+    link,
+    name_of,
+    proved_words,
+    rung_of,
+)
+from iproofs.site.criteria.words import (
+    CAUSE_WORD,
+    FORMAT_WORD,
+    KEPT_CHANGE,
+    KEPT_MEANS,
+    KEPT_TIME,
+    PETAL_PROTECTS,
+    PETAL_TERM,
+    PROVED_HEAD,
+    SCOPE_VALUE_WORD,
+    counted_words,
+    curly,
+    e,
+    quoted,
+    safe_href,
+    sig,
+)
+
 from . import state as S
 from .chrome import (
-    CHECKS_PAGE,
     LEARN_PAGE,
     LEVEL_ANCHOR,
     MANDATE_PAGE,
@@ -27,21 +63,19 @@ from .chrome import (
     header,
     how_computed,
     lead_figure,
-    link,
     not_split,
     page,
     parts_of,
     pnav,
     proving_figure,
     rate_pair,
-    rung_of,
     share_words,
 )
-from .glossary import term
 from .hexagon import glyph_svg
 from .ladder import (
     BARE,
     BINDING_GAP,
+    CHECKS_WORDS,
     NOT_TESTED,
     PARTNERS_ID,
     RATE_ANCHOR,
@@ -53,14 +87,11 @@ from .ladder import (
     how_link,
     href,
     multiple_html,
-    name_of,
     nobreak,
     part_term,
     pct,
-    proved_words,
     proving_html,
     rate_html,
-    request_words,
     serving_words,
     standing_html,
     states,
@@ -69,14 +100,12 @@ from .ladder import (
     whole_line,
     whole_note,
 )
-from .petal import chip, control_name, criteria_section, quote_links, state_word
 from .plots import (
     PLOT_BESIDE,
     axis_svg,
     decade_words,
     dot_plot,
     fid_svg,
-    hbar,
     lin_x,
     log_extent,
     log_x,
@@ -89,7 +118,6 @@ from .words import (
     BASIS_BITS,
     BASIS_READING,
     CARD_ERRATUM,
-    CAUSE_WORD,
     CHECK_CAUSE_LEAD,
     CHECK_CAUSE_WORD,
     CHECK_DECIDE,
@@ -109,16 +137,12 @@ from .words import (
     FIGURE_HEAD,
     FIGURE_NAME,
     FORMAT_HEAD,
-    FORMAT_WORD,
     FULL_LOAD_WORD,
     FURTHER,
     FURTHER_COL,
     FURTHER_PARTS_HEAD,
     FURTHER_TERM,
-    KEPT_CHANGE,
     KEPT_HEAD,
-    KEPT_MEANS,
-    KEPT_TIME,
     KIND_TERM,
     KNOW_COLS,
     KNOW_HEAD,
@@ -153,7 +177,6 @@ from .words import (
     NO_STEADY_WORD,
     NOT_RUN_LEAD,
     NOT_RUN_RULE,
-    NOTION_HEAD,
     NULL_WORD,
     OF_WHICH,
     ONCE_SCALE,
@@ -172,15 +195,13 @@ from .words import (
     PETAL_NAME,
     PETAL_NOT_GRADED,
     PETAL_PLAIN,
-    PETAL_PROTECTS,
     PETAL_QUESTION,
     PETAL_RULE,
     PETAL_STEPS_FOOT,
-    PETAL_TERM,
     PREFIX,
     PROOFS_HEAD,
-    PROVED_HEAD,
     PROVED_LINK,
+    PROVER_WORDS,
     RATE_PER,
     RATE_PROVED,
     READ_AS,
@@ -190,15 +211,7 @@ from .words import (
     REPLY_TOKENS_HEAD,
     ROUTES,
     SCALE_LOG,
-    SCOPE_BOUND_HEAD,
-    SCOPE_CARD_HEAD,
-    SCOPE_CARD_WORD,
-    SCOPE_COL_WORD,
-    SCOPE_ROW_WORD,
     SCOPE_SHORT,
-    SCOPE_TERMS,
-    SCOPE_TESTED,
-    SCOPE_VALUE_WORD,
     SCOPE_WORD,
     SE3A_NONE,
     SE3A_ROW,
@@ -218,7 +231,6 @@ from .words import (
     SIDES_TABLE,
     SIDES_WHOLE,
     STATE_WORD,
-    STATED_SECURITY,
     STATEMENT_WORD,
     STEP_WORD,
     TF_AGREE,
@@ -243,15 +255,10 @@ from .words import (
     UTIL_HEAD,
     architecture,
     beside_unit,
-    curly,
-    e,
     figure_rules,
     kl_head,
     number,
-    quoted,
     range_words,
-    safe_href,
-    sig,
     step_key,
 )
 
@@ -377,93 +384,6 @@ def stacked(heads, rows, titles=None):
         + "</tr>" for r in rows
     )  # fmt: skip
     return f'<table class="rt stk"><thead><tr>{ths}</tr></thead><tbody>{trs}</tbody></table>'
-
-
-def scope_card_html(formal):
-    """The scope card (MC-6, amended 2026-11-15): for soundness, zero knowledge and completeness,
-    the publisher's bound verbatim and linked, then what it states of the protocol, the verifier
-    run and the prover run, each word linked to its first quote. The two cells that ask a
-    property of the wrong party print "does not apply". It sets no state."""
-    if formal is None:
-        return ""
-
-    # each cell carries its column's head (`data-h`): a phone stacks the card, one block a row
-    def cell(c, col):
-        word = e(SCOPE_VALUE_WORD[c["value"]])
-        if c["quotes"]:
-            word = f'<a class="sv" href="{e(safe_href(c["quotes"][0]["url"]))}">{word}</a>'
-        return f'<td class="{e(c["value"])}" data-h="{e(SCOPE_COL_WORD[col])}">{word}</td>'
-
-    def bound(r):
-        b = (formal.get("scope_bounds") or {}).get(r)
-        h = f' data-h="{e(SCOPE_BOUND_HEAD)}"'
-        if not b:
-            return f'<td class="not_stated"{h}>{e(SCOPE_VALUE_WORD["not_stated"])}</td>'
-        text = quoted(b["text"])
-        if b["quotes"]:
-            text = f'<a class="sv" href="{e(safe_href(b["quotes"][0]["url"]))}">{text}</a>'
-        return f'<td class="sb"{h}>{text}</td>'
-
-    card = formal["scope_card"]
-    heads = f'<th scope="col">{e(SCOPE_BOUND_HEAD)}</th>' + "".join(
-        f'<th scope="col">{e(w)}</th>' for w in SCOPE_COL_WORD.values())  # fmt: skip
-    body = "".join(
-        f'<tr><th scope="row">{e(SCOPE_ROW_WORD[r])}</th>{bound(r)}'
-        + "".join(cell(card[r][c], c) for c in SCOPE_COL_WORD) + "</tr>"
-        for r in SCOPE_ROW_WORD
-    )  # fmt: skip
-    return (f'<p class="pvh">{e(SCOPE_CARD_HEAD)}</p>'
-            f'<table class="scard"><caption class="sr">Scope card</caption>'
-            f'<thead><tr><td><span class="sr">What</span></td>{heads}</tr></thead>'
-            f"<tbody>{body}</tbody></table>")  # fmt: skip
-
-
-def scope_head_html(row):
-    """Under the five criteria (the paragraph after MC-7, amended 2026-11-17, owner decision):
-    soundness, zero knowledge and completeness on one line, in that order, each linked to its
-    definition, with the petal that grades it or our Run check's count of accepted replies; the
-    publisher's stated security, verbatim with its link, and the scope card one click down."""
-    n = row["honest_accepted"]
-    parts = []
-    for slug_, name, pid in SCOPE_TERMS:
-        term = f'<a class="df" href="/glossary#{slug_}">{e(name)}</a>'
-        if pid is not None:  # graded by its criterion above; the glossary says which
-            continue
-        run = f'<a href="{CHECKS_PAGE}#run">{e(CHECK_NAME["run"])} check</a>'
-        said = e(SCOPE_TESTED.format(n=f"{n:,}", run="\x00")).replace(" of ", "\u00a0of\u00a0")
-        said = said.replace("\x00", run)
-        if row["incomplete"]:
-            said += e(f", {counted_words(len(row['incomplete']), 'incomplete session')} "
-                      "not counted")  # fmt: skip
-        parts.append(f'<span class="szt">{term}: {said}</span>')
-    line = f'<p class="szc">{"".join(parts)}</p>'
-    sec = row.get("security") or {}
-    security = ""
-    if sec.get("words"):
-        src = str(sec.get("source") or "")
-        key = src.partition("#")[2]
-        url = S.V["systems"][row["system"]].get("sources", {}).get(key) or (
-            src if src.startswith("https://") else None)  # fmt: skip
-        words = quoted(sec["words"])
-        words = f'<a href="{e(safe_href(url))}">{words}</a>' if url else words
-        notion = (row.get("statement") or {}).get("notion") or []
-        if notion:  # the publisher's own name for the notion, verbatim (SI-3)
-            words += f" {e(NOTION_HEAD)}: " + quote_links(notion)
-        security = f"<div><dt>{e(STATED_SECURITY)}</dt><dd>{words}</dd></div>"
-    formal = {p["id"]: p for p in row["glyph"]}["machine_checked"]["formal"]
-    card = scope_card_html(formal)
-    held = [w for w, part in ((STATED_SECURITY, security), (SCOPE_CARD_WORD, card)) if part]
-    more = ""
-    if held:
-        security = f'<dl class="pf">{security}</dl>' if security else ""
-        more = (f'<details class="more"><summary>{e(", ".join(held))}</summary>{security}{card}'
-                "</details>")  # fmt: skip
-    return f'<div class="psb">{line}{more}</div>'
-
-
-def counted_words(k, one):
-    """A count in words: "1 quote", "16 quotes"."""
-    return f"{k:,} {one}" if k == 1 else f"{k:,} {one}s"
 
 
 def criteria_block(row):
@@ -1799,9 +1719,7 @@ def checks_block(row):
 
 
 # what each figure of the Cost block means, in a few words under it
-COST_MEAN = {"rate": "served over proved is the cost vs serving",
-             "parts": "each over a served reply's GPU time, as the whole is",
-             "check-time": "verifier wall time", "proof-size": "every proof file, as written"}  # fmt: skip
+COST_MEAN = dict(PROVER_WORDS["cost"]["mean"])
 
 
 def on_point(html, whole, frac):
@@ -2117,7 +2035,7 @@ def cost_block(row):
                 + (once + routes if once else "") + by_side(row) + (plot or "")
                 + tiles([*cells, *further_cells(row, bool(once))], "drawn" if plot else "")
                 + ("" if once else routes)
-                + dig("GPU time, hardware and serving", cost_html(row, setups=not once)))  # fmt: skip
+                + dig(PROVER_WORDS["cost"]["summary"], cost_html(row, setups=not once)))  # fmt: skip
     if split := parts_tile(row):
         cells.append((defined(PARTS_HEAD, "multiple"), split, "parts"))
     for k, f in (("check-time", figs["verify_seconds_per_reply"]),
@@ -2141,7 +2059,7 @@ def cost_block(row):
         scope_html(scope, gpus, tier)
         + (plot or "")
         + tiles(cells, "drawn" if plot else "")
-        + dig("GPU time, hardware and serving", cost_html(row))
+        + dig(PROVER_WORDS["cost"]["summary"], cost_html(row))
     )
 
 
@@ -2243,15 +2161,15 @@ def fidelity_block(row):
             i = ids.index(bar["control"])
             at = f"{fid['record']}/controls/{i}/mean_prefix"
             lines.append(("pass bar", plain(bar["mean_prefix"], "tokens", at)))
-        said += lines_html(lines) + mean("matched leading tokens, mean")
-    cells.append((defined("Fidelity check", "fidelity"), said, ""))
+        said += lines_html(lines) + mean(PROVER_WORDS["fidelity"]["check_mean"])
+    cells.append((defined(PROVER_WORDS["fidelity"]["check_head"], "fidelity"), said, ""))
     kl = (row["fidelity"] or {}).get("kl")
     cells.append((defined(FIGURE_NAME["kl"], "kl"),
                   fig_html(kl) if has(kl) else '<span class="na">not measured</span>', ""))  # fmt: skip
     return (
         (plot or "")
         + tiles(cells, "drawn" if plot else "")
-        + dig("The copies, the tests and the sources", fidelity_html(row))
+        + dig(PROVER_WORDS["fidelity"]["summary"], fidelity_html(row))
     )
 
 
@@ -2628,11 +2546,7 @@ def build_checks():
         for f in figs
     )
     # the request's one home on the site (SI-8), and what passed means
-    gate = (
-        f"Every runnable system pinned to a public commit receives the exact same request: "
-        f"{request_words()}. Generation never stops early on an end-of-sequence token. A system "
-        "passes on a model when all six checks pass."
-    )
+    gate = filled(CHECKS_WORDS["passages"]["passed"])
     # what the glyph is and what its petals rest on, at the head of their rules (§The glyph, GL-1,
     # GL-2, GL-8, FM-2, MC-5, §Reading the tables)
     summary = (
