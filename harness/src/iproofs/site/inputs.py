@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from iproofs.errors import ErrorKind, IProofsError
+from iproofs.level import with_joined
 from iproofs.model import SiteFacts, load
 from iproofs.provenance import file_digest
 from iproofs.schema import SchemaRegistry, parse_tree
@@ -47,12 +48,13 @@ def read_yaml(path: Path) -> dict[str, Any]:
     return dict(load_yaml(path))
 
 
-def level(root: Path) -> tuple[dict[str, Any], str]:
-    """The level file and its digest (`levels/L1.yaml`, schema `level/1`)."""
+def level(root: Path, registry: SchemaRegistry) -> tuple[dict[str, Any], str]:
+    """The level file (`levels/L1.yaml`, schema `level/1`) with the systems that joined after
+    its freeze (RFC-0018 LV-1a), and the digest of the level file's own bytes."""
     path = root / LEVEL
     if not path.is_file():
         raise config(f"no level file at {LEVEL}")
-    return read_yaml(path), file_digest(path)
+    return with_joined(root, path.stem, read_yaml(path), registry), file_digest(path)
 
 
 def newest_board(root: Path) -> Path | None:

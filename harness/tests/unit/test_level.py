@@ -19,10 +19,13 @@ from iproofs.level import (
     fetch_beacon,
     first_round_after,
     kl_texts,
+    level_digest,
+    level_file,
     load_level,
     rung_prompts,
     rung_stream,
     slot_prompts,
+    with_joined,
 )
 from iproofs.schema import SchemaRegistry, load_document
 from iproofs.workloads import corpus_window_v1, generator_seed, load_workload
@@ -51,6 +54,73 @@ def test_l1_file_validates_and_checks() -> None:
     assert [r.id for r in level.rungs] == ["llama-4-maverick", "llama-3.1-8b", "gpt-2"]
     assert level.rung("llama-3.1-8b").workloads == {"sash": "l1-l31-8b-p512-o512"}
     assert check_level(ROOT, level) == []
+
+
+def test_a_joined_system_is_in_the_level_and_the_level_file_is_as_frozen() -> None:
+    """LV-1a: `levels/L1-systems.yaml` adds zkvm-inference to the GPT-2 rung with its entry; the
+    level file itself names three systems and keeps the digest v1.0's runs recorded."""
+    registry = SchemaRegistry.from_tree(ROOT / "schema")
+    _, frozen = load_document(level_file(ROOT), registry)
+    assert sorted(frozen["systems"]) == ["deepprove", "flashprove", "sash"]  # type: ignore[call-overload]
+    assert level_digest(level_file(ROOT)) == (
+        "sha256:6b7b0a069f46a5d6646e3768b57d0b77c01492ea12e80f639b59cb3d819aaa3e"
+    )
+    level = load_level(ROOT)
+    assert level.rung("gpt-2").workloads == {
+        "deepprove": "l1-gpt2-p512-o512",
+        "zkvm-inference": "l1-gpt2-p512-o512",
+    }
+    assert level.systems["zkvm-inference"].security.stated is False
+    assert (
+        "zkvm-inference" in load_workload("l1-gpt2-p512-o512", root=ROOT, registry=registry).systems
+    )
+    assert frozen["rungs"][2]["workloads"] == {"deepprove": "l1-gpt2-p512-o512"}  # type: ignore[index]
+
+
+def joined_tree(tmp_path: Path, text: str) -> None:
+    (tmp_path / "levels").mkdir()
+    (tmp_path / "levels/L1-systems.yaml").write_text(text)
+
+
+JOINED = """schema: "level-systems/1"
+level: "L1"
+workloads:
+  {rung}:
+    {system}: "l1-gpt2-p512-o512"
+systems:
+  {system}:
+    security: {{stated: false, words: "none stated", source: "https://example.org/readme"}}
+    model_change: "one weight of block 0 changed by one step"
+"""
+
+
+@pytest.mark.parametrize(
+    ("rung", "system", "message"),
+    [
+        ("gpt-2", "deepprove", "rung gpt-2 of L1 already names deepprove"),
+        ("gpt-2", "sash", "L1 already has an entry for sash"),
+        ("gpt-3", "newcomer", "no rung 'gpt-3' in L1"),
+    ],
+)
+def test_a_joined_system_never_replaces_the_level_files(
+    tmp_path: Path, rung: str, system: str, message: str
+) -> None:
+    registry = SchemaRegistry.from_tree(ROOT / "schema")
+    _, frozen = load_document(level_file(ROOT), registry)
+    joined_tree(tmp_path, JOINED.format(rung=rung, system=system))
+    with pytest.raises(IProofsError) as e:
+        with_joined(tmp_path, "L1", frozen, registry)
+    assert e.value.kind is ErrorKind.CONFIG
+    assert message in e.value.message
+
+
+def test_a_level_with_no_joined_file_is_the_level_file(tmp_path: Path) -> None:
+    registry = SchemaRegistry.from_tree(ROOT / "schema")
+    _, frozen = load_document(level_file(ROOT), registry)
+    assert with_joined(tmp_path, "L1", frozen, registry) == frozen
+    joined_tree(tmp_path, JOINED.format(rung="gpt-2", system="newcomer").replace('"L1"', '"L2"'))
+    with pytest.raises(IProofsError, match="not the joined systems of L1"):
+        with_joined(tmp_path, "L1", frozen, registry)
 
 
 def test_check_frozen_refuses_a_draft() -> None:
