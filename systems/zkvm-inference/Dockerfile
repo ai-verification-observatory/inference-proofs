@@ -46,14 +46,19 @@ RUN test "$(git -C /src rev-parse HEAD)" = b428baf966918c88d967ab99ba1d1b359343d
  && cd /src && cargo fetch --locked \
  && cargo fetch --locked --manifest-path crates/sp1/Cargo.toml \
  && cargo fetch --locked --manifest-path crates/verifier/Cargo.toml \
+ && cargo fetch --locked --manifest-path crates/guest/Cargo.toml \
+ && cargo fetch --locked --manifest-path crates/guest-gemma3/Cargo.toml \
  && cargo fetch --locked --manifest-path \
     /opt/cargo/registry/src/index.crates.io-*/sp1-core-executor-runner-6.10.0/Cargo.toml \
  && cargo fetch --locked --manifest-path \
     /opt/cargo/registry/src/index.crates.io-*/sp1-core-executor-runner-binary-6.10.0/Cargo.toml \
  && chmod -R a+rX /opt/cargo /opt/zkvm-home /opt/zkvm-inference /opt/protoc
-# The last two fetches: building crates/sp1, the build script of sp1-core-executor-runner 6.10.0 runs
-# `cargo metadata` and `cargo build` of its executor over those two crates' own Cargo.lock files
-# (build.rs L60, L85), without --offline, so their crates must be here before the offline build
+# The two guests' fetches: sp1-build 6.10.0 runs `cargo metadata` over each guest's Cargo.toml before it
+# reads SP1_SKIP_PROGRAM_BUILD (src/build.rs L88-L91), so the crates of their Cargo.lock files must be here
+# though no guest is compiled. The last two fetches: building crates/sp1, the build script of
+# sp1-core-executor-runner 6.10.0 runs `cargo metadata` and `cargo build` of its executor over those two
+# crates' own Cargo.lock files (build.rs L60, L85), without --offline, so their crates must be here before
+# the offline build
 
 FROM fetch
 WORKDIR /src
