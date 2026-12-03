@@ -12,7 +12,8 @@ Upstream is pinned at `b428baf966918c88d967ab99ba1d1b359343deef`, the merge comm
 which tracks the two guest programs the build needs (`programs/`). Every link below is at that commit, except two
 records added upstream after it, at `124c4885255a04ddef09c5b463dfc9f2e4acb21d` (`crates/`, `convert/` and `programs/`
 are the same there). The adapter's author is upstream's maintainer, so the claim card and `properties.yaml` are the
-publisher's own reading; no reviewer of this project has checked them yet.
+publisher's own reading. This project audited the adapter, the card and the properties file at `16fd7823` on
+2026-12-03: [`AUDIT.md`](AUDIT.md).
 
 ## Subcommands and upstream calls
 
