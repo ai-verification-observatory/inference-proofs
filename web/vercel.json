@@ -62,6 +62,36 @@
       "source": "/app/:path*"
     },
     {
+      "destination": "/about",
+      "permanent": true,
+      "source": "/rules/about"
+    },
+    {
+      "destination": "/about/:part",
+      "permanent": true,
+      "source": "/rules/about/:part"
+    },
+    {
+      "destination": "/glossary",
+      "permanent": true,
+      "source": "/rules/glossary"
+    },
+    {
+      "destination": "/glossary/:term",
+      "permanent": true,
+      "source": "/rules/glossary/:term"
+    },
+    {
+      "destination": "/learn",
+      "permanent": true,
+      "source": "/rules"
+    },
+    {
+      "destination": "/learn",
+      "permanent": true,
+      "source": "/rules/:path*"
+    },
+    {
       "destination": "/learn/read/statement",
       "permanent": true,
       "source": "/architectures"

@@ -152,10 +152,7 @@ export type Kind =
   | 'learn-step-side'
   | 'article'
   | 'article-from'
-  | 'rules'
-  | 'rules-section'
-  | 'rules-item'
-  | 'rules-term'
+  | 'term-open'
   | 'about'
   | 'about-part'
   | 'glossary'
@@ -234,11 +231,11 @@ function build(): [Kind, string][] {
 
   add('about', '/about');
   for (const a of B.about) add('about-part', `/about/${a}`);
-  add('rules-term', '/about?term=pinned-commit');
+  add('term-open', '/about?term=pinned-commit');
   add('glossary', '/glossary');
   for (const l of B.letters) add('glossary-letter', `/glossary${q({ at: l })}`);
   for (const t of B.terms) add('glossary-term', `/glossary/${t}`);
-  add('rules-term', '/glossary/adapter?term=harness');
+  add('term-open', '/glossary/adapter?term=harness');
   add('autoresearch', '/autoresearch');
 
   add('lost', '/nothing-here');
@@ -304,18 +301,11 @@ function rewrites(): Rewrite[] {
     },
     { why: 'an unknown article', from: '/learn/read/nope', to: '/learn' },
     { why: 'an article from an unknown step', from: '/learn/read/method?from=nope', to: '/learn/read/method' },
-    { why: 'a chapter by another name', from: '/rules/glyph', to: '/rules/criteria' },
-    { why: 'an unknown chapter', from: '/rules/nowhere', to: '/rules' },
-    { why: 'who runs it under rules', from: '/rules/about', to: '/about' },
-    { why: 'the glossary under rules', from: '/rules/glossary', to: '/glossary' },
-    { why: 'an unknown rule', from: '/rules/checks/nope', to: '/rules/checks' },
-    { why: 'a rule by its name', from: '/rules/checks/verify-without-weights', to: '/rules/checks/no_weight_file' },
     { why: 'an unknown part', from: '/about/nope', to: '/about' },
     { why: 'an unknown term', from: '/glossary/nope', to: '/glossary' },
     { why: 'a letter in lower case', from: '/glossary?at=a', to: '/glossary?at=A' },
     { why: 'a letter no term starts with', from: '/glossary?at=Y', to: '/glossary' },
-    { why: 'an unknown term opened in place', from: '/rules/checks?term=nope', to: '/rules/checks' },
-    { why: 'a term the page holds no link to', from: '/rules/checks?term=commitment', to: '/rules/checks' },
+    { why: 'an unknown term opened in place', from: '/about?term=nope', to: '/about' },
     { why: 'autoresearch with more path', from: '/autoresearch/more', to: '/autoresearch' },
   ];
 }

@@ -1,7 +1,8 @@
 /* The layout at every size: the hand-written app (the specification, CARDS_OLD_REF) and the rewrite open side by side
    in the same browser, then both windows are set to each size of a sweep, every 10 px of width from 320 to 2560 px at a
-   few heights, and the boxes of what the old code placed from the window (the line under the lit place of the bar and
-   under the chapter of the rules, the home's cards, piles and bands, side by side's two forms) must be the same, within a pixel (the old code rounded to whole px; no eye tells 1 px apart in a box's place). (The place of
+   few heights, and the boxes of what the old code placed from the window (the home's cards, piles and bands, the
+   plots, side by side's two forms; the bar is not compared: its places are not the old app's since Compare replaced
+   Rules) must be the same, within a pixel (the old code rounded to whole px; no eye tells 1 px apart in a box's place). (The place of
    the home's pile, which draws nothing of its own, takes the room its row leaves in the rewrite: its card is compared.) The rewrite
    lays these out from its markup and CSS alone, so the size a page is resized to is the size it is first drawn at
    (hydration.spec.ts holds the first frame to the hydrated page). */
@@ -18,20 +19,6 @@ type Surface = {
 };
 
 const SURFACES: readonly Surface[] = [
-  {
-    name: 'the bar, Provers lit',
-    address: '/',
-    heights: [800],
-    boxes: '.places-on, .places a',
-  },
-  { name: 'the bar, Learn lit', address: '/learn', heights: [800], boxes: '.places-on, .places a' },
-  { name: 'the bar, Rules lit', address: '/rules', heights: [800], boxes: '.places-on, .places a' },
-  {
-    name: 'the line under a chapter of the rules',
-    address: '/rules/checks',
-    heights: [800],
-    boxes: '.rules-secs-on, .rules-secs a',
-  },
   {
     name: 'the home',
     address: '/',
