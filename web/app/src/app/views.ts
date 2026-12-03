@@ -52,8 +52,8 @@ export function metaOf(data: unknown): Meta {
 /* an entry of the finder: a view's finder() gives a list of them */
 export type FinderEntry = {
   label: string;
-  /* the group it is listed under: 'prover' | 'prover page' | 'model' | 'check' | 'criterion' | 'rule' | 'learn' | 'term'
-     | 'not run' | 'place', or a view's own */
+  /* the group it is listed under: 'prover' | 'prover page' | 'model' | 'about' | 'learn' | 'term' | 'not run' |
+     'place', or a view's own */
   kind: string;
   href: string;
   sub?: string;

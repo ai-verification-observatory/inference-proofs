@@ -60,6 +60,5 @@ coverage.json
 # A serving ladder run's reply token ids stay with the run in the bucket (iproofs.replies)
 results/**/replies.jsonl
 
-# Site build dependencies and deployment output
+# The site's dependencies (the build and the browser tests ignore their own output: web/app/.gitignore)
 web/node_modules/
-web/public/

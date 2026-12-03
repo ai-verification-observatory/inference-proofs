@@ -16,7 +16,7 @@ describe('the finder', () => {
     expect(score(fp, ['prove'])).toBe(2);
     expect(score(fp, ['pro'])).toBe(4); // the kind, 'prover'
     expect(score(fp, ['maverick'])).toBe(4);
-    expect(score(e('Time to check', 'rule'), ['check'])).toBe(1);
+    expect(score(e('Time to check', 'about'), ['check'])).toBe(1);
     expect(score(fp, ['flash', 'llama'])).toBe(4);
     expect(score(fp, ['zz'])).toBe(-1);
   });
@@ -32,26 +32,20 @@ describe('the finder', () => {
     expect(all.map((x) => x.kind)).toEqual(['prover', 'place']);
     expect(all[0]?.cards).toBe(true);
   });
-  it('hides prover sections, terms, checks, criteria and systems not run at rest', () => {
-    const index = [
-      e('FlashProve: Cost', 'prover page'),
-      e('Soundness', 'term'),
-      e('Run', 'check'),
-      e('EZKL', 'not run'),
-      e('Integrity', 'criterion'),
-    ];
+  it('hides prover sections, terms and systems not run at rest', () => {
+    const index = [e('FlashProve: Cost', 'prover page'), e('Soundness', 'term'), e('EZKL', 'not run')];
     expect(find(index, '')).toEqual([]);
     expect(find(index, 'sound').map((x) => x.kind)).toEqual(['term']);
     expect(find(index, 'cost').map((x) => x.kind)).toEqual(['prover page']);
   });
   it('caps a group at 8 rows at rest and 6 when typed, and counts the rest', () => {
-    const index = Array.from({ length: 10 }, (_, i) => e(`Rule ${i}`, 'rule'));
+    const index = Array.from({ length: 10 }, (_, i) => e(`Part ${i}`, 'about'));
     expect(find(index, '')[0]?.entries.length).toBe(8);
     expect(find(index, '')[0]?.more).toBe(2);
-    expect(find(index, 'rule')[0]?.entries.length).toBe(6);
+    expect(find(index, 'part')[0]?.entries.length).toBe(6);
   });
   it('tags a row with what its group does not say', () => {
-    expect(tagOf(e('x', 'rule', { sub: 'Checks' }), 'Rules')).toBe('Checks');
-    expect(tagOf(e('x', 'rule', { sub: 'Rules' }), 'Rules')).toBe('');
+    expect(tagOf(e('x', 'about', { sub: 'Ties' }), 'About')).toBe('Ties');
+    expect(tagOf(e('x', 'about', { sub: 'About' }), 'About')).toBe('');
   });
 });

@@ -8,9 +8,7 @@ export const GROUPS: ReadonlyArray<readonly [string, string]> = [
   ['prover', 'Provers'],
   ['prover page', 'Prover sections'],
   ['model', 'Models'],
-  ['check', 'Checks'],
-  ['criterion', 'Criteria'],
-  ['rule', 'Rules'],
+  ['about', 'About'],
   ['learn', 'Learn'],
   ['term', 'Glossary'],
   ['not run', 'Systems not run'],
@@ -65,11 +63,7 @@ export function find(index: readonly FinderEntry[], query: string): Group[] {
     const list = hits.filter((h) => h.e.kind === kind);
     if (!list.length) continue;
     /* at rest: where one can go */
-    if (
-      !words.length &&
-      (kind === 'prover page' || kind === 'not run' || kind === 'term' || kind === 'check' || kind === 'criterion')
-    )
-      continue;
+    if (!words.length && (kind === 'prover page' || kind === 'not run' || kind === 'term')) continue;
     const cards = !!list[0]?.e.card;
     const cap = CAP[cards ? 'cards' : 'rows'][words.length ? 'typed' : 'rest'];
     out.push({ kind, name, entries: list.slice(0, cap).map((h) => h.e), more: list.length - cap, cards });

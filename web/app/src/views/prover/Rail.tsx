@@ -1,7 +1,7 @@
 /* The rail: it sticks under the bar and says where the reader is, by one mark, a line under the current tab. The line
    stands under the tab lit, else under the last one lit, which it fades out under (prover.css: placed by the browser,
    from the markup, so the first frame has it where the address says). A tab followed is the page's own move. The way
-   back to Provers leads the row, as the chapters of Rules are led by theirs: it is in sight wherever the page is. */
+   back to Provers leads the row: it is in sight wherever the page is. */
 import { createContext, type MouseEvent, type Ref, useContext, useRef, useState } from 'react';
 import { prover as proverAddr } from '../../app/addr';
 import { A } from '../../frame/link';

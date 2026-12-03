@@ -29,7 +29,7 @@ export const View = z.object({
         z.object({
           system: z.string(),
           glyph: z.array(z.object({ id: z.string(), reading: z.optional(z.nullable(z.boolean())), ...viewGlyph })),
-          /* Rules (views/rules): a figure the rule defines beside the card's, its scope, its value or its reason */
+          /* a prover's page: a figure of the row beside the card's, its scope, its value or its reason */
           figures: z.optional(
             z.record(
               z.string(),
@@ -42,7 +42,7 @@ export const View = z.object({
               }),
             ),
           ),
-          /* Rules: the KL figure of the fidelity rule, or why it is not measured */
+          /* a prover's page: the KL figure of the fidelity row, or why it is not measured */
           fidelity: z.optional(
             z.nullable(
               z.object({
