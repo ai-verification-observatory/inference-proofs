@@ -1,0 +1,30 @@
+# zkvm-inference (RFC-0005). Values and their upstream sources: systems/zkvm-inference/README.md.
+schema: "system/1"
+name: "zkvm-inference"
+kind: "prover"
+contract: "adapter/1"
+upstream:
+  repo: "darshankabariya/zkvm-inference"
+  url: "https://github.com/darshankabariya/zkvm-inference"
+  commit: "b428baf966918c88d967ab99ba1d1b359343deef"
+# Not built yet: the digest is a placeholder (all zeros), so the runner refuses every job until the
+# images workflow builds the image (RFC-0014 B7) and its digest is set here.
+image:
+  repository: "ghcr.io/ai-verification-observatory/zkvm-inference"
+  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+# l1-gpt2-p512-o512 (RFC-0018): one proof per request (README.md §One proof per request)
+workloads: ["l1-gpt2-p512-o512"]
+profile: "prover-h200-hosted"
+deterministic_proofs: false  # not stated upstream
+# a job proves its requests one after another and releases each proof as its prove call ends
+incremental_proofs: true
+proofs:
+  granularity: "request"
+  tokens_covered: "prompt_plus_output"
+  steady_boundary: "first_proof"
+  steady_approximate: false
+  # the verifier reads the one part, reply.proof, whole
+  verify_reads: "all"
+# options that exist only for the verifier's own tests (crates/README.md L392-L394 at the pin); the
+# adapter refuses a call that carries one
+forbidden_flags: ["--any-program", "--unchecked"]
