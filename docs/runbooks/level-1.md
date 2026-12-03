@@ -107,9 +107,9 @@ uv run iproofs fidelity score --level L1 --rung llama-3.1-8b --release v1.0
 uv run iproofs fidelity score --level L1 --rung llama-4-maverick --release v1.0
 uv run iproofs release freeze v1.0
 uv run iproofs release board v1.0
-uv run iproofs site build
+uv run iproofs site data             # web/app/data/, from a board built by the further-reply rule
 ```
 
 `release freeze` fails if any statement petal of a listed run has not been read (RFC-0018 GL-9). It reads the properties files and the commits of the listed runs, not `board.json`, which `release board` generates in the next step.
 
-Finally, preview the site on port 4440, share each team's records with them for review, and deploy once the owner approves.
+Finally, build the site (`cd web && npm run cards:build`), preview it on port 4440, share each team's records with them for review, and deploy once the owner approves.

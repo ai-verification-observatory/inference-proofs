@@ -240,7 +240,7 @@ flowchart LR
     D --> F["iproofs release freeze<br/>index.json"]
     C --> F
     K["Claim cards"] --> F
-    F --> S["iproofs site build<br/>inferenceproofs.ai"]
+    F --> S["iproofs site data<br/>inferenceproofs.ai"]
 ```
 
 The verifier always checks against the commitment recorded by the harness during `commit`, never against metadata bundled with a proof. Raw proof bytes stay out of Git and are not yet publicly hosted; each run directory records their SHA-256 hashes in `digests.txt` while the binary proofs live in a private bucket ([RFC-0009](rfcs/0009-results-and-publication.md), [RFC-0014](rfcs/0014-provenance-and-integrity.md)). See [docs/REPRODUCE.md](docs/REPRODUCE.md) for everything you can verify offline without them.
@@ -293,11 +293,12 @@ uv run iproofs release board v1.0 --check
 uv run iproofs derive --check results/v0.1/sash/2026-11-09-sash-sash-l31-8b-c1024-prover-h200-hosted-1
 ```
 
-**Build the static site** from the latest frozen release (`iproofs.site` prepares the view data, and `web/build.py` renders static HTML pages that work completely without JavaScript):
+**Build the site.** The harness writes the data the site is built from (`iproofs.site`), and the application in `web/app/` prerenders every page from it ([web/README.md](web/README.md)):
 
 ```bash
-uv run iproofs site build            # writes web/
-uv run iproofs site build --out DIR  # writes a complete site to DIR
+uv run python preview/build.py OUT   # the data of the development sessions, into web/app/data
+uv run iproofs site data --board B   # the data of a board built by the further-reply rule
+cd web && npm ci && npm run cards:build   # the site, in web/app/dist
 ```
 
 Install optional dependency groups only when needed: `--extra gpu` (NVML sampling on GPU hosts), `--extra fetch` (model downloads), and `--extra prompts` (tokenizers). For GPU reruns, see [docs/REPRODUCE.md, Tier 3](docs/REPRODUCE.md#tier-3-rerun-gpu) and [docs/runbooks/gpu-run.md](docs/runbooks/gpu-run.md#hosted-execution-prover-h100-hosted-prover-h200-hosted).
@@ -368,7 +369,7 @@ Code is licensed under [Apache-2.0](LICENSE). Specifications, data, results, and
 Specifically:
 
 - **Code (Apache-2.0):** `harness/`, `systems/*/` (excluding `claim.yaml`, `claims/`, and `external.yaml`), `site/` templates, `schema/`, and CI configuration.
-- **Documents and data (CC BY 4.0):** `docs/`, `rfcs/`, `workloads/`, `reference/`, `results/`, `releases/`, `targets/`, `reports/`, `web/learn/`, claim cards, and external figures.
+- **Documents and data (CC BY 4.0):** `docs/`, `rfcs/`, `workloads/`, `reference/`, `results/`, `releases/`, `targets/`, `reports/`, `web/content/`, claim cards, and external figures.
 - Any file not matching either list defaults to code.
 
 <div align="center">

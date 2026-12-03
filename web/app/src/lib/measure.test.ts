@@ -32,12 +32,12 @@ describe('measure', () => {
   });
 });
 
-/* data/fonts.css declares the display face from 800 to 900: a weight outside is drawn at 800. The card, the frame and
+/* public/fonts/faces.css declares the display face from 800 to 900: a weight outside is drawn at 800. The card, the frame and
    the views set it, and the table measures it, only at a weight it is drawn at. */
 describe('the display face', () => {
   const read = (...p: string[]): string => readFileSync(path.resolve(__dirname, '..', ...p), 'utf8');
   const declared = [
-    ...read('..', 'data', 'fonts.css').matchAll(/Big Shoulders Display";[^}]*font-weight:(\d+) (\d+)/g),
+    ...read('..', 'public', 'fonts', 'faces.css').matchAll(/Big Shoulders Display";[^}]*font-weight:(\d+) (\d+)/g),
   ];
   it('is declared from 800 to 900', () => {
     expect(declared.length).toBeGreaterThan(0);

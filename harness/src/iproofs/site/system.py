@@ -120,7 +120,7 @@ def statement(root: Path, release: str | None, row: dict[str, Any],
     read = parts
     if isinstance(reads, dict) and isinstance(reads.get("read"), list):
         read = [p for p in parts if p in reads["read"]]
-    # an erratum to the card (web/_data/errata.json `cards`), printed while the card is the one
+    # an erratum to the card (web/content/errata.json `cards`), printed while the card is the one
     # it corrects: the runs record the card's digest, so the card itself is not edited
     # the verifier the row runs and the one the publisher's theorem is stated for (GL-5), each the
     # publisher's words; Formally verified prints them when they differ (RFC-0018 §3)

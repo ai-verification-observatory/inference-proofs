@@ -865,7 +865,7 @@ class Credit(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class SiteFacts(Document):
-    """`site-facts/1`, the display facts no harness record holds (`web/_data/facts.json`)."""
+    """`site-facts/1`, the display facts no harness record holds (`web/content/facts.json`)."""
 
     schema: str
     site: SiteInfo

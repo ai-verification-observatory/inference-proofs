@@ -1,34 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm ci --include=dev --ignore-scripts && npm run site",
+  "buildCommand": "npm ci --include=dev --ignore-scripts && npm run cards:build",
   "cleanUrls": false,
   "framework": null,
   "headers": [
-    {
-      "headers": [
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-BvfZjEgH5q5tQ8fzRtC/NtSi5j+O9wxUdXmwLgOx10w=' 'sha256-+XEL7OL+qQOkLLLPDpGhc+eLtdjInswiNoBs3UqL13s=' 'sha256-+fW613iO4vGMk7ZHxJFi6YODI5QwE+3xnIz4jrbIMlU=' 'sha256-7/PN1sp1nSQsvnlrkgrh5R9ZWijge83PYcmvlCQ6W1Y=' 'sha256-9ap1YjHM7w2mJfTuChw1RkSGNrUMmH3Oa2dI497+jNs=' 'sha256-XhCAH73UQml+GypB8Go39B9tLJsRVrdUbil7svVLgug=' 'sha256-YG1i6yBFZKjYpqzvrNwUqHUEdn/5qlXSOJvPl7xsl68=' 'sha256-ZWVo0D9zAho9PKc/Rryg0xg9g8MSUSdsLobajbe8ZZ4=' 'sha256-eDrndWrx/A/kqR9fDBadbVkHMNdsOZBg6dZX3/WAh8o=' 'sha256-goQR2urO0jRaFfQ2r/Q3nkXssXO7u+i0skdguclTsIg=' 'sha256-nO6Ic/Xz6oTcozIk/h4SNtZaN64G2KpvJio0XPCZct0=' 'sha256-pNgDsqqcvwv3cPlPbgDBupdRdtKqWDSsNcABhIM/NhY=' 'sha256-swb3kIilcbPlpCeREIf67Z4HGeke2RpVajzkQXoJUS8=' 'sha256-w/eLY6yslZq6G3HdgJQ7GrP3GD07iUMSL5t0XelHbj4=' 'sha256-wsaKuFHqYiztnW3qXTMRlH3p4/rTnybXYcSKsXydWGI=' https://cdn.vercel-insights.com; style-src 'self' 'sha256-/kAVeCa2pj7ubXEY8KR39JMpsNl/PqnqtyZ4dusHovA=' 'sha256-Z+jWdm9bA5BaQ9PS/K7XRx5Q4/vT14KPcn3VIlGrytU=' 'sha256-qBGlpAkL+Cn0JUMkqctErABON/yQdD3Vr2YFURinPP4=' 'sha256-zIwsPZLRL2Fi7Gl5o+Wdl8QqGjV3Qe/dU5LS1f9tJ6k='; img-src 'self'; font-src 'self'; connect-src 'self' https://*.vercel-insights.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=()"
-        }
-      ],
-      "source": "/((?!app/).*)"
-    },
     {
       "headers": [
         {
@@ -50,13 +25,9 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=()"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex"
         }
       ],
-      "source": "/app/(.*)"
+      "source": "/(.*)"
     },
     {
       "headers": [
@@ -65,16 +36,7 @@
           "value": "public, max-age=31536000, immutable"
         }
       ],
-      "source": "/(words\\.css|words\\.js|search\\.json)"
-    },
-    {
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ],
-      "source": "/og/(.*)\\.png"
+      "source": "/assets/(.*)"
     },
     {
       "headers": [
@@ -84,247 +46,258 @@
         }
       ],
       "source": "/fonts/(.*)"
-    },
-    {
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ],
-      "source": "/app/assets/(.*)"
     }
   ],
   "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . && exit 0 || exit 1",
-  "outputDirectory": "public",
+  "outputDirectory": "app/dist",
   "redirects": [
     {
-      "destination": "/app/",
-      "permanent": false,
-      "source": "/"
+      "destination": "/",
+      "permanent": true,
+      "source": "/app"
     },
     {
-      "destination": "/statement",
+      "destination": "/:path*",
+      "permanent": true,
+      "source": "/app/:path*"
+    },
+    {
+      "destination": "/learn/read/statement",
       "permanent": true,
       "source": "/architectures"
     },
     {
-      "destination": "/statement",
+      "destination": "/learn/read/statement",
       "permanent": true,
       "source": "/architectures.html"
     },
     {
-      "destination": "/statement",
+      "destination": "/learn/read/statement",
       "permanent": true,
       "source": "/architectures/"
     },
     {
-      "destination": "/autoresearch",
-      "permanent": true,
-      "source": "/autoresearch.html"
-    },
-    {
-      "destination": "/autoresearch",
-      "permanent": true,
-      "source": "/autoresearch/"
-    },
-    {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/before-you-rely"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/before-you-rely.html"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/before-you-rely/"
     },
     {
-      "destination": "/checks",
+      "destination": "/learn",
+      "permanent": true,
+      "source": "/checks"
+    },
+    {
+      "destination": "/learn",
       "permanent": true,
       "source": "/checks.html"
     },
     {
-      "destination": "/checks",
+      "destination": "/learn",
       "permanent": true,
       "source": "/checks/"
     },
     {
-      "destination": "/method",
+      "destination": "/learn/read/method",
       "permanent": true,
       "source": "/cost"
     },
     {
-      "destination": "/method",
+      "destination": "/learn/read/method",
       "permanent": true,
       "source": "/cost.html"
     },
     {
-      "destination": "/method",
+      "destination": "/learn/read/method",
       "permanent": true,
       "source": "/cost/"
     },
     {
-      "destination": "/checks",
+      "destination": "/learn",
       "permanent": true,
       "source": "/criteria"
     },
     {
-      "destination": "/checks",
+      "destination": "/learn",
       "permanent": true,
       "source": "/criteria.html"
     },
     {
-      "destination": "/checks",
+      "destination": "/learn",
       "permanent": true,
       "source": "/criteria/"
     },
     {
-      "destination": "/",
-      "permanent": false,
-      "source": "/deepprove"
+      "destination": "/learn/read/deployment",
+      "permanent": true,
+      "source": "/deployment"
     },
     {
-      "destination": "/",
-      "permanent": false,
-      "source": "/deepprove.html"
-    },
-    {
-      "destination": "/",
-      "permanent": false,
-      "source": "/deepprove/"
-    },
-    {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/deployment.html"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/deployment/"
     },
     {
-      "destination": "/flashprove",
+      "destination": "/p/flashprove",
+      "permanent": true,
+      "source": "/flashprove"
+    },
+    {
+      "destination": "/p/flashprove",
       "permanent": true,
       "source": "/flashprove.html"
     },
     {
-      "destination": "/flashprove",
+      "destination": "/p/flashprove",
       "permanent": true,
       "source": "/flashprove/"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
+      "permanent": true,
+      "source": "/forward-pass"
+    },
+    {
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/forward-pass.html"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/forward-pass/"
     },
     {
-      "destination": "/glossary",
+      "destination": "/learn/read/how-a-check-works",
       "permanent": true,
-      "source": "/glossary.html"
+      "source": "/how-a-check-works"
     },
     {
-      "destination": "/glossary",
-      "permanent": true,
-      "source": "/glossary/"
-    },
-    {
-      "destination": "/how-a-check-works",
+      "destination": "/learn/read/how-a-check-works",
       "permanent": true,
       "source": "/how-a-check-works.html"
     },
     {
-      "destination": "/how-a-check-works",
+      "destination": "/learn/read/how-a-check-works",
       "permanent": true,
       "source": "/how-a-check-works/"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/",
+      "permanent": true,
+      "source": "/index"
+    },
+    {
+      "destination": "/",
+      "permanent": true,
+      "source": "/index.html"
+    },
+    {
+      "destination": "/",
+      "permanent": true,
+      "source": "/index/"
+    },
+    {
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/inference"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/inference.html"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/inference/"
     },
     {
-      "destination": "/learn",
+      "destination": "/about",
       "permanent": true,
-      "source": "/learn.html"
+      "source": "/mandate"
     },
     {
-      "destination": "/learn",
-      "permanent": true,
-      "source": "/learn/"
-    },
-    {
-      "destination": "/mandate",
+      "destination": "/about",
       "permanent": true,
       "source": "/mandate.html"
     },
     {
-      "destination": "/mandate",
+      "destination": "/about",
       "permanent": true,
       "source": "/mandate/"
     },
     {
-      "destination": "/method",
+      "destination": "/learn/read/method",
+      "permanent": true,
+      "source": "/method"
+    },
+    {
+      "destination": "/learn/read/method",
       "permanent": true,
       "source": "/method.html"
     },
     {
-      "destination": "/method",
+      "destination": "/learn/read/method",
       "permanent": true,
       "source": "/method/"
     },
     {
-      "destination": "/overview",
+      "destination": "/axes/size/proving",
+      "permanent": true,
+      "source": "/overview"
+    },
+    {
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/overview.html"
     },
     {
-      "destination": "/overview",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/overview/"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
+      "permanent": true,
+      "source": "/proof-of-inference"
+    },
+    {
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/proof-of-inference.html"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/proof-of-inference/"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/proof-systems"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/proof-systems.html"
     },
     {
-      "destination": "/forward-pass",
+      "destination": "/learn/read/forward-pass",
       "permanent": true,
       "source": "/proof-systems/"
     },
@@ -359,53 +332,63 @@
       "source": "/release/"
     },
     {
-      "destination": "/sash",
+      "destination": "/p/sash",
+      "permanent": true,
+      "source": "/sash"
+    },
+    {
+      "destination": "/p/sash",
       "permanent": true,
       "source": "/sash.html"
     },
     {
-      "destination": "/sash",
+      "destination": "/p/sash",
       "permanent": true,
       "source": "/sash/"
     },
     {
-      "destination": "/overview",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/scale"
     },
     {
-      "destination": "/overview",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/scale.html"
     },
     {
-      "destination": "/overview",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/scale/"
     },
     {
-      "destination": "/statement",
+      "destination": "/learn/read/statement",
+      "permanent": true,
+      "source": "/statement"
+    },
+    {
+      "destination": "/learn/read/statement",
       "permanent": true,
       "source": "/statement.html"
     },
     {
-      "destination": "/statement",
+      "destination": "/learn/read/statement",
       "permanent": true,
       "source": "/statement/"
     },
     {
-      "destination": "/flashprove",
-      "permanent": false,
+      "destination": "/",
+      "permanent": true,
       "source": "/system"
     },
     {
-      "destination": "/flashprove",
-      "permanent": false,
+      "destination": "/",
+      "permanent": true,
       "source": "/system.html"
     },
     {
-      "destination": "/flashprove",
-      "permanent": false,
+      "destination": "/",
+      "permanent": true,
       "source": "/system/"
     },
     {
@@ -424,131 +407,84 @@
       "source": "/targets/"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/three-ways"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/three-ways.html"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/three-ways/"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/treaty"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/treaty.html"
     },
     {
-      "destination": "/deployment",
+      "destination": "/learn/read/deployment",
       "permanent": true,
       "source": "/treaty/"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/why-verify"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/why-verify.html"
     },
     {
-      "destination": "/proof-of-inference",
+      "destination": "/learn/read/proof-of-inference",
       "permanent": true,
       "source": "/why-verify/"
     },
     {
       "destination": "/",
-      "permanent": true,
-      "source": "/index"
+      "permanent": false,
+      "source": "/deepprove"
     },
     {
       "destination": "/",
-      "permanent": true,
-      "source": "/index.html"
+      "permanent": false,
+      "source": "/deepprove.html"
     },
     {
       "destination": "/",
+      "permanent": false,
+      "source": "/deepprove/"
+    },
+    {
+      "destination": "/learn",
       "permanent": true,
-      "source": "/index/"
+      "source": "/learn.html"
+    },
+    {
+      "destination": "/glossary",
+      "permanent": true,
+      "source": "/glossary.html"
+    },
+    {
+      "destination": "/autoresearch",
+      "permanent": true,
+      "source": "/autoresearch.html"
     },
     {
       "destination": "/og/icon-32.png",
       "permanent": false,
       "source": "/favicon.ico"
-    }
-  ],
-  "rewrites": [
-    {
-      "destination": "/autoresearch.html",
-      "source": "/autoresearch"
-    },
-    {
-      "destination": "/checks.html",
-      "source": "/checks"
-    },
-    {
-      "destination": "/deployment.html",
-      "source": "/deployment"
-    },
-    {
-      "destination": "/flashprove.html",
-      "source": "/flashprove"
-    },
-    {
-      "destination": "/forward-pass.html",
-      "source": "/forward-pass"
-    },
-    {
-      "destination": "/glossary.html",
-      "source": "/glossary"
-    },
-    {
-      "destination": "/how-a-check-works.html",
-      "source": "/how-a-check-works"
-    },
-    {
-      "destination": "/learn.html",
-      "source": "/learn"
-    },
-    {
-      "destination": "/mandate.html",
-      "source": "/mandate"
-    },
-    {
-      "destination": "/method.html",
-      "source": "/method"
-    },
-    {
-      "destination": "/overview.html",
-      "source": "/overview"
-    },
-    {
-      "destination": "/proof-of-inference.html",
-      "source": "/proof-of-inference"
-    },
-    {
-      "destination": "/sash.html",
-      "source": "/sash"
-    },
-    {
-      "destination": "/statement.html",
-      "source": "/statement"
-    },
-    {
-      "destination": "/app/404.html",
-      "source": "/app/:path*"
     }
   ]
 }

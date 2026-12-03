@@ -1,6 +1,6 @@
 /* Ink: the card as a printed object. One width (--card-w) scales everything; the sheet is 50 by 76.
    Stock, one black, one model ink; the state inks only as a chip and as cells of a colour bar.
-   Needs data/fonts.css (the two faces).
+   Needs /fonts/faces.css (the two faces, public/fonts/).
 
    Type: four steps, each a multiple of the card's unit: the numeral, the name, a figure, and one small size (--fd) for
    every label, detail, unit, chip and criterion, in Big Shoulders 800 (the face is drawn at 800 and 900 only). A

@@ -36,7 +36,7 @@ All CPU-only operations must run comfortably on any developer laptop and on host
 | B-CI-E2E | Fake-system end-to-end run, controls, and `fake-broken` check | At most 2 minutes |
 | B-VAL-TREE | `iproofs validate` across 1,000 run directories | At most 60 seconds |
 | B-DERIVE-RUN | `iproofs derive --check` on a single run directory | At most 50 ms |
-| B-SITE | `iproofs site build` across 1,000 run directories | At most 60 seconds |
+| B-SITE | `iproofs site data` across 1,000 run directories | At most 60 seconds |
 | B-FREEZE | `iproofs release freeze` across 1,000 run directories | At most 60 seconds |
 | B-CLI-START | `iproofs --help` cold start | At most 500 ms (optional extras loaded lazily) |
 

@@ -1,18 +1,18 @@
 /* The reference looked up: Who runs it, its parts and the glossary's terms by any name an address or the site's text
    gives them, the address of each, and a definition opened in place. */
 import { href } from '../../app/addr';
-import type { RulesWords } from '../../data/rules';
-import { gradesOf, type Item, type Sec, type SecId, sections } from './sections';
+import { type Item, type Sec, type SecId, sections } from './sections';
+import type { Source } from './source';
 import { type Terms, terms } from './terms';
 
 /* a definition opened in place: a glossary term */
-export type Def = { id: string; dn: string; h: string; short: string | null };
+export type Def = { id: string; dn: string; h: string };
 
 export type Reference = {
   secs: readonly Sec[];
   terms: Terms;
   /* the grades the glossary's term of the grades draws over its text */
-  grades: readonly string[] | null;
+  grades: readonly string[];
   sec(id: SecId): Sec;
   findItem(s: Sec, id: string | null | undefined): Item | null;
   secHref(s: Sec): string;
@@ -24,9 +24,10 @@ export type Reference = {
   letterOf(at: string | null): string | null;
 };
 
-export function reference(R: RulesWords): Reference {
-  const T = terms(R);
-  const secs = sections(R);
+/* grades: the board's, in their order (the scale the glossary's term of the grades draws over its text) */
+export function reference(S: Source, grades: readonly string[]): Reference {
+  const T = terms(S);
+  const secs = sections(S);
   const byId = new Map(secs.map((s) => [s.id, s]));
   const sec = (id: SecId): Sec => {
     const s = byId.get(id);
@@ -49,13 +50,13 @@ export function reference(R: RulesWords): Reference {
 
   const def = (id: string | null): Def | null => {
     const t = T.find(id);
-    return t ? { id: t.id, dn: t.dn, h: t.h, short: t.short ?? null } : null;
+    return t ? { id: t.id, dn: t.dn, h: t.h } : null;
   };
 
   return {
     secs,
     terms: T,
-    grades: gradesOf(R),
+    grades,
     sec,
     findItem,
     secHref,

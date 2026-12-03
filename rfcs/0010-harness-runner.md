@@ -51,7 +51,7 @@ Consider three concrete scenarios:
 | `iproofs prompts build WORKLOAD --seed SEED` | Workload id and 64-bit seed | Materialises the prompt set and outputs its digest ([RFC-0003](0003-workloads.md)) |
 | `iproofs release freeze RELEASE` | Release id | Writes `releases/<release>/index.json` |
 | `iproofs release plan RELEASE` | Release id | Projects the run-campaign compute budget from external figures using the derivation code ([08](../docs/spec/08-performance-budget.md#run-campaign-compute-budget)); the output is `projected` and is never treated as a result |
-| `iproofs site build [--out DIR]` | Defaults to the repository's `web/` directory | Generates the static public site from the newest frozen release (RFC-0009 §Site) |
+| `iproofs site data [--board PATH] [--out DIR] [--note preview\|none]` | Defaults to `web/app/data/` | Writes the site's data from the newest frozen release's board, or the board given; the application in `web/app/` builds the site from it (RFC-0009 §Site, amended 2026-12-02) |
 
 Global options are `--log-level {debug,info,warning}` (default `info`) and `--quiet` (which suppresses progress output on stderr). None of the CLI options alter what is measured; any parameter that affects measurement belongs in the workload or system file and goes through code review.
 

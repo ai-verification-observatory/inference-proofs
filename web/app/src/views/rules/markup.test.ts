@@ -5,7 +5,7 @@ import { theBoard, words } from './fixture.test-util';
 import { ctxOf, markup } from './markup';
 import { reference } from './reference';
 
-const ref = reference(words);
+const ref = reference(words, theBoard.ip.grades);
 const M = markup(theBoard, ref);
 
 describe('the links of the site text', () => {

@@ -17,8 +17,8 @@ export function useLearn() {
   const S = steps(board.ip);
   const T = texts(board, view);
   const M = useMemo(
-    () => learnModel(board, T, S, { D: d.words, PW: d.proverWords, rules: d.rules }, w),
-    [board, T, S, d.words, d.proverWords, d.rules, w],
+    () => learnModel(board, T, S, { D: d.words, PW: d.proverWords }, w),
+    [board, T, S, d.words, d.proverWords, w],
   );
   return { board, view, d, w, S, T, M };
 }

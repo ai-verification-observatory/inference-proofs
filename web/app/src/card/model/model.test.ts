@@ -52,8 +52,33 @@ const fake = (states: Partial<Check>[]): Sys => ({
   passed: false,
   checks: fp.checks.map((c, i) => ({ ...c, ...(states[i] ?? {}) })),
 });
-const words = (s: Sys) => {
-  const st = standing(W, s);
+/* the board with SASH's control suite not run yet: its second to fifth checks not run, so not passed (the forms of a
+   standing are fitted against the whole board, so the board is built with it) */
+const ipNotRun: typeof ip = {
+  ...ip,
+  rungs: ip.rungs.map((r) => ({
+    ...r,
+    systems: r.systems.map((s) =>
+      s.id === 'sash'
+        ? {
+            ...s,
+            passed: false,
+            position: null,
+            standing: 'Not passed yet',
+            checks: s.checks.map((c, i) => (i >= 1 && i <= 4 ? { ...c, state: 'undecided', cause: 'not run' } : c)),
+          }
+        : s,
+    ),
+  })),
+};
+const WNotRun = world({ ip: ipNotRun, view });
+const notRun = ((): Sys => {
+  const s = board(ipNotRun).system('sash');
+  if (!s) throw new Error('sash');
+  return s;
+})();
+const words = (s: Sys, w = W) => {
+  const st = standing(w, s);
   return { detail: st.detail, long: st.long, mid: st.mid, short: st.short };
 };
 
@@ -94,8 +119,8 @@ describe('standing', () => {
     expect(standing(W, fp).rank).toBeNull();
   });
   it('checks not run yet are ours, and the forms shorten to fit', () => {
-    const st = standing(W, sash);
-    expect(words(sash)).toEqual({
+    const st = standing(WNotRun, notRun);
+    expect(words(notRun, WNotRun)).toEqual({
       detail: '4 of 6 checks not run yet',
       long: '4 of 6 checks not run yet',
       mid: '4 checks not run yet',
@@ -154,8 +179,8 @@ describe('standing', () => {
 
 describe('the words of the checks', () => {
   it('passed, and not run yet', () => {
-    const w = checkWords(sash);
-    expect(sash.checks.map(w)).toEqual([
+    const w = checkWords(notRun);
+    expect(notRun.checks.map(w)).toEqual([
       ['Passed', 'Passed'],
       ['Not run yet', 'Not run yet'],
       ['Not run yet', 'Not run yet'],

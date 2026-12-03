@@ -1,25 +1,30 @@
+sash: req-0: gen_ids: prefilled 512/512 (0s); decoded 128/513 (22s); decoded 256/513 (43s); decoded 384/513 (63s); decoded 512/513 (84s); wrote /tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/io/state/witness-0/ids_long.npy: 1025 ids (512 prompt + 513 greedy) in 84s; stops at none
 sash: kernels: req-0, the reply's own emission: 11 lines, 22 emitter runs, 0 refused
 sash: kernels: req-0: the emission added 0 constraint kernels and 0 generation shapes; store 73 constraint kernels, 157 generation shapes, build key sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd, shape set sha256:8a66c5b5819e220aa3373b343d99086c388fcacc0d2c76b849819c79581f91d5
 sash: kernels: build skipped, the installed store is this one (sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd)
 sash: kernels: req-0: build skipped
-sash: req-0: seconds ids 98.0, witness 165.2, kernels_emit 72.3, kernels_build 0.0, prove 788.2
+sash: req-0: seconds ids 96.9, witness 185.7, kernels_emit 75.7, kernels_build 0.0, prove 794.7, prove__prompt 364.2, prove__reply 372.5, prove__rest 58.0
+sash: req-1: gen_ids: prefilled 512/512 (0s); decoded 128/513 (23s); decoded 256/513 (44s); decoded 384/513 (65s); decoded 512/513 (86s); wrote /tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/io/state/witness-1/ids_long.npy: 1025 ids (512 prompt + 513 greedy) in 86s; stops at none
 sash: kernels: req-1, the reply's own emission: 11 lines, 22 emitter runs, 0 refused
 sash: kernels: req-1: the emission added 0 constraint kernels and 0 generation shapes; store 73 constraint kernels, 157 generation shapes, build key sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd, shape set sha256:8a66c5b5819e220aa3373b343d99086c388fcacc0d2c76b849819c79581f91d5
 sash: kernels: build skipped, the installed store is this one (sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd)
 sash: kernels: req-1: build skipped
-sash: req-1: seconds ids 96.1, witness 166.0, kernels_emit 72.5, kernels_build 0.0, prove 790.8
+sash: req-1: seconds ids 98.6, witness 177.7, kernels_emit 74.1, kernels_build 0.0, prove 795.1, prove__prompt 364.2, prove__reply 372.9, prove__rest 58.0
+sash: req-2: gen_ids: prefilled 512/512 (0s); decoded 128/513 (22s); decoded 256/513 (43s); decoded 384/513 (63s); decoded 512/513 (84s); wrote /tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/io/state/witness-2/ids_long.npy: 1025 ids (512 prompt + 513 greedy) in 84s; stops at none
 sash: kernels: req-2, the reply's own emission: 11 lines, 22 emitter runs, 0 refused
 sash: kernels: req-2: the emission added 0 constraint kernels and 0 generation shapes; store 73 constraint kernels, 157 generation shapes, build key sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd, shape set sha256:8a66c5b5819e220aa3373b343d99086c388fcacc0d2c76b849819c79581f91d5
 sash: kernels: build skipped, the installed store is this one (sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd)
 sash: kernels: req-2: build skipped
-sash: req-2: seconds ids 96.6, witness 171.0, kernels_emit 73.4, kernels_build 0.0, prove 792.8
+sash: req-2: seconds ids 97.1, witness 168.0, kernels_emit 73.8, kernels_build 0.0, prove 797.3, prove__prompt 363.8, prove__reply 375.6, prove__rest 57.8
+sash: req-3: gen_ids: prefilled 512/512 (0s); decoded 128/513 (22s); decoded 256/513 (42s); decoded 384/513 (63s); decoded 512/513 (83s); wrote /tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/io/state/witness-3/ids_long.npy: 1025 ids (512 prompt + 513 greedy) in 84s; stops at none
 sash: kernels: req-3, the reply's own emission: 11 lines, 22 emitter runs, 0 refused
 sash: kernels: req-3: the emission added 0 constraint kernels and 0 generation shapes; store 73 constraint kernels, 157 generation shapes, build key sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd, shape set sha256:8a66c5b5819e220aa3373b343d99086c388fcacc0d2c76b849819c79581f91d5
 sash: kernels: build skipped, the installed store is this one (sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd)
 sash: kernels: req-3: build skipped
-sash: req-3: seconds ids 98.7, witness 167.5, kernels_emit 73.0, kernels_build 0.0, prove 793.6
+sash: req-3: seconds ids 96.2, witness 170.3, kernels_emit 73.7, kernels_build 0.0, prove 797.9, prove__prompt 366.6, prove__reply 373.4, prove__rest 58.0
+sash: req-4: gen_ids: prefilled 512/512 (0s); decoded 128/513 (22s); decoded 256/513 (44s); decoded 384/513 (65s); decoded 512/513 (86s); wrote /tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/io/state/witness-4/ids_long.npy: 1025 ids (512 prompt + 513 greedy) in 86s; stops at none
 sash: kernels: req-4, the reply's own emission: 10 lines, 20 emitter runs, 0 refused
 sash: kernels: req-4: the emission added 0 constraint kernels and 0 generation shapes; store 73 constraint kernels, 157 generation shapes, build key sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd, shape set sha256:8a66c5b5819e220aa3373b343d99086c388fcacc0d2c76b849819c79581f91d5
 sash: kernels: build skipped, the installed store is this one (sha256:c279dc752ddc144a25d4292e6cebf3717ce1a76f2ffeb8ada449659d444b29cd)
 sash: kernels: req-4: build skipped
-sash: req-4: seconds ids 97.8, witness 167.1, kernels_emit 66.3, kernels_build 0.0, prove 790.3
+sash: req-4: seconds ids 98.9, witness 169.1, kernels_emit 66.3, kernels_build 0.0, prove 789.7, prove__prompt 364.4, prove__reply 368.4, prove__rest 57.0

@@ -1,7 +1,7 @@
 {
   "archive": {
     "bytes": 1418045440,
-    "digest": "sha256:514d02783e9bff3a48cc39a9398260f70410804a7f029af9d52ebe917382895b",
+    "digest": "sha256:7056088f4169ed339aaa105a40c20b0c1a1a8a51952708fe34b767bd0c6ecd57",
     "name": "state.tar",
     "root": "/io/state"
   },
@@ -11,11 +11,11 @@
     "scope": "primitive",
     "source": {
       "kind": "harness",
-      "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/archive"
+      "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/archive"
     },
     "tier": "reported",
     "unit": "s",
-    "value": 2.492633284
+    "value": 2.422028508
   },
   "commands": [
     {
@@ -35,7 +35,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T13:57:45Z",
+      "started_at": "2026-11-27T10:40:45Z",
       "step": "info"
     },
     {
@@ -55,7 +55,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T13:57:45Z",
+      "started_at": "2026-11-27T10:40:45Z",
       "step": "setup"
     },
     {
@@ -75,7 +75,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T13:57:45Z",
+      "started_at": "2026-11-27T10:40:45Z",
       "step": "commit"
     }
   ],
@@ -106,7 +106,7 @@
       }
     ]
   },
-  "ended_at": "2026-11-26T15:19:35Z",
+  "ended_at": "2026-11-27T12:03:08Z",
   "failure": null,
   "gpu_count": {
     "grade": "asserted",
@@ -126,18 +126,18 @@
     "scope": "whole_wall",
     "source": {
       "inputs": [
-        "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/gpu_count",
-        "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/total_seconds"
+        "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/gpu_count",
+        "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/total_seconds"
       ],
       "kind": "derivation",
       "ref": "iproofs.setups.gpu_seconds@1"
     },
     "tier": "reported",
     "unit": "gpu_s",
-    "value": 4913.770960287
+    "value": 4946.759392572
   },
   "harness": {
-    "git_commit": "6b249199a65c5bd41b845de402b6189a4132d5ee",
+    "git_commit": "54cc5acc49e54be73e87b3511cf359201cf0d5e1",
     "git_dirty": false,
     "lock_digest": "sha256:63bc0785c9fa8cde2eec342ef6dd2feaf4074c24e3b3f6d92bf2ccc95913c784",
     "nonconforming": true,
@@ -148,7 +148,7 @@
       "contract": "adapter/1",
       "control": false,
       "model_dir": "/models",
-      "run_id": "2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+      "run_id": "2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
       "schema": "adapter-job/1",
       "shape": {
         "batch_size": 1,
@@ -166,7 +166,7 @@
     "info": {
       "contract": "adapter/1",
       "control": false,
-      "run_id": "2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+      "run_id": "2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
       "schema": "adapter-job/1",
       "shape": {
         "batch_size": 1,
@@ -184,7 +184,7 @@
     "setup": {
       "contract": "adapter/1",
       "control": false,
-      "run_id": "2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+      "run_id": "2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
       "schema": "adapter-job/1",
       "shape": {
         "batch_size": 1,
@@ -226,7 +226,7 @@
   },
   "logs": [
     {
-      "digest": "sha256:096c99704cea1560ba3282d12e6e89f623f054149b525c79f2723018d8f27a85",
+      "digest": "sha256:f1cf9c717736446a4e84f257dc58016004e363b2c03aa20eb579569807b32968",
       "name": "logs/commit.stderr"
     }
   ],
@@ -234,7 +234,7 @@
     "container": {
       "cgroup_version": "2",
       "execution": "hosted",
-      "shm_bytes": 2144787083264
+      "shm_bytes": 2144787111936
     },
     "cpu": {
       "bound_prover": [
@@ -275,7 +275,7 @@
       "sockets": 2
     },
     "disk": {
-      "free_bytes_at_start": 28459014176768
+      "free_bytes_at_start": 28676212506624
     },
     "gpu": {
       "bound_index": 0,
@@ -290,9 +290,9 @@
       "release": "6.12.115-140.210.amzn2023.x86_64"
     },
     "memory": {
-      "available_bytes_at_start": 1743230119936,
+      "available_bytes_at_start": 1744469454848,
       "cgroup_limit_bytes": 256000000000,
-      "total_bytes": 2147443126272
+      "total_bytes": 2147443154944
     },
     "numa": {
       "bound_mems": [
@@ -312,11 +312,11 @@
         "scope": "primitive",
         "source": {
           "kind": "adapter",
-          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/kernels_build"
+          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/kernels_build"
         },
         "tier": "reported",
         "unit": "s",
-        "value": 2197.005215676996
+        "value": 2220.618071757999
       },
       "kernels_emit": {
         "grade": "measured",
@@ -324,11 +324,11 @@
         "scope": "primitive",
         "source": {
           "kind": "adapter",
-          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/kernels_emit"
+          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/kernels_emit"
         },
         "tier": "reported",
         "unit": "s",
-        "value": 1259.1763111290056
+        "value": 1271.9350152779953
       },
       "model_roots": {
         "grade": "measured",
@@ -336,11 +336,11 @@
         "scope": "primitive",
         "source": {
           "kind": "adapter",
-          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/model_roots"
+          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/model_roots"
         },
         "tier": "reported",
         "unit": "s",
-        "value": 1278.9080722600047
+        "value": 1276.3340743000008
       },
       "witness": {
         "grade": "measured",
@@ -348,11 +348,11 @@
         "scope": "primitive",
         "source": {
           "kind": "adapter",
-          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/witness"
+          "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/witness"
         },
         "tier": "reported",
         "unit": "s",
-        "value": 169.73507166298805
+        "value": 168.92460345299332
       }
     }
   },
@@ -372,8 +372,8 @@
     "organisation": "undeclared"
   },
   "schema": "setup/1",
-  "setup_id": "2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
-  "started_at": "2026-11-26T13:57:41Z",
+  "setup_id": "2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+  "started_at": "2026-11-27T10:40:41Z",
   "status": "completed",
   "steps": {
     "commit": {
@@ -382,11 +382,11 @@
       "scope": "commit",
       "source": {
         "kind": "harness",
-        "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/steps/commit"
+        "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/steps/commit"
       },
       "tier": "reported",
       "unit": "s",
-      "value": 4906.798801296
+      "value": 4939.845341797
     },
     "info": {
       "grade": "measured",
@@ -394,11 +394,11 @@
       "scope": "setup",
       "source": {
         "kind": "harness",
-        "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/steps/info"
+        "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/steps/info"
       },
       "tier": "reported",
       "unit": "s",
-      "value": 0.064065804
+      "value": 0.064398611
     },
     "setup": {
       "grade": "measured",
@@ -406,20 +406,20 @@
       "scope": "setup",
       "source": {
         "kind": "harness",
-        "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/steps/setup"
+        "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/steps/setup"
       },
       "tier": "reported",
       "unit": "s",
-      "value": 0.064152069
+      "value": 0.06415861
     }
   },
   "system": {
-    "adapter_commit": "6b249199a65c5bd41b845de402b6189a4132d5ee",
+    "adapter_commit": "b6547ec360ad1848e74fabfd3f9e844b9ff83407",
     "adapter_dirty": false,
     "claim_digest": "sha256:6e39033712a86ce82fc2598159d29cd65860959b367738e59144cf2a38499b12",
     "image": {
-      "digest_kind": "config",
-      "ref": "local/ghcr.io/ai-verification-observatory/sash@sha256:0218756a91f9b5ebae5163c0f4821a21c305197553eda85075f68b01de456f84"
+      "digest_kind": "manifest",
+      "ref": "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
     },
     "image_inputs": [
       {
@@ -439,7 +439,7 @@
       "mutate_reply",
       "score"
     ],
-    "system_manifest_digest": "sha256:f69b99748342ae87f30764da087f55637b26214be6b17ab0e5212f298b7fdae1",
+    "system_manifest_digest": "sha256:6d8d370121d36262529b0513bc154cd258aec974e71bd93242c22c78de758b55",
     "upstream": {
       "commit": "4f41667297430a598165c4a8604258fe37d952ae",
       "repo": "sg-ai-safety-hub/zk-inference-prover"
@@ -451,11 +451,11 @@
     "scope": "whole_wall",
     "source": {
       "kind": "harness",
-      "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-26-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/started_at"
+      "ref": "/tmp/iproofs/out/dev-results/v1.0/sash/_setups/2026-11-27-setup-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/setup.json#/started_at"
     },
     "tier": "reported",
     "unit": "s",
-    "value": 4913.770960287
+    "value": 4946.759392572
   },
   "warnings": [
     "conformance: PC-DRIVER: driver '595.112.07', the profile pins 'unpinned'"

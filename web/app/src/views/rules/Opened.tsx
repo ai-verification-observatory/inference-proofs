@@ -31,7 +31,7 @@ export function Def({ o }: { o: Opened }) {
   return (
     <aside className="rules-def" data-def={def.id} ref={el}>
       <span className="d">{def.dn}</span>
-      {def.body.t === 'text' ? <p>{def.body.text}</p> : <Html as="p" html={def.body.html} />}
+      <Html as="p" html={def.body} />
       <A className="lnk" href={def.link.href}>
         {def.link.text}
       </A>

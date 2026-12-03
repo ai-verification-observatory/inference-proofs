@@ -75,7 +75,7 @@ Failures are sorted by gate id, then path bytes, then JSON Pointer. After printi
 
 Rule: every schema-backed document in the repository must validate against the schema named in its `schema` field (RFC-0012). In addition, every file under `schema/*/examples/valid/*` must pass validation, and every file under `schema/*/examples/invalid/*` must fail with an error message containing the text in its companion `.reason` file.
 
-Inputs: files matching `systems/*/claim.yaml`, `systems/*/claims/*.yaml`, `systems/*/{system,external,controls}.yaml`, `workloads/**/*.yaml`, `reference/*.yaml`, `targets/**/*.yaml`, `releases/*/release.yaml`, `releases/*/index.json`, `results/**/{run,manifest,controls}.json`, `web/_data/facts.json`, and `schema/*/examples/**` (`web/_data/criteria.json` was included until 2026-11-15).
+Inputs: files matching `systems/*/claim.yaml`, `systems/*/claims/*.yaml`, `systems/*/{system,external,controls}.yaml`, `workloads/**/*.yaml`, `reference/*.yaml`, `targets/**/*.yaml`, `releases/*/release.yaml`, `releases/*/index.json`, `results/**/{run,manifest,controls}.json`, `web/content/facts.json`, and `schema/*/examples/**` (`web/_data/criteria.json` was included until 2026-11-15).
 
 G2 also runs cross-document checks (`XREF-n` and `PM-n`):
 

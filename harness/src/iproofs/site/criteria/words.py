@@ -1,0 +1,481 @@
+"""The fixed words the criteria print for stored ids, and how a quote or a number is set."""
+
+import html
+import math
+import re
+from typing import Any
+
+from . import state as S
+
+
+def e(s: Any) -> str:
+    return html.escape(str(s), quote=True)
+
+
+SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):")
+
+
+def safe_href(url: Any) -> Any:
+    """A link's address from the records: an http(s) URL, a relative path or a fragment. Any
+    other scheme (javascript:, data:) stops the build. Browsers drop tabs, newlines and leading
+    blanks before they read the scheme, so they are dropped here too before it is read."""
+    url = str(url)
+    m = SCHEME.match(re.sub(r"[\x00-\x20]", "", url))
+    if m and m[1].lower() not in {"http", "https"}:
+        raise ValueError(f"the address {url!r} is not http(s), relative or a fragment")
+    return url
+
+
+def curly(text: Any) -> str:
+    """Straight double quotes curly: opening at the start or after a space or bracket, closing
+    elsewhere."""
+    return re.sub(r'(?:^|(?<=[\s(\[{]))"', "“", text).replace('"', "”")
+
+
+def quoted(text: Any) -> str:
+    """A publisher's words as the card stores them: escaped, quotes curly, `code` set as code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", e(curly(str(text))).replace("&quot;", '"'))
+
+
+KEPT_TIME = "the trial script's wall clock"
+
+
+# each petal's field term, in the title of its name's link on a system page and under its name on
+# the checks page (depths 2 to 4): the plain name for the policy reader, the term for the expert
+PETAL_TERM = {
+    "unforgeable": "soundness",
+    "weights_hidden": "zero knowledge of the weights",
+    "faithful_model": "quantization error, in matched leading tokens",
+    "machine_checked": "machine-checked soundness proof",
+    "no_trusted_party": "trusted setup or party",
+}
+
+
+# the title of a criterion's name on a system page, which the probe shows beside it: its field term
+FIELD_TERMS_TITLE = "in the field's terms: {term}"
+
+
+# whom each petal protects (the "Protects" line on the checks page and in an opened criterion)
+PETAL_PROTECTS = {
+    "unforgeable": "the customer",
+    "weights_hidden": "the provider",
+    "faithful_model": "the customer",
+    "machine_checked": "the customer",
+    "no_trusted_party": "the customer",
+}
+
+
+# why a petal is red or hollow (GL-1, GL-3); the checks page defines each at #cause-<id>
+CAUSE_WORD = {
+    "not_stated": "not stated",
+    "stated": "below Partly met, as the publisher states it",
+    "check_failed": "a check failed, or the proof build failed",
+    "not_read": "not read yet",
+    "not_decided": "Fidelity check not decided or not recorded",
+    "proof_build_not_run": "waits on our finished build of the publisher's machine-checked proof",
+}
+
+
+# Machine-checked's scope card: what is machine-checked, for which program (printed, sets no state)
+SCOPE_ROW_WORD = {
+    "soundness": "Soundness",
+    "zero_knowledge": "Zero knowledge",
+    "completeness": "Completeness",
+}
+
+
+SCOPE_COL_WORD = {
+    "protocol": "Protocol",
+    "verifier_run": "The verifier we run",
+    "prover_run": "The prover we run",
+}
+
+
+# "tested" is the publisher's word for its own tests ("tested, not proved"), never ours: our runs
+# are
+# the Completeness line above the card
+SCOPE_VALUE_WORD = {
+    "machine_checked": "machine-checked",
+    "paper": "on paper",
+    "tested": "tested by the publisher, not proved",
+    "not_stated": "not stated",
+    "does_not_apply": "does not apply",
+}
+
+
+# the scope card's bound column head, and the three lines over the card (MC-6, amended
+# 2026-11-15): what the publisher states and what we test, for the row
+SCOPE_BOUND_HEAD = "Bound, as stated"
+
+
+SCOPE_CARD_HEAD = (
+    "What is verified, and for which code, as the publisher states it. It sets no state."
+)
+
+
+# the one line under the five criteria (RFC-0018, the paragraph after MC-7, amended 2026-11-17,
+# owner
+# decision): the three properties a proof system is read for, in priority order, each its
+# glossary entry, then where it is graded or tested; what each means and whom it protects is the
+# glossary's. (glossary id, name, the petal that grades it or None)
+SCOPE_TERMS = (
+    ("soundness", "Soundness", "unforgeable"),
+    ("zero-knowledge", "Zero knowledge", "weights_hidden"),
+    ("completeness", "Completeness", None),
+)
+
+
+SCOPE_TESTED = "{n} of {n} replies accepted, our {run}"
+
+
+SCOPE_CARD_WORD = "scope card"  # with the stated security, behind one disclosure under the line
+
+
+STATED_SECURITY = "Stated security"
+
+
+NOTION_HEAD = "Its notion, as the publisher names it"
+
+
+# Weights hidden: what kind of value a proof leaves visible (only fitted_to_weights sets a step)
+VISIBLE_TAG_WORD = {
+    "statement_io": "the statement's input or output",
+    "shape": "shape",
+    "side_channel": "side channel",
+    "fitted_to_weights": "depends on the weights",
+}
+
+
+# the head of the visible values not tagged fitted, after those that are: "8 others" (an untagged
+# item's quote does not say it is fitted; that does not show it is not, AGENTS.md rule 9)
+VISIBLE_OTHERS = "others"
+
+
+# the kinds, in plain words (RFC-0018 WH facts: `side_channel`, `shape`, `statement_io`)
+VISIBLE_KINDS = (
+    "side channel: seen around a proof, such as time, lengths, failures or volume \u00b7 "
+    "shape: the architecture and sizes \u00b7 the statement's input or output: "
+    "the prompt, the reply, "
+    "served or refused"
+)
+
+
+# Formally verified: what is verified, by `formal.reach` (§3, amended 2026-11-16); glyph.py's
+# _REACH_WORDS holds the same words for the reasons
+REACH_LABEL: dict[Any, str] = {
+    "verifier_run": "the verifier we run",
+    "protocol_and_statement": "the protocol, model included",
+    "protocol": "an abstraction of the protocol (the protocol without the model, or "
+    "the model without the protocol)",
+    "part": "part of the protocol",
+    "none": "nothing, as the publisher states",
+    "not_stated": "not stated",
+}
+
+
+# amended 2026-11-17 and 2026-11-22, owner decisions): what full marks need, what the system has,
+# what it misses
+# and who acts, and where to check. Every line is worded here from the board's keys; nothing is
+# typed per system.
+# the grade scale, one click down at the Criteria section's title (amended 2026-11-22, owner
+# decision): each grade in its ink, best first, linked to its definition in the glossary
+GRADE_SCALE = (
+    ("green", "Met", "met-mostly-met-partly-met"),
+    ("amber", "Mostly met", "met-mostly-met-partly-met"),
+    ("amber cut", "Partly met", "met-mostly-met-partly-met"),
+    ("red", "Not met", "not-met"),
+    ("red open", "Not stated", "not-stated"),
+    ("red", "Failed", "failed"),
+    ("hollow", "Not decided", "not-decided"),
+)
+
+
+GRADE_SCALE_HEAD = "Grades"
+
+
+# between two grades on the scale line: an angle quote (U+203A) where the left one is higher, a
+# slash between the three reds, which are not ranked among themselves, a middle dot before Not
+# decided, which is on no rank
+GRADE_SCALE_SEP = ("\u203a", "\u203a", "\u203a", "/", "/", "\u00b7")
+
+
+# what a grade comes from (the board's `sources`), beside the grade
+CAME_FROM = {
+    "test": "our test",
+    "statement": "the publisher's words",
+    "statement_reading": "the publisher's words and our reading",
+    "build": "the publisher's words and our rebuild",
+    "build_reading": "the publisher's words, our rebuild, and our reading",
+}
+
+
+FROM_WORD = "from"
+
+
+# beside the grade, where a reading of ours sets it (GL-10), linked to the checks page's #reading
+READING_MARK = "our reading"
+
+
+# the row's one control: how many items Met lacks; with none, the evidence alone
+MISSING_TAG = "{n} missing"
+
+
+EVIDENCE_TAG = "Evidence"
+
+
+# who acts on an opened row's items: under each item where both act, else once under them all
+WHO_HEAD = "Who acts"
+
+
+WHO_TAG = {"publisher": "publisher", "us": "us"}
+
+
+# the track in words, for a screen reader (the drawing is hidden from it): each grade the row
+# holds, and for each it does not how many items it lacks, or that the board lists none for it
+# yet (a grade past the last one listed, drawn dashed); a decision or a repair before any grade
+TRACK_SAID = {
+    "held": "{grade}: held",
+    "open": "{grade}: {n} missing",
+    "unlisted": "{grade}: items not listed",
+    "lead": "{grade}: {n} missing",
+}
+
+
+# Fidelity's opened row: its mean, what each grade needs and the runs those thresholds are
+# halfway between (and the bar's copy), as bars from zero to the reply's length; the axis says
+# the measure and n
+CHART_CAPTION = "matched leading tokens, mean, n\u00a0=\u00a0{n} prompts"
+
+
+CHART_NEEDS = "{grade} needs"  # a grade's threshold, as the "Met needs" line names it
+
+
+CHART_NOT_SHOWN = ", not shown"  # a threshold the mean is above, not shown above by the test
+
+
+CHART_BAR = "the bar"  # after the pass bar's copy, linked to its glossary entry
+
+
+# the one more click down in an opened row: this system's own facts in full
+IN_FULL = "Why this grade"
+
+
+# what full marks need, per petal, in a few words for the opened row ({green}: Fidelity's Met
+# threshold)
+NEEDS_TINY = {
+    "unforgeable": "a proved bound of 2^-128 for {run}",
+    "weights_hidden": "a zero-knowledge theorem for the exact setup we run",
+    "faithful_model": "an average shown above {green} tokens, one request at a time",
+    "machine_checked": "a rebuilt formal proof covering {run}",
+    "no_trusted_party": "an explicit publisher statement: cryptography only, no setup secret",
+}
+
+
+# the row's one sentence: the first item missing for Met, in plain words (amended 2026-11-17),
+# by the item's `need`; GAP_ANY words an item with no sentence of its own
+GAP = {
+    "none": "Nothing missing.",
+    "decide": "To decide: {need}.",
+    "repair": "To repair: {need}.",
+    "program_proved": "The bound is proved for {stated}, not for {run}.",
+    "program_stated": "The bound is stated for {stated}, not for {run}.",
+    "program_none": "The stated bound does not name a verifier.",
+    "zk_batch": "The theorem covers one request per proof, not our {n}-reply batches.",
+    "zk_run": "The theorem does not cover the exact setup we run.",
+    "above": "Our test has not shown an average above {value} matched tokens, as {to} requires.",
+    "one_at_a_time": "Our fidelity run did not execute one request at a time.",
+    "reach_stated": "The formal proof stops at {stated} and does not cover {run}.",
+    "reach_none": "No formal proof covers {run}, the verifier we run.",
+    "rests_sentence": "No single publisher sentence says checking rests on cryptography alone.",
+    "no_setup_secret": "The setup produced a secret in an open ceremony.",
+    "hide_statement": "We read {docs} and found no claim about hiding the weights.",
+    "zk_theorem": "The publisher does not prove a zero-knowledge theorem.",
+    "named_theorem": "We found no machine-checked theorem named in the {docs} we read.",
+    "basis_conjectured": "The bound rests on an unproven conjecture rather than a theorem.",
+    "basis": "The documentation we read does not say whether the bound is proved.",
+    "exponent": "At least one term in the bound is weaker than 2^-{floor}.",
+    "reading": "Met requires explicit publisher wording {topics}, whereas today we rely "
+    "on our reading.",
+}
+
+
+GAP_ANY = "Missing: {need}."
+
+
+# what full marks need, per petal, in one line, one click down under "Why this grade" ({green}:
+# Fidelity's Met threshold)
+NEEDS_SHORT = {
+    "unforgeable": "a proved bound of at most 2^-128 on a fake reply passing the verifier we run",
+    "weights_hidden": "a theorem proving that proofs of the exact setup we run reveal nothing "
+    "about the weights",
+    "faithful_model": "an average shown above {green} matched leading tokens in a one-at-a-time "
+    "fidelity run",
+    "machine_checked": "a machine-checked theorem, rebuilt by us, proving that the verifier we "
+    "run rejects fake replies",
+    "no_trusted_party": "an explicit statement from the publisher that verification needs no "
+    "setup secret and no trusted party",
+}
+
+
+# the blocks one click down in an opened row (IN_FULL), in order: this system's own facts
+PETAL_BLOCK = {
+    "needs": "Met needs, in full",
+    "has": "What this system has",
+    "missing": "Where each item stands today",
+    "records": "Our records",
+    "terms": "In the field's terms",
+    "limits": "Limits stated by the publisher (not graded)",
+}
+
+
+# who acts on an item, one click down where both act ("for the publisher")
+WHO = {"publisher": "for the publisher", "us": "for us"}
+
+
+# the word over a track's first cell, where a row lacks items before any grade: a Not decided
+# row's decision, a Failed row's repair
+MISSING_STEP = {"decide": "To decide", "repair": "To repair"}
+
+
+# the topics our reading covers, per fact: (subject, predicate), so two that share a subject
+# read "that the limit holds ... and is ..."
+READING_TOPIC = {
+    "adversary": ("the bound", "holds against any cheating prover"),
+    "parameters": ("the bound", "applies to the settings we run"),
+    "unit": ("the bound", "covers a whole reply"),
+    "batch": ("the bound", "covers each reply checked individually"),
+    "conditions_shown": ("its preconditions", "hold for our files"),
+    "program": ("the bound", "covers the verifier we run"),
+    "basis": ("the bound", "is mathematically proved"),
+    "stated": ("a proof", "hides the weights"),
+    "proof": ("the theorem", "covers the setup we run"),
+    "programs": ("its compiled programs", "keep the weights secret"),
+    "visible_listed": ("its list of visible values", "is complete"),
+    "verifier_gets_weights": ("the verifier", "never receives the weights"),
+    "reach": ("the theorem", "covers the model's computation"),
+    "conclusion": ("its conclusion", "is about the model"),
+    "rests_on": ("soundness", "rests solely on cryptographic assumptions"),
+}
+
+
+# the opened row's evidence lines, then the heads one click down
+EVIDENCE = {
+    "quotes": "Publisher's quotes at {pin} ({n})",
+    "notes": "Our reading notes ({n})",
+    "docs": "Documents checked ({n})",
+    "forms": "Zero knowledge, as stated ({n})",
+    "visible": "What stays visible ({n})",
+    "head": "Evidence",
+    "from": "From {src}",
+    "points": " ({n} points)",
+    "checks_short": "Our {names} check{s}: {state} ↓",
+    "rebuild_short": "Our rebuild: exit code {code}",
+    "fidelity_short": "Our fidelity run, {n} ↓",
+    "none_short": "no harness test bears on this property",
+    "rebuild": "Our rebuild:",
+    "outside": "Outside the grade:",
+    "used": "This grade uses our reading {this}.",
+    "not_used": "This grade does not rely on our reading {this}, though Met still requires "
+    "explicit publisher wording there.",
+}
+
+
+# what each petal's tests do, under Evidence
+RECORDS = {
+    "unforgeable": "in our Model, Prompt, and Reply checks, we hand the verifier proofs with an "
+    "altered weight, prompt token, or reply token. {state}",
+    "weights_hidden": "in our Verify without weights check, we confirm every verdict ran with no "
+    "model files on disk and no GPU visible. {state}",
+    "machine_checked": "our Model, Prompt, and Reply checks {state}.",
+    "no_trusted_party": "no harness test bears on this property.",
+}
+
+
+RECORD_LINK = "Record ↗"
+
+
+SCOPE_LINK = "the scope table further down this page ↓"
+
+
+# what the row proves, on its system page (the Fidelity block's Proved line and the Fidelity
+# criterion): the weight bits (the workload record) and the number format (the properties file,
+# the publisher's words), one word per recorded value
+FORMAT_WORD: dict[Any, str] = {
+    "integer": "integer",
+    "fixed_point": "fixed-point",
+    "floating_point": "floating-point",
+}
+
+
+PROVED_HEAD = "proved"
+
+
+CONTROL_NAME = {
+    "reference-2": "the original, run again",
+    "q8_0": "8-bit copy (Q8_0)",
+    "q4_k_m": "4-bit copy (Q4_K_M)",
+    "q3_k_s": "3-bit copy (Q3_K_S)",
+    "q2_k": "2-bit copy (Q2_K)",
+    "drop-every-4th-block": "a quarter of blocks cut",
+    "smaller-model": "a smaller model",
+}
+
+
+def sig(v: Any, d: Any = 4) -> str:
+    """v at d significant digits, thousands separated."""
+    if v == 0:
+        return "0"
+    places = d - 1 - math.floor(math.log10(abs(v)))
+    if places >= 0:
+        return f"{v:,.{places}f}"
+    return f"{round(v, places):,.0f}"
+
+
+def counted_words(k: Any, one: Any) -> str:
+    """A count in words: "1 quote", "16 quotes"."""
+    return f"{k:,} {one}" if k == 1 else f"{k:,} {one}s"
+
+
+# ------------------------------------------------------------------ the names of the records' ids
+# (web/content/names.yaml, iproofs.site.names), as the criteria print them
+def petal_name(pid: str) -> str:
+    return S.names().criterion[pid]
+
+
+def petal_ask(pid: str) -> str:
+    return S.names().ask[pid]
+
+
+def check_name(cid: str) -> str:
+    return S.names().check[cid]
+
+
+def step_word(key: Any) -> str:
+    """A step in words: a step id, or ("red", cause), or None for not decided."""
+    if isinstance(key, tuple):
+        return S.names().step(*key)
+    return S.names().step(key, None)
+
+
+def petal_step(p: Any) -> str:
+    """A petal's stored (step, cause) in words."""
+    return S.names().step(p["step"], p["cause"])
+
+
+# an opened row's three lines under its question, in this order
+PROTECTS_HEAD, NEEDS_HEAD, HAS_HEAD = "Protects", "Met needs", "Has"
+
+
+# a stored verifier trial kept outside the counted suite (RFC-0008 §Verifier trials): what it
+# changes, and what a trial whose every changed call was refused shows, by its change
+KEPT_CHANGE = {
+    "reply_token": "changing one reply token at every reply position in turn",
+    "other_session_commitment": "checking against a commitment from another session "
+    "using the same weights",
+    "commitment_id": "checking against a commitment ID never recorded by any session",
+}
+KEPT_MEANS = {
+    "other_session_commitment": "Rejecting a modified weights' commitment does not on "
+    "its own prove that the verifier distinguishes weights, because it also rejects a "
+    "separate commitment generated from the same weights."
+}
