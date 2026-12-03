@@ -14,12 +14,13 @@ FROM docker.io/nvidia/cuda@sha256:020bc241a628776338f4d4053fed4c38f6f7f3d7eb5919
 ENV DEBIAN_FRONTEND=noninteractive
 # The base image of systems/sash (CUDA 12.9 devel, Ubuntu 24.04): SP1's GPU server 6.10.0 was built with
 # CUDA 12.8 and runs on 12.8 or newer (scripts/m5-gpu-setup.sh L19-L20). Ubuntu packages at exact versions
-# (PIN-5), the ones systems/sash pins on this base; strace is not upstream's: the runner traces each verify
-# call's file opens (RFC-0018 CH-4).
+# (PIN-5), the ones systems/sash pins on this base, but git: Ubuntu's archive serves 1:2.43.0-1ubuntu7.5
+# since 2026-12, no longer 7.4. strace is not upstream's: the runner traces each verify call's file opens
+# (RFC-0018 CH-4).
 RUN rm -f /etc/apt/sources.list.d/cuda*.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-    git=1:2.43.0-1ubuntu7.4 pkg-config=1.8.1-2build1 python3=3.12.3-0ubuntu2.1 strace=6.8-0ubuntu2 \
+    git=1:2.43.0-1ubuntu7.5 pkg-config=1.8.1-2build1 python3=3.12.3-0ubuntu2.1 strace=6.8-0ubuntu2 \
  && rm -rf /var/lib/apt/lists/*
 COPY zkvm-inference/inputs.lock /fetch/inputs.lock
 ADD --keep-git-dir=true https://github.com/darshankabariya/zkvm-inference.git#b428baf966918c88d967ab99ba1d1b359343deef /src
