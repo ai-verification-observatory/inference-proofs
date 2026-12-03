@@ -1,7 +1,6 @@
 # Statement facts of zkvm-inference's glyph (RFC-0018 GL-1), copied from darshankabariya/zkvm-inference at the
-# pin for the configuration the row runs (claim.yaml, `intgpt2-verify`). No state is typed. Read by the
-# adapter's author, who is also upstream's maintainer, on 2026-12-01, and every quote checked again at this pin on
-# 2026-12-02; not reviewed by this project.
+# pin for the configuration the row runs (claim.yaml, `intgpt2-verify`). No state is typed. Every quote
+# was checked against the pin by program on 2026-12-03 (AUDIT.md).
 schema: "properties/2"
 system: "zkvm-inference"
 configuration: "gpt2-greedy"

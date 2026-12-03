@@ -1,12 +1,6 @@
 # Audit of the zkvm-inference adapter
 
-**Who wrote it.** The adapter, its claim card and its properties file were written by the maintainer of
-zkvm-inference, [`darshankabariya`](https://github.com/darshankabariya), and offered in issue #455. The six
-commits keep their author.
-
-**Who audited it.** This project, on 2026-12-03: its coding agent (Claude) read and checked the files below at
-the owner's request. The owner's own review is the merge of the pull request that adds this file. From the
-merge on, the adapter is this project's: it decides every choice in it.
+The adapter was offered in issue #455. This project audited it on 2026-12-03, before merging it, and changed it where the audit asked (§Changed after the audit). From the merge on it is this project's adapter like any other: the project decides every choice in it.
 
 **What was audited.** The adapter at commit `16fd7823acde5cd929216925fa707a965a95f199`, against upstream at the
 pin `b428baf966918c88d967ab99ba1d1b359343deef` and SP1 at tag `v6.10.0` (commit
@@ -22,8 +16,7 @@ pin `b428baf966918c88d967ab99ba1d1b359343deef` and SP1 at tag `v6.10.0` (commit
 | `properties.yaml` | `45efa52381248c0d70307f9eee8de57b8571d8ae11a3319ce4116c1193709567` |
 | `policy-allow.txt` | `3529c0c4271eceac31dfcb9b64a796b0edd6f9ce8a6c674f4e4cd946ab5c3a91` |
 
-Those seven files are merged as audited, byte for byte. The header comments of `claim.yaml` and
-`properties.yaml` still say "not reviewed by this project": they were written before this audit.
+`git diff 16fd7823 -- systems/zkvm-inference` shows every change made since (§Changed after the audit).
 
 **What was not done.** No image was built, no GPU was used and no session ran through the harness. Every time
 and size below is the maintainer's, from one run outside the harness, and is marked "reported".
@@ -31,8 +24,8 @@ and size below is the maintainer's, from one run outside the harness, and is mar
 ## Result
 
 No rule of RFC-0005, RFC-0014 or RFC-0018, and no hard rule of `AGENTS.md`, is broken by a file read here. One
-rule of the draft standard below is not followed (rule 6, where the reply is made), with an effect of about
-1 % of one request's time on a split, not on a total. Three items stay open for the owner (§Open).
+rule of the draft standard below was not followed at `16fd7823` (rule 6, where the reply is made); the adapter
+was changed to follow it. One item stays open (§Open).
 
 ## The existing rules
 
@@ -64,7 +57,7 @@ audit can be read alone.
 | 3 | No setting that skips a check, unless a source shows the verifier's statement is unchanged | holds. `SP1_WORKER_VERIFY_INTERMEDIATES=false`: read in SP1's source, it turns off the prover's own verification of each shard proof, whose failure is an error the prover retries (`crates/prover/src/worker/config.rs` L64-L68, `prover/core.rs` L670-L680). The final proof is verified by `intgpt2-verify` as before. Upstream says the same (`INTEGRATION.md` L137-L138) |
 | 4 | The workload fixes how many requests a proof holds, never the adapter | holds: `shape.batch_size` is 1 in `l1-gpt2-p512-o512`, set before this system, and `prove` refuses another |
 | 5 | Work that depends on the model runs in `setup` or `commit`; work that depends on a request runs in `prove` | holds: `commit` converts and hashes the weights; `setup` does nothing. Each `intgpt2-sp1 prove` call sets up SP1's key again (about 11 s, reported): upstream's command keeps no prover between calls |
-| 6 | The reply is made in a phase of its own, with AD-4 marks, where upstream allows it | **not followed.** `make-request` is its own command, so all replies could be made before the first proof. The adapter makes each reply inside `prove`, just before its proof, and reports the phase itself. Effect: none on a total. The split between generation and proving rests on the adapter's own phase times: 27 s of 2,680 s for one request are not proving (reported) |
+| 6 | The reply is made in a phase of its own, with AD-4 marks, where upstream allows it | not followed at `16fd7823`, where each reply was made inside `prove` just before its proof and the adapter reported the phase itself (27 s of 2,680 s for one request were not proving, reported). `make-request` is its own command, so the adapter now makes every reply before the first proof, between the two marks: holds after the change |
 | 7 | `verify` does nothing but write the verifier's inputs and call it | holds |
 | 8 | Each optional subcommand that is not built is listed with its reason and the figure that prints "not measured" | holds: `logprobs` and `score` (README §Subcommands). Upstream's documented commands at the pin are `commit`, `make-request`, `request`, `witness`, `greedy` and `digests`: none scores a given reply position by position |
 | 9 | The README has one table of the choices | added here (§Choices) |
@@ -78,24 +71,28 @@ audit can be read alone.
 | SP1 settings | SP1's defaults: verify intermediates `true`, fixed key `false`, 4 core workers | `false`, `true`, 8 | upstream's "fastest recorded configuration", the one of its published figures (`INTEGRATION.md` L130-L138, L164-L166) | prove time |
 | Requests in a proof | 1 to 256 | 1 | the workload's `shape.batch_size` | cost, proof size and verify time per reply |
 | Where the weights are converted | no rule | `commit` | the file depends on the model alone | the one-time work (CO-9) |
-| Where the reply is made | `make-request`, its own command | inside `prove`, before each proof | the author's choice (rule 6 above) | the generation and proving split |
+| Where the reply is made | `make-request`, its own command | every reply before the first proof, between the AD-4 marks | rule 6 above | the generation and proving split, now timed by the harness |
 | Guest program | built with SP1's toolchain, or the tracked files of `programs/` | the tracked file, checked against `program.txt` | upstream's documented route without the toolchain (`programs/README.md`) | none |
 | Converter's Python | a uv environment, Python 3.14 | the image's Python 3.12 with the same NumPy 2.5.5 and safetensors 0.8.0 wheels | an offline build | the commitment, if floating point differs |
 | `TMPDIR` | unset | `/io/work/tmp` | SP1 runs its executor from there, and a runner's `/tmp` may forbid running files | possibly prove time |
 
+## Changed after the audit
+
+- **`entrypoint`.** `prove` makes every reply first, between the marks `generation.start` and `generation.end`
+  (rule 6), then each request's hints and proof as before. No argument to upstream changed. A test checks the
+  order and the marks. The harness needs no entry for this system in `GENERATION_PHASES`.
+- **`claim.yaml`, `properties.yaml`.** Header comments only: they no longer say the files were not reviewed.
+  No value, quote or source changed.
+
 ## Open
 
-1. **Rule 6.** Either move the five `make-request` calls before the first proof and write the AD-4 marks, or
-   keep the adapter as it is and register its `generation` phase in `harness/src/iproofs/board.py`
-   (`GENERATION_PHASES`). The first makes the split harness-timed.
-2. **The guest program is a tracked file, not built here.** `programs/intgpt2-guest` (206,464 bytes, SHA-256
-   `7a0edb48…08ae`, as `crates/verifier/program.txt` records) was "built ... on the development machine". Upstream
-   says its build "was held to one program across folders of one machine only". Nobody here has built the
-   guest from the sources at the pin and compared. The verifier accepts proofs of that program alone, whatever
-   its source.
-3. **`reviewed_by`.** RFC-0002 uses the field for a review by the system's maintainers. This card was written by
-   the system's maintainer, and its comment reads the field as this project's review. Decide what the field
-   holds for a card its own maintainer wrote.
+**The guest program is a tracked file, not built here.** A proof is about one compiled program, named by its
+hash. Upstream tracks that compiled file, `programs/intgpt2-guest` (206,464 bytes, SHA-256 `7a0edb48…08ae`, as
+`crates/verifier/program.txt` records), next to its sources. It was "built ... on the development machine", and
+upstream says its build "was held to one program across folders of one machine only". The image uses the
+tracked file. Nobody here has built the guest from the sources at the pin and compared the two hashes, so
+that the file is what those sources compile to is upstream's statement. The six checks run against the file
+itself, and the verifier accepts proofs of that file alone.
 
 ## To confirm on the first run
 

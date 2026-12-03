@@ -11,8 +11,7 @@ licensed MIT or Apache-2.0
 Upstream is pinned at `b428baf966918c88d967ab99ba1d1b359343deef`, the merge commit of upstream's pull request #38,
 which tracks the two guest programs the build needs (`programs/`). Every link below is at that commit, except two
 records added upstream after it, at `124c4885255a04ddef09c5b463dfc9f2e4acb21d` (`crates/`, `convert/` and `programs/`
-are the same there). The adapter's author is upstream's maintainer, so the claim card and `properties.yaml` are the
-publisher's own reading. This project audited the adapter, the card and the properties file at `16fd7823` on
+are the same there). The adapter, the claim card and `properties.yaml` were audited against that commit on
 2026-12-03: [`AUDIT.md`](AUDIT.md).
 
 ## Subcommands and upstream calls
@@ -22,7 +21,7 @@ publisher's own reading. This project audited the adapter, the card and the prop
 | `info` | none |
 | `setup` | none. Everything the steps need depends on the weights, so `commit` makes it. A session that reuses a setup restores `/io/state` after `setup` and refuses one that holds files (`harness/src/iproofs/setups.py`) |
 | `commit` | `python3 -m intgpt2.convert --model /models/model.safetensors --config /models/config.json --calibration <convert>/calibration/calibration.tokens.txt --out /io/state/gpt2-int.bin --report /io/state/gpt2-int.bin.report.json`, as [`scripts/m1-setup.sh` L91-L92](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/scripts/m1-setup.sh#L91-L92) calls it, recording the SHA-256 of the two files it read in `/io/state/converted.json`; then `intgpt2 commit --weights /io/state/gpt2-int.bin`, which prints the model commitment, the SHA-256 of the integer weights file ([INTEGRATION.md L64-L68](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L64-L68)). With `setup_state` (a reused setup), the restored `/io/state` must hold the file converted from these model files, and it must hash to the setup's commitment; nothing is converted |
-| `prove` | for request `i`: `intgpt2 make-request --weights W --tokens /io/work/prompt-i.txt --id ri --prompt 512 --new 512`, then `intgpt2 witness --weights W --request /io/work/request-i.txt --out /io/work/hints.bin`, then `intgpt2-sp1 prove --prover cuda --weights W --request /io/work/request-i.txt --hints /io/work/hints.bin --proof /io/proofs/.tmp-req-i/reply.proof` ([INTEGRATION.md L83-L90](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L83-L90); [crates/README.md L359-L390](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L359-L390)). The environment carries the three SP1 settings of upstream's recorded proving configuration: `SP1_WORKER_VERIFY_INTERMEDIATES=false SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_NUM_CORE_WORKERS=8` ([INTEGRATION.md L130-L138](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L130-L138)). The first turns off SP1's check of each shard proof inside the prover; the final proof is still verified there and by `verify`. `TMPDIR` is `/io/work/tmp` (see [Machine needs](#machine-needs)) |
+| `prove` | first, for every request `i`, between the marks `generation.start` and `generation.end` (AD-4): `intgpt2 make-request --weights W --tokens /io/work/prompt-i.txt --id ri --prompt 512 --new 512`; then, a request at a time: `intgpt2 witness --weights W --request /io/work/request-i.txt --out /io/work/hints.bin`, then `intgpt2-sp1 prove --prover cuda --weights W --request /io/work/request-i.txt --hints /io/work/hints.bin --proof /io/proofs/.tmp-req-i/reply.proof` ([INTEGRATION.md L83-L90](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L83-L90); [crates/README.md L359-L390](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L359-L390)). The environment carries the three SP1 settings of upstream's recorded proving configuration: `SP1_WORKER_VERIFY_INTERMEDIATES=false SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_NUM_CORE_WORKERS=8` ([INTEGRATION.md L130-L138](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L130-L138)). The first turns off SP1's check of each shard proof inside the prover; the final proof is still verified there and by `verify`. `TMPDIR` is `/io/work/tmp` (see [Machine needs](#machine-needs)) |
 | `verify` | `intgpt2-verify --proof <proof_dir>/reply.proof --request /io/verify/request.txt --commitment <commitment_id>`. The request file is written from the harness's prompt, claimed reply and commitment ([INTEGRATION.md L142-L152](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L142-L152)) |
 | `perturb` (AD-5) | the converter (as in `commit`) on W and on W′, and `intgpt2 commit` on both integer files. See [The MODEL check's weight change](#the-model-checks-weight-change-perturb) |
 
@@ -170,8 +169,8 @@ from one request).
 with no proof ([INTEGRATION.md L79-L81](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L79-L81)).
 An end token (50256) does not stop it, and the statement covers every one of the 512 reply tokens
 ([SPEC-0001 L34-L35](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L34-L35)).
-Generation runs inside `prove`, just before each request's proof, as the phase `generation`. It is not a phase
-before all proving, so the release times include it, and the adapter writes no AD-4 marks.
+`prove` makes every reply before the first proof, between the marks `generation.start` and `generation.end`
+(AD-4), so the harness times generation itself. Each release after the marks is one request's witness and proof.
 
 ### P1 (RFC-0008)
 
@@ -204,7 +203,7 @@ MODEL check needs the level's change.
 
 At the pin, upstream's integer GPT-2 replies scored a mean of 238.7 of 512 matched leading tokens against a
 llama.cpp F32 reference, on this rung's 15 prompts, with this repository's `ref-fidelity` entrypoint and
-`iproofs.fidelity` (measured by the adapter's author on a laptop, n = 15). It is not a fidelity run of this
+`iproofs.fidelity` (measured by upstream's maintainer on a laptop, n = 15). It is not a fidelity run of this
 project, and it does not count.
 
 ## Open items

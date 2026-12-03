@@ -7,8 +7,9 @@ Every step runs programs zkvm-inference ships at the pin, with the arguments REA
 - `setup` makes nothing: everything the steps need depends on the weights, so `commit` makes it.
 - `commit` converts /models with upstream's converter; the model commitment is the SHA-256 of the
   integer weights file, as `intgpt2 commit` prints it.
-- `prove` makes each request's greedy reply (`intgpt2 make-request`), its hints (`intgpt2
-  witness`) and one proof (`intgpt2-sp1 prove --prover cuda`), released as it is made.
+- `prove` first makes every request's greedy reply (`intgpt2 make-request`), a phase of its own
+  between the AD-4 marks; then, a request at a time, its hints (`intgpt2 witness`) and one proof
+  (`intgpt2-sp1 prove --prover cuda`), released as it is made.
 - `verify` runs `intgpt2-verify` on a request file written from the harness record.
 - `perturb` (RFC-0018 AD-5) writes W': one F32 weight changed so that one int8 of the integer
   weights file moves by one.
@@ -125,6 +126,15 @@ def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
         raise SystemExit(f"zkvm-inference: {Path(argv[0]).name} {argv[1] if len(argv) > 1 else ''} "
                          f"exited {p.returncode}\n{tail}")  # fmt: skip
     return p
+
+
+def mark(name: str) -> None:
+    """RFC-0018 AD-4: an empty /io/marks/<name>, written under a temporary name and renamed, so
+    the harness's watcher times the phase as it times a proof's release."""
+    marks = host("/io/marks")
+    marks.mkdir(parents=True, exist_ok=True)
+    (marks / f".tmp-{name}").write_bytes(b"")
+    os.rename(marks / f".tmp-{name}", marks / name)
 
 
 def write_json(path: str, doc: object) -> None:
@@ -288,22 +298,31 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         warnings.append(f"the weights given hash to {commitment}, not to commitment_id; the "
                         "proofs claim the weights given")  # fmt: skip
     seconds = {"weights": time.monotonic() - t, "generation": 0.0, "witness": 0.0, "proving": 0.0}
-    proofs = []
+    for i in range(count):
+        if len(prompts[i]) != p:
+            raise SystemExit(f"zkvm-inference: prompt {i} has {len(prompts[i])} tokens, not {p}")
+    # RFC-0018 AD-4: every reply first, in a phase of its own, so the harness times generation
+    # between the two marks and each release after them is witness and proving alone
+    requests: list[tuple[str, list[int]]] = []
+    t = time.monotonic()
+    mark("generation.start")
     for i in range(count):
         ids = [int(x) for x in prompts[i]]
-        if len(ids) != p:
-            raise SystemExit(f"zkvm-inference: prompt {i} has {len(ids)} tokens, not {p}")
-        tokens, request, hints = f"{WORK}/prompt-{i}.txt", f"{WORK}/request-{i}.txt", f"{WORK}/hints.bin"
+        tokens, request = f"{WORK}/prompt-{i}.txt", f"{WORK}/request-{i}.txt"
         host(tokens).write_text(f"# request {i} of the job\nr{i} {' '.join(map(str, ids))}\n")
-        t = time.monotonic()
         run([INTGPT2, "make-request", "--weights", weights, "--tokens", tokens, "--id", f"r{i}",
              "--prompt", str(p), "--new", str(r)], stdout=request)  # fmt: skip
-        seconds["generation"] += time.monotonic() - t
         fields = read_request(request)
         if [int(x) for x in fields["prompt"]] != ids or len(fields["reply"]) != r:
             raise SystemExit(f"zkvm-inference: request {i}: make-request wrote a prompt of "
                              f"{len(fields['prompt'])} tokens and a reply of "
                              f"{len(fields['reply'])}, not the job's {p} and {r}")  # fmt: skip
+        requests.append((request, [int(x) for x in fields["reply"]]))
+    mark("generation.end")
+    seconds["generation"] = time.monotonic() - t
+    proofs = []
+    hints = f"{WORK}/hints.bin"
+    for i, (request, reply) in enumerate(requests):
         t = time.monotonic()
         run([INTGPT2, "witness", "--weights", weights, "--request", request, "--out", hints])
         seconds["witness"] += time.monotonic() - t
@@ -321,7 +340,7 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
                              f"{sorted(f.name for f in host(tmp).iterdir())}, not {PROOF}")  # fmt: skip
         os.rename(host(tmp), host(f"/io/proofs/{proof_id}"))  # atomic release (RFC-0005)
         proofs.append({"proof_id": proof_id, "request_index": i, "parts": [PROOF],
-                       "claimed_output": [int(x) for x in fields["reply"]]})  # fmt: skip
+                       "claimed_output": reply})  # fmt: skip
     return {**base("prove"), "proofs": proofs, "warnings": warnings,
             "phases": [{"name": k, "seconds": v} for k, v in seconds.items()]}  # fmt: skip
 

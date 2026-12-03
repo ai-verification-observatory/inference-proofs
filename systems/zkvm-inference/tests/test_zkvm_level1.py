@@ -178,6 +178,20 @@ def test_the_argv_of_each_request(adapter: ModuleType) -> None:
     assert [int(x) for x in line.split()[1:]] == PROMPTS[0]
 
 
+def test_every_reply_is_made_before_the_first_proof_between_the_marks(adapter: ModuleType) -> None:
+    """RFC-0018 AD-4: generation is a phase of its own, so the harness times it by the two marks,
+    and each release after them is one request's witness and proof."""
+    session(adapter)
+    steps = [a[1] for a in commands(adapter) if a[1] in ("make-request", "witness", "prove")]
+    assert steps == ["make-request"] * 5 + ["witness", "prove"] * 5
+    marks = adapter.host("/io/marks")
+    assert sorted(f.name for f in marks.iterdir()) == ["generation.end", "generation.start"]
+    assert all(f.stat().st_size == 0 for f in marks.iterdir())
+    start, end = (marks / "generation.start").stat(), (marks / "generation.end").stat()
+    first_proof = adapter.host("/io/proofs/req-0/reply.proof").stat()
+    assert start.st_mtime_ns <= end.st_mtime_ns <= first_proof.st_mtime_ns
+
+
 def test_an_end_token_stays_in_the_reply_and_the_reply_goes_on(adapter: ModuleType) -> None:
     """RFC-0018 §Terms, Request: upstream's make-request does not stop at 50256 (the stub writes it
     at position 100, as a model would choose it)."""

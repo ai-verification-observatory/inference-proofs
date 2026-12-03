@@ -1,6 +1,6 @@
-# zkvm-inference claim card (RFC-0002), draft. Every value is copied from darshankabariya/zkvm-inference at
-# the pinned commit, or is "not stated" where that repository is silent (INV-CLAIM-2). Written by the
-# system's own maintainer (the adapter's author); not reviewed by this project, so reviewed_by is empty.
+# zkvm-inference claim card (RFC-0002). Every value is copied from darshankabariya/zkvm-inference at
+# the pinned commit, or is "not stated" where that repository is silent (INV-CLAIM-2). Each source was
+# read at the pin on 2026-12-03 (AUDIT.md).
 # Upstream states no security level: "Research code: two models proved end to end; no security claim yet."
 # (README.md L8). It names SP1 as the proof system, unchanged; SP1's own statements are SP1's, at another
 # repository, and are not copied here (INV-CLAIM-3).
