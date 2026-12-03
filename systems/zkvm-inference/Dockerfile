@@ -1,14 +1,10 @@
-# zkvm-inference adapter (RFC-0005), built by the RFC-0014 rules and following upstream's own set-up of a
-# GPU machine at the pin (scripts/m5-gpu-setup.sh: Rust 1.99.0, protoc 29.4, SP1's GPU server 6.10.0 checked
-# against its SHA-256, the guest programs placed and checked against program.txt, crates/sp1 built with
-# `--locked --features cuda` and SP1_SKIP_PROGRAM_BUILD=true, crates/verifier built with `--locked`). The
-# guest programs come from upstream's programs/ through its scripts/place-programs.sh, so no Succinct
-# toolchain is needed. The converter needs NumPy and, to read the model, safetensors
-# (convert/intgpt2/floatmodel.py L16). B1 every FROM by digest; B2 one `fetch` stage, every download in
-# inputs.lock or in a Cargo.lock (upstream's three, and the two that SP1's runner crates publish, which
-# upstream's pins by checksum); B3 `RUN --network=none` after it; B4 no patch or sed over
-# upstream source; B5 /opt/iproofs/inputs.json; B6 the adapter commit and dirty flag as build arguments. NOT
-# BUILT YET: README.md §Status.
+# zkvm-inference adapter (RFC-0005), built by the RFC-0014 rules and following upstream's
+# scripts/m5-gpu-setup.sh at the pin: Rust 1.99.0, protoc 29.4 and SP1's GPU server 6.10.0 checked by
+# SHA-256, the guest programs placed and checked by scripts/place-programs.sh (no SP1 toolchain), then
+# crates/sp1 built with `--features cuda` and SP1_SKIP_PROGRAM_BUILD=true. NumPy and safetensors are for
+# upstream's converter. B1 every FROM by digest; B2 one `fetch` stage, every download in inputs.lock or
+# in a Cargo.lock; B3 `RUN --network=none` after it; B4 no patch or sed over upstream source; B5
+# /opt/iproofs/inputs.json; B6 the adapter commit and dirty flag as build arguments.
 #
 # Build with the systems/ directory as context:
 #   docker build --build-arg IPROOFS_ADAPTER_COMMIT=$(git rev-parse HEAD) \

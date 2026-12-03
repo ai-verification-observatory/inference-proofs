@@ -1,6 +1,4 @@
 # zkvm-inference (RFC-0005). Values and their upstream sources: systems/zkvm-inference/README.md.
-# The pin is the merge commit of upstream's pull request #38, which tracks the guest programs the build
-# needs.
 schema: "system/1"
 name: "zkvm-inference"
 kind: "prover"
@@ -9,17 +7,15 @@ upstream:
   repo: "darshankabariya/zkvm-inference"
   url: "https://github.com/darshankabariya/zkvm-inference"
   commit: "b428baf966918c88d967ab99ba1d1b359343deef"
-# NOT BUILT: the digest below is a placeholder (all zeros) that no image has, as systems/deepprove's was
-# at a082b2c6, so the runner's integrity check refuses every job until the integrator builds the image
-# (RFC-0014 B7, the images workflow) and sets its digest here.
+# Not built yet: the digest is a placeholder (all zeros), so the runner refuses every job until the
+# images workflow builds the image (RFC-0014 B7) and its digest is set here.
 image:
   repository: "ghcr.io/ai-verification-observatory/zkvm-inference"
   digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
-# l1-gpt2-p512-o512 (RFC-0018 Level 1): 512 + 512 on GPT-2 124M, five requests a session, one proof
-# per request. README.md §One proof per request has why, though upstream can prove a batch in one.
+# l1-gpt2-p512-o512 (RFC-0018): one proof per request (README.md §One proof per request)
 workloads: ["l1-gpt2-p512-o512"]
 profile: "prover-h200-hosted"
-deterministic_proofs: false  # not stated upstream; README.md §Values for system.yaml
+deterministic_proofs: false  # not stated upstream
 # a job proves its requests one after another and releases each proof as its prove call ends
 incremental_proofs: true
 proofs:
@@ -29,7 +25,6 @@ proofs:
   steady_approximate: false
   # the verifier reads the one part, reply.proof, whole
   verify_reads: "all"
-# the two prove options that exist only for the tests of the verifier, which must refuse what they make
-# (crates/README.md L392-L394 at the pin; the third thing there, `prove-elf`, is a command, not a flag);
-# the adapter passes neither, refuses every control flag, and refuses a call that carries one (run)
+# options that exist only for the verifier's own tests (crates/README.md L392-L394 at the pin); the
+# adapter refuses a call that carries one
 forbidden_flags: ["--any-program", "--unchecked"]

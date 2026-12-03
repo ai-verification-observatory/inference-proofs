@@ -45,10 +45,10 @@ coverage:
     reply token is checked as the top token of the logits before it; an end-of-sequence token does not
     shorten the statement
   operations: >-
-    The whole integer forward pass of GPT-2 124M runs in the guest program: every matrix product is computed
-    by the host, handed in as a hint and checked in the guest by a random projection (twice, modulo
-    2^61 - 1); the guest computes only the rest, and it also requires the weights file to hash to the
-    commitment.
+    The host computes every matrix product outside and hands the results in as hints; the program in the
+    zkVM checks each one, by a projection onto challenges it derives from a hash of all hints (every check
+    made twice, in the integers modulo 2^61 - 1), and computes only the rest. It requires the weights file
+    to hash to the published commitment.
   policy:
     kind: "exact_match"
     detail: "each reply token being the top token of the logits before it, under greedy decoding"
@@ -58,7 +58,7 @@ binding:
     claim: this model commitment, this prompt, this reply.
 residual:
   - "which model the weights file is: a proof about another file verifies as a proof about another file"
-  - "that the float model served would give the same reply: what is proved is the integer model"
+  - "that the float model you serve would give the same reply"
   - "that the check inside the program is sound: its specification is a draft with a sketch of an argument"
   - "the guest code is unaudited"
 availability: "research"
@@ -73,7 +73,7 @@ sources:
   assumptions.1: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L118-L121"
   assumptions.2: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L152"
   coverage: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L24-L35"
-  coverage.tokens_covered: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L34-L35"
+  coverage.tokens_covered: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L26-L35"
   coverage.operations: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L101-L116"
   coverage.policy: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L14-L16"
   binding: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L97-L98"

@@ -3,36 +3,19 @@
 
 Usage: entrypoint <info|setup|commit|prove|verify|perturb> /io/job.json /io/out.json
 
-Every upstream step is a program zkvm-inference ships at the pin, called with the arguments its
-documents list (README.md maps each argument to its source line):
+Every step runs programs zkvm-inference ships at the pin, with the arguments README.md lists:
+- `setup` makes nothing: everything the steps need depends on the weights, so `commit` makes it.
+- `commit` converts /models with upstream's converter; the model commitment is the SHA-256 of the
+  integer weights file, as `intgpt2 commit` prints it.
+- `prove` makes each request's greedy reply (`intgpt2 make-request`), its hints (`intgpt2
+  witness`) and one proof (`intgpt2-sp1 prove --prover cuda`), released as it is made.
+- `verify` runs `intgpt2-verify` on a request file written from the harness record.
+- `perturb` (RFC-0018 AD-5) writes W': one F32 weight changed so that one int8 of the integer
+  weights file moves by one.
 
-- `setup` makes nothing. Everything the steps need depends on the weights, so `commit` makes it,
-  and a session that reuses a setup has it restored under /io/state before commit (the harness's
-  iproofs.setups).
-- `commit` converts the workload's F32 GPT-2 files to the integer weights file with upstream's
-  converter (`python3 -m intgpt2.convert`), records the digests of the files it read, and prints
-  the model commitment, the SHA-256 of that integer file (`intgpt2 commit`). The commitment is all
-  the verifier needs besides the proof; it is written to commitment.txt. Given `setup_state`, it
-  checks the restored file and converts nothing.
-- `prove` takes one request at a time: `intgpt2 make-request` writes the integer model's own greedy
-  reply of 512 tokens to the 512-token prompt (an end token does not stop it), `intgpt2 witness`
-  writes the hints, and `intgpt2-sp1 prove --prover cuda` proves the guest program that checks them.
-  One proof per request, released as it is made. When /models is not what `commit` converted (the
-  MODEL check's P1 hands the prover other weights with the honest state), the weights are converted
-  again from /models, and the proof is about them. SP1 writes its executor into TMPDIR and runs it
-  from there, so TMPDIR is a folder under /io/work. SP1 proves on GPU 0 whatever the binding, so
-  `prove` refuses another one.
-- `verify` writes the request file from the harness's prompt, claimed reply and commitment, and
-  runs `intgpt2-verify`: no GPU, no weights, no SP1 toolchain.
-- `perturb` (RFC-0018 AD-5) writes W': /models with one F32 weight of h.0.attn.c_attn.weight moved
-  by the fewest F32 steps that move its int8 code by one and not its row's scale, checked by
-  converting W and W' with upstream's converter: exactly one int8 of the integer file differs.
-
-IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories when the tests or a run
-outside the image use this file; IPROOFS_ZKVM_BIN (the three programs), IPROOFS_ZKVM_CONVERT
-(upstream's convert/ folder) and IPROOFS_ZKVM_PYTHON (a Python with NumPy and safetensors) do the same for the
-image's paths. IPROOFS_ZKVM_EXEC names a program every upstream process is run through (tests only:
-a stub that stands in for upstream); the logged argv is unchanged.
+The tests map /io and /models with IPROOFS_IO and IPROOFS_MODELS, the image's paths with
+IPROOFS_ZKVM_BIN, IPROOFS_ZKVM_CONVERT and IPROOFS_ZKVM_PYTHON, and run every upstream process
+through the stub that IPROOFS_ZKVM_EXEC names; the logged argv is unchanged.
 """
 
 import hashlib
@@ -68,20 +51,18 @@ WEIGHTS = f"{STATE}/gpt2-int.bin"
 CONVERTED = f"{STATE}/converted.json"
 PROOF = "reply.proof"
 MODEL_FILES = ("model.safetensors", "config.json")  # what the converter reads (m1-setup.sh L91-L92)
-# the three settings of SP1's prover in the fastest recorded configuration (INTEGRATION.md L131-L138)
+# the three SP1 settings of upstream's recorded proving configuration (INTEGRATION.md L130-L138)
 SP1_ENV = {"SP1_WORKER_VERIFY_INTERMEDIATES": "false", "SP1_WORKER_USE_FIXED_PK": "true",
            "SP1_WORKER_NUM_CORE_WORKERS": "8"}  # fmt: skip
-# The verifier's words (crates/README.md L411-L425, and `claim-requests`, a proof of a batch of
-# another number of requests: INTEGRATION.md L155-L156, crates/README.md L660-L661): `request` is a
-# request file that names another commitment than --commitment, which only this adapter could
-# write; the rest refuse a proof.
+# The verifier's refusal words (crates/README.md L411-L425; `claim-requests`: L660-L661). All refuse
+# the proof except `request`, a request file naming another commitment than --commitment, which only
+# the adapter writes: an invalid call.
 REJECT_WORDS = {"file", "version", "kind", "shape", "program", "exit-code", "public-values",
                 "proof", "not-a-claim", "claim-mode", "claim-commitment", "claim-semantics",
                 "claim-prompt", "claim-reply", "claim-requests"}  # fmt: skip
 RAW_LINE = 4096  # adapter-out/1: raw_last_line's maxLength
-# system.yaml forbidden_flags: the two options that exist only for the tests of the verifier
-# (crates/README.md L392-L394). run() refuses an argument that starts with one (RFC-0005 L235);
-# no control flag is used, so no call may carry one.
+# system.yaml forbidden_flags: options that exist only for the verifier's own tests (crates/README.md
+# L392-L394). run() refuses any argument that starts with one; no control flag is used.
 FORBIDDEN_FLAGS = ["--any-program", "--unchecked"]
 PERTURB_TENSOR = "h.0.attn.c_attn.weight"  # block 0's q, k, v projection, read on every request
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -368,7 +349,7 @@ def verdict_line(stdout: str | None, stderr: str | None) -> str:
 
 
 def verdict_of(code: int, last: str) -> str:
-    """The verifier's exit code and verdict line as a verdict (README.md §Verdicts;
+    """The verifier's exit code and verdict line as a verdict (README.md §Verdict mapping;
     crates/README.md L408-L425). Anything else is no documented signal: the adapter stops rather
     than guess."""
     if code == 0 and last == "VERIFIED":
@@ -472,9 +453,9 @@ def cheapest_change(values: list[float]) -> tuple[int, int, int, int, int, float
 
 
 def perturb(job: dict[str, Any]) -> dict[str, Any]:
-    """RFC-0018 AD-5 on a CPU (README.md §perturb): W' is /models with one F32 weight of
-    h.0.attn.c_attn.weight changed; upstream's converter turns W and W' into integer files, which
-    must differ in exactly one int8, by one; their commitments are the digests."""
+    """RFC-0018 AD-5 on a CPU (README.md, the MODEL check's weight change): W' is /models with one
+    F32 weight of h.0.attn.c_attn.weight changed; upstream's converter turns W and W' into integer
+    files, which must differ in exactly one int8, by one; their commitments are the digests."""
     if PERTURB_TENSOR not in str(job["change"]):
         raise SystemExit(f"zkvm-inference: perturb changes {PERTURB_TENSOR}, not {job['change']!r}")
     src_dir, out_dir = job["model_dir"].rstrip("/"), job["out_dir"].rstrip("/")
