@@ -4,23 +4,25 @@ of the tree.
   uv run python preview/build.py OUT [--tree PATH] [--data DIR] [--note none|preview]
 
 `preview/sash/` holds three SASH development sessions that load one setup (slot-1 to slot-3, each
-a run directory as its job wrote it) and that setup's record. They are not results: no release
-counts them, and nothing here is copied into `results/` (RFC-0018 SE-3: v1.0's slots are filled).
+a run directory as its job wrote it, the 2026-11-27 campaign on the frozen setup: slot-1 carries
+the merged control suite, every slot its CPU re-verify) and that setup's record. They are not
+results: no release counts them, and nothing here is copied into `results/` (RFC-0018 SE-3: v1.0's
+slots are filled).
 
 1. Copies the tree (PATH, default this repository; no .git, caches or node_modules) to OUT/tree.
 2. There, removes the SASH sessions of results/v1.0/sash and puts the three development sessions
    in their place, one per manifest slot. They share one run id, so each is renamed
-   `<stem>-<slot>` (its directory, and `run_id` in run.json and manifest.json; nothing else in a
-   record changes). The setup record goes to results/v1.0/sash/_setups/<setup id>/setup.json,
-   byte for byte, so the digest the sessions recorded still matches.
+   `<stem>-<slot>` (its directory, and `run_id` in run.json, manifest.json and
+   reverify/reverify.json; nothing else in a record changes). The setup record goes to
+   results/v1.0/sash/_setups/<setup id>/setup.json, byte for byte, so the digest the sessions
+   recorded still matches.
 3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
    --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json), prints each row's
    CO-9 figures as the board stores them, and writes the site's data from it (`iproofs site data`)
    into DIR, default this checkout's web/app/data: the committed copy the site is built from.
 
 Nothing else outside OUT changes. The copy is still labelled v1.0: this is a rule and its figures
-on records that are not a release's. Each check shows what ran: SASH reads "Not passed yet" while
-these sessions have no control suite.
+on records that are not a release's. Each check shows what ran.
 """
 
 import argparse
@@ -53,9 +55,13 @@ def place_sessions(tree: Path) -> list[str]:
         run_id = re.sub(r"-\d+$", f"-{manifest['session']['slot']}", run["run_id"])
         dst = where / run_id
         shutil.copytree(src, dst)
-        for name, doc in (("run.json", run), ("manifest.json", manifest)):
+        # every record of the session that names its run id: the run, its manifest, and the
+        # re-verify of its proofs (CH-4a reads a re-verify only under the session's own id)
+        old = json.dumps(run["run_id"])
+        for name in ("run.json", "manifest.json", "reverify/reverify.json"):
+            if not (dst / name).is_file():
+                continue
             text = (dst / name).read_text()
-            old = json.dumps(doc["run_id"])
             if text.count(f'"run_id": {old}') != 1:
                 sys.exit(f"{src / name}: run_id is not written once")
             (dst / name).write_text(text.replace(f'"run_id": {old}', f'"run_id": "{run_id}"'))

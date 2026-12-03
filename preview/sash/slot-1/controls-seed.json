@@ -1,0 +1,7 @@
+{
+  "control_seed": "0xabf95c371980793e",
+  "drawn_at": "2026-11-27T16:21:49Z",
+  "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+  "run_manifest_digest": "sha256:fd86b97ad02d28fd97b49cd14ad33d80c67a7c2160482c2d6ac55e8d5f815c36",
+  "schema": "controls-seed/1"
+}

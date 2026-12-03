@@ -22,7 +22,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T18:17:21Z",
+      "started_at": "2026-11-27T12:46:39Z",
       "step": "info"
     },
     {
@@ -42,7 +42,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T18:17:22Z",
+      "started_at": "2026-11-27T12:46:39Z",
       "step": "setup"
     },
     {
@@ -62,7 +62,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T18:17:24Z",
+      "started_at": "2026-11-27T12:46:42Z",
       "step": "commit"
     },
     {
@@ -82,7 +82,7 @@
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T18:17:26Z",
+      "started_at": "2026-11-27T12:46:44Z",
       "step": "prove"
     },
     {
@@ -94,7 +94,7 @@
         "-e",
         "trace=open,openat,openat2",
         "-o",
-        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-26-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-0-trace/strace.txt",
+        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-0-trace/strace.txt",
         "taskset",
         "-c",
         "63,64,65,66,67,68,69,70",
@@ -109,7 +109,7 @@
       "gpus": null,
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T19:52:09Z",
+      "started_at": "2026-11-27T14:21:52Z",
       "step": "verify"
     },
     {
@@ -129,7 +129,7 @@
       "gpus": null,
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T20:08:28Z",
+      "started_at": "2026-11-27T14:38:43Z",
       "step": "verify"
     },
     {
@@ -141,7 +141,7 @@
         "-e",
         "trace=open,openat,openat2",
         "-o",
-        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-26-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-1-trace/strace.txt",
+        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-1-trace/strace.txt",
         "taskset",
         "-c",
         "63,64,65,66,67,68,69,70",
@@ -156,7 +156,7 @@
       "gpus": null,
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T20:39:01Z",
+      "started_at": "2026-11-27T15:09:34Z",
       "step": "verify"
     },
     {
@@ -168,7 +168,7 @@
         "-e",
         "trace=open,openat,openat2",
         "-o",
-        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-26-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-2-trace/strace.txt",
+        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-2-trace/strace.txt",
         "taskset",
         "-c",
         "63,64,65,66,67,68,69,70",
@@ -183,7 +183,7 @@
       "gpus": null,
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T20:55:51Z",
+      "started_at": "2026-11-27T15:26:18Z",
       "step": "verify"
     },
     {
@@ -195,7 +195,7 @@
         "-e",
         "trace=open,openat,openat2",
         "-o",
-        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-26-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-3-trace/strace.txt",
+        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-3-trace/strace.txt",
         "taskset",
         "-c",
         "63,64,65,66,67,68,69,70",
@@ -210,7 +210,7 @@
       "gpus": null,
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T21:12:29Z",
+      "started_at": "2026-11-27T15:42:45Z",
       "step": "verify"
     },
     {
@@ -222,7 +222,7 @@
         "-e",
         "trace=open,openat,openat2",
         "-o",
-        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-26-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-4-trace/strace.txt",
+        "/tmp/iproofs/out/dev-results/v1.0/sash/.staging-2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/verify/req-4-trace/strace.txt",
         "taskset",
         "-c",
         "63,64,65,66,67,68,69,70",
@@ -237,7 +237,7 @@
       "gpus": null,
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-11-26T21:29:48Z",
+      "started_at": "2026-11-27T15:59:21Z",
       "step": "verify"
     }
   ],
@@ -270,7 +270,7 @@
   },
   "control": false,
   "harness": {
-    "git_commit": "6b249199a65c5bd41b845de402b6189a4132d5ee",
+    "git_commit": "54cc5acc49e54be73e87b3511cf359201cf0d5e1",
     "git_dirty": false,
     "lock_digest": "sha256:63bc0785c9fa8cde2eec342ef6dd2feaf4074c24e3b3f6d92bf2ccc95913c784",
     "nonconforming": true,
@@ -284,7 +284,7 @@
     "container": {
       "cgroup_version": "2",
       "execution": "hosted",
-      "shm_bytes": 2144787083264
+      "shm_bytes": 2144787111936
     },
     "cpu": {
       "bound_prover": [
@@ -325,7 +325,7 @@
       "sockets": 2
     },
     "disk": {
-      "free_bytes_at_start": 28614183620608
+      "free_bytes_at_start": 28634949464064
     },
     "gpu": {
       "bound_index": 0,
@@ -340,9 +340,9 @@
       "release": "6.12.115-140.210.amzn2023.x86_64"
     },
     "memory": {
-      "available_bytes_at_start": 1702491086848,
+      "available_bytes_at_start": 1760027176960,
       "cgroup_limit_bytes": 256000000000,
-      "total_bytes": 2147443126272
+      "total_bytes": 2147443154944
     },
     "numa": {
       "bound_mems": [
@@ -365,7 +365,7 @@
   "proofs": [
     {
       "archive": null,
-      "digest": "sha256:e43b600e89f6a4043ab609ede32948dcbcd586d193a7a53dfea9d9bc0c58e98d",
+      "digest": "sha256:497fd60885e16bc942b98c45f19d0618a178b4317dc08a995c77c912998a9728",
       "parts": [
         {
           "bytes": 1330431,
@@ -1359,7 +1359,7 @@
         },
         {
           "bytes": 19720,
-          "digest": "sha256:e735b134d30a10a92fff82bba29deaccc9bdbdffffe2362211f682a12ecb5448",
+          "digest": "sha256:c6482cfc672d654d044c39018d7fc387db6eb5227ae9b231b679f5cd04dbf52d",
           "name": "plan.txt"
         }
       ],
@@ -1367,7 +1367,7 @@
     },
     {
       "archive": null,
-      "digest": "sha256:4d28ef433c89c5f4445763fc7d28ea5b2b329772c932f24f35f609f4e2f9d908",
+      "digest": "sha256:b29844d1be3f74d7c1844a1777bed3f24a58315d0ed1f5f944c835719241ca5c",
       "parts": [
         {
           "bytes": 1329675,
@@ -2361,7 +2361,7 @@
         },
         {
           "bytes": 19720,
-          "digest": "sha256:46bfecf240899bbdc85be4cedf917330a92e39e266aa72cb044eb92a222624e9",
+          "digest": "sha256:c96943d73bc753dfdb4dc51c407a3aeee7fcd92d135db7a6ef18fa2fd23cebfe",
           "name": "plan.txt"
         }
       ],
@@ -2369,7 +2369,7 @@
     },
     {
       "archive": null,
-      "digest": "sha256:e8887ac9e4da77e5bcd91b5eff79dcc140e19799e2fab69dcac21db863ad2729",
+      "digest": "sha256:4cd21be3214e3e5fe842c2bf3fc0c90b6dbc9255dbd38bfead1f690afb9e5264",
       "parts": [
         {
           "bytes": 1329378,
@@ -3363,7 +3363,7 @@
         },
         {
           "bytes": 19720,
-          "digest": "sha256:9c8d213eee963e2c4a72cf76547ee28e3dc3b577475beda1e34dc8c29b73323c",
+          "digest": "sha256:a440a5789077509f444c1f2728da08503b97a796ff5c71fbff5c76f8e1e37ea3",
           "name": "plan.txt"
         }
       ],
@@ -3371,7 +3371,7 @@
     },
     {
       "archive": null,
-      "digest": "sha256:8eaaa3664759a0648d28b874d608a9510e248653002209576eb1366c46816706",
+      "digest": "sha256:8e76eaca237c4150e93e52b05b19a2351f804c0334c1e5009b3a28f968ffdca9",
       "parts": [
         {
           "bytes": 1329717,
@@ -4365,7 +4365,7 @@
         },
         {
           "bytes": 19720,
-          "digest": "sha256:a4f1bf8ad196582896485e5dc6ed5673d188b750fe9fb229a1c82e4574d2430c",
+          "digest": "sha256:e7dd9d105a54aab0780d5b7fbf0c72713befb835527a52f5595884d347d99285",
           "name": "plan.txt"
         }
       ],
@@ -4373,7 +4373,7 @@
     },
     {
       "archive": null,
-      "digest": "sha256:56893092a834aa2765da67e249042a08ccb21a4c37b1b7f30d37b6c9450dd2d5",
+      "digest": "sha256:5a3a571096291d4d4e9f6434cf88626c51539a8b900368f7fc98d1e4ba276873",
       "parts": [
         {
           "bytes": 1329392,
@@ -5367,7 +5367,7 @@
         },
         {
           "bytes": 19720,
-          "digest": "sha256:4d160187bc091e87b86a5ec80da9d67cf740cfe37f13c421e8dfa2a571deb271",
+          "digest": "sha256:8c3f8b071e58528054df793bec8c5052c5cb1d571392a32feddaad851fb6dabe",
           "name": "plan.txt"
         }
       ],
@@ -5376,7 +5376,7 @@
   ],
   "provider": "Hugging Face Jobs",
   "release": "v1.0",
-  "run_id": "2026-11-26-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+  "run_id": "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
   "runner": {
     "affiliated_systems": [
       "sash"
@@ -5424,12 +5424,12 @@
     "slot": 1
   },
   "system": {
-    "adapter_commit": "6b249199a65c5bd41b845de402b6189a4132d5ee",
+    "adapter_commit": "b6547ec360ad1848e74fabfd3f9e844b9ff83407",
     "adapter_dirty": false,
     "claim_digest": "sha256:6e39033712a86ce82fc2598159d29cd65860959b367738e59144cf2a38499b12",
     "image": {
-      "digest_kind": "config",
-      "ref": "local/ghcr.io/ai-verification-observatory/sash@sha256:0218756a91f9b5ebae5163c0f4821a21c305197553eda85075f68b01de456f84"
+      "digest_kind": "manifest",
+      "ref": "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
     },
     "image_inputs": [
       {
@@ -5449,7 +5449,7 @@
       "mutate_reply",
       "score"
     ],
-    "system_manifest_digest": "sha256:f69b99748342ae87f30764da087f55637b26214be6b17ab0e5212f298b7fdae1",
+    "system_manifest_digest": "sha256:6d8d370121d36262529b0513bc154cd258aec974e71bd93242c22c78de758b55",
     "upstream": {
       "commit": "4f41667297430a598165c4a8604258fe37d952ae",
       "repo": "sg-ai-safety-hub/zk-inference-prover"
