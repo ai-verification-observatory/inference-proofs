@@ -97,7 +97,7 @@ This project built the guest once from the sources at the pin, on 2026-12-03, by
 SHA-256 `ea1d7df82b76f17066c886389192305f69d166cf43aec532a68ed56ed745709b`. That is not the tracked file. Both
 files hold the same number of strings of 6 characters or more (1,453), and every string that differs is a name
 the compiler makes: a crate hash in a symbol (`std`, `alloc`, `panic_abort`, `embedded_alloc`, `intgpt2_check`,
-`intgpt2_guest`), the label of an anonymous constant, or the name of a codegen unit. So the build does not give
+`intgpt2_guest`), the label of an anonymous constant, or the name of a codegen unit (one more text, `hints di`, is the same in both with another byte before it). So the build does not give
 the same bytes on another machine, as upstream's build script says it might not ("whether another machine
 builds the same program was not tried"), and that the tracked file is what those sources compile to stays
 upstream's statement. A rebuilt file cannot stand in for it: `prove` refuses to start with a guest that is not
