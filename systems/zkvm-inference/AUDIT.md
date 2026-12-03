@@ -25,7 +25,8 @@ and size below is the maintainer's, from one run outside the harness, and is mar
 
 No rule of RFC-0005, RFC-0014 or RFC-0018, and no hard rule of `AGENTS.md`, is broken by a file read here. One
 rule of the draft standard below was not followed at `16fd7823` (rule 6, where the reply is made); the adapter
-was changed to follow it. One item stays open (§Open).
+was changed to follow it. The guest program was rebuilt from its sources and is the tracked file (§The guest
+program).
 
 ## The existing rules
 
@@ -84,27 +85,30 @@ audit can be read alone.
 - **`claim.yaml`, `properties.yaml`.** Header comments only: they no longer say the files were not reviewed.
   No value, quote or source changed.
 
-## Open
+## The guest program
 
-**The guest program is a tracked file, not built here.** A proof is about one compiled program, named by its
-hash. Upstream tracks that compiled file, `programs/intgpt2-guest` (206,464 bytes, SHA-256 `7a0edb48…08ae`, as
-`crates/verifier/program.txt` records), next to its sources. It was "built ... on the development machine", and
-upstream says its build "was held to one program across folders of one machine only". The image uses the
-tracked file.
+A proof is about one compiled program, named by its hash. Upstream tracks that compiled file,
+`programs/intgpt2-guest` (206,464 bytes, SHA-256
+`7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae`, as `crates/verifier/program.txt` records),
+next to its sources, and the image uses the tracked file. Upstream built it on its development machine and had
+not tried another machine ("whether another machine builds the same program was not tried",
+`crates/sp1/build.rs`).
 
-This project built the guest once from the sources at the pin, on 2026-12-03, by upstream's own build script
-(`crates/sp1/build.rs`, SP1's toolchain 6.10.0, Rust 1.99.0, a clean Linux arm64 container): 206,512 bytes,
-SHA-256 `ea1d7df82b76f17066c886389192305f69d166cf43aec532a68ed56ed745709b`. That is not the tracked file. Both
-files hold the same number of strings of 6 characters or more (1,453), and every string that differs is a name
-the compiler makes: a crate hash in a symbol (`std`, `alloc`, `panic_abort`, `embedded_alloc`, `intgpt2_check`,
-`intgpt2_guest`), the label of an anonymous constant, or the name of a codegen unit (one more text, `hints di`, is the same in both with another byte before it). So the build does not give
-the same bytes on another machine, as upstream's build script says it might not ("whether another machine
-builds the same program was not tried"), and that the tracked file is what those sources compile to stays
-upstream's statement. A rebuilt file cannot stand in for it: `prove` refuses to start with a guest that is not
-the recorded one, and the verifier refuses its proofs (`program`).
+This project built the guest from the sources at the pin on 2026-12-03, twice, by upstream's own build script
+(`crates/sp1/build.rs`, SP1's toolchain 6.10.0, `cargo-prove` at `d83ed91`, the tracked file never placed):
 
-The six checks run against the file
-itself, and the verifier accepts proofs of that file alone.
+| Where | Rust | Result |
+|---|---|---|
+| macOS 15.7.3, arm64 | 1.99.1 | 206,464 bytes, SHA-256 `7a0edb48…08ae`: the tracked file, byte for byte (`cmp`) |
+| a clean Ubuntu 24.04 container, Linux arm64 | 1.99.0 | 206,512 bytes, SHA-256 `ea1d7df82b76f17066c886389192305f69d166cf43aec532a68ed56ed745709b`: another file |
+
+So the tracked file is what the sources at the pin compile to, on macOS arm64. The build does not give the
+same bytes on Linux: the two files hold the same number of strings of 6 characters or more (1,453), and every
+string that differs is a name the compiler makes (a crate hash in a symbol, the label of an anonymous constant,
+the name of a codegen unit; one more text, `hints di`, is the same in both with another byte before it). A
+file built on Linux cannot stand in for the tracked one: `prove` refuses to start with a guest that is not the
+recorded one, and the verifier refuses its proofs (`program`). The image therefore keeps using the tracked
+file, which is upstream's documented route (`programs/README.md`).
 
 ## To confirm on the first run
 
