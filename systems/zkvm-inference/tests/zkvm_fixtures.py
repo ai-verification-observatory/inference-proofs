@@ -75,7 +75,8 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     monkeypatch.setenv("IPROOFS_ZKVM_CONVERT", str(convert))
     monkeypatch.setenv("IPROOFS_ZKVM_EXEC", str(stub))
     for var in ("IPROOFS_ZKVM_STUB_FAIL", "IPROOFS_ZKVM_BIN", "IPROOFS_ZKVM_PYTHON",
-                "IPROOFS_ADAPTER_COMMIT", "IPROOFS_ADAPTER_DIRTY"):  # fmt: skip
+                "IPROOFS_ADAPTER_COMMIT", "IPROOFS_ADAPTER_DIRTY",
+                "CUDA_VISIBLE_DEVICES"):  # fmt: skip
         monkeypatch.delenv(var, raising=False)
     loader = importlib.machinery.SourceFileLoader("zkvm_inference", str(SYSTEM / "entrypoint"))
     spec = importlib.util.spec_from_loader("zkvm_inference", loader)

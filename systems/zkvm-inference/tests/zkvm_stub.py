@@ -11,7 +11,7 @@ argv the adapter builds, as upstream would in shape, not in substance:
   whose reply is a function of the prompt and the weights (token 50256 at reply position 100, and
   the reply goes on); `intgpt2 witness` writes a small hints file;
 - `intgpt2-sp1 prove` writes a "proof": JSON of the claim it was asked to prove, the commitment
-  being the weights file's own SHA-256;
+  being the weights file's own SHA-256; like SP1, it first writes its executor into TMPDIR;
 - `intgpt2-verify` answers with the words of upstream's verifier (crates/README.md, "The verifier")
   on those files: VERIFIED, or REFUSED request, file, claim-commitment, claim-prompt, claim-reply;
   exit 2 when the proof file is not there.
@@ -93,6 +93,11 @@ def prove(argv: list[str]) -> int:
         if var not in os.environ:
             print(f"stub: {var} is not set", file=sys.stderr)
             return 98
+    tmp = Path(os.environ.get("TMPDIR", "/nonexistent"))
+    if not tmp.is_dir():  # SP1 writes its native executor here, then runs it
+        print(f"stub: TMPDIR {tmp} is not a folder", file=sys.stderr)
+        return 96
+    (tmp / "sp1-native-runner-bin-stub").write_bytes(b"")
     if not Path(arg(argv, "--hints")).is_file():
         print("stub: no hints file", file=sys.stderr)
         return 97

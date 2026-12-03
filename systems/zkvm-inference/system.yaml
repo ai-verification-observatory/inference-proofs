@@ -30,5 +30,6 @@ proofs:
   # the verifier reads the one part, reply.proof, whole
   verify_reads: "all"
 # the two prove options that exist only for the tests of the verifier, which must refuse what they make
-# (crates/README.md L392-L394 at the pin); the adapter passes neither, and refuses every control flag
+# (crates/README.md L392-L394 at the pin; the third thing there, `prove-elf`, is a command, not a flag);
+# the adapter passes neither, refuses every control flag, and refuses a call that carries one (run)
 forbidden_flags: ["--any-program", "--unchecked"]

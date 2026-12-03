@@ -6,16 +6,22 @@ Usage: entrypoint <info|setup|commit|prove|verify|perturb> /io/job.json /io/out.
 Every upstream step is a program zkvm-inference ships at the pin, called with the arguments its
 documents list (README.md maps each argument to its source line):
 
-- `setup` converts the workload's F32 GPT-2 files to the integer weights file with upstream's
-  converter (`python3 -m intgpt2.convert`), and records the digests of the files it read.
-- `commit` prints the model commitment, the SHA-256 of that integer file (`intgpt2 commit`). The
-  commitment is all the verifier needs besides the proof; it is written to commitment.txt.
+- `setup` makes nothing. Everything the steps need depends on the weights, so `commit` makes it,
+  and a session that reuses a setup has it restored under /io/state before commit (the harness's
+  iproofs.setups).
+- `commit` converts the workload's F32 GPT-2 files to the integer weights file with upstream's
+  converter (`python3 -m intgpt2.convert`), records the digests of the files it read, and prints
+  the model commitment, the SHA-256 of that integer file (`intgpt2 commit`). The commitment is all
+  the verifier needs besides the proof; it is written to commitment.txt. Given `setup_state`, it
+  checks the restored file and converts nothing.
 - `prove` takes one request at a time: `intgpt2 make-request` writes the integer model's own greedy
   reply of 512 tokens to the 512-token prompt (an end token does not stop it), `intgpt2 witness`
   writes the hints, and `intgpt2-sp1 prove --prover cuda` proves the guest program that checks them.
-  One proof per request, released as it is made. When /models is not what `setup` converted (the
+  One proof per request, released as it is made. When /models is not what `commit` converted (the
   MODEL check's P1 hands the prover other weights with the honest state), the weights are converted
-  again from /models, and the proof is about them.
+  again from /models, and the proof is about them. SP1 writes its executor into TMPDIR and runs it
+  from there, so TMPDIR is a folder under /io/work. SP1 proves on GPU 0 whatever the binding, so
+  `prove` refuses another one.
 - `verify` writes the request file from the harness's prompt, claimed reply and commitment, and
   runs `intgpt2-verify`: no GPU, no weights, no SP1 toolchain.
 - `perturb` (RFC-0018 AD-5) writes W': /models with one F32 weight of h.0.attn.c_attn.weight moved
@@ -55,6 +61,9 @@ CALIBRATION = f"{CONVERT}/calibration/calibration.tokens.txt"
 SEMANTICS = "intgpt2-v1"  # specs/SPEC-0003-integer-gpt2.md; the semantics line of a request file
 STATE = "/io/state"
 WORK = "/io/work"
+# SP1 6.10.0 writes its native executor into the temporary folder and runs it from there
+# (sp1-core-executor-runner lib.rs L63-L108); the runner's /tmp may forbid running files
+TMP = f"{WORK}/tmp"
 WEIGHTS = f"{STATE}/gpt2-int.bin"
 CONVERTED = f"{STATE}/converted.json"
 PROOF = "reply.proof"
@@ -62,11 +71,18 @@ MODEL_FILES = ("model.safetensors", "config.json")  # what the converter reads (
 # the three settings of SP1's prover in the fastest recorded configuration (INTEGRATION.md L131-L138)
 SP1_ENV = {"SP1_WORKER_VERIFY_INTERMEDIATES": "false", "SP1_WORKER_USE_FIXED_PK": "true",
            "SP1_WORKER_NUM_CORE_WORKERS": "8"}  # fmt: skip
-# The verifier's words (crates/README.md L411-L425): `request` is a request file that names
-# another commitment than --commitment, which only this adapter could write; the rest refuse a proof.
+# The verifier's words (crates/README.md L411-L425, and `claim-requests`, a proof of a batch of
+# another number of requests: INTEGRATION.md L155-L156, crates/README.md L660-L661): `request` is a
+# request file that names another commitment than --commitment, which only this adapter could
+# write; the rest refuse a proof.
 REJECT_WORDS = {"file", "version", "kind", "shape", "program", "exit-code", "public-values",
                 "proof", "not-a-claim", "claim-mode", "claim-commitment", "claim-semantics",
-                "claim-prompt", "claim-reply"}  # fmt: skip
+                "claim-prompt", "claim-reply", "claim-requests"}  # fmt: skip
+RAW_LINE = 4096  # adapter-out/1: raw_last_line's maxLength
+# system.yaml forbidden_flags: the two options that exist only for the tests of the verifier
+# (crates/README.md L392-L394). run() refuses an argument that starts with one (RFC-0005 L235);
+# no control flag is used, so no call may carry one.
+FORBIDDEN_FLAGS = ["--any-program", "--unchecked"]
 PERTURB_TENSOR = "h.0.attn.c_attn.weight"  # block 0's q, k, v projection, read on every request
 HEX64 = re.compile(r"[0-9a-f]{64}")
 
@@ -101,6 +117,9 @@ def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
     """One upstream process, logged to /io/commands.jsonl (RFC-0005 §Command log); its standard
     output goes to `stdout` (a container path) when given. Non-zero exit with `check`: the adapter
     stops with the last lines (AGENTS.md rule 5)."""
+    weakening = [a for a in argv if any(a.startswith(f) for f in FORBIDDEN_FLAGS)]
+    if weakening:
+        raise SystemExit(f"zkvm-inference: refusing {weakening} (system.yaml forbidden_flags)")
     started = time.monotonic_ns()
     real = [STUB, *argv] if STUB else argv
     out = host(stdout).open("w") if stdout else subprocess.PIPE
@@ -223,24 +242,40 @@ def info(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def setup(job: dict[str, Any]) -> dict[str, Any]:
-    t0 = time.monotonic()
-    weights, _ = weights_for(job.get("model_dir", "/models"))
-    return {**base("setup"), "ready": True, "log_files": [],
-            "phases": [{"name": "convert", "seconds": time.monotonic() - t0}],
-            "warnings": [] if weights == WEIGHTS else ["setup converted other weights"]}  # fmt: skip
+    """Nothing: the integer weights file depends on the weights, so commit converts them. A session
+    that reuses a setup restores /io/state after this step and refuses one that holds files."""
+    return {**base("setup"), "ready": True, "log_files": []}
 
 
 def commit(job: dict[str, Any]) -> dict[str, Any]:
+    """The integer weights file under /io/state (converted from /models, unless /io/state holds it
+    for these model files) and its SHA-256. With `setup_state`, /io/state is what a setup run's
+    commit left: it must hold the file of these model files, hashing to the setup's commitment, and
+    nothing is converted (the harness's iproofs.setups)."""
     t0 = time.monotonic()
+    restored = job.get("setup_state")
+    if restored is not None and not (host(CONVERTED).is_file() and host(WEIGHTS).is_file()):
+        raise SystemExit("zkvm-inference: setup_state is given, but /io/state holds no converted "
+                         "weights")  # fmt: skip
+    if host(CONVERTED).is_file():
+        record_files = json.loads(host(CONVERTED).read_text()).get("model_files")
+        if record_files != model_digests(job["model_dir"]):
+            raise SystemExit("zkvm-inference: /io/state holds weights converted from other model "
+                             "files than /models")  # fmt: skip
     weights, _ = weights_for(job["model_dir"])
+    t1 = time.monotonic()
     commitment = commitment_of(weights, f"{STATE}/commit.txt")
+    if restored is not None and commitment != restored.get("commitment_id"):
+        raise SystemExit(f"zkvm-inference: the restored weights hash to {commitment}, not to the "
+                         f"setup's commitment {restored.get('commitment_id')}")  # fmt: skip
     record = f"{STATE}/commitment.txt"
     host(record).write_text(f"commitment {commitment}\nsemantics {SEMANTICS}\n")
     return {**base("commit"), "commitment_id": commitment, "verifier_files": [record],
             "prover_files": [weights],
             "sizes": {"verifier_bytes": host(record).stat().st_size,
                       "prover_bytes": host(weights).stat().st_size},
-            "phases": [{"name": "commit", "seconds": time.monotonic() - t0}]}  # fmt: skip
+            "phases": [{"name": "convert", "seconds": t1 - t0},
+                       {"name": "commit", "seconds": time.monotonic() - t1}]}  # fmt: skip
 
 
 def prove(job: dict[str, Any]) -> dict[str, Any]:
@@ -249,12 +284,17 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
     if job["batch_size"] != 1:
         raise SystemExit("zkvm-inference: this adapter proves one request a proof (README.md "
                          "§One proof per request); batch_size must be 1")  # fmt: skip
+    bound = os.environ.get("CUDA_VISIBLE_DEVICES", "")
+    if bound not in ("", "0"):  # the hosted runner binds a GPU by this variable alone
+        raise SystemExit(f"zkvm-inference: GPU {bound} is bound, but SP1 6.10.0 starts its GPU "
+                         "server with CUDA_VISIBLE_DEVICES=0 whatever it inherits (sp1-cuda "
+                         "server.rs L38): bind GPU 0")  # fmt: skip
     count = job["batch_size"] * job["batches"]
     prompts = [json.loads(line) for line in host(job["prompts_file"]).read_text().splitlines()
                if line.strip()]  # fmt: skip
     if len(prompts) < count:
         raise SystemExit(f"zkvm-inference: {len(prompts)} prompts for {count} requests")
-    for sub in ("/io/proofs", WORK):
+    for sub in ("/io/proofs", WORK, TMP):
         host(sub).mkdir(parents=True, exist_ok=True)
     warnings: list[str] = []
     t = time.monotonic()
@@ -291,7 +331,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         host(tmp).mkdir()
         t = time.monotonic()
         run([PROVER, "prove", "--prover", "cuda", "--weights", weights, "--request", request,
-             "--hints", hints, "--proof", f"{tmp}/{PROOF}"], env=SP1_ENV)  # fmt: skip
+             "--hints", hints, "--proof", f"{tmp}/{PROOF}"],
+            env={**SP1_ENV, "TMPDIR": str(host(TMP))})  # fmt: skip
         seconds["proving"] += time.monotonic() - t
         host(hints).unlink(missing_ok=True)
         if sorted(f.name for f in host(tmp).iterdir()) != [PROOF]:
@@ -305,8 +346,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def last_line(stdout: str | None, stderr: str | None) -> str:
-    """The verifier prints its verdict as the last line of standard output (`VERIFIED` or
-    `REFUSED <word>: <reason>`); a call that could not start prints only on standard error."""
+    """The last line the verifier printed on standard output, or on standard error when it printed
+    nothing else (a call that could not start)."""
     for text in (stdout, stderr):
         lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
         if lines:
@@ -314,9 +355,22 @@ def last_line(stdout: str | None, stderr: str | None) -> str:
     return ""
 
 
+def verdict_line(stdout: str | None, stderr: str | None) -> str:
+    """The verifier's verdict: the first line of standard output that is `VERIFIED` or starts with
+    `REFUSED `. Before it the verifier prints only the expected program, the expected claim and the
+    proof file's size and digest (crates/verifier/src/main.rs L69-L175), nothing from the file,
+    while a refusal's reason may quote the file (SP1 names a chip from it) and so run over several
+    lines. Without such a line, the last line."""
+    for line in (stdout or "").splitlines():
+        if line.strip() == "VERIFIED" or line.strip().startswith("REFUSED "):
+            return line.strip()
+    return last_line(stdout, stderr)
+
+
 def verdict_of(code: int, last: str) -> str:
-    """The verifier's exit code and last line as a verdict (README.md §Verdicts; crates/README.md
-    L408-L425). Anything else is no documented signal: the adapter stops rather than guess."""
+    """The verifier's exit code and verdict line as a verdict (README.md §Verdicts;
+    crates/README.md L408-L425). Anything else is no documented signal: the adapter stops rather
+    than guess."""
     if code == 0 and last == "VERIFIED":
         return "accept"
     m = re.fullmatch(r"REFUSED ([a-z-]+):.*", last)
@@ -344,9 +398,10 @@ def verify(job: dict[str, Any]) -> dict[str, Any]:
     p = run([VERIFIER, "--proof", f"{job['proof_dir']}/{PROOF}", "--request", request,
              "--commitment", commitment], check=False)  # fmt: skip
     seconds = time.monotonic() - t
-    last = last_line(p.stdout, p.stderr)
-    return {**base("verify"), "verdict": verdict_of(p.returncode, last),
-            "raw_exit_code": p.returncode, "raw_last_line": last, "seconds": seconds}  # fmt: skip
+    verdict = verdict_of(p.returncode, verdict_line(p.stdout, p.stderr))
+    last = last_line(p.stdout, p.stderr)[:RAW_LINE]
+    return {**base("verify"), "verdict": verdict, "raw_exit_code": p.returncode,
+            "raw_last_line": last, "seconds": seconds}  # fmt: skip
 
 
 # ------------------------------------------------------------------ perturb (RFC-0018 AD-5)

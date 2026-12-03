@@ -5,7 +5,8 @@
 # guest programs come from upstream's programs/ through its scripts/place-programs.sh, so no Succinct
 # toolchain is needed. The converter needs NumPy and, to read the model, safetensors
 # (convert/intgpt2/floatmodel.py L16). B1 every FROM by digest; B2 one `fetch` stage, every download in
-# inputs.lock or in upstream's Cargo.lock files; B3 `RUN --network=none` after it; B4 no patch or sed over
+# inputs.lock or in a Cargo.lock (upstream's three, and the two that SP1's runner crates publish, which
+# upstream's pins by checksum); B3 `RUN --network=none` after it; B4 no patch or sed over
 # upstream source; B5 /opt/iproofs/inputs.json; B6 the adapter commit and dirty flag as build arguments. NOT
 # BUILT YET: README.md §Status.
 #
@@ -48,7 +49,14 @@ RUN test "$(git -C /src rev-parse HEAD)" = b428baf966918c88d967ab99ba1d1b359343d
  && cd /src && cargo fetch --locked \
  && cargo fetch --locked --manifest-path crates/sp1/Cargo.toml \
  && cargo fetch --locked --manifest-path crates/verifier/Cargo.toml \
+ && cargo fetch --locked --manifest-path \
+    /opt/cargo/registry/src/index.crates.io-*/sp1-core-executor-runner-6.10.0/Cargo.toml \
+ && cargo fetch --locked --manifest-path \
+    /opt/cargo/registry/src/index.crates.io-*/sp1-core-executor-runner-binary-6.10.0/Cargo.toml \
  && chmod -R a+rX /opt/cargo /opt/zkvm-home /opt/zkvm-inference /opt/protoc
+# The last two fetches: building crates/sp1, the build script of sp1-core-executor-runner 6.10.0 runs
+# `cargo metadata` and `cargo build` of its executor over those two crates' own Cargo.lock files
+# (build.rs L60, L85), without --offline, so their crates must be here before the offline build
 
 FROM fetch
 WORKDIR /src
@@ -71,7 +79,7 @@ RUN --network=none printf '#!/bin/sh\nexport PYTHONPATH=/opt/zkvm-inference/pyde
  && cd /opt/zkvm-inference/convert && /opt/zkvm-inference/python3 -c "import numpy, safetensors.numpy, intgpt2.convert"
 COPY fake/write_inputs.py /opt/iproofs/write_inputs.py
 COPY zkvm-inference/entrypoint /opt/zkvm-inference-adapter/entrypoint
-RUN --network=none useradd --uid 10001 --no-create-home adapter \
+RUN --network=none useradd --uid 10001 --home-dir /opt/zkvm-home --no-create-home adapter \
  && python3 /opt/iproofs/write_inputs.py /fetch/inputs.lock /opt/iproofs/inputs.json \
     rust="$(rustc --version)" cargo="$(cargo --version)" protoc="$(protoc --version)" \
     sp1_gpu_server="release v6.10.0 tarball (inputs.lock; --version needs a GPU)" \
@@ -80,7 +88,8 @@ RUN --network=none useradd --uid 10001 --no-create-home adapter \
     strace="$(strace -V | head -1)"
 ARG IPROOFS_ADAPTER_COMMIT=unknown
 ARG IPROOFS_ADAPTER_DIRTY=true
-# SP1's SDK runs ~/.sp1/bin/sp1-gpu-server (scripts/m5-gpu-run.sh L154): HOME holds it, read-only
+# SP1's SDK runs $HOME/.sp1/bin/sp1-gpu-server (scripts/m5-gpu-run.sh L154): HOME holds it, read-only. The
+# passwd entry names the same home, because a hosted call made as root sets HOME from it (harness adapter.py)
 ENV IPROOFS_ADAPTER_COMMIT=${IPROOFS_ADAPTER_COMMIT} IPROOFS_ADAPTER_DIRTY=${IPROOFS_ADAPTER_DIRTY} \
     HOME=/opt/zkvm-home
 USER 10001

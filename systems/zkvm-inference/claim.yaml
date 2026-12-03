@@ -36,7 +36,7 @@ assumptions:
     all the hints, and whether that keeps the original guarantee is open.
   - >-
     The verifier compares the commitment with one that the caller passes and trusts; it is not taken from
-    the request file. A proof about another weights file verifies as a proof about another file.
+    the request file.
 coverage:
   phase: "both"
   unit: "request"
@@ -47,8 +47,8 @@ coverage:
   operations: >-
     The whole integer forward pass of GPT-2 124M runs in the guest program: every matrix product is computed
     by the host, handed in as a hint and checked in the guest by a random projection (twice, modulo
-    2^61 - 1); everything else (norms, softmax, activations, choosing the top token) is computed in the
-    guest; the guest also requires the weights file to hash to the commitment.
+    2^61 - 1); the guest computes only the rest, and it also requires the weights file to hash to the
+    commitment.
   policy:
     kind: "exact_match"
     detail: "each reply token being the top token of the logits before it, under greedy decoding"
