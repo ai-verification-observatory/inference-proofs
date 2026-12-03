@@ -83,9 +83,9 @@ const WAYS: Way[] = [
   },
   {
     kind: 'side by side',
-    start: '/',
-    steps: [{ link: '/side' }, { click: '#stage [data-key="card:flashprove"]', to: '/side/flashprove' }],
-    here: '/side/flashprove',
+    start: '/axes/size/proving',
+    steps: [{ link: '/side/flashprove/sash' }],
+    here: '/side/flashprove/sash',
     crumb: null,
     esc: { to: '/', back: false },
   },
@@ -106,28 +106,12 @@ const WAYS: Way[] = [
     esc: { to: '/learn', back: true },
   },
   {
-    kind: 'rules section',
-    start: '/rules',
-    steps: [{ link: '/rules/checks' }],
-    here: '/rules/checks',
-    crumb: { to: '/rules', back: true },
-    esc: { to: '/rules', back: true },
-  },
-  {
-    kind: 'rules item',
-    start: '/rules',
-    steps: [{ link: '/rules/checks/model' }],
-    here: '/rules/checks/model',
-    crumb: { to: '/rules', back: true },
-    esc: { to: '/rules/checks', replace: true },
-  },
-  {
     kind: 'glossary term',
-    start: '/rules',
+    start: '/learn',
     steps: [{ link: '/glossary' }, { link: '/glossary/adapter' }],
     here: '/glossary/adapter',
-    crumb: { to: '/rules', back: true },
-    esc: { to: '/rules', back: true },
+    crumb: { to: '/', back: false },
+    esc: { to: '/', back: false },
   },
   {
     kind: 'autoresearch',
@@ -348,7 +332,7 @@ test.describe('the finder in the history', () => {
 test.describe('a double click', () => {
   test('the second click right after a move is dropped; a click later is not', async ({ page, errors }) => {
     await visit(page, '/');
-    const rules = page.locator('#bar a', { hasText: 'Rules' }).first();
+    const compare = page.locator('#bar a', { hasText: 'Compare' }).first();
     await page.locator('#bar a', { hasText: 'Learn' }).first().click();
     /* the second click of a double click lands on the screen the first one drew, in the frame it is drawn: sent from
        the page itself, as a reader's would come, not after a round trip of the test runner (on a busy machine one
@@ -357,7 +341,7 @@ test.describe('a double click', () => {
       () =>
         new Promise<void>((done) => {
           const send = (): void => {
-            const to = [...document.querySelectorAll('#bar a')].find((a) => a.textContent?.includes('Rules'));
+            const to = [...document.querySelectorAll('#bar a')].find((a) => a.textContent?.includes('Compare'));
             if (!(location.hash || location.pathname).endsWith('/learn') || !to) {
               requestAnimationFrame(send);
               return;
@@ -372,8 +356,8 @@ test.describe('a double click', () => {
     await settled(page, 300);
     expect(at(page)).toBe('/learn');
     /* the same click, a while after the move: it is the reader's */
-    await rules.dispatchEvent('click', { detail: 2, button: 0 });
-    await expect.poll(() => at(page)).toBe('/rules');
+    await compare.dispatchEvent('click', { detail: 2, button: 0 });
+    await expect.poll(() => at(page)).toBe('/axes/size/proving');
     expect(errors).toEqual([]);
   });
 

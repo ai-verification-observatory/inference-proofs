@@ -132,7 +132,7 @@ jobs:
           CARDS_TARGET=new npx playwright test --config app/playwright.config.ts
           --project=chromium --shard=${{ matrix.shard }}/4
           axe.spec.ts back.spec.ts crawl.spec.ts hydration.spec.ts keys.spec.ts layouts.spec.ts
-          learn-hydrate.spec.ts learn.spec.ts moves.spec.ts prover.spec.ts rules.spec.ts
+          learn-hydrate.spec.ts learn.spec.ts moves.spec.ts prover.spec.ts about.spec.ts
 
   # Optional WebKit and Firefox E2E suite on macOS, triggered manually via Actions ("Run workflow").
   cards-browsers:
@@ -166,4 +166,4 @@ jobs:
           CARDS_TARGET=new npx playwright test --config app/playwright.config.ts
           --project=${{ matrix.project }} --shard=${{ matrix.shard }}/3
           axe.spec.ts back.spec.ts crawl.spec.ts hydration.spec.ts keys.spec.ts layouts.spec.ts
-          learn-hydrate.spec.ts learn.spec.ts moves.spec.ts prover.spec.ts rules.spec.ts
+          learn-hydrate.spec.ts learn.spec.ts moves.spec.ts prover.spec.ts about.spec.ts

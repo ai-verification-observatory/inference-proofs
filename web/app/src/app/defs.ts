@@ -1,4 +1,4 @@
-/* The definitions of the views that load with their own chunk (a prover's page, Learn, Rules), read by their routes
+/* The definitions of the views that load with their own chunk (a prover's page, Learn, About and the glossary), read by their routes
    (app/router.tsx) when asked for, and held once read: a later move to the view does not wait for a task of its own
    (an import() resolves in a later task even when its module is in). A read that fails is not held: the next one asks
    again. */

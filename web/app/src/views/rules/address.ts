@@ -60,7 +60,7 @@ export function addresses(ref: Reference): Addresses {
     const about = ref.sec('about');
     const out: FinderEntry[] = about.items
       .filter((i) => !i.bare)
-      .map((i) => ({ label: i.name, kind: 'rule', href: ref.itemHref(i), sub: about.title, keys: '' }));
+      .map((i) => ({ label: i.name, kind: 'about', href: ref.itemHref(i), sub: about.title, keys: '' }));
     for (const t of T.sorted)
       out.push({
         label: t.dn,

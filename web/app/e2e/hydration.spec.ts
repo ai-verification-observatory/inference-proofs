@@ -62,7 +62,6 @@ const DRAWN = [
   '/learn/model-check?prover=sash',
   '/learn/read/method?from=proving&prover=sash',
   '/about?term=pinned-commit',
-  '/rules/checks/model?term=commitment',
   '/glossary?at=S',
   '#/p/flashprove?back=1',
   /* an address nothing answers: the host serves 404.html, which the client draws at the address typed */
@@ -71,7 +70,7 @@ const DRAWN = [
 ];
 const where = (address: string): string => (address.startsWith('#') ? `${url('/')}${address}` : url(address));
 /* the client's scripts (the head's own script, src/boot.ts, is not one of them) */
-const CLIENT = /\/app\/assets\/(?!boot-)[^/]+\.js$/;
+const CLIENT = /^http:\/\/cards\.test\/assets\/(?!boot-)[^/]+\.js$/;
 
 async function picture(browser: Browser, address: string, w: number, h: number, how: 'off' | 'held' | 'on') {
   const context = await browser.newContext({

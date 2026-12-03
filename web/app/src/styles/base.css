@@ -626,7 +626,7 @@ table.ledger td:last-child {
 .crumb:active {
   color: var(--color-white);
 }
-/* the lead of a sticky row of tabs (Rules' chapters, a prover's sections): as tall as the row, a rule after it */
+/* the lead of a sticky row of tabs (a prover's sections): as tall as the row, a rule after it */
 .crumb.is-row {
   flex: none;
   height: auto;

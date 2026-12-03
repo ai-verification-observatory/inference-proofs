@@ -13,7 +13,6 @@ const MAIN = [
   '/m/llama-4-maverick',
   '/p/flashprove',
   '/learn',
-  '/rules',
   '/about',
   '/glossary',
   '/autoresearch',

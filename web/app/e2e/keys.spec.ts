@@ -24,9 +24,6 @@ const SCREENS: [string, string][] = [
   ['learn step', '/learn/proving?prover=flashprove'],
   ['learn, the last step', '/learn/card?prover=sash'],
   ['article', '/learn/read/method'],
-  ['rules', '/rules'],
-  ['rules section', '/rules/checks'],
-  ['rules item', '/rules/criteria/unforgeable'],
   ['about', '/about'],
   ['glossary', '/glossary'],
   ['glossary term', '/glossary/commitment'],
@@ -140,7 +137,7 @@ test.describe('the keys of the frame', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test('"/" opens the finder, Esc closes it', async ({ page, errors }) => {
-    await visit(page, '/rules');
+    await visit(page, '/about');
     await press(page, '/');
     await expect(page.locator('#finder')).toBeVisible();
     await expect(page.locator('#find-in')).toBeFocused();
@@ -150,7 +147,7 @@ test.describe('the keys of the frame', () => {
     await press(page, 'Escape');
     await expect(page.locator('#finder')).toBeHidden();
     await expect(page.locator('#find-in')).toHaveAttribute('aria-expanded', 'false');
-    expect(at(page)).toBe('/rules');
+    expect(at(page)).toBe('/about');
     expect(errors).toEqual([]);
   });
 
@@ -189,10 +186,10 @@ test.describe('the keys of the frame', () => {
   test('1, 2 and 3 go to the three places', async ({ page, errors }) => {
     await visit(page, '/autoresearch');
     await press(page, '2');
-    await expect.poll(() => at(page)).toBe('/learn');
+    await expect.poll(() => at(page)).toBe('/axes/size/proving');
     await settled(page, 300);
     await press(page, '3');
-    await expect.poll(() => at(page)).toBe('/rules');
+    await expect.poll(() => at(page)).toBe('/learn');
     await settled(page, 300);
     await press(page, '1');
     await expect.poll(() => at(page)).toBe('/');
@@ -324,17 +321,6 @@ test.describe('the keys of the views', () => {
     await press(page, 'ArrowUp');
     expect(await page.evaluate(() => document.activeElement?.textContent ?? '')).toBe(a);
     expect(at(page)).toBe('/learn/card?prover=flashprove');
-    expect(errors).toEqual([]);
-  });
-
-  test('rules: the arrows walk the names of the rules', async ({ page, errors }) => {
-    await visit(page, '/rules/checks');
-    const names = page.locator('#stage .rules-nm h2 a');
-    await names.first().focus();
-    await press(page, 'ArrowDown', 100);
-    await expect(names.nth(1)).toBeFocused();
-    await press(page, 'ArrowUp', 100);
-    await expect(names.first()).toBeFocused();
     expect(errors).toEqual([]);
   });
 
