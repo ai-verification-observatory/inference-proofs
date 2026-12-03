@@ -1,0 +1,31 @@
+# The fake system's claim card (RFC-0002). The fake system is the CI stand-in (README.md): it
+# documents no security property, so every value is "not stated" (AGENTS.md rule 9). The card
+# exists so a fake run's manifest names a card that resolves (CLAIM-REF).
+schema: "claim/1"
+system: "fake"
+configuration: "default"
+card_version: 1
+upstream: {repo: "ai-verification-observatory/inference-proofs", commit: "64168df9fd0706dfd955b6795fa6f535872dff78"}
+claim_class: "other/other/other"
+relation: "not stated"
+security:
+  notion: {kind: "not_stated", verifier: "not stated"}
+  level: "not stated"
+  model: {assumption: "not stated", adversary: "not_stated"}
+  setup: "not_stated"
+zero_knowledge: {claimed: "not stated", hidden: "not stated", not_hidden: "not stated", status: "not_stated"}
+assumptions: []
+assumptions_not_stated: true
+coverage:
+  phase: "not_stated"
+  unit: "other"
+  tokens_covered: "not stated"
+  operations: "not stated"
+  policy: {kind: "not_stated", detail: "not stated"}
+binding: "not stated"
+residual: ["not stated"]
+availability: "available"
+sources:
+  coverage: "https://github.com/ai-verification-observatory/inference-proofs/blob/64168df9fd0706dfd955b6795fa6f535872dff78/systems/fake/README.md"
+  availability: "https://github.com/ai-verification-observatory/inference-proofs/blob/64168df9fd0706dfd955b6795fa6f535872dff78/systems/fake/README.md"
+reviewed_by: []
