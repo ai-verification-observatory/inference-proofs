@@ -1,5 +1,7 @@
 # 10. Glossary
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This file is the canonical vocabulary for the entire specification corpus. Every other document uses these terms with the meanings defined here rather than introducing local definitions; any new term is added here in the same pull request that first introduces it. Entries are sorted alphabetically. Enumerated values (scopes, grades, tiers, verdicts, outcomes, and error kinds) are normative in the RFC cited for each entry; they are summarized here for convenience, and the RFC takes precedence if any discrepancy arises.
 
 Because this document quotes the language rule and its banned words, it is explicitly allowlisted by the language lint ([RFC-0013](../../rfcs/0013-validation-and-ci.md)).

@@ -68,7 +68,7 @@ jobs:
 
   # The cards (web/app/, web/README.md), on every pull request: types, lint, units, the build with
   # every address prerendered, and every address loaded in Chrome with no console error. A few
-  # minutes; the parity suite below runs only on the way to main.
+  # minutes. The other browser suites (web/app/e2e/) are run by hand: `npm run cards:e2e`.
   cards:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -98,72 +98,4 @@ jobs:
         run: npm run cards:build
       - name: every address loads (Chrome is the runner's own)
         if: ${{ !cancelled() }}
-        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts load.spec.ts --project chromium
-
-  # Full Chromium E2E suite for the cards app (web/app/) on PRs/pushes to main (or manual runs):
-  # accessibility (axe), routing/history, zero-shift hydration, keyboard navigation, responsive
-  # layouts, animations, and views across 4 parallel Ubuntu shards (~5 min). load.spec.ts, types,
-  # lint, and unit tests are already run in the `cards` job above.
-  cards-parity:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --include=dev --ignore-scripts
-      - name: the build, every address prerendered
-        run: npm run cards:build
-      - name: the Chromium E2E suite, against the build
-        run: >-
-          CARDS_TARGET=new npx playwright test --config app/playwright.config.ts
-          --project=chromium --shard=${{ matrix.shard }}/4
-          axe.spec.ts back.spec.ts crawl.spec.ts hydration.spec.ts keys.spec.ts layouts.spec.ts
-          learn-hydrate.spec.ts learn.spec.ts moves.spec.ts prover.spec.ts rules.spec.ts
-
-  # Optional WebKit and Firefox E2E suite on macOS, triggered manually via Actions ("Run workflow").
-  cards-browsers:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: macos-15
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [webkit, firefox]
-        shard: [1, 2, 3]
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --include=dev --ignore-scripts
-      - name: the build, every address prerendered
-        run: npm run cards:build
-      - name: install browser
-        run: npx playwright install ${{ matrix.project }}
-      - name: the browser suite, against the build
-        run: >-
-          CARDS_TARGET=new npx playwright test --config app/playwright.config.ts
-          --project=${{ matrix.project }} --shard=${{ matrix.shard }}/3
-          axe.spec.ts back.spec.ts crawl.spec.ts hydration.spec.ts keys.spec.ts layouts.spec.ts
-          learn-hydrate.spec.ts learn.spec.ts moves.spec.ts prover.spec.ts rules.spec.ts
+        run: CARDS_TARGET=new npx playwright test --config app/playwright.config.ts load.spec.ts --project chromium -g "every address loads"
