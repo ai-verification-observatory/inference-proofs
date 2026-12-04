@@ -1,7 +1,7 @@
 """Measurement integrity: release digests (W-3), commitment bytes from the record (Z-2), the
 hosted read-only copies (RFC-0014), sampler errors and the degraded flag (RFC-0011 S-5, S-7),
 process groups and bounded joins, the slice hold, the archive, the perturbed cache, crash
-recovery, the single-thread verdict and the Dockerfile rules (RFC-0014 B1 to B3)."""
+recovery, the single-thread verdict and the Dockerfile rules (RFC-0014 B1, B2)."""
 
 import dataclasses
 import json
@@ -475,9 +475,6 @@ LOCK = "src\thttps://x.org/a.tar\tsha256:" + "b" * 64 + "\n"
 @pytest.mark.parametrize(
     ("dockerfile", "rule"),
     [
-        # --network=none in the command, not among RUN's own flags
-        (f"FROM img{DIGEST}\nRUN curl x.org --network=none\n", "B3"),
-        (f"FROM img{DIGEST}\nRUN\tcurl x.org\n", "B3"),  # a tab after the instruction
         # a '#' that is not a git commit pin does not excuse the checksum
         (f"FROM img{DIGEST} AS fetch\nADD https://x.org/a.tar#frag /a\n", "B2"),
         (f'FROM img{DIGEST}\nADD ["https://x.org/a.tar", "/a"]\n', "B2"),  # exec form

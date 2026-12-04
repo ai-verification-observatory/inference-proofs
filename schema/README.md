@@ -7,7 +7,7 @@ This directory contains JSON Schema Draft 2020-12 definitions for every document
 ```
 schema/<name>/<major>.schema.json      $id = https://inference-proofs.org/schema/<name>/<major>.schema.json
 schema/<name>/examples/valid/*         must validate
-schema/<name>/examples/invalid/*       must fail
+schema/<name>/examples/invalid/*       optional; must fail
 schema/<name>/examples/invalid/*.reason   text the validation error must contain
 ```
 

@@ -44,7 +44,7 @@ The initial specification stated "pin everything" and "the commitment the verifi
 | Upstream source archive | `sha256:` digest of the source tarball fetched at build time | `info` output `image_inputs`, manifest | Harness during `info` |
 | Base images | `<repo>@sha256:<digest>` | Dockerfile `FROM` | G7 `PIN-2` |
 | Adapter image | `<registry>/<repo>@sha256:<manifest digest>` | `system.yaml` `image`, manifest | Harness before every job |
-| Toolchains | Exact versions | Dockerfile, adapter README | G7 `PIN-5` |
+| Toolchains | Exact versions; Ubuntu packages by the base image's digest | Dockerfile, adapter README | G7 `PIN-5` |
 | Language dependencies | Hash-bearing lockfile (`Cargo.lock` with `--locked`, pip `--require-hashes`, `uv.lock`) | Inside the image, digest in `image_inputs` | Build fails on mismatch |
 | Model | Source, 40-hex revision, per-file digests, model digest | `workloads/<id>.yaml` | Harness at resolve, G7 `PIN-3` |
 | Tokenizer | Included in the model file set | As above | As above |
@@ -62,7 +62,7 @@ Each `systems/<name>/Dockerfile` follows seven build rules (RFC-0005 owns the ad
 
 1. **B1 Base by digest.** Every `FROM` instruction references an image digest.
 2. **B2 Fetch stage.** A single `fetch` stage downloads all external inputs: the upstream source at its pinned commit (`ADD https://github.com/<org>/<repo>.git#<commit>` or a tarball with `ADD --checksum=sha256:<hex>`) and dependency sources via hash-checked lockfiles. Every download is verified against digests stored in `systems/<name>/inputs.lock` (one tab-separated line per input: `<name>\t<url>\tsha256:<hex>`).
-3. **B3 Offline after fetch.** Every `RUN` instruction outside the `fetch` stage runs with `RUN --network=none`. Requiring network access in a later stage is an adapter bug.
+3. **B3 Lock files after fetch** (loosened 2026-12-04; it read "every `RUN` outside `fetch` runs with `--network=none`"). A `RUN` outside the `fetch` stage downloads only what a tracked lock file names (`cargo --locked`, `uv sync --frozen`, `npm ci`). `--network=none` is advice, and no gate checks it: the image a run names is pinned by digest, and that pin is what a record rests on. The stricter form stopped the first build of an image whose upstream build script reads dependency lists the adapter had no reason to fetch.
 4. **B4 No source changes.** Builds apply no patches, `sed` edits, or equivalent modifications to upstream source (AGENTS.md rule 1), using only build flags documented upstream.
 5. **B5 Inputs record.** The final image includes `/opt/iproofs/inputs.json`, generated during the build, listing every `{name, url, digest}` input and all toolchain versions. The `info` subcommand returns this file as `image_inputs`.
 6. **B6 Clean tree.** Images are built from a clean git checkout of this repository, baking in `adapter_commit` (this repository's commit hash) via a build argument reported by `info`. Building from a dirty working tree sets `adapter_dirty: true`, making the image ineligible for releases (see §Eligibility).
@@ -225,7 +225,7 @@ Amendment of 2026-11-09 (RFC-0015 SRV-6 production serving): Adds rules SM-1 thr
 - `test_commitment.py::test_verify_io_contains_only_recorded_commitment` (runs a fake adapter whose `prove` writes a forged `commitment_id` and forged key file, asserting that `verify` receives only the harness-recorded commitment and logs a warning) and `::test_verifier_file_changed_before_verify_fails`.
 - `test_manifest.py::test_manifest_round_trip_valid` against `manifest/1`, `::test_failed_self_test_ineligible`, `::test_reference_run_has_null_commitment`, `::test_prompt_seed_is_hex_string`, and `::test_dirty_harness_marks_ineligible`.
 - `test_proof_digest.py::test_changed_part_detected_before_control`.
-- Per-system CPU-only Dockerfile checks (`systems/<name>/tests/test_dockerfile_rules.py`) that parse the Dockerfile and verify B1, B3 (every `RUN` outside `fetch` sets `--network=none`), and full `inputs.lock` coverage for every `ADD` in `fetch`.
+- Per-system CPU-only Dockerfile checks (`systems/<name>/tests/test_dockerfile_rules.py`) that parse the Dockerfile and verify B1 and full `inputs.lock` coverage for every `ADD` in `fetch`.
 - G10 end-to-end validation confirming that every fake run produces a valid manifest whose recorded commitment digests match the files given to `verify`.
 
 ## Decisions

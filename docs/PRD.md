@@ -1,5 +1,7 @@
 # Inference Proofs: product requirements
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 ## 1. Problem
 
 Several open systems now generate cryptographic proofs showing that a language model produced a particular output. Each project publishes its own measurements on its own model, using its own timing conventions and proving its own claim. As a result, readers still cannot answer the practical questions they have when evaluating these systems:

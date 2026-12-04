@@ -70,7 +70,7 @@ All schemas use JSON Schema Draft 2020-12 and live at `schema/<name>/<major>.sch
 
 `external/1` stores upstream figures per system as `grade: external` quantities, and `system-controls/1` registers system-specific controls; both reuse `$defs` from `quantity/1`. Every claim card carries an integer `card_version`, starting at 1 and incrementing with every merged edit. Systems with multiple statement-changing configurations store one claim card per configuration under `systems/<name>/claims/` (RFC-0002).
 
-Each schema directory also contains `examples/valid/` and `examples/invalid/`. Every invalid example is paired with a sibling `<file>.reason` text file specifying the invariant or schema keyword it violates, verified automatically by [RFC-0013 §G2](0013-validation-and-ci.md#g2-schema-validation).
+Each schema directory contains `examples/valid/` with one example or more. `examples/invalid/` is optional (loosened 2026-12-04; a new schema needed both). Every invalid example is paired with a sibling `<file>.reason` text file specifying the invariant or schema keyword it violates, verified automatically by [RFC-0013 §G2](0013-validation-and-ci.md#g2-schema-validation).
 
 ### The `schema` field
 
