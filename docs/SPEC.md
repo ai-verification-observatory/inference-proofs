@@ -1,5 +1,7 @@
 # Inference Proofs: specification
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This page serves as the index and executive summary for the specification corpus. Detailed specifications live under `docs/spec/`, and normative design decisions live in `rfcs/`. If any document here conflicts with an RFC, the RFC takes precedence (see `AGENTS.md`, Sources of truth). Requirement keywords (MUST, SHOULD, MAY) follow RFC 2119, and every canonical term is defined once in the [glossary](spec/10-glossary.md).
 
 ## Executive summary

@@ -17,8 +17,8 @@ const STEPS: ReadonlyArray<readonly [string, string]> = [
 ];
 /* how many steps a criterion has reached */
 const STEP_RANK: Readonly<Record<string, number>> = { amber_upper: 2, amber_lower: 1 };
-export const stepRank = (c: { ink: string; step: string }): number =>
-  c.ink === 'green' ? 3 : (STEP_RANK[c.step] ?? 0);
+export const stepRank = (c: { ink: string; step: string | null }): number =>
+  c.ink === 'green' ? 3 : (STEP_RANK[c.step ?? ''] ?? 0);
 /* the grades in their one order: the four of the scale, then the three that are off it */
 export const SCALE: ReadonlyArray<readonly [string, string]> = [
   ['Met', 'is-green'],
@@ -93,7 +93,9 @@ export type CritView = {
 function wordsFor(c: Ctx, crit: BoardSystem['criteria'][number], g: Glyph | null, need: Items[]) {
   const x = c.d?.criteria?.rows.find((r) => r.id === crit.id) ?? null;
   if (!x || !g) return null;
-  const same = x.for_step === g.step && x.for_grade === crit.grade;
+  const same = (x.for_step ?? null) === (g.step ?? null) && x.for_grade === crit.grade;
+  /* not decided: no step of the track has missing items, the words say what decides it */
+  if (same && g.step == null) return x;
   return same && x.steps.every((t, i) => t.length === need[i]?.length) ? x : null;
 }
 function slotsOf(c: Ctx, g: Glyph | null, items: Items): Record<string, string | number | null> {

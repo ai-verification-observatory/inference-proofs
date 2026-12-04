@@ -52,7 +52,8 @@ export type Proved = {
   record: string;
   proved: string;
   words: string;
-  source: string;
+  /* null: the workload record states no width for the proved weights */
+  source: string | null;
   basis: string;
   format: { words: string; quotes: { url: string; text: string }[] } | null;
 };
@@ -77,8 +78,11 @@ function provedOf(c: Ctx): Proved | null {
   return {
     record: pr.record,
     proved: pr.proved,
-    words: ` (${pr.proved_words}), ${plain(pr.bits)} bits per weight${pr.bits_covers === 'part' ? ' for part of the weights' : ''}, `,
-    source: pr.bits_source,
+    words:
+      pr.bits == null
+        ? ''
+        : `${pr.proved_words ? ` (${pr.proved_words})` : ''}, ${plain(pr.bits)} bits per weight${pr.bits_covers === 'part' ? ' for part of the weights' : ''}, `,
+    source: pr.bits == null ? null : (pr.bits_source ?? null),
     basis: pr.bits_basis === 'computed' ? 'computed from its files' : 'as the publisher states it',
     format: nf
       ? {

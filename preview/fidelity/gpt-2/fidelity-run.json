@@ -1,0 +1,203 @@
+{
+  "adapter": {
+    "adapter_commit": "973a10158419913bff4ceb0e1e0207a01b8a34b6",
+    "adapter_dirty": false
+  },
+  "calls": [
+    {
+      "call": "info",
+      "exit_code": 0,
+      "phases": [],
+      "seconds": 0.11624523299997236,
+      "stderr_tail": [],
+      "step": "info"
+    },
+    {
+      "call": "reference",
+      "exit_code": 0,
+      "phases": [
+        {
+          "name": "convert",
+          "seconds": 5.931208533000245
+        },
+        {
+          "name": "reference",
+          "seconds": 34.83128991099966
+        },
+        {
+          "name": "reference_2",
+          "seconds": 36.20528984599969
+        },
+        {
+          "name": "q8_0",
+          "seconds": 34.54005121699993
+        },
+        {
+          "name": "q4_k_m",
+          "seconds": 35.25200389499969
+        },
+        {
+          "name": "q3_k_s",
+          "seconds": 37.147291599999335
+        },
+        {
+          "name": "q2_k",
+          "seconds": 36.06359691599937
+        },
+        {
+          "name": "drop_every_4th_block",
+          "seconds": 34.58657649399993
+        }
+      ],
+      "seconds": 258.4270168720004,
+      "stderr_tail": [],
+      "step": "prove"
+    },
+    {
+      "call": "other_model",
+      "exit_code": 0,
+      "phases": [
+        {
+          "name": "smaller_model",
+          "seconds": 32.48460510899986
+        }
+      ],
+      "seconds": 32.60258939600044,
+      "stderr_tail": [],
+      "step": "prove"
+    }
+  ],
+  "engine": {
+    "commit": "cd959bae99ff4bed22bef2604f45241c09bbb8c8",
+    "image": "ghcr.io/ai-verification-observatory/ref-fidelity@sha256:fe1c5421e0943b4793be8a00ed47251c3c08a4da34ffa98e8b3f832cea0e6c7c",
+    "repo": "ggml-org/llama.cpp",
+    "tool": "llama.cpp"
+  },
+  "gpus": [
+    0
+  ],
+  "harness": {
+    "git_commit": "1cda158c31afbce306fa2674fa28667a4b3ee255",
+    "git_dirty": false
+  },
+  "kl_texts_digest": "sha256:343851a28e08382c635f889397bc74ba134ef6442f3bec9a68b190799b8559a3",
+  "level": {
+    "digest": "sha256:6b7b0a069f46a5d6646e3768b57d0b77c01492ea12e80f639b59cb3d819aaa3e",
+    "id": "L1"
+  },
+  "not_run": {},
+  "other_model": {
+    "files": {
+      ".cache/huggingface/.gitignore": "sha256:684888c0ebb17f374298b65ee2807526c066094c701bcc7ebbe1c1095f494fc1",
+      ".cache/huggingface/CACHEDIR.TAG": "sha256:f6572428f6d5e1575e73a1502895a8731f10757dfbb634909c6e154b849af91d",
+      ".cache/huggingface/download/.gitattributes.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/.gitattributes.metadata": "sha256:817630edfcd03373b4e66bde0ee83f14ab9277bdafb3b9d9d845219a68c029cf",
+      ".cache/huggingface/download/64.tflite.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/64.tflite.metadata": "sha256:429ac7114592b7a4b3e36bd664c1b1f67cd3d5a0055ec40caa255c4ddaccb1f7",
+      ".cache/huggingface/download/README.md.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/README.md.metadata": "sha256:9cd57d1af172fba8a144ef9d49140892e251f4b9c8d5d05e9e09cdc2bab491db",
+      ".cache/huggingface/download/config.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/config.json.metadata": "sha256:1394d831748c51d1690247638197ce2b5f76a9878abb226971757ee4c2efbd70",
+      ".cache/huggingface/download/coreml/text-generation/float32_model.mlpackage/Data/com.apple.CoreML/model.mlmodel.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/coreml/text-generation/float32_model.mlpackage/Data/com.apple.CoreML/model.mlmodel.metadata": "sha256:f424f1b8a0038f3fdcfc3c3094133f8c3674045b293264806e5b69c7a8a5ec12",
+      ".cache/huggingface/download/coreml/text-generation/float32_model.mlpackage/Data/com.apple.CoreML/weights/weight.bin.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/coreml/text-generation/float32_model.mlpackage/Data/com.apple.CoreML/weights/weight.bin.metadata": "sha256:447edc34fd9c0bf20c700dea85e8a949f34db88eb9b8d3daae98e238b43b161f",
+      ".cache/huggingface/download/coreml/text-generation/float32_model.mlpackage/Manifest.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/coreml/text-generation/float32_model.mlpackage/Manifest.json.metadata": "sha256:1aea86c903a2f76fe6836d652c0932a3322d85e6dda3a68ad9cbd536d68fcea5",
+      ".cache/huggingface/download/coreml_model.mlmodel.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/coreml_model.mlmodel.metadata": "sha256:c6577601c331431336267ba6b04ca50df849a6720dfd429e8e2bac4877dfee78",
+      ".cache/huggingface/download/flax_model.msgpack.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/flax_model.msgpack.metadata": "sha256:f45b3e9adee1a67b574c341378117c3a0dcf684da922ba3f15c80d2ce9ae9e64",
+      ".cache/huggingface/download/generation_config.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/generation_config.json.metadata": "sha256:d7307dab8f33962bfeae95f1e513d5075b8e85b14da853682d4351fa821f481b",
+      ".cache/huggingface/download/generation_config_for_text_generation.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/generation_config_for_text_generation.json.metadata": "sha256:8c14c3c1c63534f4a192c2076315b516dc24cd4bc7f17860f21a6b5dacfddc31",
+      ".cache/huggingface/download/merges.txt.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/merges.txt.metadata": "sha256:a7772d38e4a49e1a293e55d624621e003392431ba5d6e5a43e4fd51d95541adc",
+      ".cache/huggingface/download/model.safetensors.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/model.safetensors.metadata": "sha256:3c72e059317c3d8e509ab636c3d294b0573b781285a0783b0a1517d082ba6501",
+      ".cache/huggingface/download/pytorch_model.bin.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/pytorch_model.bin.metadata": "sha256:9936b45bd8068ec969ae7deea0b136fdd04913682ee0798faa0de920f5a53acd",
+      ".cache/huggingface/download/rust_model.ot.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/rust_model.ot.metadata": "sha256:b8da23c7e120063a162c5fa52efc146a80b510b64f9da8dd53a9231ed5516a44",
+      ".cache/huggingface/download/tf_model.h5.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/tf_model.h5.metadata": "sha256:c4a04e971049903765d60cc5e9d2996d172ee49d19f2d4f606b5e0143e2dcd4c",
+      ".cache/huggingface/download/tokenizer.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/tokenizer.json.metadata": "sha256:4f71a3300c3990dfe1cf53e5dfda85cc874569564393888b6a8bc69107325161",
+      ".cache/huggingface/download/tokenizer_config.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/tokenizer_config.json.metadata": "sha256:aba17217273c5f3148ca61c5936556ac5b8bffd58b1e5387d938d140b65fb4ea",
+      ".cache/huggingface/download/vocab.json.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".cache/huggingface/download/vocab.json.metadata": "sha256:52dd22ffdeb4fcf8f583301dd8fed1361b79eb4fca4f5de671120136916dfa9d",
+      ".cache/huggingface/trees/2290a62682d06624634c1f46a6ad5be0f47f38aa.json": "sha256:0df9a05b69bdc4024b44b61a51c9678a5f2236ba5daae139540956b433a656c3",
+      ".gitattributes": "sha256:2d68e6ef46dd3a371ede1b99341000daafc5650dd717afc3d93d68c3d827c8a2",
+      "64.tflite": "sha256:7df15c10bc1a025f321ea6da7c1a16a443093737ad61a48c3586c5e40c50eb10",
+      "README.md": "sha256:111f8d09ac565c745d91df88929147159eaa62b2e58e03943a2e03c1a1439ad7",
+      "config.json": "sha256:4ec5947c1d59fee6212cdf3b0ec1a53eac02092554c5ff0a733488cbd2c64f3a",
+      "coreml/text-generation/float32_model.mlpackage/Data/com.apple.CoreML/model.mlmodel": "sha256:d19fa891e34f314c61a5d7262a61ae187664b5ef5e8113a9b32962c792676d2f",
+      "coreml/text-generation/float32_model.mlpackage/Data/com.apple.CoreML/weights/weight.bin": "sha256:bb5eff8ff72219ddda6f919aa8623afa6cb2a96e732bf2e604c93e1e14b8df00",
+      "coreml/text-generation/float32_model.mlpackage/Manifest.json": "sha256:6498539408a8492b9e0bc6bdc7f15cc1958df6a14e46fc4ff616318c20dab0cc",
+      "coreml_model.mlmodel": "sha256:6c0ee43d6d4be21bc3cef1f44035fefaa96962fd05be39570ea268e4a5ce11bc",
+      "flax_model.msgpack": "sha256:b3b7fcf75195b7c4d8a73bf26f8b1344f2186bdcd3715f04e0c04ae76d5931be",
+      "generation_config.json": "sha256:b90eadacf585a743a30ea51e8b5c88b8d282a2a34dc0c7e556d0987cdbd68805",
+      "generation_config_for_text_generation.json": "sha256:a69e99c4a690c2015aaaeaef066516f1df9316317b3605869039fa896108efce",
+      "merges.txt": "sha256:1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5",
+      "model.safetensors": "sha256:e1ff18884359fe8beb795a5f414feb85a6ce3d929ad019c0d958c039d2b94a1b",
+      "pytorch_model.bin": "sha256:ecbb4e22dd2b9dcc43b2622e1b87ebb9361fb31e496b98ea01a38785c1dbaa01",
+      "rust_model.ot": "sha256:5bf6e122f504e97feec8978d500d6cdb572606ad80e6daf388b96e0de7f2ddba",
+      "tf_model.h5": "sha256:2a1186d966d5e57054fddc1eb6377cb9b08aea866d07059f4a3e6eec5535b879",
+      "tokenizer.json": "sha256:8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6",
+      "tokenizer_config.json": "sha256:5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f",
+      "vocab.json": "sha256:196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+    },
+    "mask_buffers": {
+      "copy_sha256": "sha256:721fa38acb2ba5d1ebdeed4bad3dcb32c0beeb2b924ecf544fffaa3b0bb65a66",
+      "dropped": [
+        "transformer.h.0.attn.bias",
+        "transformer.h.1.attn.bias",
+        "transformer.h.2.attn.bias",
+        "transformer.h.3.attn.bias",
+        "transformer.h.4.attn.bias",
+        "transformer.h.5.attn.bias"
+      ],
+      "file": "model.safetensors",
+      "release_sha256": "sha256:e1ff18884359fe8beb795a5f414feb85a6ce3d929ad019c0d958c039d2b94a1b",
+      "rule": "RFC-0018 FI-9a"
+    },
+    "source": [
+      {
+        "hub": "huggingface",
+        "repo": "distilbert/distilgpt2",
+        "revision": "2290a62682d06624634c1f46a6ad5be0f47f38aa"
+      }
+    ]
+  },
+  "prompts_digest": "sha256:bd61e348490726b3418533c19a4a2539727fc6bcc0af05dd8905461aa9bb83a9",
+  "reference": {
+    "checked": "against the serving record",
+    "mask_buffers": {
+      "copy_sha256": "sha256:afd5453c97241646a28026cef423fe09b3cf0d84cc7877ead8f54e38cbe38d38",
+      "dropped": [
+        "h.0.attn.bias",
+        "h.1.attn.bias",
+        "h.10.attn.bias",
+        "h.11.attn.bias",
+        "h.2.attn.bias",
+        "h.3.attn.bias",
+        "h.4.attn.bias",
+        "h.5.attn.bias",
+        "h.6.attn.bias",
+        "h.7.attn.bias",
+        "h.8.attn.bias",
+        "h.9.attn.bias"
+      ],
+      "file": "model.safetensors",
+      "release_sha256": "sha256:248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+      "rule": "RFC-0018 FI-9a"
+    },
+    "serving": "gpt2-fp32"
+  },
+  "release": "v1.0",
+  "rung": "gpt-2",
+  "schema": "fidelity-run/1",
+  "slots": 1
+}

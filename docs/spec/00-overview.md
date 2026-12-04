@@ -1,5 +1,7 @@
 # 00. Overview
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This document is part of the specification corpus indexed in [docs/SPEC.md](../SPEC.md). Normative decisions live in the RFCs under [rfcs/](../../rfcs/README.md); if this section conflicts with an RFC, the RFC takes precedence.
 
 ## Thesis

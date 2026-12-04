@@ -504,7 +504,7 @@ def site_view(root: Path, board: Path | None = None) -> dict[str, Any]:
     newest release's (a preview)."""
     registry = SchemaRegistry.from_tree(root / "schema")
     facts = inputs.load_facts(root, registry)
-    level, level_digest = inputs.level(root)
+    level, level_digest = inputs.level(root, registry)
     path = board if board is not None else inputs.newest_board(root)
     doc = inputs.board(path, registry) if path is not None else None
     # the board's own pointer prefix: a path in the tree, or the file's name for a preview

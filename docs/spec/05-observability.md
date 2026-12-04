@@ -1,5 +1,7 @@
 # 05. Observability
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This document is part of the specification corpus indexed in [docs/SPEC.md](../SPEC.md). The logging and redaction rules here are normative for the harness; measurement methods and sampling live in [RFC-0011](../../rfcs/0011-measurement-and-sampling.md).
 
 ## Scope

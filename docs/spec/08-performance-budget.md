@@ -1,5 +1,7 @@
 # 08. Performance budget
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This document is part of the specification corpus indexed in [docs/SPEC.md](../SPEC.md). Normative decisions live in the RFCs under [rfcs/](../../rfcs/README.md); if this section disagrees with an RFC, the RFC takes precedence.
 
 This section establishes performance targets for the benchmark's own tooling: harness measurement overhead, CPU-only utilities (validation, derivation, site generation, and CI), and the method for projecting GPU budgets before a run campaign. It does not define performance targets for measured provers, as the project publishes no system targets (RFC-0009 §Targets). Every figure below is a software **target** rather than an empirical measurement, so it carries no grade or evidence tier.

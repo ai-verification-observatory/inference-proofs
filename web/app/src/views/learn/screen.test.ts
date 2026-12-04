@@ -98,8 +98,19 @@ describe('a step with no figure for this prover', () => {
       );
   });
   it("says the model's serving cause where the serving is what is missing", () => {
-    const gpt2 = b.rungs.find((r) => r.id === 'gpt-2')?.serving;
-    if (!gpt2) throw new Error('no GPT-2');
+    const served = b.rungs.find((r) => r.id === 'gpt-2')?.serving;
+    if (!served) throw new Error('no GPT-2');
+    /* the rung as it was before its baseline ran */
+    const missing = {
+      v: null,
+      unit: 'gpu_s/request',
+      n: null,
+      min: null,
+      max: null,
+      reason: 'missing_input',
+      why: 'a number it is calculated from is missing',
+    };
+    const gpt2 = { ...served, gpu_s: missing, cause: 'no baseline run stored' };
     const c = ctx({ ...noX, rungRef: { ...noX.rungRef, serving: gpt2 } });
     expect(whyNot(c, noX.proving_x)).toBe('no baseline run stored');
   });

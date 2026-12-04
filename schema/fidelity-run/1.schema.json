@@ -215,6 +215,9 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "mask_buffers": {
+          "$ref": "#/$defs/mask_buffers"
         }
       },
       "required": [
@@ -238,6 +241,9 @@
             "serving": {
               "minLength": 1,
               "type": "string"
+            },
+            "mask_buffers": {
+              "$ref": "#/$defs/mask_buffers"
             }
           },
           "required": [
@@ -284,6 +290,9 @@
                 "revision"
               ],
               "type": "object"
+            },
+            "mask_buffers": {
+              "$ref": "#/$defs/mask_buffers"
             }
           },
           "required": [
@@ -333,5 +342,42 @@
     "calls"
   ],
   "title": "One `iproofs fidelity run` of a rung: what ran, on what, and each call's outcome (RFC-0018 FI-8)",
-  "type": "object"
+  "type": "object",
+  "$defs": {
+    "mask_buffers": {
+      "$comment": "FI-9a: the copy converted in place of a GPT-2 release, without its causal-mask buffers",
+      "additionalProperties": false,
+      "properties": {
+        "copy_sha256": {
+          "$ref": "../quantity/1.schema.json#/$defs/digest"
+        },
+        "dropped": {
+          "items": {
+            "pattern": "\\.attn\\.bias$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "file": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "release_sha256": {
+          "$ref": "../quantity/1.schema.json#/$defs/digest"
+        },
+        "rule": {
+          "const": "RFC-0018 FI-9a"
+        }
+      },
+      "required": [
+        "rule",
+        "file",
+        "dropped",
+        "release_sha256",
+        "copy_sha256"
+      ],
+      "type": "object"
+    }
+  }
 }

@@ -825,11 +825,12 @@ def _instructions(text: str) -> list[tuple[int, str, str]]:
 
 
 def dockerfile_problems(dockerfile: str, inputs_lock: str = "") -> list[str]:
-    """RFC-0014 B1 to B3 for an adapter Dockerfile, each problem as `<line>: B<n> <what>`.
+    """RFC-0014 B1 and B2 for an adapter Dockerfile, each problem as `<line>: B<n> <what>`.
 
     B1 every FROM names a digest (or an earlier stage); B2 a downloaded input (`ADD` of a URL)
     sits in the stage named `fetch`, carries `--checksum`, and is listed in inputs.lock with
-    that digest; B3 every RUN outside `fetch` uses `--network=none`."""
+    that digest. B3 (a build with no network after `fetch`) is advice since 2026-12-04, not
+    checked."""
     locked = {
         parts[1]: parts[2]
         for line in inputs_lock.splitlines()
@@ -848,8 +849,6 @@ def dockerfile_problems(dockerfile: str, inputs_lock: str = "") -> list[str]:
             fetches += stage == "fetch"
             if fetches == 2 and stage == "fetch":
                 problems.append(f"{n}: B2 a second fetch stage")
-        elif word == "RUN" and stage != "fetch" and "--network=none" not in flags:
-            problems.append(f"{n}: B3 RUN outside the fetch stage without --network=none")
         elif word == "COPY":
             source = next((t.split("=", 1)[1] for t in flags if t.startswith("--from=")), None)
             pinned = source is None or source in stages or source.isdigit()

@@ -72,7 +72,8 @@ export const Criterion = z.object({
   ask: z.string(),
   /* iproofs.glyph: GREEN, AMBER, RED, HOLLOW */
   ink: z.enum(['green', 'amber', 'red', 'hollow']),
-  step: z.string(),
+  /* null: the criterion is not decided (ink hollow) */
+  step: z.nullable(z.string()),
   grade: z.string(),
   reason: z.nullable(z.string()),
 });

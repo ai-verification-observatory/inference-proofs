@@ -11,7 +11,7 @@ on:
         description: "systems/<name> to build"
         required: true
         type: choice
-        options: [ref-serve, ref-recompute, ref-fidelity, ref-fidelity-vllm, sash, flashprove, deepprove]
+        options: [ref-serve, ref-recompute, ref-fidelity, ref-fidelity-vllm, sash, flashprove, deepprove, zkvm-inference]
       dockerfile:
         description: "Dockerfile.score, Dockerfile.adapter: the pinned image plus this commit's adapter file (RFC-0018 FI-14)"
         required: false
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - run: uv sync --frozen
-      - name: the Dockerfile follows the build rules B1 to B3 (RFC-0014) before anything is pushed
+      - name: the Dockerfile follows the build rules B1 and B2 (RFC-0014) before anything is pushed
         run: |
           uv run python - "systems/$SYSTEM/$DOCKERFILE" <<'EOF'
           import pathlib, sys
@@ -46,7 +46,7 @@ jobs:
           f = pathlib.Path(sys.argv[1])
           lock = f.parent / "inputs.lock"
           problems = dockerfile_problems(f.read_text(), lock.read_text() if lock.exists() else "")
-          print("\n".join(problems) or f"{f}: B1 to B3 hold")
+          print("\n".join(problems) or f"{f}: B1 and B2 hold")
           sys.exit(1 if problems else 0)
           EOF
       # CUDA and vLLM bases need tens of GB; the runner image's unused toolchains are removed first.

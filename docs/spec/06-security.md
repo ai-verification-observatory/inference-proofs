@@ -1,5 +1,7 @@
 # 06. Security
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This section defines the threat model for the benchmark infrastructure itself: the harness, system adapters, results repository, and static website. It does not evaluate the cryptographic security of any measured prover; those statements belong in claim cards and negative-control outcomes (PRD §5: the benchmark does not certify security). Normative controls live in [RFC-0005](../../rfcs/0005-adapter-contract.md), [RFC-0008](../../rfcs/0008-negative-controls.md), [RFC-0013](../../rfcs/0013-validation-and-ci.md), and [RFC-0014](../../rfcs/0014-provenance-and-integrity.md).
 
 ## Assets

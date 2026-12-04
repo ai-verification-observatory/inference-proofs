@@ -103,8 +103,13 @@ describe('the frame’s other knowledge', () => {
   it('every address written is a titled address of the old app, and each is written once', () => {
     const list = addresses(b);
     expect(new Set(list).size).toBe(list.length);
-    for (const a of list) expect(TITLES[a], a).toBeDefined();
+    /* the old app had these two provers: a later prover's addresses have the same shape */
+    const old = list.filter((a) => /^\/p\/(flashprove|sash)(\/|$)/.test(a));
+    for (const a of old) expect(TITLES[a], a).toBeDefined();
     const titled = Object.keys(TITLES).filter((a) => /^\/p\/(flashprove|sash)/.test(a) && !a.includes('?'));
-    expect(new Set(list)).toEqual(new Set(titled));
+    expect(new Set(old)).toEqual(new Set(titled));
+    const shape = (who: string) =>
+      new Set(list.filter((a) => a.startsWith(`/p/${who}`)).map((a) => a.slice(`/p/${who}`.length)));
+    for (const s of b.systems) expect(shape(s.id), s.id).toEqual(shape('sash'));
   });
 });
