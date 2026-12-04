@@ -12,7 +12,8 @@ slots are filled).
 `preview/zkvm-inference/` holds zkvm-inference's three sessions on the GPT-2 rung (slot-1 to
 slot-3, the 2026-12-04 jobs: slot-1 carries the merged control suite, every slot its CPU
 re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a run directory as its
-job wrote it, without the proof bytes.
+job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung's fidelity run
+(the reference's replies, the controls' and the KL logs, RFC-0018 FI-1, FI-2, FI-7, FI-9a).
 
 1. Copies the tree (PATH, default this repository; no .git, caches or node_modules) to OUT/tree.
 2. There, removes the SASH sessions of results/v1.0/sash and puts the three development sessions
@@ -21,7 +22,9 @@ job wrote it, without the proof bytes.
    reverify/reverify.json; nothing else in a record changes). The setup record goes to
    results/v1.0/sash/_setups/<setup id>/setup.json, byte for byte, so the digest the sessions
    recorded still matches. The runs of `preview/ref-serve` and `preview/zkvm-inference` go in by
-   `iproofs results import`, in the order of their directory names.
+   `iproofs results import`, in the order of their directory names. Each rung directory of
+   `preview/fidelity` is copied to results/v1.0/fidelity/ and scored against the sessions now
+   in the copy (`iproofs fidelity score`, which writes its fidelity.json).
 3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
    --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json), prints each row's
    CO-9 figures as the board stores them, and writes the site's data from it (`iproofs site data`)
@@ -95,6 +98,17 @@ def import_runs(tree: Path, iproofs: Any) -> list[str]:
     return done
 
 
+def score_fidelity(tree: Path, iproofs: Any) -> list[str]:
+    """Each rung of preview/fidelity: its run records into the copy's results/v1.0/fidelity,
+    then FI-3 to FI-6 from them and the sessions the copy holds."""
+    done = []
+    for src in sorted(p for p in (HERE / "fidelity").iterdir() if p.is_dir()):
+        shutil.copytree(src, tree / "results" / "v1.0" / "fidelity" / src.name)
+        iproofs("fidelity", "score", "--level", "L1", "--rung", src.name, "--release", "v1.0")
+        done.append(src.name)
+    return done
+
+
 def summary(board: dict) -> None:  # type: ignore[type-arg]
     print(f"board: cost rule {board.get('cost_rule')}")
     for rung in board["rungs"]:
@@ -132,6 +146,7 @@ def main() -> None:
         subprocess.run(["uv", "run", "--project", str(src), "iproofs", *args], cwd=tree, check=True)
 
     print("runs imported:", ", ".join(import_runs(tree, iproofs)))
+    print("fidelity scored:", ", ".join(score_fidelity(tree, iproofs)))
     iproofs("release", "board", "v1.0", "--cost-rule", "further-reply")
     board = tree / "releases" / "v1.0" / "board.json"
     summary(json.loads(board.read_text()))
