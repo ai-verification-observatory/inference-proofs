@@ -1,0 +1,370 @@
+/* The share picture (Share.tsx): the one sheet of its page, beside the faces (public/fonts/faces.css). Nothing of the
+   site's sheets is loaded, so the colours it shares with them are repeated here (styles/app.css @theme, card.css .ipc;
+   share.test.tsx holds them equal). Sizes are px of a 1200 by 630 window; Share.tsx sets the ticket's measures and the
+   fitted sizes as custom properties.
+
+   The type is the card's: Big Shoulders at 800 and 900, the imprint alone in the mono. Both faces have a cap height
+   of .8 em, so a line set at line-height .8 is a box that hugs its capitals, and every gap is a distance between
+   capitals. */
+html,
+body {
+  margin: 0;
+  background: #07080c;
+}
+.shr {
+  --night: #07080c;
+  --white: #fff;
+  --soft: #c9ccd6;
+  --blue: #5b7bff;
+  --green: #6ffeb7;
+  --amber: #ffb020;
+  --red: #e03c44;
+  --stock: #f7f5ee;
+  --ink: #0a0b0f;
+  --side: #d6d2c5;
+  --side2: #8d897c;
+  --disp: "Big Shoulders Display", sans-serif;
+  --mono: "Martian Mono", monospace;
+  /* the ticket's top, its height and its head's; the weight of a drawn rule */
+  --top: 32px;
+  --tall: 504px;
+  --bar: 3px;
+  position: relative;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--white);
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+.shr,
+.shr *,
+.shr *:before,
+.shr *:after {
+  box-sizing: border-box;
+}
+:where(.shr) :where(span, b, i, small) {
+  display: block;
+  font-style: normal;
+  font-weight: inherit;
+}
+
+/* ---- pieces of print ---- */
+.shr-lab,
+.shr-d {
+  font: 800 var(--fd) / 0.8 var(--disp);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.shr-lab.is-wrap {
+  white-space: normal;
+  line-height: 1.02;
+  margin: -0.11em 0;
+  text-wrap: balance;
+}
+.shr-chip {
+  flex: none;
+  font: 800 var(--fd) / 1 var(--disp);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.2em 0.4em 0.16em;
+  background: var(--c, transparent);
+}
+.shr-chip.is-hollow {
+  box-shadow: inset 0 0 0 var(--bar) var(--ink);
+}
+.shr .is-green {
+  --c: var(--green);
+}
+.shr .is-amber {
+  --c: var(--amber);
+}
+.shr .is-red {
+  --c: var(--red);
+}
+
+/* ---- the ticket: the card's stock and its cut edge under it, flat (a picture is not lit) ---- */
+.shr-tk {
+  position: absolute;
+  left: calc((1200px - var(--wide)) / 2);
+  top: var(--top);
+  width: var(--wide);
+  height: var(--tall);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: var(--stock);
+  color: var(--ink);
+  overflow: hidden;
+  box-shadow:
+    0 4px 0 0 var(--side),
+    0 5px 0 0 var(--side2);
+}
+.shr-tk:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 1px rgba(10, 11, 15, 0.13);
+}
+
+/* ---- the head: the name, and against the right margin the standing over the model ---- */
+.shr-hd {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 30px var(--pad) 24px;
+}
+.shr-name {
+  display: flex;
+  align-items: flex-end;
+  height: 104px;
+  margin-left: -0.022em;
+  font: 900 var(--ns) / 0.8 var(--disp);
+  letter-spacing: -0.004em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.shr-id {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+.shr-st {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shr-on {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+/* a place among the provers that passed on this model: the place in a black box, then of how many */
+.shr-rank {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  margin: -0.28em 0;
+}
+.shr-rank b {
+  display: grid;
+  place-items: center;
+  min-width: 1.36em;
+  height: 1.36em;
+  padding: 0.06em 0.22em 0;
+  background: var(--ink);
+  color: var(--stock);
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+/* ---- the body: the band of the model's ink, and the list beside it ---- */
+.shr-bd {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.shr-field {
+  flex: none;
+  width: var(--band);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px var(--pad) 30px;
+  background: var(--m);
+}
+/* a prover that has not passed: the bare stock between two rules of the ink */
+.shr-field.is-open {
+  background: none;
+  box-shadow:
+    inset 0 8px 0 var(--m),
+    inset 0 -8px 0 var(--m);
+  padding-top: 34px;
+  padding-bottom: 36px;
+}
+.shr-lead {
+  display: flex;
+  align-items: baseline;
+  height: 0.8em;
+  margin-left: -0.04em;
+  font: 900 var(--ls) / 0.8 var(--disp);
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.shr-lead.is-nil {
+  margin-left: -0.012em;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+.shr-x {
+  font-size: 0.6em;
+  margin-left: 0.06em;
+  letter-spacing: 0;
+  transform: translateY(-0.1em);
+}
+.shr-after {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+}
+.shr-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--pad) 0 var(--gut);
+}
+
+/* ---- figures: a value and its name, three to the row, at one size ---- */
+.shr-figs {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr;
+  padding: 28px 0 21px;
+}
+.shr-fig {
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--ink);
+}
+.shr-fig:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.shr-v {
+  display: flex;
+  align-items: flex-end;
+  height: 37px;
+  font: 800 var(--fs) / 0.8 var(--disp);
+  letter-spacing: -0.004em;
+  white-space: nowrap;
+}
+.shr-v small {
+  margin-left: 0.24em;
+  font: 800 var(--fu) / 0.8 var(--disp);
+  letter-spacing: 0.02em;
+}
+.shr-v.is-nil {
+  font-size: var(--fu);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.shr-fig .shr-lab {
+  margin-top: 11px;
+}
+/* why the figures missing are: under the row, on one line where the small size holds it */
+.shr-cause {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  font-size: var(--cs);
+  line-height: 1.02;
+  white-space: normal;
+}
+
+/* ---- the criteria: a name, its grade, a cell of the colour bar ---- */
+.shr-crit {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--bar) solid var(--ink);
+  padding-bottom: 22px;
+}
+.shr-ch {
+  flex: none;
+  padding: 13px 0 9px;
+}
+.shr-cr {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding-right: 28px;
+  border-top: 1px solid rgba(10, 11, 15, 0.22);
+  font-size: var(--rs);
+}
+.shr-cr .shr-d {
+  font-size: 1em;
+}
+.shr-gr {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+/* a grade that rests on our reading of the publisher's words says so */
+.shr-rd {
+  padding-right: 0.6em;
+  border-right: 1px solid var(--ink);
+  font: 800 0.82em / 0.8 var(--disp);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+/* a cell of the colour bar: one state ink, or the bare stock inside a frame */
+.shr-cell {
+  position: absolute;
+  right: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 14px;
+  background: var(--c, transparent);
+}
+.shr-cell.is-lower {
+  background: linear-gradient(0deg, var(--c) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 var(--bar) var(--c);
+}
+.shr-cell.is-open {
+  background: none;
+  box-shadow: inset 0 0 0 var(--bar) var(--c);
+}
+.shr-cell.is-hollow {
+  box-shadow: inset 0 0 0 var(--bar) var(--ink);
+}
+
+/* ---- under the ticket, on the night: the site's mark, and the release with the day its runs go up to ---- */
+.shr-ft {
+  position: absolute;
+  left: calc((1200px - var(--wide)) / 2 + var(--pad));
+  right: calc((1200px - var(--wide)) / 2 + var(--pad));
+  top: calc(var(--top) + var(--tall) + 5px);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shr-mark {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  font: 800 30px / 0.8 var(--disp);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.shr-ts {
+  width: 1.2em;
+  height: 0.8em;
+  color: var(--blue);
+}
+.shr-stamp {
+  display: flex;
+  gap: 0.9em;
+  color: var(--soft);
+  font: 500 semi-condensed 17px / 0.8 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

@@ -12,5 +12,7 @@ declare namespace NodeJS {
     readonly CARDS_TARGET?: string;
     readonly CARDS_OLD_REF?: string;
     readonly CARDS_RECORD?: string;
+    /* the share pictures (src/share/make.ts): a Chromium to paint them with, in place of Chrome */
+    readonly CARDS_CHROME?: string;
   }
 }

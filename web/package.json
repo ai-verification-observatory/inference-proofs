@@ -30,6 +30,7 @@
     "cards:dev": "vite --config app/vite.config.ts",
     "cards:e2e": "playwright test --config app/playwright.config.ts",
     "cards:lint": "biome check --max-diagnostics=none --error-on-warnings app",
+    "cards:og": "node --experimental-strip-types app/src/share/make.ts",
     "cards:types": "tsc --noEmit --pretty false -p app",
     "cards:unit": "vitest run --config app/vite.config.ts"
   },
