@@ -36,8 +36,8 @@ export function Ledger({
   /* the row in the tab order */
   rove: string | null;
   onRove: (k: string) => void;
-  /* the part to mark on the cards (now: without the delay of a pointer passing over) */
-  mark: (part: string | null, now?: boolean) => void;
+  /* the part to mark on the cards: a row that takes the keys' focus marks its part; the pointer on a row does nothing */
+  mark: (part: string | null) => void;
   tableRef: RefObject<HTMLTableElement | null>;
 }) {
   const els = useRef(new Map<string, HTMLTableRowElement>());
@@ -54,7 +54,6 @@ export function Ledger({
       aria-label="Side-by-side comparison"
       aria-hidden={none ? 'true' : undefined}
       ref={tableRef}
-      onPointerLeave={() => mark(null)}
       onBlur={(e) => {
         if (!tableRef.current?.contains(e.relatedTarget instanceof Node ? e.relatedTarget : null)) mark(null);
       }}
@@ -71,9 +70,8 @@ export function Ledger({
             tabIndex={tabOf(r, none, rove)}
             data-part={r.part}
             data-k={r.k}
-            onPointerEnter={() => mark(partOf(r))}
             onFocus={(e) => {
-              if (e.target === e.currentTarget && e.currentTarget.matches(':focus-visible')) mark(partOf(r), true);
+              if (e.target === e.currentTarget && e.currentTarget.matches(':focus-visible')) mark(partOf(r));
             }}
             onKeyDown={(e) => {
               if (r.kind === 'whole' || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
