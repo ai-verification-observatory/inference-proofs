@@ -379,7 +379,7 @@ def fidelity_run(args: argparse.Namespace) -> int:
               "output_tokens": level.request.output_tokens,
               "kl": {"tokens": level.kl.tokens, "texts": level.kl.texts},
               "slots": args.slots}  # fmt: skip
-    calls, not_run, reference_record = _plan(args, root, registry, rung)
+    calls, not_run, reference_record, other_buffers = _plan(args, root, registry, rung, work)
     records = [info]
     for name, models, controls, replies, extra in calls:
         job = {**common, **extra, "call": name, "controls": controls, "replies": replies}
@@ -413,6 +413,7 @@ def fidelity_run(args: argparse.Namespace) -> int:
         "other_model": {
             "source": [_source(c) for c in rung.controls if c.recipe == "other_model"],
             "files": _digests(args.other_model_dir) if args.other_model_dir else {},
+            **({"mask_buffers": other_buffers} if other_buffers else {}),
         },
         "not_run": not_run,
         "calls": records,
@@ -427,10 +428,12 @@ Call = tuple[str, Path, list[dict[str, object]], bool, dict[str, object]]
 
 
 def _plan(
-    args: argparse.Namespace, root: Path, registry: "SchemaRegistry", rung: "Rung"
-) -> tuple[list[Call], dict[str, str], dict[str, object]]:
+    args: argparse.Namespace, root: Path, registry: "SchemaRegistry", rung: "Rung", work: Path
+) -> tuple[list[Call], dict[str, str], dict[str, object], dict[str, object] | None]:
     """The calls of this run (name, model directory, controls, replies wanted, extra job keys),
-    the controls it leaves out with why, and the record of its reference files."""
+    the controls it leaves out with why, the record of its reference files, and the record of
+    the other model's copy without mask buffers (FI-9a; None when it has none)."""
+    other_buffers: dict[str, object] | None = None
     own = [c for c in rung.controls if c.recipe != "other_model"]
     other = [c for c in rung.controls if c.recipe == "other_model"]
     not_run: dict[str, str] = {}
@@ -445,13 +448,18 @@ def _plan(
         calls.append(("controls", gguf_dir, [_control_job(c) for c in chosen], True, extra))
     else:
         reference_dir, reference_record = _reference_dir(root, registry, rung, args.reference_dir)
+        reference_dir, dropped = _convertible(args, reference_dir, work / "models" / "reference")
+        if dropped is not None:
+            reference_record = {**reference_record, "mask_buffers": dropped}
         kept = own if args.engine == "llama.cpp" else [c for c in own if c.recipe == "rerun"]
         for c in own:
             if c not in kept:
                 not_run[c.id] = FI9_CAUSES[c.recipe]
         calls.append(("reference", reference_dir, [_control_job(c) for c in kept], True, {}))
         if other and args.other_model_dir is not None:
-            calls.append(("other_model", args.other_model_dir,
+            other_dir, other_buffers = _convertible(args, args.other_model_dir,
+                                                    work / "models" / "other-model")  # fmt: skip
+            calls.append(("other_model", other_dir,
                           [_control_job(c) for c in other], True, {}))  # fmt: skip
         for c in other if args.other_model_dir is None else []:
             not_run[c.id] = "not run: no --other-model-dir was given"
@@ -459,7 +467,19 @@ def _plan(
             row: dict[str, object] = {"id": f"{ROW_PREFIX}{row_system}", "kind": "row",
                                       "recipe": "file"}  # fmt: skip
             calls.append(("file", _row_dir(root, registry, rung, row_system), [row], False, {}))
-    return calls, not_run, reference_record
+    return calls, not_run, reference_record, other_buffers
+
+
+def _convertible(
+    args: argparse.Namespace, directory: Path, copy: Path
+) -> tuple[Path, dict[str, object] | None]:
+    """FI-9a: the directory llama.cpp's converter is given and the record of the change: a copy
+    without the causal-mask buffers the pinned converter stops on, or the directory itself
+    when it has none (and for vLLM, which loads the release as it is)."""
+    from iproofs.mask_buffers import drop_mask_buffers  # noqa: PLC0415
+
+    dropped = drop_mask_buffers(directory, copy) if args.engine == "llama.cpp" else None
+    return (directory if dropped is None else copy), dropped
 
 
 # FI-9: why a vLLM run of a rung leaves a level control to the llama.cpp part, or does not run it
