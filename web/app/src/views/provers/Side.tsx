@@ -64,7 +64,7 @@ export function Side() {
   /* ---------- the part pointed at: a row marks it on each card whose side up prints it; no card turns ---------- */
   const [marked, setMarked] = useState<Marking | null>(null);
   const marking = marked && marked.at === p && marked.narrow === narrow ? marked : null;
-  /* the part pointed at on a card: its row is lit */
+  /* the part pointed at on a card, when the ledger has a row of it: the foil lies over it on the cards and on its row */
   const [pointed, setLit] = useState<{ narrow: boolean; part: string | null }>({ narrow, part: null });
   const lit = pointed.narrow === narrow ? pointed.part : null;
   const later = useTimeout();
@@ -117,14 +117,14 @@ export function Side() {
       o={o}
       narrow={narrow}
       side={wantSide}
-      markPart={marking?.part ?? null}
+      markPart={marking?.part ?? lit}
       forms={cards.current[k]}
       onCard={(form, h) => {
         cards.current[k][form] = h;
       }}
       to={to}
       turn={turn}
-      light={(part) => setLit({ narrow, part })}
+      light={(part) => setLit({ narrow, part: part && rows.some((r) => r.part === part) ? part : null })}
     />
   );
 
