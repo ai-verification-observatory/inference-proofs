@@ -528,14 +528,20 @@ def perturb(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def score(job: dict[str, Any]) -> dict[str, Any]:
-    """RFC-0018 AD-7: the integer model's greedy choice at every position of a reply it is given.
-    For reply position t the model reads the prompt and the reply's first t tokens, and
-    `intgpt2 greedy --new 1` prints the one token it picks next (crates/README.md L10: "greedy
-    replies"; L226: `intgpt2 greedy --weights W --tokens F --new N`). One process a request, its
-    token file, written as `prove` writes make-request's, holding one named sequence a position.
-    It is a command of the program whose `make-request` makes the proved replies; no proof is
-    made of these ids. The command prints token ids and no probability, so `top_k` must be 0. A
-    request the command exits non-zero on is recorded as failed with its last line."""
+    """RFC-0018 AD-7: the integer model's greedy choice at every position of a reply it is given,
+    by `intgpt2 greedy` (crates/README.md L10: "greedy replies"; L226: `intgpt2 greedy --weights
+    W --tokens F --new N`), a command of the program whose `make-request` makes the proved
+    replies. No proof is made of these ids.
+
+    Given the prompt and the reply's first t tokens, `greedy --new N` prints c_0 to c_(N-1): c_0
+    is the model's choice at position t, and c_j its choice after c_0 to c_(j-1). While those
+    equal the reply's own tokens, the model has read the reply's prefix, so c_j is its choice at
+    position t + j; that holds up to and including the first c_j that differs from the reply.
+    The step keeps c_0 to that c_j and asks again from position t + j + 1. One process a run of
+    agreeing positions, each token the one a call on that position's prefix alone prints.
+
+    The command prints token ids and no probability, so `top_k` must be 0. A request the command
+    exits non-zero on is recorded as failed with its last line."""
     k = int(job.get("top_k", 0))
     if k != 0:
         raise SystemExit("zkvm-inference: intgpt2 greedy prints token ids and no probability; "
@@ -549,38 +555,38 @@ def score(job: dict[str, Any]) -> dict[str, Any]:
     weights, _ = weights_for(job["model_dir"])
     t1 = time.monotonic()
     failed = []
+    tokens, printed = f"{WORK}/score.tokens.txt", f"{WORK}/score.greedy.txt"
     for i, r in enumerate(requests):
         prompt, reply = [int(x) for x in r["prompt"]], [int(x) for x in r["reply"]]
-        tokens, printed = f"{WORK}/score-{i}.tokens.txt", f"{WORK}/score-{i}.greedy.txt"
-        rows = (f"t{t} {' '.join(map(str, prompt + reply[:t]))}\n" for t in range(len(reply)))
-        host(tokens).write_text(f"# request {i}: the prompt, then the reply's first t tokens\n"
-                                + "".join(rows))  # fmt: skip
-        p = run([INTGPT2, "greedy", "--weights", weights, "--tokens", tokens, "--new", "1"],
-                stdout=printed, check=False)  # fmt: skip
-        if p.returncode != 0:
-            last = (p.stderr or "").strip().splitlines()[-1:] or [f"exit {p.returncode}"]
-            failed.append(i)
-            write_json(f"{out_dir}/{i}.json", {"failed": last[0][:RAW_LINE]})
-            continue
-        found = {}
-        for line in host(printed).read_text().splitlines():
-            words = line.split()
-            if words[:1] == ["greedy"]:
-                if len(words) != 3:
-                    raise SystemExit(f"zkvm-inference: request {i}: intgpt2 greedy printed "
-                                     f"{line!r}, not one token for one sequence")  # fmt: skip
-                found[words[1]] = int(words[2])
-        if set(found) != {f"t{t}" for t in range(len(reply))}:
-            raise SystemExit(f"zkvm-inference: request {i}: intgpt2 greedy printed {len(found)} "
-                             f"sequences for {len(reply)} positions")  # fmt: skip
-        write_json(f"{out_dir}/{i}.json", {"top": [found[f"t{t}"] for t in range(len(reply))]})
-        host(tokens).unlink()
+        top: list[int] = []
+        while len(top) < len(reply):
+            t = len(top)
+            host(tokens).write_text(f"# request {i}: the prompt, then the reply's first {t}\n"
+                                    f"t{t} {' '.join(map(str, prompt + reply[:t]))}\n")  # fmt: skip
+            p = run([INTGPT2, "greedy", "--weights", weights, "--tokens", tokens, "--new",
+                     str(len(reply) - t)], stdout=printed, check=False)  # fmt: skip
+            if p.returncode != 0:
+                last = (p.stderr or "").strip().splitlines()[-1:] or [f"exit {p.returncode}"]
+                failed.append(i)
+                write_json(f"{out_dir}/{i}.json", {"failed": last[0][:RAW_LINE]})
+                break
+            rows = [ln.split() for ln in host(printed).read_text().splitlines()]
+            rows = [w for w in rows if w[:1] == ["greedy"]]
+            if len(rows) != 1 or rows[0][1] != f"t{t}" or len(rows[0]) != 2 + len(reply) - t:
+                raise SystemExit(f"zkvm-inference: request {i}, position {t}: intgpt2 greedy "
+                                 f"did not print {len(reply) - t} tokens for one sequence")  # fmt: skip
+            for j, word in enumerate(rows[0][2:]):
+                top.append(int(word))
+                if top[-1] != reply[t + j]:
+                    break
+        else:
+            write_json(f"{out_dir}/{i}.json", {"top": top})
     length = len(requests[0]["reply"]) if requests else 0
     return {**base("score"),
             "phases": [{"name": "weights", "seconds": t1 - t0},
                        {"name": "score", "seconds": time.monotonic() - t1}],
-            "scores": {"dir": out_dir, "requests": len(requests),
-                       "positions": length, "top_k": 0, "failed": failed}}  # fmt: skip
+            "scores": {"dir": out_dir, "requests": len(requests), "positions": length,
+                       "top_k": 0, "failed": failed}}  # fmt: skip
 
 
 def main() -> int:

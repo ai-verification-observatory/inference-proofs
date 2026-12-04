@@ -507,7 +507,21 @@ def score(adapter: ModuleType, requests: list[dict[str, list[int]]], **over: Any
     return run_step(adapter, "score", **fields)
 
 
+def chain(prompt: list[int], n: int, salt: int) -> list[int]:
+    """The stub model's own greedy reply of n tokens."""
+    reply: list[int] = []
+    for _ in range(n):
+        reply.append(stub.greedy_token(prompt + reply, salt))
+    return reply
+
+
+def greedy_calls(adapter: ModuleType) -> list[str]:
+    """`--new` of each `intgpt2 greedy` call, in order."""
+    return [a[a.index("--new") + 1] for a in commands(adapter) if a[1] == "greedy"]
+
+
 def test_score_is_the_models_greedy_choice_after_each_prefix(adapter: ModuleType) -> None:
+    """A reply the model agrees with nowhere: one call a position, each on that prefix."""
     c = run_step(adapter, "commit", model_dir="/models")
     salt = int(c["commitment_id"][:6], 16)
     requests = [{"prompt": [5, 6, 7], "reply": [11, 12, 13, 14]},
@@ -520,19 +534,48 @@ def test_score_is_the_models_greedy_choice_after_each_prefix(adapter: ModuleType
     for i, r in enumerate(requests):
         top = json.loads(adapter.host(f"/io/score/{i}.json").read_text())["top"]
         assert top == [stub.greedy_token(r["prompt"] + r["reply"][:t], salt) for t in range(4)]
-    calls = [a for a in commands(adapter) if a[1] == "greedy"]
-    assert calls == [["/usr/local/bin/intgpt2", "greedy", "--weights", "/io/state/gpt2-int.bin",
-                      "--tokens", f"/io/work/score-{i}.tokens.txt", "--new", "1"]
-                     for i in range(2)]  # fmt: skip
+    assert greedy_calls(adapter) == ["4", "3", "2", "1"] * 2
+    first = next(a for a in commands(adapter) if a[1] == "greedy")
+    assert first == ["/usr/local/bin/intgpt2", "greedy", "--weights", "/io/state/gpt2-int.bin",
+                     "--tokens", "/io/work/score.tokens.txt", "--new", "4"]  # fmt: skip
     assert "score" in run_step(adapter, "info")["optional_subcommands"]
+
+
+def test_score_of_the_models_own_reply_is_one_call_and_that_reply(adapter: ModuleType) -> None:
+    """FI-14's first request, the model's own reply: the model agrees everywhere."""
+    c = run_step(adapter, "commit", model_dir="/models")
+    own = chain([5, 6, 7], 8, int(c["commitment_id"][:6], 16))
+    score(adapter, [{"prompt": [5, 6, 7], "reply": own}])
+    assert json.loads(adapter.host("/io/score/0.json").read_text())["top"] == own
+    assert greedy_calls(adapter) == ["8"]
+
+
+def test_score_starts_again_after_each_position_the_model_differs_at(adapter: ModuleType) -> None:
+    """The model's own reply with positions 2 and 5 changed: the top token at a changed position
+    is the model's own (it read the same prefix), and the positions after it are asked again,
+    each equal to what a call on that position's prefix alone prints."""
+    c = run_step(adapter, "commit", model_dir="/models")
+    salt = int(c["commitment_id"][:6], 16)
+    prompt = [5, 6, 7]
+    reply = chain(prompt, 8, salt)
+    reply[2] += 1
+    reply[5] += 1
+    score(adapter, [{"prompt": prompt, "reply": reply}])
+    top = json.loads(adapter.host("/io/score/0.json").read_text())["top"]
+    assert top == [stub.greedy_token(prompt + reply[:t], salt) for t in range(8)]
+    assert top[2] == reply[2] - 1
+    assert [a == b for a, b in zip(top, reply, strict=True)][:3] == [True, True, False]
+    # position 2 differs, so the next call starts at 3; the changed token 2 makes position 3 and
+    # on differ from the old chain, and the stub model agrees with nothing after it: one a call
+    assert greedy_calls(adapter) == ["8", "5", "4", "3", "2", "1"]
 
 
 def test_score_records_a_request_the_command_refuses(adapter: ModuleType) -> None:
     run_step(adapter, "commit", model_dir="/models")
-    long = {"prompt": [1] * 1020, "reply": [2] * 6}  # position 4 would pass 1,024 tokens
+    long = {"prompt": [1] * 1020, "reply": [2] * 6}  # six more tokens would pass 1,024
     out = score(adapter, [{"prompt": [3], "reply": [4, 5, 6, 7, 8, 9]}, long])
     assert out["scores"]["failed"] == [1]
-    assert json.loads(adapter.host("/io/score/1.json").read_text()) == {"failed": "t4: TooLong"}
+    assert json.loads(adapter.host("/io/score/1.json").read_text()) == {"failed": "t0: TooLong"}
     assert "top" in json.loads(adapter.host("/io/score/0.json").read_text())
 
 
