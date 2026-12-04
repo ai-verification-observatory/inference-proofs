@@ -222,7 +222,8 @@ const KlFig = z.object({ value: opt(num) });
 const Test = z.object({ a: str, b: str, p: opt(num), method: opt(str), n: opt(num) });
 const TfControl = z.object({ id: str, kind: str, percent: opt(num), median: opt(num), kl: opt(KlFig) });
 const TfRow = z.object({
-  percent: num,
+  /* null for a system the rung lists whose own code was not run on the reference's replies */
+  percent: opt(num),
   median: opt(num),
   kl: opt(KlFig),
   percent_interval: opt(z.array(num)),

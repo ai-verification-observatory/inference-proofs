@@ -43,6 +43,10 @@ COMPUTED_BY = {
     "flashprove": "the publisher's integer-model package (IntegerModel.extend), which the "
     'publisher says is "by design" the function the prover proves; that it equals cp_prove '
     "value by value at full size is not stated",
+    "zkvm-inference": "the publisher's `intgpt2 greedy` command on the prompt and the reply's "
+    "own tokens up to each position; it prints token ids and no probability, and no proof is "
+    "made of these ids",
+    "deepprove": "nothing: the adapter has no `score` step (RFC-0018 AD-7)",
 }
 
 

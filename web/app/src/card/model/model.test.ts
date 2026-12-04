@@ -223,7 +223,13 @@ describe('copies, inks, questions, readings', () => {
       ['3-bit copy', 71.86469184027777],
       ['2-bit copy', 64.09830729166667],
     ]);
-    expect(copies(B.rung('gpt-2'))).toEqual([]);
+    expect(copies(B.rung('gpt-2')).map((c) => [c.name, c.percent])).toEqual([
+      ['8-bit copy', 98.91927083333333],
+      ['4-bit copy', 98.2421875],
+      ['3-bit copy', 96.61458333333334],
+      ['2-bit copy', 90.98958333333333],
+    ]);
+    expect(copies(null)).toEqual([]);
   });
   it('one ink a model, by its place on the ladder', () => {
     expect(ip.rungs.map((r) => ink(W, r))).toEqual(['#9a7bff', '#ff62b0', '#3ed3f5']);
