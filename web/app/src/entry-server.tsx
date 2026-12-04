@@ -11,6 +11,7 @@ import { Card, CardWorld, world } from './card';
 import { everyCard, itemsOf } from './card/every';
 import { type DataName, held, parse, type Source } from './data/load';
 import { widened } from './lib/measure';
+import { type Picture, picture, worldOf } from './share/draw';
 import * as learnDef from './views/learn/def';
 import * as proverDef from './views/prover/def';
 import * as proversDef from './views/provers/def';
@@ -49,10 +50,27 @@ export async function addresses(data: unknown): Promise<string[]> {
   ];
 }
 
+/* the share picture of each prover, drawn once a build (share/draw.tsx) */
+const drawn = new WeakMap<Source, Promise<ReadonlyMap<string, Picture>>>();
+function pictures(data: Source): Promise<ReadonlyMap<string, Picture>> {
+  let p = drawn.get(data);
+  if (!p) {
+    p = Promise.all([data.get('ip'), data.get('view'), data.get('note')]).then(([ip, view, note]) => {
+      const b = board(ip);
+      const w = worldOf(b, view, note);
+      return new Map(b.systems.map((s) => [s.id, picture(w, s)]));
+    });
+    drawn.set(data, p);
+  }
+  return p;
+}
+
+type Share = { file: string; alt: string; stamp: string };
+
 export async function render(
   address: string,
   data: unknown,
-): Promise<{ html: string; title: string; description: string }> {
+): Promise<{ html: string; title: string; description: string; share: Share | null }> {
   if (!isSource(data)) throw new Error('render needs the data loadData read');
   const history = createMemoryHistory({ initialEntries: [`${base}${address.replace(/^\//, '')}`] });
   const router = createAppRouter({ history, source: data, isServer: true, base });
@@ -68,7 +86,11 @@ export async function render(
       : '';
   const at = router.state.location.pathname + router.state.location.searchStr;
   if (at !== address) throw new Error(`${address} is written ${at} by the app`);
-  return { html, title: `${title ? `${title}, ` : ''}Inference Proofs`, description };
+  /* a prover's page, at every address of it, names the prover's own share picture */
+  const params: Record<string, unknown> = leaf?.params ?? {};
+  const own = leaf?.staticData.view === 'prover' ? (await pictures(data)).get(String(params['id'])) : undefined;
+  const share = own ? { file: own.file, alt: own.alt, stamp: own.stamp } : null;
+  return { html, title: `${title ? `${title}, ` : ''}Inference Proofs`, description, share };
 }
 
 /* Every card of the board at every size and side, drawn as it is and drawn with the type set a little wider

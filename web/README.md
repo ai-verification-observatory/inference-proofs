@@ -21,9 +21,11 @@ The provers by model, each as a card (the multiple of serving, proof size, time 
 
 **Stack.** TypeScript 5 (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), React 19, Vite, TanStack Router (real paths from `/`), zod (`zod/mini`) at the data boundary only, Zustand for the little state that is not in the address, react-spring for every move, Tailwind 4 (the tokens in `@theme`, `src/styles/app.css`), Vitest, Playwright and Biome. The dependencies are locked in `package-lock.json` and installed by `npm ci`.
 
-**Layout.** `src/` the app: `app/` (addresses, the history rules, the route table, the store), `frame/` (the bar, the foot, the finder, the moves between screens), `card/` (the card, its flight), `views/<view>/` (each view: `def.ts` says what it reads of its address, its title and its way back, and lists its addresses for the prerender), `data/` (one zod schema a data file), `lib/` (the one formatting module, the faces' metrics, the class of a continuous value), `styles/`. `vite/` the build's plugin and the prerender. `public/` what is served as is (fonts and `fonts/faces.css`, icons, the share image, the partners' marks under `members/`, `robots.txt`). `e2e/` the browser suite. `data/` the data files.
+**Layout.** `src/` the app: `app/` (addresses, the history rules, the route table, the store), `frame/` (the bar, the foot, the finder, the moves between screens), `card/` (the card, its flight), `views/<view>/` (each view: `def.ts` says what it reads of its address, its title and its way back, and lists its addresses for the prerender), `data/` (one zod schema a data file), `lib/` (the one formatting module, the faces' metrics, the class of a continuous value), `share/` (the provers' share pictures), `styles/`. `vite/` the build's plugin and the prerender. `public/` what is served as is (fonts and `fonts/faces.css`, icons, the share pictures under `og/`, the partners' marks under `members/`, `robots.txt`). `e2e/` the browser suite. `data/` the data files.
 
 **The prerender** (`vite/prerender.ts`) writes `<address>/index.html` for every address the views list, `404.html`, `sitemap.xml` and `llms.txt`, and gives each page its canonical address and share-card tags (`CARDS_SITE`, by default `https://www.inferenceproofs.ai`). It stops if a redirect of `vercel.json` leads to an address it did not write. A value that varies continuously (a fitted size, a place on a chart, a model's ink) is a class whose rule is in `vars.css` (`src/lib/vars.ts`), so no element carries a `style` attribute. Text is sized from a table of the faces' advances and kerning (`src/lib/metrics.json`), the same on the server and in the browser. With scripts off a page reads as its path.
+
+**The share pictures.** Every address of a prover's page names the prover's own picture, `public/og/p/<id>.png` (2400 by 1260): the front of its card cut wide, drawn by `src/share/` from the card's own model, so it prints the card's words and figures. Every other page names `og/home.png`. The pictures are committed, as the host builds with no browser: `npm run cards:og` paints, with Chrome, each picture that is not drawn from the data as it is, and removes one no prover has. A picture carries the hash of the document it was painted from; `cards:unit` fails on a picture that is missing or stale, and the build names `og/home.png` on the page of a prover whose picture is, so no page shows a picture of other figures.
 
 ## Build and check
 
@@ -33,6 +35,7 @@ From `web/`, after `npm ci`:
 npm run cards:build           # app/dist: every address prerendered, the data beside it
 npm run cards:dev             # a dev server at http://127.0.0.1:4440/
 npm run cards:types && npm run cards:lint && npm run cards:unit
+npm run cards:og              # the provers' share pictures, after the data or their design changed (Chrome)
 CARDS_TARGET=new npx playwright test --config app/playwright.config.ts   # the browser suite against app/dist
 ```
 

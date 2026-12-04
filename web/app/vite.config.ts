@@ -55,5 +55,11 @@ export default defineConfig({
     },
   },
   server: { host: '127.0.0.1', port: 4440, strictPort: true },
-  test: { root: here, include: ['src/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'], environment: 'node' },
+  test: {
+    root: here,
+    include: ['src/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'],
+    environment: 'node',
+    /* the share picture's sheet is read as text (src/share/draw.tsx); every other sheet is left out of the tests */
+    css: { include: [/\/share\/share\.css/] },
+  },
 });

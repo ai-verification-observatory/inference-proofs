@@ -1,14 +1,19 @@
 /* Every address of the app written as real HTML at build time, so a page reads without JavaScript, has its own title,
    description, canonical address and share tags, and works on any static host: <out>/<address>/index.html, and
-   <out>/404.html for an address nothing answers. The client hydrates a page when the address shown is the one it was
+   <out>/404.html for an address nothing answers. A prover's page names its own share picture (src/share/), every
+   other page the home's. The client hydrates a page when the address shown is the one it was
    written for (entry-client.tsx); the continuous values of the pages (a fitted size, a place on a chart, a model's
    ink) are rules of one stylesheet, <out>/vars.css, so no element carries a style attribute. Beside the pages: the
    sitemap (every address), llms.txt (the site in a few lines for agents) and a check that every redirect of
    web/vercel.json leads to a page written here or a file served as it is. */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { sizeOf, stampOf } from '../src/share/png.ts';
 
-export type Page = { html: string; title: string; description: string };
+/* a share picture a page asks for: its file under the site's root, what it shows in words, and the stamp of what it
+   is drawn from (src/share/draw.tsx); the home's has none */
+export type Share = { file: string; alt: string; stamp?: string };
+export type Page = { html: string; title: string; description: string; share?: Share | null };
 export interface ServerEntry {
   loadData(dir: string): unknown;
   addresses(data: unknown): Promise<string[]>;
@@ -21,12 +26,30 @@ export interface ServerEntry {
 const esc = (t: string): string =>
   t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
-/* the share picture every page names (public/og/home.png) */
-const SHARE = 'og/home.png';
+/* the share picture of a page with none of its own (public/og/home.png) */
+export const HOME: Share = {
+  file: 'og/home.png',
+  alt: 'The wordmark of Inference Proofs, with the address inferenceproofs.ai',
+};
+/* a share picture as a page names it: its size is read from the file */
+export type Picture = { file: string; alt: string; width: number; height: number };
+
+/* The picture a page asks for, as the build holds it (public/ is copied to `out` before the pages are written), or
+   null: the file is missing, or its stamp is not the one the page gives, so it was painted from other words or
+   figures than the data's (npm run cards:og paints it again). */
+export function pictureIn(out: string, share: Share): Picture | null {
+  const file = path.join(out, share.file);
+  if (!existsSync(file)) return null;
+  const png = readFileSync(file);
+  if (share.stamp !== undefined && stampOf(png) !== share.stamp) return null;
+  return { file: share.file, alt: share.alt, ...sizeOf(png) };
+}
+
+type At = { site: string; address: string; picture: Picture };
 
 /* the head of a page: its title and description, then, where it has an address of its own (null for the lost page),
    its canonical address and its share tags */
-function headOf(p: Page, base: string, at: { site: string; address: string } | null): string {
+function headOf(p: Page, base: string, at: At | null): string {
   const lines = [
     `<title>${esc(p.title)}</title>`,
     `<meta name="description" content="${esc(p.description)}">`,
@@ -34,6 +57,7 @@ function headOf(p: Page, base: string, at: { site: string; address: string } | n
   ];
   if (at) {
     const url = `${at.site}${at.address}`;
+    const image = `${at.site}/${at.picture.file}`;
     lines.push(
       `<link rel="canonical" href="${esc(url)}">`,
       '<meta property="og:type" content="website">',
@@ -41,21 +65,21 @@ function headOf(p: Page, base: string, at: { site: string; address: string } | n
       `<meta property="og:title" content="${esc(p.title)}">`,
       `<meta property="og:description" content="${esc(p.description)}">`,
       `<meta property="og:url" content="${esc(url)}">`,
-      `<meta property="og:image" content="${esc(`${at.site}/${SHARE}`)}">`,
+      `<meta property="og:image" content="${esc(image)}">`,
+      '<meta property="og:image:type" content="image/png">',
+      `<meta property="og:image:width" content="${at.picture.width}">`,
+      `<meta property="og:image:height" content="${at.picture.height}">`,
+      `<meta property="og:image:alt" content="${esc(at.picture.alt)}">`,
       '<meta name="twitter:card" content="summary_large_image">',
+      `<meta name="twitter:image" content="${esc(image)}">`,
+      `<meta name="twitter:image:alt" content="${esc(at.picture.alt)}">`,
     );
   }
   return lines.join('\n');
 }
 
 /* the page: the template Vite wrote, with the address's markup and head */
-export function page(
-  template: string,
-  p: Page,
-  base: string,
-  at: { site: string; address: string } | null,
-  lost = false,
-): string {
+export function page(template: string, p: Page, base: string, at: At | null, lost = false): string {
   const head = headOf(p, base, at);
   const out = template
     .replace(/<title>[^<]*<\/title>/, () => head)
@@ -136,13 +160,23 @@ export async function prerender(
   const list = await entry.addresses(data);
   if (new Set(list).size !== list.length) throw new Error('an address is listed twice');
   const written: { address: string; page: Page }[] = [];
+  const home = pictureIn(o.out, HOME);
+  if (!home) throw new Error(`the build holds no ${HOME.file}`);
+  /* a page whose own picture is not the one its data draws names the home's: no page shows a picture of other figures */
+  const stale = new Set<string>();
   for (const address of list) {
     const p = await entry.render(address, data);
+    const own = p.share ? pictureIn(o.out, p.share) : null;
+    if (p.share && !own) stale.add(p.share.file);
     const file = path.join(o.out, fileOf(address));
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, page(template, p, o.base, { site: o.site, address }));
+    writeFileSync(file, page(template, p, o.base, { site: o.site, address, picture: own ?? home }));
     written.push({ address, page: p });
   }
+  if (stale.size)
+    console.warn(
+      `cards: these share pictures are not drawn from this data, their pages name ${HOME.file} (npm run cards:og):\n${[...stale].join('\n')}`,
+    );
   /* an address nothing answers: the page of the lost view, drawn again by the client at the address typed */
   writeFileSync(path.join(o.out, '404.html'), page(template, await entry.render(entry.LOST, data), o.base, null, true));
   writeFileSync(path.join(o.out, 'sitemap.xml'), sitemap(o.site, list));
