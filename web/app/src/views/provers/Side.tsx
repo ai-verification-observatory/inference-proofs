@@ -13,7 +13,7 @@ import type { BoardSystem } from '../../app/board';
 import { useKeys } from '../../app/keys';
 import { back, go } from '../../app/nav';
 import { frame } from '../../app/store';
-import { type Side as CardSide, ink, partSide, useCardWorld } from '../../card';
+import { type Side as CardSide, ink, useCardWorld } from '../../card';
 import { TurnIcon } from '../../frame/pieces';
 import { useTimeout } from '../../lib/time';
 import { type SideParams, sideHref } from './def';
@@ -23,7 +23,7 @@ import { useBefore } from './moves';
 import { Top } from './parts';
 import { ledgerRows } from './rows';
 import { Slot } from './Slot';
-import { type Forms, PLACES, type Place, playSide, revealSide, sideBefore } from './sideMoves';
+import { type Forms, type Place, playSide, revealSide, sideBefore } from './sideMoves';
 
 const route = getRouteApi('/side/{-$a}/{-$b}');
 const rootApi = getRouteApi('__root__');
@@ -31,7 +31,7 @@ const other = (k: Place): Place => (k === 'a' ? 'b' : 'a');
 
 /* the part marked on the cards, and the side each card is turned to to print it; it holds for the pair and the form it
    was marked on */
-type Marking = { at: SideParams; narrow: boolean; part: string; sides: Record<Place, CardSide | null> };
+type Marking = { at: SideParams; narrow: boolean; part: string };
 
 export function Side() {
   const { p } = route.useLoaderData();
@@ -61,28 +61,16 @@ export function Side() {
     go(sideHref(p.a, p.b, !p.back), { replace: true });
   };
 
-  /* ---------- the part pointed at: a row marks both cards, turning each to the side that prints it ---------- */
+  /* ---------- the part pointed at: a row marks it on each card whose side up prints it; no card turns ---------- */
   const [marked, setMarked] = useState<Marking | null>(null);
   const marking = marked && marked.at === p && marked.narrow === narrow ? marked : null;
-  /* the part pointed at on a card: its row is lit */
+  /* the part pointed at on a card, when the ledger has a row of it: the foil lies over it on the cards and on its row */
   const [pointed, setLit] = useState<{ narrow: boolean; part: string | null }>({ narrow, part: null });
   const lit = pointed.narrow === narrow ? pointed.part : null;
   const later = useTimeout();
   const mark = (part: string | null, now = false): void => {
     later.cancel();
-    const run = (): void =>
-      setMarked((m) => {
-        if (!part) return null;
-        const was = m && m.at === p && m.narrow === narrow ? m.sides : { a: null, b: null };
-        const sides = { ...was };
-        for (const k of PLACES) {
-          const s = sys(k);
-          if (!s || narrow) continue;
-          const sd = partSide(w, { kind: 'prover', data: s }, part, was[k] ?? wantSide, 'hand');
-          if (sd) sides[k] = sd;
-        }
-        return { at: p, narrow, part, sides };
-      });
+    const run = (): void => setMarked(part ? { at: p, narrow, part } : null);
     if (now || !part) run();
     else later.start(run, 150);
   };
@@ -128,15 +116,15 @@ export function Side() {
       s={s}
       o={o}
       narrow={narrow}
-      side={marking?.sides[k] ?? wantSide}
-      markPart={marking?.part ?? null}
+      side={wantSide}
+      markPart={marking?.part ?? lit}
       forms={cards.current[k]}
       onCard={(form, h) => {
         cards.current[k][form] = h;
       }}
       to={to}
       turn={turn}
-      light={(part) => setLit({ narrow, part })}
+      light={(part) => setLit({ narrow, part: part && rows.some((r) => r.part === part) ? part : null })}
     />
   );
 

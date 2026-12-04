@@ -1138,6 +1138,48 @@
 .provers-row:focus-visible {
   background: var(--color-lift);
 }
+/* the row of the part pointed at on a card: the card's foil over it, as the prover's page lays it over a block
+   (prover.css, .prover [data-part]:after). Its band of light crosses it once; let go, it fades out */
+.provers-row:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(105deg, rgb(255 255 255 / 0) 40%, rgb(255 255 255 / 0.22) 50%, rgb(255 255 255 / 0) 60%) 120% 0 /
+    300% 100% no-repeat,
+    linear-gradient(
+      118deg,
+      rgb(255 110 200 / 0.2),
+      rgb(255 210 110 / 0.2) 20%,
+      rgb(110 255 180 / 0.2) 40%,
+      rgb(100 190 255 / 0.2) 60%,
+      rgb(180 130 255 / 0.2) 80%,
+      rgb(255 110 200 / 0.2)
+    )
+    0 50% / 260% 100%;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-arrive);
+}
+.provers-row.is-lit:after {
+  opacity: 1;
+  transition-duration: var(--duration-d2);
+  animation: provers-foil 1100ms var(--ease-arrive) both;
+}
+@keyframes provers-foil {
+  to {
+    background-position:
+      -20% 0,
+      100% 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .provers-row:after {
+    animation: none;
+    transition: none;
+  }
+}
 .provers-k {
   text-align: center;
   white-space: nowrap;
