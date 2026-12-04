@@ -57,6 +57,7 @@ export function Slot({
         size="hand"
         side={side}
         mark={narrow ? null : markPart}
+        markLook="holo"
         open={false}
         ref={(h: CardHandle | null) => {
           onCard('hand', h);
