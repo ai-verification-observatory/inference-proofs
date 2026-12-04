@@ -10,7 +10,7 @@ Thank you for helping with this project. We run provers and rank the systems tha
 ## Pull requests
 
 - Explain clearly what changed and why.
-- Any change to the benchmark methodology must also update the corresponding RFC ([rfcs/](rfcs/README.md)).
+- A change that moves a published figure or the outcome of a check must also update the corresponding RFC ([rfcs/](rfcs/README.md)). Other changes need no RFC text.
 
 ## Running jobs
 
@@ -22,8 +22,8 @@ A claim card records what a system's documentation states at the pinned commit, 
 
 ## Tests and CI
 
-- Every adapter must include a CPU-only test against stored fixtures, every schema must include valid and invalid examples, and every derived metric must include a test against a hand-computed case ([docs/spec/07-testing-strategy.md](docs/spec/07-testing-strategy.md)).
-- Run the full check suite locally before pushing: `make ci` runs the same commands as `.github/workflows/ci.yml`. See [RFC-0013](rfcs/0013-validation-and-ci.md) for the complete gate list.
+- Every adapter must include a CPU-only test against stored fixtures, every schema must include a valid example, and every derived metric must include a test against a hand-computed case ([docs/spec/07-testing-strategy.md](docs/spec/07-testing-strategy.md)).
+- Before pushing, run `ruff check`, `ruff format --check` and the tests of what you touched; CI runs the rest. `make ci` runs the same commands as `.github/workflows/ci.yml`. See [RFC-0013](rfcs/0013-validation-and-ci.md) for the complete gate list.
 - `uv run iproofs validate` runs the repository tree gates (schemas, cross-references, append-only results, file sizes, canonical JSON, derived recomputation, labels, policy, pins, and secrets) and outputs one line per failure. Pass `--format json` for machine-readable output, and `--changed-since origin/main` to include the append-only check against a base branch.
 - Treat any intermittent test failure as a bug: open an issue with the failure log, then either fix the test or quarantine it within 7 days using `@pytest.mark.quarantine(issue=<n>)` ([docs/spec/07-testing-strategy.md §Flaky-test policy](docs/spec/07-testing-strategy.md#flaky-test-policy)). Failing tests are never retried automatically.
 - Neutral language (AGENTS.md rule 10) is enforced by authors and reviewers rather than an automated gate.

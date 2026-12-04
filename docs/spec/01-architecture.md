@@ -1,5 +1,7 @@
 # 01. Architecture
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This document is part of the specification corpus indexed in [docs/SPEC.md](../SPEC.md). Normative requirements live in the RFCs linked from each section; if this document and an RFC disagree, the RFC takes precedence.
 
 ## System overview

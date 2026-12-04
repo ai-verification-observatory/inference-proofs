@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents (and humans) working in this repository. Read this file, then `docs/SPEC.md` and the RFCs your task touches.
+Instructions for coding agents (and humans) working in this repository. Read this file, then the RFCs your task touches.
 
 ## What this project is
 
@@ -8,9 +8,13 @@ An open benchmark for provable inference. Level 1 ([RFC-0018](rfcs/0018-level-1-
 
 ## Sources of truth
 
-`levels/` and the RFCs in `rfcs/` (RFC-0018 wins over earlier RFCs for a Level 1 release), then `docs/SPEC.md` and `docs/spec/`, then `docs/PRD.md`. If code and an RFC disagree, the RFC wins: fix the code or change the RFC.
+`levels/` and the RFCs in `rfcs/` (RFC-0018 wins over earlier RFCs for a Level 1 release), then the code. If code and an RFC disagree, the RFC wins: fix the code or change the RFC. `docs/SPEC.md`, `docs/spec/` and `docs/PRD.md` are frozen (2026-12-04): they record the first design and are not updated.
+
+An RFC is amended when a change moves a published figure or the outcome of a check. Any other change needs no RFC text: the commit message is its record.
 
 ## Hard rules
+
+These protect the figures. Everything outside this list is practice, and practice gives way when it blocks the work: take the smallest clean change, and say what changed.
 
 1. **Never patch a prover.** Adapters wrap upstream tools at a full commit hash. No source change, no undocumented parameter. If an adapter cannot work without a change, stop and open an issue.
 2. **No published number without its labels.** Every number in `results/`, `releases/` and on the site carries unit, timing scope, grade, tier and source (RFC-0004, RFC-0012), and a system's page shows the scope and n with it. The ladder, Compare and a share card print a figure with its unit alone, its labels in its title (RFC-0018 SI-8, `web/DEPTH.md`).
@@ -22,24 +26,24 @@ An open benchmark for provable inference. Level 1 ([RFC-0018](rfcs/0018-level-1-
 8. **No weights in the repository.** Models are referenced by public source and content hash.
 9. **Claims follow the systems' own documentation.** On a claim card, copy what the system states at the pinned commit, link it, and write "not stated" where it is silent. Do not infer security properties. A value that rests on our reading of the publisher's words, not on a sentence that says it, is marked "read as" with the quotes it rests on and is graded Mostly met at most, for every system alike (RFC-0018 GL-10); the name of a construction is never read as a claim. A quote is printed as the publisher's words; it never sets a check state.
 10. **Neutral language.** Rank only by RFC-0018's order rule, inside one rung; nothing is ranked across rungs. No superlatives ("best", "fastest", "secure") and no self-description ("neutral", "independent") on the site. Describe what was measured. Say "proved", "bound", "attested" or "sampled" precisely; never "provably safe".
-11. **Pin everything and check pins against content**: full commit hashes, container digests, toolchain versions, weights sha256 and model digest at fetch. The manifest records the adapter commit and image digest.
+11. **Pin everything and check pins against content**: full commit hashes, container digests, toolchain versions, weights sha256 and model digest at fetch. The manifest records the adapter commit and image digest. Ubuntu packages need no version pin: the base image's digest anchors them.
 
 ## Working practice
 
 - Slow work (prover builds, GPU runs) runs on a GPU host. CPU-only steps (schema checks, the verifier on stored proofs, adapter tests on fixtures) run anywhere.
-- Every derived metric ships a test against a hand-computed case. Every adapter ships a CPU-only test against stored fixtures.
-- A line added to the site is placed by depth: the surface shows results, each step down shows more of how they were taken. Read `web/DEPTH.md` first (RFC-0018 SI-8).
-- Before pushing: `ruff check`, `ruff format --check`, `mypy --strict harness/src/iproofs harness/tests`, `pytest harness/tests systems -n auto --dist loadfile`, `iproofs validate --all`, and in `web/`: `npm run cards:types`, `cards:lint`, `cards:unit`, `cards:build`.
+- Every derived metric ships a test against a hand-computed case. Every adapter ships a CPU-only test against stored fixtures. A new schema ships one valid example.
+- Before pushing: `ruff check`, `ruff format --check`, and the tests of what you touched. CI runs the rest (`make ci` runs it locally). A red check on `main` is fixed or deleted, not left.
+- A line added to the site is placed by depth: the surface shows results, each step down shows more of how they were taken (`web/DEPTH.md`, a guide).
 
 ## Writing style
 
-Plain, dense, active voice, short sentences. Define a term once (`docs/spec/10-glossary.md` holds the vocabulary). Numbers carry units and conditions. Use commas, colons or parentheses rather than dashes in prose.
+A preference, not a gate: plain, dense, active voice, short sentences. Define a term once (`docs/spec/10-glossary.md` holds the vocabulary). Numbers carry units and conditions. Use commas, colons or parentheses rather than dashes in prose.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `docs/` | PRD, SPEC index, `spec/` sections, runbooks |
+| `docs/` | runbooks; the frozen PRD, SPEC index and `spec/` sections |
 | `levels/` | frozen level definitions (`L1.yaml`) and their beacon records |
 | `rfcs/` | normative decisions |
 | `schema/` | JSON Schemas with valid and invalid examples |

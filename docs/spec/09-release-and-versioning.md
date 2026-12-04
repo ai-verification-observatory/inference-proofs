@@ -1,5 +1,7 @@
 # 09. Release and versioning
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 Normative specifications live in [RFC-0009](../../rfcs/0009-results-and-publication.md) for benchmark releases, [RFC-0012](../../rfcs/0012-schemas-and-serialization.md) for schema versions, and [RFC-0005](../../rfcs/0005-adapter-contract.md) for the adapter contract.
 
 ## Four version lines

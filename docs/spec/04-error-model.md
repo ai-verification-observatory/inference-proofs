@@ -1,5 +1,7 @@
 # 04. Error model
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 This document is part of the specification corpus indexed in [docs/SPEC.md](../SPEC.md). The normative error taxonomy is defined in [RFC-0010 §Error taxonomy](../../rfcs/0010-harness-runner.md#error-taxonomy) and implemented in `harness/src/iproofs/errors.py`; this section summarises the taxonomy and catalogues failure modes across the system.
 
 ## Principles

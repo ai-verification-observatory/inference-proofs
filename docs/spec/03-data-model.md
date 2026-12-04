@@ -1,5 +1,7 @@
 # 03. Data model
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 Normative definitions live in the RFCs listed for each object; if this summary disagrees with an RFC, the RFC takes precedence. Encoding, versioning, digest formats, and identifier rules are defined in [RFC-0012](../../rfcs/0012-schemas-and-serialization.md).
 
 ## Purpose

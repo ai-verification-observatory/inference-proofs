@@ -1,5 +1,7 @@
 # 07. Testing strategy
 
+> Frozen on 2026-12-04. This page records the first design and is not updated. Where it differs from an RFC or from the code, they are right (AGENTS.md, Sources of truth).
+
 The CI gates executing these suites are specified in [RFC-0013](../../rfcs/0013-validation-and-ci.md), and mechanism-specific test cases appear in each RFC's Testing Strategy section. This document defines where each test layer lives, what it verifies, and the conventions all tests follow.
 
 ## Principles
