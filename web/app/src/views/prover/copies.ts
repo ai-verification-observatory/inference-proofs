@@ -52,7 +52,8 @@ export type Proved = {
   record: string;
   proved: string;
   words: string;
-  source: string;
+  /* null: the workload record states no width for the proved weights */
+  source: string | null;
   basis: string;
   format: { words: string; quotes: { url: string; text: string }[] } | null;
 };
@@ -77,8 +78,11 @@ function provedOf(c: Ctx): Proved | null {
   return {
     record: pr.record,
     proved: pr.proved,
-    words: ` (${pr.proved_words}), ${plain(pr.bits)} bits per weight${pr.bits_covers === 'part' ? ' for part of the weights' : ''}, `,
-    source: pr.bits_source,
+    words:
+      pr.bits == null
+        ? ''
+        : `${pr.proved_words ? ` (${pr.proved_words})` : ''}, ${plain(pr.bits)} bits per weight${pr.bits_covers === 'part' ? ' for part of the weights' : ''}, `,
+    source: pr.bits == null ? null : (pr.bits_source ?? null),
     basis: pr.bits_basis === 'computed' ? 'computed from its files' : 'as the publisher states it',
     format: nf
       ? {
@@ -170,7 +174,8 @@ export function copiesView(c: Ctx): CopiesView | null {
   if (!row || !vr) return null;
   const TF = vr.teacher_forced;
   const controls = vr.fidelity?.controls ?? [];
-  const me = TF?.rows?.[s.id] ?? null;
+  const stored = TF?.rows?.[s.id];
+  const me = stored && stored.percent != null ? { ...stored, percent: stored.percent } : null;
   const pos = TF?.positions || ip.request.output_tokens;
   const bar = vr.fidelity?.bar?.control;
   const fixedOf = (id: string): Kl => klOf(controls.find((x) => x.id === id)?.kl);

@@ -15,7 +15,7 @@ const opt = <T extends z.ZodMiniType>(t: T) => z.optional(z.nullable(t));
 const CriterionWords = z.object({
   id: str,
   /* the record the sentences were written for: printed only when the board's record is that one */
-  for_step: str,
+  for_step: opt(str),
   for_grade: str,
   sentence: str,
   kv: z.array(z.object({ k: str, v: str })),
@@ -74,7 +74,8 @@ export const viewGlyph = {
   to_met: opt(
     z.array(
       z.object({
-        to: str,
+        /* null: what decides a criterion that is not decided */
+        to: opt(str),
         items: z.array(
           z.object({
             need: opt(str),
@@ -200,10 +201,11 @@ export const viewRow = {
     z.object({
       record: str,
       proved: str,
-      proved_words: str,
-      bits: num,
+      /* absent where the workload record states no width for the proved weights */
+      proved_words: opt(str),
+      bits: opt(num),
       bits_covers: opt(str),
-      bits_source: str,
+      bits_source: opt(str),
       bits_basis: opt(str),
       number_format: opt(
         z.object({
@@ -220,7 +222,8 @@ const KlFig = z.object({ value: opt(num) });
 const Test = z.object({ a: str, b: str, p: opt(num), method: opt(str), n: opt(num) });
 const TfControl = z.object({ id: str, kind: str, percent: opt(num), median: opt(num), kl: opt(KlFig) });
 const TfRow = z.object({
-  percent: num,
+  /* null for a system the rung lists whose own code was not run on the reference's replies */
+  percent: opt(num),
   median: opt(num),
   kl: opt(KlFig),
   percent_interval: opt(z.array(num)),

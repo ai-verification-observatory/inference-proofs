@@ -99,7 +99,7 @@ verifier_inputs:
   reply: "record"
   commit_record: ["assumptions.2"]
   request: ["coverage.tokens_covered"]
-  proof: ["binding"]
+  proof: ["binding.statement"]
   decoding: ["coverage.policy.detail"]
   unchecked: "not stated"
   architecture: ["coverage.operations"]

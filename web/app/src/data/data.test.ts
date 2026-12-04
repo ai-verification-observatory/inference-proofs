@@ -28,7 +28,10 @@ describe('a figure', () => {
   });
   it('missing in the committed data says why in words', () => {
     const ip = parse('ip', readFileSync(path.join(dir, 'ip.json'), 'utf8'));
-    const gpt2 = ip.rungs.find((r) => r.id === 'gpt-2')?.serving.gpu_s;
-    expect(gpt2).toMatchObject({ v: null, reason: 'missing_input', why: 'a number it is calculated from is missing' });
+    /* no rung lacks its serving figure today: one made missing parses only with its reason and its words */
+    const had = ip.rungs.find((r) => r.id === 'gpt-2')?.serving.gpu_s;
+    const gone = { ...had, v: null, n: null, min: null, max: null, reason: 'missing_input' };
+    expect(Figure.safeParse(gone).success).toBe(false);
+    expect(Figure.safeParse({ ...gone, why: 'a number it is calculated from is missing' }).success).toBe(true);
   });
 });

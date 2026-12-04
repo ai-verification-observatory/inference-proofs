@@ -93,8 +93,22 @@ describe('a figure missing', () => {
     expect(label(W, { kind: 'prover', data: noX }, 'front')).toContain(`vs. serving: not measured, ${why}.`);
   });
   it("prints the model's serving cause where the serving is what is missing", () => {
-    const gpt2 = ip.rungs.find((r) => r.id === 'gpt-2');
-    if (!gpt2) throw new Error('no GPT-2');
+    const served = ip.rungs.find((r) => r.id === 'gpt-2');
+    if (!served) throw new Error('no GPT-2');
+    /* the rung as it was before its baseline ran */
+    const missing = {
+      v: null,
+      unit: 'gpu_s/request',
+      n: null,
+      min: null,
+      max: null,
+      reason: 'missing_input',
+      why: 'a number it is calculated from is missing',
+    };
+    const gpt2 = {
+      ...served,
+      serving: { ...served.serving, gpu_s: missing, cause: 'no baseline run stored' },
+    };
     expect(modelFront(gpt2, 'hand').lead).toMatchObject({ at: 'nil', cause: 'no baseline run stored' });
     const r = fp.rungRef;
     if (!r) throw new Error('no model');
@@ -209,7 +223,13 @@ describe('copies, inks, questions, readings', () => {
       ['3-bit copy', 71.86469184027777],
       ['2-bit copy', 64.09830729166667],
     ]);
-    expect(copies(B.rung('gpt-2'))).toEqual([]);
+    expect(copies(B.rung('gpt-2')).map((c) => [c.name, c.percent])).toEqual([
+      ['8-bit copy', 98.91927083333333],
+      ['4-bit copy', 98.2421875],
+      ['3-bit copy', 96.61458333333334],
+      ['2-bit copy', 90.98958333333333],
+    ]);
+    expect(copies(null)).toEqual([]);
   });
   it('one ink a model, by its place on the ladder', () => {
     expect(ip.rungs.map((r) => ink(W, r))).toEqual(['#9a7bff', '#ff62b0', '#3ed3f5']);
@@ -260,7 +280,8 @@ describe('the sizes type is set at', () => {
     expect(fitTwo('licence', 13, 87, 7).lines).toEqual(['licence']);
   });
   it('small cards', () => {
-    expect(miniWide(ip)).toBe(62);
+    /* 62 at least, wider where a row's proving multiple is longer */
+    expect(miniWide(ip)).toBeGreaterThanOrEqual(62);
     expect(smallName('19 systems not run', 106, 17, true)).toEqual({ two: false, size: 13.5 });
   });
 });

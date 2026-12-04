@@ -9,7 +9,10 @@ argv the adapter builds, as upstream would in shape, not in substance:
   transpose (one scale per row, the largest magnitude over 127, rint with ties to even);
 - `intgpt2 commit` prints the SHA-256 of the file; `intgpt2 make-request` writes a request file
   whose reply is a function of the prompt and the weights (token 50256 at reply position 100, and
-  the reply goes on); `intgpt2 witness` writes a small hints file;
+  the reply goes on); `intgpt2 witness` writes a small hints file; `intgpt2 greedy` prints, for
+  each sequence of the token file, `greedy <name>` and `--new` tokens, each a function of the
+  sequence so far and the weights (`greedy_token`), and exits 1 on a sequence that would pass
+  1,024 tokens;
 - `intgpt2-sp1 prove` writes a "proof": JSON of the claim it was asked to prove, the commitment
   being the weights file's own SHA-256; like SP1, it first writes its executor into TMPDIR;
 - `intgpt2-verify` answers with the words of upstream's verifier (crates/README.md, "The verifier")
@@ -72,6 +75,28 @@ def make_request(argv: list[str]) -> int:
     print(f"commitment {sha(weights)}\nsemantics intgpt2-v1")
     print("prompt " + " ".join(map(str, prompt)))
     print("reply " + " ".join(map(str, reply)))
+    return 0
+
+
+def greedy_token(ids: list[int], salt: int) -> int:
+    return (sum(ids) * 31 + len(ids) * 7 + salt) % 50000
+
+
+def greedy(argv: list[str]) -> int:
+    salt, n = int(sha(arg(argv, "--weights"))[:6], 16), int(arg(argv, "--new"))
+    print(f"commitment {sha(arg(argv, '--weights'))}\nsemantics intgpt2-v1")
+    for line in Path(arg(argv, "--tokens")).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, *words = line.split(" ")
+        ids = [int(w) for w in words]
+        if len(ids) + n > 1024:
+            print(f"{name}: TooLong", file=sys.stderr)
+            return 1
+        reply = []
+        for _ in range(n):
+            reply.append(greedy_token(ids + reply, salt))
+        print(f"greedy {name} " + " ".join(map(str, reply)))
     return 0
 
 
@@ -153,6 +178,8 @@ def main(argv: list[str]) -> int:  # noqa: PLR0911 (one return a program)
         Path(arg(argv, "--out")).write_bytes(b"hints " + sha(arg(argv, "--request")).encode())
         print("reply is the greedy reply: yes")
         return 0
+    if name == "intgpt2" and argv[1] == "greedy":
+        return greedy(argv)
     if name == "intgpt2-sp1" and argv[1] == "prove":
         return prove(argv)
     if name == "intgpt2-verify":

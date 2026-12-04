@@ -43,6 +43,10 @@ COMPUTED_BY = {
     "flashprove": "the publisher's integer-model package (IntegerModel.extend), which the "
     'publisher says is "by design" the function the prover proves; that it equals cp_prove '
     "value by value at full size is not stated",
+    "zkvm-inference": "the publisher's `intgpt2 greedy` command on the prompt and the reply's "
+    "own tokens up to each position; it prints token ids and no probability, and no proof is "
+    "made of these ids",
+    "deepprove": "nothing: the adapter has no `score` step (RFC-0018 AD-7)",
 }
 
 
@@ -517,7 +521,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
                                     if args.server_arg else {})}}  # fmt: skip
     if args.server_arg:
         record["server_args"] = list(args.server_arg)
-    calls, not_run, reference_record = fid._plan(args, root, registry, rung)
+    calls, not_run, reference_record, _ = fid._plan(args, root, registry, rung, work)
     only = {x for x in args.only.split(",") if x} if args.only else None
     calls = _only([c for c in calls if c[0] != "file"], not_run, only)
     shutil.rmtree(io / "fidelity", ignore_errors=True)

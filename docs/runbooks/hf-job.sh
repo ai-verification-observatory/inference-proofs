@@ -648,6 +648,31 @@ case "$MODE" in
     ;;
 esac
 
+# An image without uv (the ref-fidelity image, an engine image) gets the pinned release, its
+# sha256 checked. The prover images and the pinned vLLM image ship their own (pinned by the image
+# digest; job.log records `uv --version`), so nothing is downloaded for them. Before seed and merge,
+# which install the harness too (zkvm-inference's image ships no uv).
+UV_VERSION=0.11.18
+UV_SHA256=588f3e360f69ce02b6982aa99f2240e803933a6b7e176ac01617830adf955add
+if ! command -v uv >/dev/null; then
+  log "uv: not in the image; uv $UV_VERSION from its GitHub release, sha256 checked"
+  UV_DIR="$WORK/uv-$UV_VERSION"
+  mkdir -p "$UV_DIR"
+  UV_URL="https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz"
+  if command -v curl >/dev/null; then
+    uv_fetch() { curl -fsSL --retry 3 -o "$WORK/uv.tar.gz" "$UV_URL"; }
+  else  # the ref-fidelity image has python3 but no curl
+    uv_fetch() { python3 -I -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$UV_URL" "$WORK/uv.tar.gz"; }
+  fi
+  if ! uv_fetch \
+    || ! echo "$UV_SHA256  $WORK/uv.tar.gz" | sha256sum -c --quiet - \
+    || ! tar -xzf "$WORK/uv.tar.gz" -C "$UV_DIR" --strip-components=1; then
+    log "uv: download or check failed; stopping"
+    exit 3
+  fi
+  export PATH="$UV_DIR:$PATH"
+fi
+
 if [ "$MODE" = seed ] || [ "$MODE" = merge ]; then
   # no probe, GPU or self-test: these read and write a few small files
   log "install the harness"
@@ -727,29 +752,6 @@ else
   GPU_ARGS=(--gpu "$GPU")
 fi
 
-# An image without uv (the ref-fidelity image, an engine image) gets the pinned release, its
-# sha256 checked. The prover images and the pinned vLLM image ship their own (pinned by the image
-# digest; job.log records `uv --version`), so nothing is downloaded for them.
-UV_VERSION=0.11.18
-UV_SHA256=588f3e360f69ce02b6982aa99f2240e803933a6b7e176ac01617830adf955add
-if ! command -v uv >/dev/null; then
-  log "uv: not in the image; uv $UV_VERSION from its GitHub release, sha256 checked"
-  UV_DIR="$WORK/uv-$UV_VERSION"
-  mkdir -p "$UV_DIR"
-  UV_URL="https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz"
-  if command -v curl >/dev/null; then
-    uv_fetch() { curl -fsSL --retry 3 -o "$WORK/uv.tar.gz" "$UV_URL"; }
-  else  # the ref-fidelity image has python3 but no curl
-    uv_fetch() { python3 -I -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$UV_URL" "$WORK/uv.tar.gz"; }
-  fi
-  if ! uv_fetch \
-    || ! echo "$UV_SHA256  $WORK/uv.tar.gz" | sha256sum -c --quiet - \
-    || ! tar -xzf "$WORK/uv.tar.gz" -C "$UV_DIR" --strip-components=1; then
-    log "uv: download or check failed; stopping"
-    exit 3
-  fi
-  export PATH="$UV_DIR:$PATH"
-fi
 uv --version
 if [ -n "${HF_TOKEN:-}" ] && [ -n "${IPROOFS_UPLOAD_BUCKET:-}" ]; then
   # what the end of the job relies on, tried now: the CLI installs and this token can write

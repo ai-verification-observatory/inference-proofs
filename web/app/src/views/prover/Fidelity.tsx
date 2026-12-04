@@ -58,7 +58,7 @@ function Row({ x, ticks }: { x: FidRow; ticks: readonly Tick[] }) {
 }
 function Shares({ p, name }: { p: FidPlot; name: string }) {
   if (!p.scale)
-    return <NilRow name={name} sub={<span className="prover-sub">no fidelity run stored for this model</span>} />;
+    return <NilRow name={name} sub={<span className="prover-sub">no top-token pass stored for this model</span>} />;
   const { ticks } = p.scale;
   return (
     <>
