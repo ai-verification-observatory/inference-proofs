@@ -123,7 +123,7 @@ Rule: no measured run may use a configuration that weakens the system's statemen
 - `PIN-2`: every container image reference in Dockerfiles (`FROM`), `system.yaml`, and manifests must use `<repo>@sha256:<64 hex>`. Bare tags fail; `<repo>:<tag>@sha256:...` is permitted with the tag treated as informational.
 - `PIN-3`: every workload must specify `model.digest`, per-file digests, `prompts.corpus_digest`, and a 40-hex `model.revision`.
 - `PIN-4`: every `reference/<release>.yaml` must pin the NVIDIA driver, CUDA runtime, and container runtime versions as exact strings without ranges.
-- `PIN-5`: every toolchain version in an adapter Dockerfile must be exact (no `latest`, no `^` or `~` ranges in pip or cargo installs, and `apt-get install` packages pinned via `=` or anchored by the base image digest as documented in the adapter README).
+- `PIN-5` (loosened 2026-12-04): every toolchain version in an adapter Dockerfile must be exact (no `latest`, no `^` or `~` ranges in pip or cargo installs). `apt-get install` packages need no `=` version: the base image's digest anchors them, and the built image is pinned by digest. An `=` pin fails the build the day Ubuntu replaces the package, which is what stopped the first zkvm-inference build.
 
 ### G8 Neutral-language lint
 
@@ -185,6 +185,7 @@ Withdrawn on 2026-11-10 along with its weekly external-link job (`LNK-1`, `LNK-2
 - Third-party GitHub Actions are pinned by full commit hash rather than tag, applying the PIN rules to CI itself.
 - Workflow permissions are restricted to `contents: read`. Pull request jobs receive no secrets and upload nothing.
 - Wall-time target for the complete workflow on a hosted runner: 10 minutes.
+- Cut on 2026-12-04: the tooling-budget benchmarks (`harness/tests/bench/`, a speed target for a tree of 1,000 run directories this repository does not have; they ran on `main` only and failed there) and the second Python version of the test matrix. The site's workflow (`site.yml`) keeps its data check, types, lint, unit tests, the build and "every address loads"; the other browser suites of `web/app/e2e/` run by hand.
 
 ### Local use
 

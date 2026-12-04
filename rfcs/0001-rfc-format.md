@@ -35,6 +35,7 @@ Methodology choices and core technical decisions need a single canonical locatio
 1. Start each new RFC by copying [0000-template.md](0000-template.md) and completing the sections that apply.
 2. Assign the next available RFC number when the pull request is opened. RFC numbers are never reused.
 3. Never edit past results (following the append-only rule in RFC-0009). When methodology changes, relabel or rerun jobs rather than modifying stored records.
+4. (Added 2026-12-04.) Amend an RFC when a change moves a published figure or the outcome of a check. Any other change (a refactor, a tool, a build fix, a wording) needs no RFC text: its commit message is the record.
 
 ### Repository files
 

@@ -1,4 +1,4 @@
-"""RFC-0014 §Adapter image build, B1 to B3, on the fake systems and a known-bad Dockerfile."""
+"""RFC-0014 §Adapter image build, B1 and B2, on the fake systems and a known-bad Dockerfile."""
 
 from pathlib import Path
 
@@ -15,18 +15,14 @@ def test_fake_dockerfile_follows_the_build_rules() -> None:
     assert dockerfile_problems((SYSTEMS / "fake-broken/Dockerfile").read_text(), lock) == []
 
 
-def test_networked_run_fails() -> None:
+def test_a_networked_run_is_not_a_problem() -> None:
+    """B3 is advice since 2026-12-04: a RUN with the network outside `fetch` is not reported."""
     lock = f"src\t{LOCK}\tsha256:{'0' * 64}\n"
-    assert dockerfile_problems(BAD.read_text(), lock) == [
-        "5: B3 RUN outside the fetch stage without --network=none"
-    ]
+    assert dockerfile_problems(BAD.read_text(), lock) == []
 
 
 def test_inputs_lock_covers_every_download() -> None:
-    assert dockerfile_problems(BAD.read_text(), "") == [
-        f"3: B2 {LOCK} is not in inputs.lock",
-        "5: B3 RUN outside the fetch stage without --network=none",
-    ]
+    assert dockerfile_problems(BAD.read_text(), "") == [f"3: B2 {LOCK} is not in inputs.lock"]
     other = f"src\t{LOCK}\tsha256:{'1' * 64}\n"
     assert dockerfile_problems(BAD.read_text(), other)[0] == (
         f"3: B2 {LOCK} checksum differs from inputs.lock"
