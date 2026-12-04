@@ -1128,22 +1128,14 @@
   width: 21px;
   height: 14px;
 }
-/* a mini with little room (two side by side on a phone) keeps its name and standing; its figure gives way to an edge of the ink */
+/* a mini with little room (two side by side on a phone) keeps its name and standing; its block is not printed.
+   Never a strip of the ink down its side. */
 @container (max-width: 171.9px) {
-  .ipc-mf,
+  .ipc-mf:not(.is-model) {
+    display: none;
+  }
   .ipc-mf.is-model {
     width: 9px;
-    padding: 0;
-  }
-  .ipc-mf > *,
-  .ipc-mf > .ipc-mn.is-nil {
-    display: none;
-  }
-  .ipc-mf.is-open {
-    box-shadow: inset 0 0 0 var(--stroke, 2px) var(--m);
-  }
-  .ipc-mf.is-dark {
-    display: none;
   }
 }
 
@@ -1171,20 +1163,9 @@
 .ipc[data-size="plate"] .ipc-face {
   transform: none;
 }
-.ipc-edge {
-  height: 7px;
-  background: var(--m);
-  flex: none;
-}
-.ipc-edge.is-open {
-  background: none;
-  box-shadow: inset 0 3px 0 var(--m);
-}
-.ipc-edge.is-dark {
-  display: none;
-}
+/* the plate keeps the height it had under its band of ink (views/provers/first.ts PLATE) */
 .ipc-pb {
-  padding: 8px 8px 9px;
+  padding: 12px 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 7px;
