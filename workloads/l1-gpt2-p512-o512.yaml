@@ -6,7 +6,7 @@
 # sha256 of model.safetensors is the Hub's LFS digest, the others the hash of the downloaded file
 # at that revision (2026-11-11); model.digest is listing_digest over them (RFC-0014).
 # parameters: the Hub's safetensors count at the revision (F32 tensors, 137,022,720). How the
-# prover quantizes the weights is its own (systems/deepprove/README.md).
+# prover quantizes the weights is its own (its systems/<name>/README.md).
 schema: "workload/1"
 id: "l1-gpt2-p512-o512"
 version: 1
@@ -29,7 +29,7 @@ model:
   vocab_size: 50257
 precision:
   served: "FP32"
-  proved: "quantized by the prover (systems/deepprove/README.md)"
+  proved: "quantized by the prover (its systems/<name>/README.md)"
 prompts:
   generator: "beacon-window/1"
   corpus_digest: "sha256:cedd5c414e7c70b99348140c4ddfde8754446c3d3085f77d5d29a4e7324f639a"
@@ -38,4 +38,4 @@ prompts:
 shape: {prompt_tokens: 512, output_tokens: 512, batch_size: 1, batches_per_session: 5, context_window: 1024}
 decoding: {rule: "greedy"}
 phase: "both"
-systems: ["deepprove", "ref-serve"]
+systems: ["deepprove", "ref-serve", "zkvm-inference"]

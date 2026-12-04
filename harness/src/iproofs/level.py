@@ -6,12 +6,14 @@ beacon round fetched after the level is frozen (PR-1, PR-2). Each rung draws one
 seed: its slots·N prompts, then its KL windows (PR-3).
 """
 
+import copy
 import dataclasses
 import datetime as dt
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any, cast
 
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.model import Document, Workload
@@ -238,16 +240,58 @@ def _registry(root: Path, registry: SchemaRegistry | None) -> SchemaRegistry:
     return registry or SchemaRegistry.from_tree(root / "schema")
 
 
+def joined_file(root: Path, level_id: str = "L1") -> Path:
+    return root / "levels" / f"{level_id}-systems.yaml"
+
+
+def with_joined(
+    root: Path, level_id: str, tree: Mapping[str, object], registry: SchemaRegistry
+) -> dict[str, object]:
+    """LV-1a: the level file's tree with the systems of `levels/<id>-systems.yaml` (schema
+    `level-systems/1`) added: a workload on a rung, an entry under `systems`. The level file's
+    bytes, and so its digest, are untouched. An entry never replaces one of the level file's."""
+    out = copy.deepcopy(dict(tree))
+    path = joined_file(root, level_id)
+    if not path.is_file():
+        return out
+    schema_id, side = load_document(path, registry)
+    if schema_id != "level-systems/1" or side["level"] != level_id:
+        raise IProofsError(ErrorKind.CONFIG, f"{path}: not the joined systems of {level_id}")
+    rungs = {r["id"]: r for r in cast("list[dict[str, Any]]", out["rungs"])}
+    systems = cast("dict[str, object]", out["systems"])
+    problems = []
+    for rung_id, added in cast("dict[str, dict[str, str]]", side["workloads"]).items():
+        if rung_id not in rungs:
+            problems.append(f"{path}: no rung {rung_id!r} in {level_id}")
+            continue
+        workloads = rungs[rung_id].setdefault("workloads", {})
+        for system, workload in added.items():
+            if system in workloads:
+                problems.append(f"{path}: rung {rung_id} of {level_id} already names {system}")
+            workloads[system] = workload
+    for system, entry in cast("dict[str, object]", side["systems"]).items():
+        if system in systems:
+            problems.append(f"{path}: {level_id} already has an entry for {system}")
+        systems[system] = entry
+    problems += [f"{path}: with {level_id}: {e}" for e in registry.errors("level/1", out)]
+    if problems:
+        raise IProofsError(ErrorKind.CONFIG, "\n".join(problems))
+    return out
+
+
 def load_level(
     root: Path, level_id: str = "L1", *, registry: SchemaRegistry | None = None
 ) -> Level:
-    """Load and validate `levels/<id>.yaml` (schema `level/1`)."""
+    """Load and validate `levels/<id>.yaml` (schema `level/1`), with the systems that joined
+    after its freeze (`with_joined`)."""
     path = level_file(root, level_id)
     if not path.is_file():
         raise IProofsError(ErrorKind.CONFIG, f"unknown level {level_id!r}: no {path}")
-    schema_id, tree = load_document(path, _registry(root, registry))
+    registry = _registry(root, registry)
+    schema_id, tree = load_document(path, registry)
     if schema_id != "level/1":
         raise IProofsError(ErrorKind.CONFIG, f"{path}: not a level document ({schema_id})")
+    tree = with_joined(root, level_id, tree, registry)  # validated again as `level/1`
     level = Level.from_tree(tree)
     if level.id != level_id:
         raise IProofsError(ErrorKind.CONFIG, f"{path}: id {level.id!r} does not match the name")

@@ -450,6 +450,7 @@ Every `<quantity>` is a fully labelled `quantity/1` object (AGENTS.md rule 2). R
 ### Levels
 
 - LV-1. Frozen levels never change: rule changes require a new level file (`L2`), while releases under a level add runs without changing rules.
+- LV-1a (added 2026-12-04). **A system joins a frozen level in a file beside it.** `levels/<id>-systems.yaml` (schema `level-systems/1`) holds, for each system that joins after the freeze, its workload on a rung and the entry the level file gives a system (`security`, `model_change`, `limits`). The harness reads it with the level file, and refuses an entry that names a rung the level lacks or a system the level file already names. The level file's bytes do not change, so its digest, every rule, constant and prompt stay as frozen (LV-1), and a joined system's runs record the same digest as every other run. A system's entry is the publisher's words and the name of a workload, as glyph rules are (GL-4): it sets no rule for any other row.
 - LV-2. Every rung uses open weights released by the organisation that trained the model, chosen by the level (never by an entrant) and restricted to models whose context fits the request (GPT-2 is exactly 1,024 tokens). Level 1's rungs, largest first: Llama 4 Maverick, Llama 3.1 8B, and GPT-2.
 - LV-3. Level 2 draft (published alongside Level 1 so teams can prepare): a 100-bit soundness floor recomputed by a third party from executed parameters, a KL bound over the proved computation added to the fidelity gate, and post-serving reply selection.
 
