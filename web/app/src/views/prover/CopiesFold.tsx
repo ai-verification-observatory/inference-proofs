@@ -48,8 +48,12 @@ function ProvedCopy({ p }: { p: Proved }) {
   return (
     <>
       <Rec path={p.record}>{p.proved}</Rec>
-      {T(p.words)}
-      <Out href={p.source}>{p.basis}</Out>
+      {p.source ? (
+        <>
+          {T(p.words)}
+          <Out href={p.source}>{p.basis}</Out>
+        </>
+      ) : null}
       {'.'}
       {p.format ? (
         <>

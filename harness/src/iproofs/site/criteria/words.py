@@ -262,6 +262,11 @@ IN_FULL = "Why this grade"
 
 # what full marks need, per petal, in a few words for the opened row ({green}: Fidelity's Met
 # threshold)
+# Fidelity on a rung with no fidelity record: the threshold is not set yet
+NEEDS_NO_BAR = (
+    "an average shown above a threshold that our fidelity run on this rung sets, "
+    "one request at a time (not run yet)"
+)
 NEEDS_TINY = {
     "unforgeable": "a proved bound of 2^-128 for {run}",
     "weights_hidden": "a zero-knowledge theorem for the exact setup we run",
@@ -371,6 +376,7 @@ EVIDENCE = {
     "checks_short": "Our {names} check{s}: {state} ↓",
     "rebuild_short": "Our rebuild: exit code {code}",
     "fidelity_short": "Our fidelity run, {n} ↓",
+    "fidelity_none": "Our fidelity run on this rung: not run yet ↓",
     "none_short": "no harness test bears on this property",
     "rebuild": "Our rebuild:",
     "outside": "Outside the grade:",

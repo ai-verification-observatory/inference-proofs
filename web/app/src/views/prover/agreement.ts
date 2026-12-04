@@ -83,7 +83,7 @@ export function fidelityView(c: Ctx): FidelityView {
     cells: {
       proved:
         pr && nf
-          ? `${plain(pr.bits)}-bit ${nf.weights.value.replace(/_/g, '-')} weights, ${nf.activations.value.replace(/_/g, '-')} activations${cover}`
+          ? `${pr.bits == null ? '' : `${plain(pr.bits)}-bit `}${nf.weights.value.replace(/_/g, '-')} weights, ${nf.activations.value.replace(/_/g, '-')} activations${cover}`
           : `${plain(s.proved_copy.bits ?? 0)} bits per weight, ${s.proved_copy.words}`,
       proofs: pt
         ? {

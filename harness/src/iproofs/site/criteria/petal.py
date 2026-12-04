@@ -47,6 +47,7 @@ from .words import (
     MISSING_STEP,
     MISSING_TAG,
     NEEDS_HEAD,
+    NEEDS_NO_BAR,
     NEEDS_SHORT,
     NEEDS_TINY,
     NOTION_HEAD,
@@ -363,7 +364,9 @@ def per_words(f: Any, short: Any = False) -> str:
 def needs_short(p: Any) -> str:
     """What full marks need, in one short line."""
     f = facts_of(p)
-    green = tenth(f["green"]["display"]) if p["id"] == "faithful_model" and f.get("green") else "?"
+    if p["id"] == "faithful_model" and not f.get("green"):
+        return NEEDS_NO_BAR  # no fidelity record on the rung: no threshold to print
+    green = tenth(f["green"]["display"]) if p["id"] == "faithful_model" else "?"
     return NEEDS_SHORT[p["id"]].format(green=green)
 
 
@@ -842,7 +845,9 @@ def needs_tiny(p: Any, row: Any, petals: Any) -> str:
     """What full marks need, in a few words, naming the verifier we run ("cp_verify, which we
     run")."""
     f = facts_of(p)
-    green = tenth(f["green"]["display"]) if p["id"] == "faithful_model" and f.get("green") else "?"
+    if p["id"] == "faithful_model" and not f.get("green"):
+        return NEEDS_NO_BAR
+    green = tenth(f["green"]["display"]) if p["id"] == "faithful_model" else "?"
     run = verifiers(row, petals)["run"][0]
     return NEEDS_TINY[p["id"]].format(
         green=green, run=f"{run}, which we run" if run else "the verifier we run"
@@ -1625,7 +1630,11 @@ def evidence_short(p: Any, row: Any, petals: Any) -> str:  # noqa: PLR0912 (one 
     elif pid == "faithful_model":
         fid = rung_of(row).get("fidelity") or {}
         n = facts_of(p).get("n")
-        said = EVIDENCE["fidelity_short"].format(n=f"{n:,} prompts" if n else "")
+        said = (
+            EVIDENCE["fidelity_short"].format(n=f"{n:,} prompts")
+            if n
+            else EVIDENCE["fidelity_none"]
+        )
         recl = f' <a href="{e(link(fid["path"]))}">{e(RECORD_LINK)}</a>' if fid.get("path") else ""
         out.append(p_(f'<a href="#fidelity">{e(said)}</a>{recl}', "pel"))
     else:

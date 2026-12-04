@@ -15,7 +15,7 @@ const opt = <T extends z.ZodMiniType>(t: T) => z.optional(z.nullable(t));
 const CriterionWords = z.object({
   id: str,
   /* the record the sentences were written for: printed only when the board's record is that one */
-  for_step: str,
+  for_step: opt(str),
   for_grade: str,
   sentence: str,
   kv: z.array(z.object({ k: str, v: str })),
@@ -74,7 +74,8 @@ export const viewGlyph = {
   to_met: opt(
     z.array(
       z.object({
-        to: str,
+        /* null: what decides a criterion that is not decided */
+        to: opt(str),
         items: z.array(
           z.object({
             need: opt(str),
@@ -200,10 +201,11 @@ export const viewRow = {
     z.object({
       record: str,
       proved: str,
-      proved_words: str,
-      bits: num,
+      /* absent where the workload record states no width for the proved weights */
+      proved_words: opt(str),
+      bits: opt(num),
       bits_covers: opt(str),
-      bits_source: str,
+      bits_source: opt(str),
       bits_basis: opt(str),
       number_format: opt(
         z.object({
