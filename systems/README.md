@@ -24,7 +24,7 @@ Merging an adapter does not automatically create a row on the Level 1 ladder. Th
   - [ ] AD-4. a separate generation phase writes /io/marks/generation.start and generation.end
   - [ ] AD-5. optional `perturb`: writes W′, the Model check's weight change (CH-2), on CPU
   - [ ] AD-6. `mutate_reply`, needed for REPLY when the verifier reads the reply from the proof
-  - [ ] AD-7. optional `score`: the system's own top token at each reply position (FI-10 to FI-13)
+  - [ ] AD-7. `score`: the system's own top token at each reply position (FI-10 to FI-13)
   ```
 
 - **Required files for a row:**

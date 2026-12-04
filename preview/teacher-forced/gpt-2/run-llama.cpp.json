@@ -1,0 +1,172 @@
+{
+  "adapter": {
+    "adapter_commit": "973a10158419913bff4ceb0e1e0207a01b8a34b6",
+    "adapter_dirty": false
+  },
+  "calls": [
+    {
+      "call": "info",
+      "exit_code": 0,
+      "phases": [],
+      "seconds": 0.11592846689745784,
+      "stderr_tail": [],
+      "step": "info"
+    },
+    {
+      "call": "reference",
+      "exit_code": 0,
+      "phases": [
+        {
+          "name": "convert",
+          "seconds": 5.017689683940262
+        },
+        {
+          "name": "reference",
+          "seconds": 157.0054633540567
+        },
+        {
+          "name": "reference_2",
+          "seconds": 157.04264930798672
+        },
+        {
+          "name": "q8_0",
+          "seconds": 154.27357529313304
+        },
+        {
+          "name": "q4_k_m",
+          "seconds": 154.3902762630023
+        },
+        {
+          "name": "q3_k_s",
+          "seconds": 155.80263268202543
+        },
+        {
+          "name": "q2_k",
+          "seconds": 151.64309880905785
+        },
+        {
+          "name": "drop_every_4th_block",
+          "seconds": 153.4525808810722
+        }
+      ],
+      "seconds": 1088.8070296659134,
+      "stderr_tail": [],
+      "step": "prove"
+    },
+    {
+      "call": "other_model",
+      "exit_code": 0,
+      "phases": [
+        {
+          "name": "smaller_model",
+          "seconds": 152.09240964008495
+        }
+      ],
+      "seconds": 152.17526653199457,
+      "stderr_tail": [],
+      "step": "prove"
+    }
+  ],
+  "engine": {
+    "commit": "cd959bae99ff4bed22bef2604f45241c09bbb8c8",
+    "image": "ghcr.io/ai-verification-observatory/ref-fidelity@sha256:fe1c5421e0943b4793be8a00ed47251c3c08a4da34ffa98e8b3f832cea0e6c7c",
+    "repo": "ggml-org/llama.cpp",
+    "tool": "llama.cpp"
+  },
+  "failed_prompts": [],
+  "gpus": [
+    0
+  ],
+  "harness": {
+    "git_commit": "ba88f78bfb81be1286f6174f7a286b4b5b59013f",
+    "git_dirty": false
+  },
+  "ids": [
+    "drop-every-4th-block",
+    "q2_k",
+    "q3_k_s",
+    "q4_k_m",
+    "q8_0",
+    "reference-2",
+    "reference",
+    "smaller-model"
+  ],
+  "kind": "engine",
+  "level": {
+    "digest": "sha256:6b7b0a069f46a5d6646e3768b57d0b77c01492ea12e80f639b59cb3d819aaa3e",
+    "id": "L1"
+  },
+  "lists": {
+    "drop-every-4th-block": {
+      "digest": "sha256:79eecb5055e6bf13f57332d7a37fb3d44c2db593b8e72fda770af31b34bff227",
+      "files": 15
+    },
+    "q2_k": {
+      "digest": "sha256:38182d3af8feeb797ff6c43b394d073ed17d9f6393d8aca80fac33021457783a",
+      "files": 15
+    },
+    "q3_k_s": {
+      "digest": "sha256:5476fc3cd938901d6865c95bc0efbf93814f14ade15a49d1d0579fb45a3f0dfb",
+      "files": 15
+    },
+    "q4_k_m": {
+      "digest": "sha256:61e38f9de3fdca6e2dbb8c616a21633428baf354c0037a396e4bbac01c4af5e8",
+      "files": 15
+    },
+    "q8_0": {
+      "digest": "sha256:10f91a7b68ac6970ce4d152a23a112d723d6e70f63105fe75ec9ccf7cff6fcb3",
+      "files": 15
+    },
+    "reference": {
+      "digest": "sha256:6a46cb601165464994975aedee05df5ecdbe8569aca107b3a6946721219c2e88",
+      "files": 15
+    },
+    "reference-2": {
+      "digest": "sha256:6a46cb601165464994975aedee05df5ecdbe8569aca107b3a6946721219c2e88",
+      "files": 15
+    },
+    "smaller-model": {
+      "digest": "sha256:daa29bdbd604828ba7fda89b78267ed88ceb76410f839b0e0abedc2f97933b47",
+      "files": 15
+    }
+  },
+  "model_files": {
+    "checked": "against the serving record",
+    "mask_buffers": {
+      "copy_sha256": "sha256:afd5453c97241646a28026cef423fe09b3cf0d84cc7877ead8f54e38cbe38d38",
+      "dropped": [
+        "h.0.attn.bias",
+        "h.1.attn.bias",
+        "h.10.attn.bias",
+        "h.11.attn.bias",
+        "h.2.attn.bias",
+        "h.3.attn.bias",
+        "h.4.attn.bias",
+        "h.5.attn.bias",
+        "h.6.attn.bias",
+        "h.7.attn.bias",
+        "h.8.attn.bias",
+        "h.9.attn.bias"
+      ],
+      "file": "model.safetensors",
+      "release_sha256": "sha256:248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+      "rule": "RFC-0018 FI-9a"
+    },
+    "serving": "gpt2-fp32"
+  },
+  "name": "llama.cpp",
+  "not_run": {},
+  "of": 15,
+  "offset": 0,
+  "prompts": 15,
+  "prompts_digest": "sha256:bd61e348490726b3418533c19a4a2539727fc6bcc0af05dd8905461aa9bb83a9",
+  "reference": {
+    "digest": "sha256:765bd1a99d3771b3ce43b7eae253951a1785b0bcec6be1b37198d53a6c933e49",
+    "replies": "results/v1.0/fidelity/gpt-2/reference.jsonl"
+  },
+  "release": "v1.0",
+  "rung": "gpt-2",
+  "schema": "teacher-forced-run/1",
+  "slots": 1,
+  "top_k": 256
+}

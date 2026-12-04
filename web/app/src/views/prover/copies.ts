@@ -174,7 +174,8 @@ export function copiesView(c: Ctx): CopiesView | null {
   if (!row || !vr) return null;
   const TF = vr.teacher_forced;
   const controls = vr.fidelity?.controls ?? [];
-  const me = TF?.rows?.[s.id] ?? null;
+  const stored = TF?.rows?.[s.id];
+  const me = stored && stored.percent != null ? { ...stored, percent: stored.percent } : null;
   const pos = TF?.positions || ip.request.output_tokens;
   const bar = vr.fidelity?.bar?.control;
   const fixedOf = (id: string): Kl => klOf(controls.find((x) => x.id === id)?.kl);
