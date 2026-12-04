@@ -7,11 +7,11 @@ upstream:
   repo: "darshankabariya/zkvm-inference"
   url: "https://github.com/darshankabariya/zkvm-inference"
   commit: "b428baf966918c88d967ab99ba1d1b359343deef"
-# Not built yet: the digest is a placeholder (all zeros), so the runner refuses every job until the
-# images workflow builds the image (RFC-0014 B7) and its digest is set here.
+# RFC-0014 B7: built by the images workflow (run 47231696372) from adapter commit 8877ec00..., a clean
+# tree; public, so a hosted job pulls it by this digest.
 image:
   repository: "ghcr.io/ai-verification-observatory/zkvm-inference"
-  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  digest: "sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c"
 # l1-gpt2-p512-o512 (RFC-0018): one proof per request (README.md §One proof per request)
 workloads: ["l1-gpt2-p512-o512"]
 profile: "prover-h200-hosted"
