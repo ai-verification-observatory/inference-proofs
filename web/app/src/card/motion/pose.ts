@@ -1,6 +1,6 @@
 /* A card's answer to the pointer: a spring of its pose (app/spring.ts, POINT) that follows the pointer. A card on the
    table leans 8 degrees at most and comes up 12 px; a card in hand leans 5 degrees (it is being read) and comes up 8 px.
-   No shadow: the hard cut edge of the stock grounds the card, and shows more of itself the more the card leans.
+   No shadow, and no edge of the stock along a side.
    Everything settles in under 400 ms. The light is most of what the lamp gives on a turn, and it falls on stock and
    ink only: black type stays black (card.css).
 
@@ -15,15 +15,13 @@ import { type Answer, FLAT, type Motion, type Pose, pointerAt } from './registry
 const LEAN: Readonly<Record<Size, number>> = { hand: 5, table: 8, mini: 0, plate: 0 };
 const LIFT: Readonly<Record<Size, number>> = { hand: 8, table: 12, mini: 4, plate: 4 };
 const GLOSS = 0.8;
-/* how far the cut edge of the stock slides out, in the card's unit per degree of lean */
-const EDGE = 0.13;
 /* how near its mark each number of the pose is at rest */
 const AT = { rx: 0.004, ry: 0.004, z: 0.004, gx: 0.004, gy: 0.004, gl: 0.004 };
 const KEYS = ['rx', 'ry', 'z', 'gx', 'gy', 'gl'] as const satisfies readonly (keyof Pose)[];
 
 const fixed = (x: number, n: number): string => x.toFixed(n);
 
-/* the pose written on the card's layers: the tilt, the cut edge of the stock, the lights of the face up */
+/* the pose written on the card's layers: the tilt, the lights of the face up */
 export function paint(m: Motion): void {
   const a = m.answer;
   const el = m.el;
@@ -36,11 +34,6 @@ export function paint(m: Motion): void {
     return;
   }
   tilt.style.transform = `${lift},${fixed(c.z, 2)}px) rotateX(${fixed(c.rx, 3)}deg) rotateY(${fixed(c.ry, 3)}deg)`;
-  const u = el.offsetWidth / 100;
-  /* the cut edge of the stock shows on the side that is nearer the reader */
-  const base = Math.max(1.5, u * 0.62);
-  el.style.setProperty('--lx', `${fixed(-c.ry * EDGE * u, 2)}px`);
-  el.style.setProperty('--ly', `${fixed(base + c.rx * EDGE * u, 2)}px`);
   const back = m.side === 'back';
   const lit = c.gl > 0.004;
   /* off the table (lifted or leaning) the card is seen in perspective; at rest it is flat on the page, so its rules and
@@ -115,11 +108,9 @@ function focusPose(m: Motion): void {
   a.hot = false;
   aim(m, a, { rx: 0, ry: 0, z: LIFT[m.size], gl: 0 });
 }
-/* the same card at another size (picked up from the table): the cut edge as card.css draws it */
+/* the same card at another size (picked up from the table) */
 export function resized(m: Motion, size: Size): void {
   m.size = size;
-  m.el.style.removeProperty('--lx');
-  m.el.style.removeProperty('--ly');
   paint(m);
 }
 

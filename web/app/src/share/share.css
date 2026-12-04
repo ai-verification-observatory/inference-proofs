@@ -21,8 +21,6 @@ body {
   --red: #e03c44;
   --stock: #f7f5ee;
   --ink: #0a0b0f;
-  --side: #d6d2c5;
-  --side2: #8d897c;
   --disp: "Big Shoulders Display", sans-serif;
   --mono: "Martian Mono", monospace;
   /* the ticket's top, its height and its head's; the weight of a drawn rule */
@@ -86,7 +84,7 @@ body {
   --c: var(--red);
 }
 
-/* ---- the ticket: the card's stock and its cut edge under it, flat (a picture is not lit) ---- */
+/* ---- the ticket: the card's stock, flat (a picture is not lit) ---- */
 .shr-tk {
   position: absolute;
   left: calc((1200px - var(--wide)) / 2);
@@ -99,9 +97,6 @@ body {
   background: var(--stock);
   color: var(--ink);
   overflow: hidden;
-  box-shadow:
-    0 4px 0 0 var(--side),
-    0 5px 0 0 var(--side2);
 }
 .shr-tk:after {
   content: "";

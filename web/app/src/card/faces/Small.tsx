@@ -22,17 +22,13 @@ function SmallName({ s }: { s: SmallView }) {
   return <span className={cx('ipc-name', vars({ '--nf': n.size }))}>{s.text}</span>;
 }
 
-/* a plate: an edge of the ink (bare for a prover not passed, none on dark stock), the name and what is under it */
+/* a plate: the name and what is under it, on bare stock (the chart's column carries the model's ink) */
 function Plate({ s }: { s: SmallView }) {
-  const b = s.body;
   return (
-    <>
-      <span className={cx('ipc-edge', b.at === 'prover' && !b.passed && 'is-open', b.at === 'dark' && 'is-dark')} />
-      <span className="ipc-pb">
-        <SmallName s={s} />
-        <Under body={b} />
-      </span>
-    </>
+    <span className="ipc-pb">
+      <SmallName s={s} />
+      <Under body={s.body} />
+    </span>
   );
 }
 function Under({ body: b }: { body: SmallBody }) {

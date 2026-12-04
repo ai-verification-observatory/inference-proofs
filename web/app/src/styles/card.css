@@ -22,8 +22,9 @@
   text-rendering: geometricPrecision;
   --w: var(--card-w, 280px);
   --u: calc(var(--w) / 100);
-  /* the card's own inks, beside the theme's (stock, the state inks, white, the dark stock): its black, the cut edge
-     of the stock (two tones), the dark stock's edge, rule and texture, the dim of a turn, and the default model ink */
+  /* the card's own inks, beside the theme's (stock, the state inks, white, the dark stock): its black, the stock
+     seen edge on in a turn (--side) and the hairline between two filed cards (--side2), the dark stock's frame, rule
+     and texture, the dim of a turn, and the default model ink */
   --ink: #0a0b0f;
   --side: #d6d2c5;
   --side2: #8d897c;
@@ -110,8 +111,8 @@
   font-weight: inherit;
 }
 
-/* ---- the object: tilt, heave, turn, a slab of stock between two faces. No shadow under it: the hard cut edge of the
-   stock grounds the card. ---- */
+/* ---- the object: tilt, heave, turn, a slab of stock between two faces. No shadow under it and no edge of the stock
+   drawn along a side: the face ends at its own outline. ---- */
 .ipc-tilt,
 .ipc-heave,
 .ipc-turn {
@@ -143,10 +144,6 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform: translateZ(var(--t));
-  /* the cut edge of the stock, seen a little from above: it slides under the card as the card tilts */
-  box-shadow:
-    var(--lx, 0px) var(--ly, max(1.5px, calc(var(--u) * 0.62))) 0 0 var(--side),
-    var(--lx, 0px) calc(var(--ly, max(1.5px, calc(var(--u) * 0.62))) + 1px) 0 0 var(--side2);
 }
 .ipc-face.ipc-back {
   transform: rotateY(180deg) translateZ(var(--t));
@@ -762,8 +759,6 @@
 /* ---- model: the inverse print, ink everywhere, the figure on bare stock ---- */
 .ipc-model .ipc-face {
   background: var(--m);
-  --side: color-mix(in srgb, var(--m) 70%, #000);
-  --side2: color-mix(in srgb, var(--m) 38%, #000);
 }
 .ipc-model .ipc-face:after {
   box-shadow:
@@ -879,8 +874,6 @@
   background: var(--color-lift2);
   color: var(--color-white);
   --ink: var(--color-white);
-  --side: var(--dark-side);
-  box-shadow: 0 2px 0 0 var(--side);
 }
 .ipc-notrun .ipc-front:after,
 .ipc-pile .ipc-front:after,
@@ -1028,14 +1021,6 @@
 .ipc[data-size="plate"] .ipc-face {
   container-type: normal;
 }
-.ipc-prover[data-size="mini"] .ipc-face,
-.ipc-prover[data-size="plate"] .ipc-face,
-.ipc-model[data-size="mini"] .ipc-face,
-.ipc-model[data-size="plate"] .ipc-face {
-  box-shadow:
-    0 2px 0 0 var(--side),
-    0 3px 0 0 var(--side2);
-}
 .ipc[data-size="mini"] .ipc-print {
   flex-direction: row;
   align-items: stretch;
@@ -1128,22 +1113,14 @@
   width: 21px;
   height: 14px;
 }
-/* a mini with little room (two side by side on a phone) keeps its name and standing; its figure gives way to an edge of the ink */
+/* a mini with little room (two side by side on a phone) keeps its name and standing; its block is not printed.
+   Never a strip of the ink down its side. */
 @container (max-width: 171.9px) {
-  .ipc-mf,
+  .ipc-mf:not(.is-model) {
+    display: none;
+  }
   .ipc-mf.is-model {
     width: 9px;
-    padding: 0;
-  }
-  .ipc-mf > *,
-  .ipc-mf > .ipc-mn.is-nil {
-    display: none;
-  }
-  .ipc-mf.is-open {
-    box-shadow: inset 0 0 0 var(--stroke, 2px) var(--m);
-  }
-  .ipc-mf.is-dark {
-    display: none;
   }
 }
 
@@ -1171,20 +1148,9 @@
 .ipc[data-size="plate"] .ipc-face {
   transform: none;
 }
-.ipc-edge {
-  height: 7px;
-  background: var(--m);
-  flex: none;
-}
-.ipc-edge.is-open {
-  background: none;
-  box-shadow: inset 0 3px 0 var(--m);
-}
-.ipc-edge.is-dark {
-  display: none;
-}
+/* the plate keeps the height it had under its band of ink (views/provers/first.ts PLATE) */
 .ipc-pb {
-  padding: 8px 8px 9px;
+  padding: 12px 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 7px;

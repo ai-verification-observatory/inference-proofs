@@ -58,7 +58,7 @@ describe('the colours the picture shares with the site', () => {
   });
   it('are the card’s', () => {
     const card = read('card.css');
-    for (const name of ['ink', 'side', 'side2']) {
+    for (const name of ['ink']) {
       const at = new RegExp(`--${name}: (#[0-9a-f]+);`).exec(card)?.[1];
       expect(at, name).toBeDefined();
       expect(own(name), name).toBe(at);

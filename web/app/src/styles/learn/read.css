@@ -141,8 +141,10 @@
 }
 .learn-block {
   margin: var(--spacing-s5) 0;
-  padding: 2px 0 2px 20px;
-  border-left: 2px solid var(--color-rule);
+  width: fit-content;
+  max-width: 100%;
+  padding: 16px 20px 18px;
+  background: var(--color-lift);
 }
 .learn-block > .label {
   margin-bottom: 6px;
@@ -162,8 +164,7 @@
 }
 .learn-quote {
   margin: var(--spacing-s5) 0;
-  padding: 2px 0 2px 20px;
-  border-left: 2px solid var(--color-white);
+  padding: 0 0 0 20px;
 }
 .learn-quote cite {
   display: block;
@@ -246,7 +247,6 @@
   }
   .learn-list a:hover {
     background: var(--color-lift2);
-    box-shadow: inset 2px 0 0 var(--color-blue);
   }
   .learn-chs a:hover .learn-chn,
   .learn-tab:hover,
