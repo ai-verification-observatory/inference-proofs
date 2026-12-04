@@ -446,7 +446,7 @@ Every `<quantity>` is a fully labelled `quantity/1` object (AGENTS.md rule 2). R
 - AD-4. Generation marks: adapters that run reply generation in a separate phase atomically rename empty files to `/io/marks/generation.start` and `/io/marks/generation.end`, timed by the release watcher like proof releases (CO-3).
 - AD-5. Optional `perturb` subcommand (CPU-only): takes a model directory and the level's perturbation spec, writes `W′` to `/io/perturbed/`, and logs tensor, index, old/new stored values, and upstream weight digests for `W` and `W′` where available.
 - AD-6. Optional `mutate_reply` subcommand for verifiers that read the reply directly from the proof rather than taking a separate claimed reply (SASH): alters a single reply token inside a proof directory (and any paired fields) while keeping all other bytes identical, deciding nothing itself. C1 verifies the mutated proof and counts only when upstream rejects it while accepting the honest twin (adapter-decided trials are `void`). Omitting `mutate_reply` leaves REPLY `undecided` (`system limit`).
-- AD-7. Optional `score` subcommand (amended 2026-11-13, used only for FI-10 to FI-13): reads `requests_file` (per-line JSON with `prompt` and `reply` token IDs), `out_dir`, and `top_k`, writing per-request `<i>.json` (`top` tokens under FI-10 alignment, or `failed` with upstream's error) and (for `top_k > 0`) binary `<i>.topk` (`TFK1` magic, uint32 `positions` and `k`, then row-major little-endian int32 IDs and float32 nat log-probabilities sorted highest-first with lower ID breaking ties). Wraps documented upstream code only (AGENTS.md rule 1), proves nothing, and decides nothing; adapters without it remain valid and print "not measured".
+- AD-7. `score` subcommand (amended 2026-11-13, used only for FI-10 to FI-13; required of every Level 1 adapter since 2026-12-04, owner decision: a figure the site prints for one row is measured for every row): reads `requests_file` (per-line JSON with `prompt` and `reply` token IDs), `out_dir`, and `top_k`, writing per-request `<i>.json` (`top` tokens under FI-10 alignment, or `failed` with upstream's error) and (for `top_k > 0`) binary `<i>.topk` (`TFK1` magic, uint32 `positions` and `k`, then row-major little-endian int32 IDs and float32 nat log-probabilities sorted highest-first with lower ID breaking ties). Wraps documented upstream code only (AGENTS.md rule 1), proves nothing, and decides nothing. An upstream that prints token IDs and no probability is scored with `top_k = 0`: agreement is measured, and the row's KL reads "not measured".
 
 ### Levels
 
@@ -472,7 +472,7 @@ Every `<quantity>` is a fully labelled `quantity/1` object (AGENTS.md rule 2). R
 | Recorded proof build hit timeout or received SIGKILL/SIGTERM (including OOM) | hollow (`proof_build_not_run`) with cause printed (MC-4a) |
 | Teacher-forced control pass fails or is unbuilt | printed with cause and excluded from tests (FI-11) |
 | System code declines a reference reply (FI-13) | prompt scores 0, listed with cause, stays in `n`; KL covers answering prompts |
-| `score` fails for another reason or adapter lacks `score` | row prints "not measured" with cause; partial runs are not scored |
+| `score` fails for another reason | row prints "not measured" with cause; partial runs are not scored |
 | Beacon relays disagree | `level beacon` fails; no prompt set is generated |
 
 ## Alternatives Considered

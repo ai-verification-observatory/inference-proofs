@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """zkvm-inference adapter (RFC-0005), standard library only.
 
-Usage: entrypoint <info|setup|commit|prove|verify|perturb> /io/job.json /io/out.json
+Usage: entrypoint <info|setup|commit|prove|verify|perturb|score> /io/job.json /io/out.json
 
 Every step runs programs zkvm-inference ships at the pin, with the arguments README.md lists:
 - `setup` makes nothing: everything the steps need depends on the weights, so `commit` makes it.
@@ -13,6 +13,8 @@ Every step runs programs zkvm-inference ships at the pin, with the arguments REA
 - `verify` runs `intgpt2-verify` on a request file written from the harness record.
 - `perturb` (RFC-0018 AD-5) writes W': one F32 weight changed so that one int8 of the integer
   weights file moves by one.
+- `score` (RFC-0018 AD-7) asks the integer model for its greedy choice at every position of a
+  reply it is given (`intgpt2 greedy --new 1` on each prefix). It proves nothing.
 
 The tests map /io and /models with IPROOFS_IO and IPROOFS_MODELS, the image's paths with
 IPROOFS_ZKVM_BIN, IPROOFS_ZKVM_CONVERT and IPROOFS_ZKVM_PYTHON, and run every upstream process
@@ -36,7 +38,7 @@ WORKLOADS = ["l1-gpt2-p512-o512"]
 PROFILE = "prover-h200-hosted"
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
 STUB = os.environ.get("IPROOFS_ZKVM_EXEC")
-OPTIONAL = ["perturb"]  # RFC-0018 AD-5
+OPTIONAL = ["perturb", "score"]  # RFC-0018 AD-5, AD-7
 BIN = "/usr/local/bin"
 INTGPT2, PROVER, VERIFIER = f"{BIN}/intgpt2", f"{BIN}/intgpt2-sp1", f"{BIN}/intgpt2-verify"
 CONVERT = "/opt/zkvm-inference/convert"
@@ -525,6 +527,62 @@ def perturb(job: dict[str, Any]) -> dict[str, Any]:
                        "converter writes"}}  # fmt: skip
 
 
+def score(job: dict[str, Any]) -> dict[str, Any]:
+    """RFC-0018 AD-7: the integer model's greedy choice at every position of a reply it is given.
+    For reply position t the model reads the prompt and the reply's first t tokens, and
+    `intgpt2 greedy --new 1` prints the one token it picks next (crates/README.md L10: "greedy
+    replies"; L226: `intgpt2 greedy --weights W --tokens F --new N`). One process a request, its
+    token file, written as `prove` writes make-request's, holding one named sequence a position.
+    It is a command of the program whose `make-request` makes the proved replies; no proof is
+    made of these ids. The command prints token ids and no probability, so `top_k` must be 0. A
+    request the command exits non-zero on is recorded as failed with its last line."""
+    k = int(job.get("top_k", 0))
+    if k != 0:
+        raise SystemExit("zkvm-inference: intgpt2 greedy prints token ids and no probability; "
+                         f"top_k must be 0, not {k}")  # fmt: skip
+    lines = host(job["requests_file"]).read_text().splitlines()
+    requests = [json.loads(ln) for ln in lines if ln.strip()]
+    host(WORK).mkdir(parents=True, exist_ok=True)
+    out_dir = job["out_dir"].rstrip("/")
+    host(out_dir).mkdir(parents=True, exist_ok=True)
+    t0 = time.monotonic()
+    weights, _ = weights_for(job["model_dir"])
+    t1 = time.monotonic()
+    failed = []
+    for i, r in enumerate(requests):
+        prompt, reply = [int(x) for x in r["prompt"]], [int(x) for x in r["reply"]]
+        tokens, printed = f"{WORK}/score-{i}.tokens.txt", f"{WORK}/score-{i}.greedy.txt"
+        rows = (f"t{t} {' '.join(map(str, prompt + reply[:t]))}\n" for t in range(len(reply)))
+        host(tokens).write_text(f"# request {i}: the prompt, then the reply's first t tokens\n"
+                                + "".join(rows))  # fmt: skip
+        p = run([INTGPT2, "greedy", "--weights", weights, "--tokens", tokens, "--new", "1"],
+                stdout=printed, check=False)  # fmt: skip
+        if p.returncode != 0:
+            last = (p.stderr or "").strip().splitlines()[-1:] or [f"exit {p.returncode}"]
+            failed.append(i)
+            write_json(f"{out_dir}/{i}.json", {"failed": last[0][:RAW_LINE]})
+            continue
+        found = {}
+        for line in host(printed).read_text().splitlines():
+            words = line.split()
+            if words[:1] == ["greedy"]:
+                if len(words) != 3:
+                    raise SystemExit(f"zkvm-inference: request {i}: intgpt2 greedy printed "
+                                     f"{line!r}, not one token for one sequence")  # fmt: skip
+                found[words[1]] = int(words[2])
+        if set(found) != {f"t{t}" for t in range(len(reply))}:
+            raise SystemExit(f"zkvm-inference: request {i}: intgpt2 greedy printed {len(found)} "
+                             f"sequences for {len(reply)} positions")  # fmt: skip
+        write_json(f"{out_dir}/{i}.json", {"top": [found[f"t{t}"] for t in range(len(reply))]})
+        host(tokens).unlink()
+    length = len(requests[0]["reply"]) if requests else 0
+    return {**base("score"),
+            "phases": [{"name": "weights", "seconds": t1 - t0},
+                       {"name": "score", "seconds": time.monotonic() - t1}],
+            "scores": {"dir": out_dir, "requests": len(requests),
+                       "positions": length, "top_k": 0, "failed": failed}}  # fmt: skip
+
+
 def main() -> int:
     sub, job_path, out_path = sys.argv[1:4]
     job = json.loads(host(job_path).read_text())
@@ -533,7 +591,7 @@ def main() -> int:
     if job.get("control_flags"):  # no weakened-prover control is registered (README.md)
         raise SystemExit(f"zkvm-inference: no control flag is used; refusing {job['control_flags']}")
     handlers = {"info": info, "setup": setup, "commit": commit, "prove": prove, "verify": verify,
-                "perturb": perturb}  # fmt: skip
+                "perturb": perturb, "score": score}  # fmt: skip
     if sub not in handlers:
         raise SystemExit(f"zkvm-inference: no subcommand {sub!r}")
     host(out_path).write_text(json.dumps(handlers[sub](job), sort_keys=True, indent=2) + "\n")
