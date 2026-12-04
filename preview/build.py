@@ -9,13 +9,19 @@ the merged control suite, every slot its CPU re-verify) and that setup's record.
 results: no release counts them, and nothing here is copied into `results/` (RFC-0018 SE-3: v1.0's
 slots are filled).
 
+`preview/zkvm-inference/` holds zkvm-inference's three sessions on the GPT-2 rung (slot-1 to
+slot-3, the 2026-12-04 jobs: slot-1 carries the merged control suite, every slot its CPU
+re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a run directory as its
+job wrote it, without the proof bytes.
+
 1. Copies the tree (PATH, default this repository; no .git, caches or node_modules) to OUT/tree.
 2. There, removes the SASH sessions of results/v1.0/sash and puts the three development sessions
    in their place, one per manifest slot. They share one run id, so each is renamed
    `<stem>-<slot>` (its directory, and `run_id` in run.json, manifest.json and
    reverify/reverify.json; nothing else in a record changes). The setup record goes to
    results/v1.0/sash/_setups/<setup id>/setup.json, byte for byte, so the digest the sessions
-   recorded still matches.
+   recorded still matches. The runs of `preview/ref-serve` and `preview/zkvm-inference` go in by
+   `iproofs results import`, in the order of their directory names.
 3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
    --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json), prints each row's
    CO-9 figures as the board stores them, and writes the site's data from it (`iproofs site data`)
@@ -32,6 +38,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 SKIP = (".git", ".venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
@@ -73,6 +80,21 @@ def place_sessions(tree: Path) -> list[str]:
     return ids
 
 
+IMPORTED = ("ref-serve", "zkvm-inference")
+
+
+def import_runs(tree: Path, iproofs: Any) -> list[str]:
+    """Each run directory of preview/ref-serve and preview/zkvm-inference, into the copy's
+    results/v1.0 under the next free run id (`iproofs results import`: slot-1 to slot-3 take
+    -1 to -3)."""
+    done = []
+    for system in IMPORTED:
+        for src in sorted(p for p in (HERE / system).iterdir() if (p / "run.json").is_file()):
+            iproofs("results", "import", str(src), "--results", str(tree / "results"))
+            done.append(f"{system}/{src.name}")
+    return done
+
+
 def summary(board: dict) -> None:  # type: ignore[type-arg]
     print(f"board: cost rule {board.get('cost_rule')}")
     for rung in board["rungs"]:
@@ -109,6 +131,7 @@ def main() -> None:
     def iproofs(*args: str) -> None:  # the tree's own code, run from the copy
         subprocess.run(["uv", "run", "--project", str(src), "iproofs", *args], cwd=tree, check=True)
 
+    print("runs imported:", ", ".join(import_runs(tree, iproofs)))
     iproofs("release", "board", "v1.0", "--cost-rule", "further-reply")
     board = tree / "releases" / "v1.0" / "board.json"
     summary(json.loads(board.read_text()))

@@ -1,0 +1,7 @@
+{
+  "control_seed": "0xcd4d5ecead900850",
+  "drawn_at": "2026-12-04T09:47:48Z",
+  "run_id": "2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1",
+  "run_manifest_digest": "sha256:52cc4faccaed28ed6c56660b86f07df9ade8d27a6a82282fcf26ed44a3c44054",
+  "schema": "controls-seed/1"
+}
