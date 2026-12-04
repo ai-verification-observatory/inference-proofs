@@ -15,7 +15,6 @@ import { back, go } from '../../app/nav';
 import { frame } from '../../app/store';
 import { type Side as CardSide, ink, useCardWorld } from '../../card';
 import { TurnIcon } from '../../frame/pieces';
-import { useTimeout } from '../../lib/time';
 import { type SideParams, sideHref } from './def';
 import { Ledger } from './Ledger';
 import { useNarrow } from './measure';
@@ -61,19 +60,14 @@ export function Side() {
     go(sideHref(p.a, p.b, !p.back), { replace: true });
   };
 
-  /* ---------- the part pointed at: a row marks it on each card whose side up prints it; no card turns ---------- */
+  /* ---------- the part marked: the row with the keys' focus marks it on each card whose side up prints it; no card
+     turns, and the pointer on a row does nothing ---------- */
   const [marked, setMarked] = useState<Marking | null>(null);
   const marking = marked && marked.at === p && marked.narrow === narrow ? marked : null;
   /* the part pointed at on a card, when the ledger has a row of it: the foil lies over it on the cards and on its row */
   const [pointed, setLit] = useState<{ narrow: boolean; part: string | null }>({ narrow, part: null });
   const lit = pointed.narrow === narrow ? pointed.part : null;
-  const later = useTimeout();
-  const mark = (part: string | null, now = false): void => {
-    later.cancel();
-    const run = (): void => setMarked(part ? { at: p, narrow, part } : null);
-    if (now || !part) run();
-    else later.start(run, 150);
-  };
+  const mark = (part: string | null): void => setMarked(part ? { at: p, narrow, part } : null);
 
   /* ---------- another pair: what was there, read before it is drawn again, then what changed plays ---------- */
   const change = useBefore(p, (was) => sideBefore(led.current, was, p));

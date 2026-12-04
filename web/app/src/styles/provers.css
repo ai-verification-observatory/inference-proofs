@@ -1189,14 +1189,6 @@
 .provers-row:focus-visible .provers-k {
   color: var(--color-white);
 }
-@media (hover: hover) {
-  .provers-row:hover {
-    background: var(--color-lift);
-  }
-  .provers-row:hover .provers-k {
-    color: var(--color-white);
-  }
-}
 .provers-va,
 .provers-vb {
   display: grid;
