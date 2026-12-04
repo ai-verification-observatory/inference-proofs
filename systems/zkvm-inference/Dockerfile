@@ -14,12 +14,13 @@ FROM docker.io/nvidia/cuda@sha256:020bc241a628776338f4d4053fed4c38f6f7f3d7eb5919
 ENV DEBIAN_FRONTEND=noninteractive
 # The base image of systems/sash (CUDA 12.9 devel, Ubuntu 24.04): SP1's GPU server 6.10.0 was built with
 # CUDA 12.8 and runs on 12.8 or newer (scripts/m5-gpu-setup.sh L19-L20). Ubuntu packages at exact versions
-# (PIN-5), the ones systems/sash pins on this base; strace is not upstream's: the runner traces each verify
-# call's file opens (RFC-0018 CH-4).
+# (PIN-5), the ones systems/sash pins on this base, but git: Ubuntu's archive serves 1:2.43.0-1ubuntu7.5
+# since 2026-12, no longer 7.4. strace is not upstream's: the runner traces each verify call's file opens
+# (RFC-0018 CH-4).
 RUN rm -f /etc/apt/sources.list.d/cuda*.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-    git=1:2.43.0-1ubuntu7.4 pkg-config=1.8.1-2build1 python3=3.12.3-0ubuntu2.1 strace=6.8-0ubuntu2 \
+    git=1:2.43.0-1ubuntu7.5 pkg-config=1.8.1-2build1 python3=3.12.3-0ubuntu2.1 strace=6.8-0ubuntu2 \
  && rm -rf /var/lib/apt/lists/*
 COPY zkvm-inference/inputs.lock /fetch/inputs.lock
 ADD --keep-git-dir=true https://github.com/darshankabariya/zkvm-inference.git#b428baf966918c88d967ab99ba1d1b359343deef /src
@@ -45,14 +46,19 @@ RUN test "$(git -C /src rev-parse HEAD)" = b428baf966918c88d967ab99ba1d1b359343d
  && cd /src && cargo fetch --locked \
  && cargo fetch --locked --manifest-path crates/sp1/Cargo.toml \
  && cargo fetch --locked --manifest-path crates/verifier/Cargo.toml \
+ && cargo fetch --locked --manifest-path crates/guest/Cargo.toml \
+ && cargo fetch --locked --manifest-path crates/guest-gemma3/Cargo.toml \
  && cargo fetch --locked --manifest-path \
     /opt/cargo/registry/src/index.crates.io-*/sp1-core-executor-runner-6.10.0/Cargo.toml \
  && cargo fetch --locked --manifest-path \
     /opt/cargo/registry/src/index.crates.io-*/sp1-core-executor-runner-binary-6.10.0/Cargo.toml \
  && chmod -R a+rX /opt/cargo /opt/zkvm-home /opt/zkvm-inference /opt/protoc
-# The last two fetches: building crates/sp1, the build script of sp1-core-executor-runner 6.10.0 runs
-# `cargo metadata` and `cargo build` of its executor over those two crates' own Cargo.lock files
-# (build.rs L60, L85), without --offline, so their crates must be here before the offline build
+# The two guests' fetches: sp1-build 6.10.0 runs `cargo metadata` over each guest's Cargo.toml before it
+# reads SP1_SKIP_PROGRAM_BUILD (src/build.rs L88-L91), so the crates of their Cargo.lock files must be here
+# though no guest is compiled. The last two fetches: building crates/sp1, the build script of
+# sp1-core-executor-runner 6.10.0 runs `cargo metadata` and `cargo build` of its executor over those two
+# crates' own Cargo.lock files (build.rs L60, L85), without --offline, so their crates must be here before
+# the offline build
 
 FROM fetch
 WORKDIR /src

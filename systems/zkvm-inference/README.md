@@ -208,8 +208,8 @@ project, and it does not count.
 
 ## Open items
 
-- **The image is not built.** No x86-64 Docker host was used, and the `images` workflow lists no `zkvm-inference`
-  (RFC-0014 B7).
+- **The image is built and has run nothing.** The `images` workflow built it on 2026-12-04 (run 47231696372,
+  adapter commit `8877ec00`), and `system.yaml` pins its digest. No GPU has run it yet.
 - **No session has run through the harness.** One request ran through this entrypoint outside it (see
   [Expected run times](#expected-run-times)).
 - **Level 1.** This change adds no entry to `levels/L1.yaml` or to the workload's `systems` list; that entry is a
