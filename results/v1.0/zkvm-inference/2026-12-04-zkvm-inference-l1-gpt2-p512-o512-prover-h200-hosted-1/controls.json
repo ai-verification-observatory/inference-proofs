@@ -1,0 +1,416 @@
+{
+  "control_seed": "0xcd4d5ecead900850",
+  "controls": [
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C1",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "position": "first",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 0,
+            "token": 322
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 0 is 321, expected 322",
+          "seconds": 0.221016946,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "first",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 0,
+            "token": 322
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 0 is 321, expected 322",
+          "seconds": 0.269925529,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "first",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 0,
+            "token": 322
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 0 is 321, expected 322",
+          "seconds": 0.224211991,
+          "seed_index": 2,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "last",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 511,
+            "token": 320
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 511 is 319, expected 320",
+          "seconds": 0.223258592,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "last",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 511,
+            "token": 320
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 511 is 319, expected 320",
+          "seconds": 0.219982145,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "last",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 511,
+            "token": 320
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 511 is 319, expected 320",
+          "seconds": 0.217981493,
+          "seed_index": 2,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "interior",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 138,
+            "token": 341
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 138 is 340, expected 341",
+          "seconds": 0.217542021,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "interior",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 349,
+            "token": 291
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 349 is 290, expected 291",
+          "seconds": 0.31848097,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "position": "interior",
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "index": 421,
+            "token": 551
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-reply: the proof is about another claim: reply token 421 is 550, expected 551",
+          "seconds": 0.217887212,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    },
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C2",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 6,
+            "token": 1752
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-prompt: the proof is about another claim: prompt token 6 is 1751, expected 1752",
+          "seconds": 0.218326085,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 348,
+            "token": 262
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-prompt: the proof is about another claim: prompt token 348 is 261, expected 262",
+          "seconds": 0.232488484,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "position": 192,
+            "token": 551
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-prompt: the proof is about another claim: prompt token 192 is 550, expected 551",
+          "seconds": 0.21710096,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    },
+    {
+      "expected": [
+        "rejected"
+      ],
+      "id": "C3",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "verifier",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "commitment": "perturbed"
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.215909965,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "commitment": "perturbed"
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.216229936,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {
+            "commitment": "perturbed"
+          },
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.267079932,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    },
+    {
+      "expected": [
+        "prover_failed",
+        "rejected"
+      ],
+      "id": "P1",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "prover",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.11430414,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.114418283,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.114535483,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    }
+  ],
+  "disclosure_pending": false,
+  "image": "ghcr.io/ai-verification-observatory/zkvm-inference@sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c",
+  "perturbed_commitment": {
+    "commitment_id": "fb03510c46b2ca83929467ac685136f27dbcac0a7c261aaa16d560a4bbf46841",
+    "model_digest": "sha256:6def79d975344c11029d428a4a8587acd320815b1581db8889f27b3ac5e3554f"
+  },
+  "run_id": "2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1",
+  "schema": "controls/1",
+  "summary": {
+    "accepted": 0,
+    "error": 0,
+    "invalid_call": 0,
+    "no_verdict": 0,
+    "not_applicable": 0,
+    "passed": 4,
+    "prover_failed": 0,
+    "rejected": 4,
+    "run": 4,
+    "void": 0
+  },
+  "verifier_profile": "verifier-cpu"
+}

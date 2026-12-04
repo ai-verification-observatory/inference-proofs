@@ -1,0 +1,171 @@
+{
+  "control_seed": "0xcd4d5ecead900850",
+  "controls": [
+    {
+      "expected": [
+        "prover_failed",
+        "rejected"
+      ],
+      "id": "P1",
+      "note": null,
+      "outcome": "rejected",
+      "passed": true,
+      "side": "prover",
+      "source": "shared",
+      "trials": [
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.11430414,
+          "seed_index": 0,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.114418283,
+          "seed_index": 1,
+          "verdict": "reject"
+        },
+        {
+          "detail": {
+            "twin": {
+              "raw_exit_code": 0,
+              "verdict": "accept"
+            }
+          },
+          "mutation": {},
+          "outcome": "rejected",
+          "raw_exit_code": 1,
+          "raw_last_line": "REFUSED claim-commitment: the proof is about another claim: another model commitment",
+          "seconds": 0.114535483,
+          "seed_index": 2,
+          "verdict": "reject"
+        }
+      ],
+      "twin": {
+        "raw_exit_code": 0,
+        "verdict": "accept"
+      }
+    }
+  ],
+  "harness_commit": "89fc6bc9e7c869f08e277cbd8cb3d6080568010d",
+  "harness_dirty": false,
+  "harness_version": "1.0.0",
+  "host": {
+    "machine": {
+      "container": {
+        "cgroup_version": "2",
+        "execution": "hosted",
+        "shm_bytes": 2144787111936
+      },
+      "cpu": {
+        "bound_prover": [
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62
+        ],
+        "bound_verifier": [
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70
+        ],
+        "bound_verifier_single": [
+          63
+        ],
+        "cgroup_quota_cpus": 23.0,
+        "logical_cpus": 192,
+        "model": "Intel(R) Xeon(R) Platinum 8488C",
+        "physical_cores": 96,
+        "smt_active": true,
+        "sockets": 2
+      },
+      "disk": {
+        "free_bytes_at_start": 29005517123584
+      },
+      "gpu": {
+        "bound_index": 0,
+        "count_visible": 1,
+        "cuda_driver_api": "13.2",
+        "driver_version": "595.112.13",
+        "memory_total_mib": 143771,
+        "model": "NVIDIA H200",
+        "numa_node": 1
+      },
+      "kernel": {
+        "release": "6.12.115-140.210.amzn2023.x86_64"
+      },
+      "memory": {
+        "available_bytes_at_start": 1938811650048,
+        "cgroup_limit_bytes": 256000000000,
+        "total_bytes": 2147443154944
+      },
+      "numa": {
+        "bound_mems": [
+          1
+        ],
+        "nodes": 2
+      },
+      "os": {},
+      "provider": "Hugging Face Jobs",
+      "verifier_host": "same_as_prover"
+    },
+    "nonconforming": [
+      "PC-DRIVER: driver '595.112.13', the profile pins 'unpinned'"
+    ]
+  },
+  "image": "ghcr.io/ai-verification-observatory/zkvm-inference@sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c",
+  "only": [
+    "P1"
+  ],
+  "perturbed_commitment": {
+    "commitment_id": "fb03510c46b2ca83929467ac685136f27dbcac0a7c261aaa16d560a4bbf46841",
+    "model_digest": "sha256:6def79d975344c11029d428a4a8587acd320815b1581db8889f27b3ac5e3554f"
+  },
+  "profile": "prover-h200-hosted",
+  "run_id": "2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1",
+  "run_manifest_digest": "sha256:52cc4faccaed28ed6c56660b86f07df9ade8d27a6a82282fcf26ed44a3c44054",
+  "schema": "controls-part/1",
+  "seed_record_digest": "sha256:7abbb74fc56f51316dc44033184528197c5481e5546590e49a92e4fd1898c0bb",
+  "suite": [
+    "C1",
+    "C2",
+    "C3",
+    "P1"
+  ],
+  "verifier_cpus": 8,
+  "verifier_profile": "verifier-cpu"
+}
