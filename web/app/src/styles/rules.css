@@ -247,8 +247,7 @@
 }
 
 .rules-v p,
-.rules-v li,
-.rules-note p {
+.rules-v li {
   font: 400 var(--text-m-l) / var(--leading-l) var(--font-mono);
   font-stretch: 87.5%;
   max-width: 68ch;
@@ -279,8 +278,7 @@
   margin-top: var(--spacing-s3);
 }
 .rules-v p + p,
-.rules-v p + ul,
-.rules-note p + p {
+.rules-v p + ul {
   margin-top: var(--spacing-s3);
 }
 .rules-kl {
@@ -298,13 +296,14 @@
   color: inherit;
 }
 
+/* the item the address names: a cobalt square in the margin, at its name's first line */
 .rules-item.is-at:after {
   content: "";
   position: absolute;
   left: -14px;
-  top: 18px;
-  bottom: 20px;
-  width: 2px;
+  top: 27px;
+  width: 6px;
+  height: 6px;
   background: var(--color-blue);
 }
 
@@ -416,12 +415,6 @@
   display: none;
 }
 
-.rules-note {
-  border-left: 2px solid var(--color-rule);
-  padding: 2px 0 2px 18px;
-  display: grid;
-  gap: 6px;
-}
 .rules-n {
   font: 800 var(--text-d-s) / var(--leading-l) var(--font-disp);
   font-stretch: 100%;
@@ -435,9 +428,8 @@
   gap: 6px;
   justify-items: start;
   margin-top: 14px;
-  padding: 14px 44px 15px 16px;
+  padding: 14px 44px 15px 18px;
   background: var(--color-lift2);
-  border-left: 2px solid var(--color-white);
   max-width: 68ch;
   text-transform: none;
   letter-spacing: 0;

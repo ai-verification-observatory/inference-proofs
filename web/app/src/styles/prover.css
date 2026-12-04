@@ -257,29 +257,26 @@
 /* a quote of the publisher: its words, set apart, leading to the line it is read from */
 .prover-x a[data-c~="qt"] {
   display: block;
-  margin: 0 0 8px;
-  padding: 7px 0 7px 14px;
-  border-left: 2px solid var(--color-rule);
+  margin: 0 0 14px;
   color: var(--color-white);
   max-width: 86ch;
-  transition: border-color var(--duration-d1);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--duration-d1);
 }
 @media (hover: hover) {
   .prover-x a[data-c~="qt"]:hover {
-    border-left-color: var(--color-white);
+    text-decoration-color: var(--color-rule);
   }
 }
 .prover-x p a[data-c~="qt"],
 .prover-x span a[data-c~="qt"],
 .prover-x dd a[data-c~="qt"] {
   display: inline;
-  padding: 0;
   margin: 0;
-  border: 0;
-  text-decoration: underline;
   text-decoration-color: var(--color-rule);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
 }
 .prover-x [data-c~="cn"] {
   color: var(--color-soft);
@@ -288,10 +285,6 @@
   font-size: var(--text-m-l);
   line-height: var(--leading-l);
   color: var(--color-white);
-}
-.prover-x [data-c~="prd"] {
-  padding-left: 14px;
-  border-left: 2px solid var(--color-blue);
 }
 .prover-x ol,
 .prover-x ul {
