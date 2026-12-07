@@ -7,16 +7,14 @@ upstream:
   repo: "Lagrange-Labs/deep-prove"
   url: "https://github.com/Lagrange-Labs/deep-prove"
   commit: "099797630784ee3868d5755de439c2826439f4ff"
-# Built by the images workflow (run 43072194975, adapter commit e4ec75d1) at the previous pin,
-# 9d1a53e2ef49ffa2c902b8689cd3c58057a4e662; the image of this pin is not built yet, and this
-# digest is replaced by the workflow's when it is (README.md §Open items, §Licence).
+# Built by the images workflow (run 47857032094, adapter commit 8c2ccf9f); README.md §Licence.
 image:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
-  digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
+  digest: "sha256:e9767dc5a1ef88b30d865b532beb7a698b397be64253f898149b3f8b756407ad"
 # STANDARD.md §11.1: the prover base, the image this row's sessions run over
 base:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
-  digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
+  digest: "sha256:e9767dc5a1ef88b30d865b532beb7a698b397be64253f898149b3f8b756407ad"
 # l1-gpt2-p512-o512 (STANDARD.md §3.1): 512 + 512 on GPT-2 124M, five requests a session, one
 # setup in commit, one worker call and one proof per request. README.md §Level 1 has the route.
 workloads: ["l1-gpt2-p512-o512"]
