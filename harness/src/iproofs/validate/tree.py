@@ -7,7 +7,8 @@ import re
 import shlex
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
-from functools import partial
+from dataclasses import replace
+from functools import lru_cache, partial
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
@@ -66,6 +67,13 @@ G2_GLOBS = (
     "results/**/_setups/*/setup.json",
     "web/content/facts.json",
 )
+_DOCUMENT_PATH = re.compile(
+    "|".join(
+        fnmatch.translate(os.path.normcase(pattern))
+        for glob in G2_GLOBS
+        for pattern in dict.fromkeys((glob, glob.replace("**/", "")))
+    )
+)
 # Known-bad gate fixtures: checked by their own tests, never by the tree scan.
 EXCLUDED = ("harness/tests/fixtures/gates/",)
 MAX_FILE_BYTES = 5 * 1024 * 1024  # SIZE-1 (a limit, not a measurement)
@@ -95,21 +103,17 @@ def tracked_files(root: Path, *, fixtures: bool = False) -> list[str]:
 
 
 def documents(root: Path, files: Iterable[str]) -> list[str]:
-    return sorted(
-        f
-        for f in files
-        if any(fnmatch.fnmatch(f, g) or fnmatch.fnmatch(f, g.replace("**/", "")) for g in G2_GLOBS)
-    )
+    return sorted(f for f in files if _DOCUMENT_PATH.match(os.path.normcase(f)))
 
 
 # ---------------------------------------------------------------- G2
 
 
-def _schema_problems(path: Path, registry: SchemaRegistry) -> list[str]:
+def _schema_problems(path: Path, registry: SchemaRegistry, data: bytes) -> list[str]:
     """The SCHEMA messages of one document, without its path: a function of its bytes, its
     file type and the schema tree."""
     try:
-        load_document(path, registry)
+        load_document(path, registry, data)
     except IProofsError as e:
         return [line.split(": ", 1)[1] if ": " in line else line for line in e.message.splitlines()]
     return []
@@ -124,12 +128,9 @@ def g2_schema(
         if (rel.startswith("systems/") and rel.endswith(("claim.yaml",))) or "/claims/" in rel:
             found += check_claim(path, root, registry)
             continue
-        if memo is None:
-            problems = _schema_problems(path, registry)
-        else:
-            problems = memo.check(
-                f"G2{path.suffix}", path.read_bytes(), partial(_schema_problems, path, registry)
-            )
+        data = path.read_bytes()
+        check = partial(_schema_problems, path, registry, data)
+        problems = memo.check(f"G2{path.suffix}", data, check) if memo else check()
         found += [Finding("G2", rel, "SCHEMA", m, ErrorKind.CONFIG) for m in problems]
     for problem in check_examples(root / "schema", registry):
         found.append(Finding("G2", "schema", "EXAMPLE", problem.splitlines()[0], ErrorKind.CONFIG))
@@ -140,12 +141,18 @@ def g2_xref(root: Path, files: list[str], registry: SchemaRegistry | None = None
     """XREF-1, XREF-2 and XREF-4: runs name known workloads, systems and profiles, and agree
     with their manifests; manifests name an existing claim card (CLAIM-REF); releases name
     existing runs and reference files."""
+    profiles = lru_cache(maxsize=256)(partial(_profile_known, root))
+    claims = (
+        lru_cache(maxsize=256)(partial(check_run_claim, root=root, registry=registry, where=""))
+        if registry is not None
+        else None
+    )
     found = []
     for rel in documents(root, files):
         doc = parse_tree(root / rel)
         schema = doc.get("schema")
         if schema == "manifest/1":
-            found += _manifest_xref(root, rel, doc, registry)
+            found += _manifest_xref(root, rel, doc, claims)
         if schema == "run/1":
             wl = doc["workload"]
             assert isinstance(wl, Mapping)
@@ -171,7 +178,7 @@ def g2_xref(root: Path, files: list[str], registry: SchemaRegistry | None = None
                         "/system",
                     )
                 )
-            if not _profile_known(root, str(doc["release"]), str(doc["profile"])):
+            if not profiles(str(doc["release"]), str(doc["profile"])):
                 found.append(
                     Finding(
                         "G2",
@@ -207,7 +214,10 @@ def _at_pointer(doc: object, pointer: str) -> object:
 
 
 def _manifest_xref(
-    root: Path, rel: str, manifest: Mapping[str, object], registry: SchemaRegistry | None
+    root: Path,
+    rel: str,
+    manifest: Mapping[str, object],
+    claims: Callable[[ClaimRef], list[Finding]] | None,
 ) -> list[Finding]:
     """XREF-2 (RFC-0013): a manifest and the run.json beside it describe the same run, so the
     policy gate (G6) and a release read one control flag, one system and one image; run.json
@@ -236,13 +246,13 @@ def _manifest_xref(
     else:
         found.append(Finding("G2", rel, "XREF-2", "no run.json beside it", ErrorKind.INTEGRITY))
     claim = manifest.get("claim")
-    if registry is not None and isinstance(claim, Mapping):
+    if claims is not None and isinstance(claim, Mapping):
         ref = ClaimRef(
             system=str(claim.get("system")),
             configuration=str(claim.get("configuration")),
             card_version=int(str(claim.get("card_version"))),
         )
-        found += check_run_claim(ref, root, registry, rel)
+        found += [replace(f, path=rel) for f in claims(ref)]
     return found
 
 
@@ -442,9 +452,9 @@ G3_SKIP = ("schema/", "web/app/data/")
 
 
 def _canonical(path: Path, memo: Memo | None) -> bool:
-    if memo is None:
-        return check_format(path)
-    return memo.check("G3", path.read_bytes(), lambda: check_format(path))
+    data = path.read_bytes()
+    check = partial(check_format, path, data)
+    return memo.check("G3", data, check) if memo else check()
 
 
 def g3_format(root: Path, files: list[str], memo: Memo | None = None) -> list[Finding]:
@@ -464,11 +474,13 @@ def g3_format(root: Path, files: list[str], memo: Memo | None = None) -> list[Fi
     ]
 
 
-def g4_derived(root: Path, files: list[str]) -> list[Finding]:
+def g4_derived(
+    root: Path, files: list[str], registry: SchemaRegistry | None = None
+) -> list[Finding]:
     found = []
     for rel in files:
         if rel.startswith("results/") and rel.endswith("/run.json"):
-            found += check_derived(root / rel, root)
+            found += check_derived(root / rel, root, registry)
         elif rel.startswith("results/") and rel.endswith("/controls.json"):
             found += check_controls_summary(root / rel, root)
         elif re.fullmatch(r"releases/[^/]+/index\.json", rel):
@@ -558,6 +570,14 @@ def _guarded(
     return list(dict.fromkeys(found))  # a whole-tree check run twice reports once
 
 
+def _selected(path: str, wanted: set[str]) -> bool:
+    while path:
+        if path in wanted:
+            return True
+        path = path.rpartition("/")[0]
+    return False
+
+
 def validate_tree(
     root: Path,
     *,
@@ -570,12 +590,12 @@ def validate_tree(
     (iproofs.validate.memo); without it, as in a release freeze, every check is computed."""
     registry = SchemaRegistry.from_tree(root / "schema")
     memo = Memo(memo_path, registry) if memo_path is not None else None
-    wanted = [o.rstrip("/") for o in only] if only is not None else []
+    wanted = {o.rstrip("/") for o in only} if only is not None else set()
     # a gate fixture directory named on the command line is scanned (`validate .../gates/G7`)
     fixtures = [w for w in wanted if (w + "/").startswith(EXCLUDED)]
     files = tracked_files(root, fixtures=bool(fixtures))
     if only is not None:
-        files = [f for f in files if any(f == w or f.startswith(w + "/") for w in wanted)]
+        files = [f for f in files if _selected(f, wanted)]
     found = g2_schema(root, files, registry, memo)
     malformed = {f.path for f in found if f.rule == "SCHEMA"}
 
@@ -585,9 +605,13 @@ def validate_tree(
     found += gate(partial(g2_xref, registry=registry)) + g2_size(root, files) + gate(g2_beacon)
     if base_ref:
         found += g2_append_only(root, base_ref)
-    found += g3_format(root, files, memo) + gate(g4_derived) + gate(g5_labels)
+    found += (
+        g3_format(root, files, memo)
+        + gate(partial(g4_derived, registry=registry))
+        + gate(g5_labels)
+    )
     found += gate(g2_glyph) + gate(g6_policy) + gate(g7_pins)
-    found += g9_secrets(root, files, only or (), memo)
+    found += g9_secrets(root, files, wanted, memo)
     found += gate(partial(precision.check, registry=registry)) + gate(cost.check)
     if memo is not None:
         memo.save(whole=only is None)
@@ -982,8 +1006,12 @@ def _secret(rel: str, line: int, rule: str, kind: str) -> Finding:
 
 def _scan(text: str) -> list[tuple[int, str, str]]:
     """(line, rule, kind) of every hit: a function of the text alone."""
-    found = []
-    for n, line in enumerate(text.splitlines(), start=1):
+
+    # Token arrays and log records repeat entire lines. Match each distinct line once while
+    # it is in the window, and still report every occurrence at its original line number.
+    @lru_cache(maxsize=4096)
+    def matches(line: str) -> list[tuple[str, str]]:
+        found = []
         spans: list[tuple[int, int]] = []
         for p in PATTERNS:
             for m in p.regex.finditer(line):
@@ -999,8 +1027,14 @@ def _scan(text: str) -> list[tuple[int, str, str]]:
                 if p.rule == "SEC-6" and (not is_ipv6(hit) or _source_location(line, m)):
                     continue
                 spans.append(m.span())
-                found.append((n, p.rule, p.kind))
-    return found
+                found.append((p.rule, p.kind))
+        return found
+
+    return [
+        (n, rule, kind)
+        for n, line in enumerate(text.splitlines(), 1)
+        for rule, kind in matches(line)
+    ]
 
 
 _LINE_COL = re.compile(r":\d+:\d+:?")
@@ -1019,6 +1053,11 @@ def _allowlisted(rel: str) -> bool:
     )
 
 
+def _scan_bytes(data: bytes) -> list[tuple[int, str, str]]:
+    # One invalid UTF-8 byte must not hide the rest of a text file.
+    return _scan(data.decode("utf-8", errors="replace"))
+
+
 def g9_secrets(
     root: Path, files: list[str], only: Iterable[str] = (), memo: Memo | None = None
 ) -> list[Finding]:
@@ -1031,8 +1070,6 @@ def g9_secrets(
         data = (root / rel).read_bytes()
         if b"\0" in data[:8000]:
             continue  # a binary file (git's own test): it holds no text secrets this gate sees
-        # one byte that is not UTF-8 does not hide the rest of a text file: it reads as U+FFFD
-        text = data.decode("utf-8", errors="replace")
-        hits = _scan(text) if memo is None else memo.check("G9", data, partial(_scan, text))
+        hits = memo.check("G9", data, partial(_scan_bytes, data)) if memo else _scan_bytes(data)
         found += [_secret(rel, n, rule, kind) for n, rule, kind in hits]
     return found

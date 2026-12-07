@@ -158,13 +158,15 @@ def _reject_constant(name: str) -> object:
     raise ValueError(f"non-finite number {name}")
 
 
-def parse_tree(path: Path) -> dict[str, object]:
+def parse_tree(path: Path, data: bytes | None = None) -> dict[str, object]:
     if path.suffix in {".yaml", ".yml"}:
-        return load_yaml(path)
+        return load_yaml(path, data)
     if path.suffix != ".json":
         raise IProofsError(ErrorKind.CONFIG, f"{path}: unsupported file type")
     try:
-        tree = json.loads(path.read_bytes(), parse_constant=_reject_constant)
+        tree = json.loads(
+            path.read_bytes() if data is None else data, parse_constant=_reject_constant
+        )
     except (ValueError, UnicodeDecodeError) as e:
         raise IProofsError(ErrorKind.CONFIG, f"{path}: invalid JSON: {e}") from e
     if not isinstance(tree, dict):
@@ -172,12 +174,14 @@ def parse_tree(path: Path) -> dict[str, object]:
     return tree
 
 
-def load_document(path: Path, registry: SchemaRegistry) -> tuple[str, dict[str, object]]:
+def load_document(
+    path: Path, registry: SchemaRegistry, data: bytes | None = None
+) -> tuple[str, dict[str, object]]:
     """Parse YAML or JSON by extension, read `schema`, validate, return (schema_id, tree).
 
     Raises IProofsError(kind=config) with every validation error, sorted by JSON Pointer.
     """
-    tree = parse_tree(path)
+    tree = parse_tree(path, data)
     value = tree.get("schema")
     if (
         not isinstance(value, str)

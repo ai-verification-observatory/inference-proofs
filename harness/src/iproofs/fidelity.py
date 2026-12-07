@@ -43,8 +43,10 @@ import math
 import random
 import re
 import struct
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -87,12 +89,29 @@ def _exact_count(diffs: Sequence[int]) -> int:
     and A = sum a_i, each vector gives A - 2 S, S the sum of a_i over the positions whose signed
     term is negative; each vector is one subset of positions, so the count is the number of
     subsets with S <= (A - observed) / 2 (a zero difference has two vectors, both counted)."""
-    observed = sum(diffs)
-    sizes = [abs(d) for d in diffs]
-    limit = (sum(sizes) - observed) // 2  # A - observed is even: both have A's parity
+    limit = -sum(d for d in diffs if d < 0)
+    if limit == 0:  # already at the maximum: only zero differences may flip
+        return 1 << sum(d == 0 for d in diffs)
+    if not any(d > 0 for d in diffs):  # already at the minimum: every vector counts
+        return 1 << len(diffs)
+    # Flipping a subset of the observed signs subtracts twice its sum. Count pairs of
+    # half-subsets whose sums add to at most zero, including distinct subsets tied at zero.
+    if len(diffs) <= 20 and limit > len(diffs):  # FI-4: at most 1,024 sums per half
+
+        def sums(values: Sequence[int]) -> list[int]:
+            found = [0]
+            for value in values:
+                found += [s + value for s in found]
+            return found
+
+        mid = len(diffs) // 2
+        right = sorted(sums(diffs[mid:]))
+        return sum(bisect_right(right, -s) for s in sums(diffs[:mid]))
+
+    # For a rule requesting larger exact samples, bound storage by the score range.
     counts = [0] * (limit + 1)
     counts[0] = 1
-    for a in sizes:  # subsets by sum, over sums up to the limit only; a = 0 doubles each count
+    for a in map(abs, diffs):
         for s in range(limit, a - 1, -1):
             counts[s] += counts[s - a]
     return sum(counts)
@@ -108,6 +127,15 @@ def sign_flip_p(diffs: Sequence[int], *, exact_up_to: int, resamples: int, seed:
         return _exact_count(diffs) / (1 << n)
     if resamples < 1:
         raise ValueError("a Monte Carlo test needs at least one resample")
+    return _resampled_p(tuple(diffs), resamples, seed)
+
+
+@lru_cache(maxsize=32)
+def _resampled_p(diffs: tuple[int, ...], resamples: int, seed: int) -> float:
+    """Scoring and checking the same complete inputs share one deterministic draw sequence."""
+    if max(diffs) <= 0:
+        # The observed sum is the minimum, so all draws (including ties) count.
+        return 1.0
     observed = sum(diffs)
     rand = random.Random(seed).random
     hits = 0

@@ -112,15 +112,17 @@ def eligibility(
     REASONS, in that order). Reads only the run's documents, the release record and
     system.yaml at the run's adapter commit."""
     run = RunView.read(run_dir)
+    reasons = ineligible(run, release.release, _required_cards(run, release, root), registry)
+    return not reasons, reasons
+
+
+def _required_cards(run: RunView, release: Release, root: Path) -> set[tuple[object, ...]] | None:
     system = run.get("manifest", "system")
     assert isinstance(system, dict)
     pinned = _system_at(root, str(system.get("adapter_commit")), str(system.get("name"))) or {}
-    reference = pinned.get("kind") == "reference"  # RFC-0015: no claim card, no proofs (REF-2)
-    cards: set[tuple[object, ...]] = {
-        (c.system, c.configuration, c.card_version, c.digest) for c in release.claim_cards
-    }
-    reasons = ineligible(run, release.release, None if reference else cards, registry)
-    return not reasons, reasons
+    if pinned.get("kind") == "reference":  # RFC-0015 REF-2
+        return None
+    return {(c.system, c.configuration, c.card_version, c.digest) for c in release.claim_cards}
 
 
 def ineligible(
@@ -132,12 +134,20 @@ def ineligible(
     """RFC-0014 §Eligibility, the reason codes of one run, in REASONS order. `cards` holds the
     listed claim cards as (system, configuration, card_version, digest); None for a run that
     names no card (a reference row, RFC-0015)."""
+    return _reasons(
+        run, release, cards, manifest_invalid=bool(registry.errors("manifest/1", run.manifest))
+    )
+
+
+def _reasons(
+    run: RunView, release: str, cards: set[tuple[object, ...]] | None, *, manifest_invalid: bool
+) -> list[str]:
     m, system = run.manifest, run.get("manifest", "system")
     system = system if isinstance(system, dict) else {}
     claim = m.get("claim")
     failed = {
         "other_release": m.get("release") != release,
-        "manifest_invalid": bool(registry.errors("manifest/1", m)),
+        "manifest_invalid": manifest_invalid,
         "self_test_failed": run.get("manifest", "self_test", "passed") is not True,
         "claim_card_not_listed": cards is not None
         and (
@@ -247,7 +257,7 @@ def freeze(
         not_read = not_read_runs(root, level, runs.values())
         if not_read:
             raise _fail(f"{not_read[0]} (RFC-0018 GL-9)")
-    excluded = _excluded(release, runs, root, registry)
+    excluded = _excluded(release, runs, root)
     late = _Late(root, registry, release.release, (reference, release.reference_file))
     configurations, controls, contexts = _configurations(runs, excluded, late)
     _require_closed(root, release, contexts)
@@ -347,9 +357,7 @@ def _require_level(root: Path, release_id: str, runs: Mapping[str, RunView]) -> 
     return path
 
 
-def _excluded(
-    release: Release, runs: Mapping[str, RunView], root: Path, registry: SchemaRegistry
-) -> dict[str, list[str]]:
+def _excluded(release: Release, runs: Mapping[str, RunView], root: Path) -> dict[str, list[str]]:
     """run id -> reasons: superseded runs (RFC-0009 §Corrections) and ineligible runs."""
     out: dict[str, list[str]] = {
         s.run_id: [f"superseded: {s.reason}"] for s in release.superseded_runs
@@ -361,8 +369,11 @@ def _excluded(
                 f"superseded by {run.run_id}: {replaces['reason']}"
             )
     for run_id, run in runs.items():
-        ok, reasons = eligibility(run.path, release, root, registry)
-        if not ok:
+        # _listed_run validated this exact in-memory manifest before the freeze reached this step.
+        reasons = _reasons(
+            run, release.release, _required_cards(run, release, root), manifest_invalid=False
+        )
+        if reasons:
             out.setdefault(run_id, []).extend(reasons)
     return out
 

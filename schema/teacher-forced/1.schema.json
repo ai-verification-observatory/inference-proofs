@@ -1,4 +1,105 @@
 {
+  "$defs": {
+    "kl": {
+      "additionalProperties": false,
+      "properties": {
+        "grade": {
+          "const": "measured"
+        },
+        "n": {
+          "$comment": "prompts in the mean",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "note": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "null_reason": {
+          "type": "null"
+        },
+        "positions": {
+          "$comment": "reply positions in the mean, over those prompts",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "reference_rest_mass": {
+          "$comment": "mean probability the reference gives to the tokens pooled into one outcome (FI-12)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": "null"
+        },
+        "source": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "adapter"
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "type": "object"
+        },
+        "tier": {
+          "const": "reported"
+        },
+        "unit": {
+          "const": "nat/token"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "scope",
+        "grade",
+        "tier",
+        "source",
+        "null_reason",
+        "note",
+        "n",
+        "positions",
+        "reference_rest_mass"
+      ],
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "failed_prompts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "prompt": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt",
+          "cause"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
   "$id": "https://inference-proofs.org/schema/teacher-forced/1.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
@@ -14,25 +115,7 @@
             ]
           },
           "failed": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "cause": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "prompt": {
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "prompt",
-                "cause"
-              ],
-              "type": "object"
-            },
-            "type": "array"
+            "$ref": "#/$defs/failed_prompts"
           },
           "id": {
             "type": "string",
@@ -45,82 +128,7 @@
             ]
           },
           "kl": {
-            "additionalProperties": false,
-            "properties": {
-              "grade": {
-                "const": "measured"
-              },
-              "n": {
-                "$comment": "prompts in the mean",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "note": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "null_reason": {
-                "type": "null"
-              },
-              "positions": {
-                "$comment": "reply positions in the mean, over those prompts",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "reference_rest_mass": {
-                "$comment": "mean probability the reference gives to the tokens pooled into one outcome (FI-12)",
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "scope": {
-                "type": "null"
-              },
-              "source": {
-                "additionalProperties": false,
-                "properties": {
-                  "kind": {
-                    "const": "adapter"
-                  },
-                  "ref": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "kind",
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "tier": {
-                "const": "reported"
-              },
-              "unit": {
-                "const": "nat/token"
-              },
-              "value": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "value",
-              "unit",
-              "scope",
-              "grade",
-              "tier",
-              "source",
-              "null_reason",
-              "note",
-              "n",
-              "positions",
-              "reference_rest_mass"
-            ],
-            "type": [
-              "object",
-              "null"
-            ]
+            "$ref": "#/$defs/kl"
           },
           "kl_note": {
             "minLength": 1,
@@ -353,25 +361,7 @@
           ]
         },
         "failed": {
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "cause": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "prompt": {
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "prompt",
-              "cause"
-            ],
-            "type": "object"
-          },
-          "type": "array"
+          "$ref": "#/$defs/failed_prompts"
         },
         "mean": {
           "type": [
@@ -472,103 +462,10 @@
             "type": "string"
           },
           "failed": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "cause": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "prompt": {
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "prompt",
-                "cause"
-              ],
-              "type": "object"
-            },
-            "type": "array"
+            "$ref": "#/$defs/failed_prompts"
           },
           "kl": {
-            "additionalProperties": false,
-            "properties": {
-              "grade": {
-                "const": "measured"
-              },
-              "n": {
-                "$comment": "prompts in the mean",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "note": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "null_reason": {
-                "type": "null"
-              },
-              "positions": {
-                "$comment": "reply positions in the mean, over those prompts",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "reference_rest_mass": {
-                "$comment": "mean probability the reference gives to the tokens pooled into one outcome (FI-12)",
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "scope": {
-                "type": "null"
-              },
-              "source": {
-                "additionalProperties": false,
-                "properties": {
-                  "kind": {
-                    "const": "adapter"
-                  },
-                  "ref": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "kind",
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "tier": {
-                "const": "reported"
-              },
-              "unit": {
-                "const": "nat/token"
-              },
-              "value": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "value",
-              "unit",
-              "scope",
-              "grade",
-              "tier",
-              "source",
-              "null_reason",
-              "note",
-              "n",
-              "positions",
-              "reference_rest_mass"
-            ],
-            "type": [
-              "object",
-              "null"
-            ]
+            "$ref": "#/$defs/kl"
           },
           "kl_note": {
             "minLength": 1,

@@ -66,6 +66,8 @@ def test_exact_p_hand_counted() -> None:
     assert sign_flip_p([3, 1, -2, 0], exact_up_to=20, resamples=1, seed=0) == 6 / 16
     assert sign_flip_p([5, 5, 5, 5], exact_up_to=20, resamples=1, seed=0) == 1 / 16
     assert sign_flip_p([0, 0, 0], exact_up_to=20, resamples=1, seed=0) == 1.0
+    # no positive difference: the observed sum -3 is the minimum, all 8 vectors count
+    assert sign_flip_p([-1, -2, 0], exact_up_to=20, resamples=1, seed=0) == 1.0
     assert sign_flip_p([], exact_up_to=20, resamples=1, seed=0) == 1.0
 
 

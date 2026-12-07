@@ -186,33 +186,7 @@
         },
         "source": {
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "hub": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "repo": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "revision": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "hub",
-              "repo",
-              "revision"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/model_source"
           },
           "type": "array"
         },
@@ -263,33 +237,7 @@
               "type": "object"
             },
             "source": {
-              "additionalProperties": false,
-              "properties": {
-                "hub": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "repo": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "revision": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "hub",
-                "repo",
-                "revision"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/model_source"
             },
             "mask_buffers": {
               "$ref": "#/$defs/mask_buffers"
@@ -344,6 +292,35 @@
   "title": "One `iproofs fidelity run` of a rung: what ran, on what, and each call's outcome (RFC-0018 FI-8)",
   "type": "object",
   "$defs": {
+    "model_source": {
+      "additionalProperties": false,
+      "properties": {
+        "hub": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "hub",
+        "repo",
+        "revision"
+      ],
+      "type": "object"
+    },
     "mask_buffers": {
       "$comment": "FI-9a: the copy converted in place of a GPT-2 release, without its causal-mask buffers",
       "additionalProperties": false,

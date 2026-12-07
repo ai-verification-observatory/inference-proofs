@@ -317,13 +317,14 @@ def write_json(path: str, doc: object) -> None:
     host(path).write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")
 
 
-def file_digest(path: str) -> str:
-    return hashlib.sha256(host(path).read_bytes()).hexdigest()
+def file_digest(path: Path) -> str:
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def commitment_of(files: list[str]) -> str:
     """sha256 over the verifier files' own digests, so the harness's record names both."""
-    lines = "".join(f"{Path(f).name}\t{file_digest(f)}\n" for f in sorted(files))
+    lines = "".join(f"{Path(f).name}\t{file_digest(host(f))}\n" for f in sorted(files))
     return "sha256:" + hashlib.sha256(lines.encode()).hexdigest()
 
 
@@ -1146,9 +1147,11 @@ def perturb(job: dict) -> dict:
         raise SystemExit(f"sash: perturb changes a BF16 weight, not {job['change']!r}")
     wc: Any = weight_change()
     src, out = host(job["model_dir"]), host(job["out_dir"])
-    shards = [p for p in sorted(src.glob("*.safetensors"))
-              if PERTURB_TENSOR in json.loads(p.read_bytes()[8 : 8 + int.from_bytes(
-                  p.read_bytes()[:8], "little")])]  # fmt: skip
+    shards = []
+    for path in sorted(src.glob("*.safetensors")):
+        with path.open("rb") as f:
+            if PERTURB_TENSOR in wc.read_header(f)[1]:
+                shards.append(path)
     if len(shards) != 1:
         raise SystemExit(f"sash: {PERTURB_TENSOR} is in {len(shards)} safetensors files, not 1")
     shard = shards[0]
@@ -1167,7 +1170,6 @@ def perturb(job: dict) -> dict:
     with changed.open("r+b") as f:
         f.seek(at)
         f.write(change.after.to_bytes(2, "little"))
-    digest = lambda p: "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()  # noqa: E731
     return {**base("perturb"), "perturbation": {
         "tensor": PERTURB_TENSOR, "index": row * len(values) + change.col,
         "old": change.before.to_bytes(2, "little").hex(),
@@ -1175,7 +1177,9 @@ def perturb(job: dict) -> dict:
         "unit": f"{abs(change.steps)} BF16 step(s) {'up' if change.steps > 0 else 'down'} of row "
                 f"{row}, column {change.col}: int8 code {change.code_before} to "
                 f"{change.code_after} at scale {change.scale!r}, byte {at} of {shard.name}",
-        "digest_w": digest(shard), "digest_w_prime": digest(changed), "digest_tool": None}}
+        "digest_w": "sha256:" + file_digest(shard),
+        "digest_w_prime": "sha256:" + file_digest(changed),
+        "digest_tool": None}}
 
 
 def edit_item(text: str, key: str, index: int, old: int, new: int) -> str:

@@ -23,7 +23,6 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.model import HostedRuntime, ProverProfile
 
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
-_CHUNK = 1 << 20
 HASH_THREADS = 8  # a limit: more readers than this gain little on one NVMe device
 
 
@@ -35,11 +34,8 @@ def check_digest(value: str) -> str:
 
 
 def _hex(path: Path) -> str:
-    h = hashlib.sha256()
     with path.open("rb") as f:
-        while chunk := f.read(_CHUNK):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def file_digest(path: Path) -> str:

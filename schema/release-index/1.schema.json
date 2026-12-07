@@ -1,5 +1,53 @@
 {
   "$defs": {
+    "counts_by_load": {
+      "additionalProperties": false,
+      "properties": {
+        "serving_high": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "serving_matched": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "system": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "serving_high",
+        "serving_matched",
+        "system"
+      ],
+      "type": "object"
+    },
+    "workload": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "../quantity/1.schema.json#/$defs/workloadId"
+        },
+        "version": {
+          "$ref": "../quantity/1.schema.json#/$defs/workloadVersion"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "type": "object"
+    },
     "card": {
       "additionalProperties": false,
       "properties": {
@@ -128,36 +176,7 @@
                 "type": "object"
               },
               "batches_per_session": {
-                "additionalProperties": false,
-                "properties": {
-                  "serving_high": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "serving_matched": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "system": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "serving_high",
-                  "serving_matched",
-                  "system"
-                ],
-                "type": "object"
+                "$ref": "#/$defs/counts_by_load"
               },
               "decoding": {
                 "const": "greedy"
@@ -277,36 +296,7 @@
                 ]
               },
               "n": {
-                "additionalProperties": false,
-                "properties": {
-                  "serving_high": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "serving_matched": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "system": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "serving_high",
-                  "serving_matched",
-                  "system"
-                ],
-                "type": "object"
+                "$ref": "#/$defs/counts_by_load"
               },
               "profiles": {
                 "additionalProperties": false,
@@ -336,36 +326,7 @@
                 "type": "object"
               },
               "prompt_count_run": {
-                "additionalProperties": false,
-                "properties": {
-                  "serving_high": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "serving_matched": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  },
-                  "system": {
-                    "minimum": 0,
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "serving_high",
-                  "serving_matched",
-                  "system"
-                ],
-                "type": "object"
+                "$ref": "#/$defs/counts_by_load"
               },
               "proved_precision": {
                 "minLength": 1,
@@ -528,20 +489,7 @@
             "$ref": "../quantity/1.schema.json#/$defs/systemId"
           },
           "workload": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "$ref": "../quantity/1.schema.json#/$defs/workloadId"
-              },
-              "version": {
-                "$ref": "../quantity/1.schema.json#/$defs/workloadVersion"
-              }
-            },
-            "required": [
-              "id",
-              "version"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/workload"
           }
         },
         "required": [
@@ -650,20 +598,7 @@
             "$ref": "../quantity/1.schema.json#/$defs/systemId"
           },
           "workload": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "$ref": "../quantity/1.schema.json#/$defs/workloadId"
-              },
-              "version": {
-                "$ref": "../quantity/1.schema.json#/$defs/workloadVersion"
-              }
-            },
-            "required": [
-              "id",
-              "version"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/workload"
           }
         },
         "required": [
@@ -767,20 +702,7 @@
             "type": "string"
           },
           "workload": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "$ref": "../quantity/1.schema.json#/$defs/workloadId"
-              },
-              "version": {
-                "$ref": "../quantity/1.schema.json#/$defs/workloadVersion"
-              }
-            },
-            "required": [
-              "id",
-              "version"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/workload"
           }
         },
         "required": [

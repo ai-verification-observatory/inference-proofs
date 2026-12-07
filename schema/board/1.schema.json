@@ -1,5 +1,190 @@
 {
   "$defs": {
+    "failed_prompts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "prompt": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt",
+          "cause"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "percent_interval": {
+      "$comment": "SI-9 (amended 2026-11-15): the 95 % bootstrap interval of percent over the prompts, [low, high], computed by the board (interval_rule); null for a failed entry",
+      "items": {
+        "maximum": 100,
+        "minimum": 0,
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "scope_bound": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "quotes": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "url": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text",
+                  "url"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "text",
+            "quotes"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "scope_row": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "$ref": "#/$defs/scope_cell"
+        },
+        "prover_run": {
+          "$ref": "#/$defs/scope_cell"
+        },
+        "verifier_run": {
+          "$ref": "#/$defs/scope_cell"
+        }
+      },
+      "required": [
+        "protocol",
+        "verifier_run",
+        "prover_run"
+      ],
+      "type": "object"
+    },
+    "serving_ladder": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "concurrency": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "replies_per_gpu_second": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "required": [
+          "concurrency",
+          "replies_per_gpu_second"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "source_quote": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "url": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "url"
+      ],
+      "type": "object"
+    },
+    "teacher_forced_kl": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "n": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "note": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "positions": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "reference_rest_mass": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "source": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "unit": {
+              "const": "nat/token"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "value",
+            "unit",
+            "n",
+            "positions",
+            "reference_rest_mass",
+            "note",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "baseline": {
       "$comment": "RFC-0018 CO-4: the rung's serving record served at the ladder's concurrencies; full load is the lowest concurrency within the plateau of the highest rate. Null fields and a cause when no baseline run is stored or none of its ladder rungs succeeded.",
       "additionalProperties": false,
@@ -35,24 +220,7 @@
           ]
         },
         "ladder": {
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "concurrency": {
-                "minimum": 1,
-                "type": "integer"
-              },
-              "replies_per_gpu_second": {
-                "$ref": "#/$defs/value"
-              }
-            },
-            "required": [
-              "concurrency",
-              "replies_per_gpu_second"
-            ],
-            "type": "object"
-          },
-          "type": "array"
+          "$ref": "#/$defs/serving_ladder"
         },
         "run_id": {
           "anyOf": [
@@ -303,64 +471,13 @@
           "additionalProperties": false,
           "properties": {
             "completeness": {
-              "additionalProperties": false,
-              "properties": {
-                "protocol": {
-                  "$ref": "#/$defs/scope_cell"
-                },
-                "prover_run": {
-                  "$ref": "#/$defs/scope_cell"
-                },
-                "verifier_run": {
-                  "$ref": "#/$defs/scope_cell"
-                }
-              },
-              "required": [
-                "protocol",
-                "verifier_run",
-                "prover_run"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/scope_row"
             },
             "soundness": {
-              "additionalProperties": false,
-              "properties": {
-                "protocol": {
-                  "$ref": "#/$defs/scope_cell"
-                },
-                "prover_run": {
-                  "$ref": "#/$defs/scope_cell"
-                },
-                "verifier_run": {
-                  "$ref": "#/$defs/scope_cell"
-                }
-              },
-              "required": [
-                "protocol",
-                "verifier_run",
-                "prover_run"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/scope_row"
             },
             "zero_knowledge": {
-              "additionalProperties": false,
-              "properties": {
-                "protocol": {
-                  "$ref": "#/$defs/scope_cell"
-                },
-                "prover_run": {
-                  "$ref": "#/$defs/scope_cell"
-                },
-                "verifier_run": {
-                  "$ref": "#/$defs/scope_cell"
-                }
-              },
-              "required": [
-                "protocol",
-                "verifier_run",
-                "prover_run"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/scope_row"
             }
           },
           "required": [
@@ -428,130 +545,13 @@
           "additionalProperties": false,
           "properties": {
             "soundness": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "quotes": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "text": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "url": {
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "text",
-                          "url"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "quotes"
-                  ],
-                  "type": "object"
-                }
-              ]
+              "$ref": "#/$defs/scope_bound"
             },
             "zero_knowledge": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "quotes": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "text": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "url": {
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "text",
-                          "url"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "quotes"
-                  ],
-                  "type": "object"
-                }
-              ]
+              "$ref": "#/$defs/scope_bound"
             },
             "completeness": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "quotes": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "text": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "url": {
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "text",
-                          "url"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "quotes"
-                  ],
-                  "type": "object"
-                }
-              ]
+              "$ref": "#/$defs/scope_bound"
             }
           },
           "type": "object"
@@ -571,22 +571,7 @@
               },
               "quotes": {
                 "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "url": {
-                      "minLength": 1,
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "url"
-                  ],
-                  "type": "object"
+                  "$ref": "#/$defs/source_quote"
                 },
                 "type": "array"
               }
@@ -894,22 +879,7 @@
         },
         "quotes": {
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "url": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "url"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/source_quote"
           },
           "type": "array"
         },
@@ -1034,22 +1004,7 @@
               },
               "quotes": {
                 "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "url": {
-                      "minLength": 1,
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "url"
-                  ],
-                  "type": "object"
+                  "$ref": "#/$defs/source_quote"
                 },
                 "minItems": 1,
                 "type": "array"
@@ -1506,22 +1461,7 @@
           "properties": {
             "quotes": {
               "items": {
-                "additionalProperties": false,
-                "properties": {
-                  "text": {
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "url": {
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text",
-                  "url"
-                ],
-                "type": "object"
+                "$ref": "#/$defs/source_quote"
               },
               "type": "array"
             },
@@ -2207,25 +2147,7 @@
                     ]
                   },
                   "failed": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "cause": {
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        "prompt": {
-                          "minimum": 0,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "prompt",
-                        "cause"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
+                    "$ref": "#/$defs/failed_prompts"
                   },
                   "id": {
                     "minLength": 1,
@@ -2238,54 +2160,7 @@
                     ]
                   },
                   "kl": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "additionalProperties": false,
-                        "properties": {
-                          "n": {
-                            "minimum": 1,
-                            "type": "integer"
-                          },
-                          "note": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "positions": {
-                            "minimum": 1,
-                            "type": "integer"
-                          },
-                          "reference_rest_mass": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "source": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "unit": {
-                            "const": "nat/token"
-                          },
-                          "value": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "value",
-                          "unit",
-                          "n",
-                          "positions",
-                          "reference_rest_mass",
-                          "note",
-                          "source"
-                        ],
-                        "type": "object"
-                      }
-                    ]
+                    "$ref": "#/$defs/teacher_forced_kl"
                   },
                   "kl_note": {
                     "type": [
@@ -2316,18 +2191,7 @@
                     "type": "integer"
                   },
                   "percent_interval": {
-                    "$comment": "SI-9 (amended 2026-11-15): the 95 % bootstrap interval of percent over the prompts, [low, high], computed by the board (interval_rule); null for a failed entry",
-                    "items": {
-                      "maximum": 100,
-                      "minimum": 0,
-                      "type": "number"
-                    },
-                    "maxItems": 2,
-                    "minItems": 2,
-                    "type": [
-                      "array",
-                      "null"
-                    ]
+                    "$ref": "#/$defs/percent_interval"
                   },
                   "percent": {
                     "$comment": "SI-9 (amended 2026-11-14): mean \u00f7 positions \u00d7 100, the site's Fidelity; computed by the board",
@@ -2452,75 +2316,10 @@
                     "type": "string"
                   },
                   "failed": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "cause": {
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        "prompt": {
-                          "minimum": 0,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "prompt",
-                        "cause"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
+                    "$ref": "#/$defs/failed_prompts"
                   },
                   "kl": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "additionalProperties": false,
-                        "properties": {
-                          "n": {
-                            "minimum": 1,
-                            "type": "integer"
-                          },
-                          "note": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "positions": {
-                            "minimum": 1,
-                            "type": "integer"
-                          },
-                          "reference_rest_mass": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "source": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "unit": {
-                            "const": "nat/token"
-                          },
-                          "value": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "value",
-                          "unit",
-                          "n",
-                          "positions",
-                          "reference_rest_mass",
-                          "note",
-                          "source"
-                        ],
-                        "type": "object"
-                      }
-                    ]
+                    "$ref": "#/$defs/teacher_forced_kl"
                   },
                   "kl_note": {
                     "type": [
@@ -2554,18 +2353,7 @@
                     "type": "integer"
                   },
                   "percent_interval": {
-                    "$comment": "SI-9 (amended 2026-11-15): the 95 % bootstrap interval of percent over the prompts, [low, high], computed by the board (interval_rule); null for a failed entry",
-                    "items": {
-                      "maximum": 100,
-                      "minimum": 0,
-                      "type": "number"
-                    },
-                    "maxItems": 2,
-                    "minItems": 2,
-                    "type": [
-                      "array",
-                      "null"
-                    ]
+                    "$ref": "#/$defs/percent_interval"
                   },
                   "percent": {
                     "$comment": "SI-9 (amended 2026-11-14): mean \u00f7 positions \u00d7 100, the site's Fidelity; computed by the board",
@@ -2733,22 +2521,7 @@
       "properties": {
         "quotes": {
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "url": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "url"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/source_quote"
           },
           "type": "array"
         },
@@ -2788,22 +2561,7 @@
         },
         "quotes": {
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "url": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "url"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/source_quote"
           },
           "minItems": 1,
           "type": "array"
@@ -2885,24 +2643,7 @@
           ]
         },
         "ladder": {
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "concurrency": {
-                "minimum": 1,
-                "type": "integer"
-              },
-              "replies_per_gpu_second": {
-                "$ref": "#/$defs/value"
-              }
-            },
-            "required": [
-              "concurrency",
-              "replies_per_gpu_second"
-            ],
-            "type": "object"
-          },
-          "type": "array"
+          "$ref": "#/$defs/serving_ladder"
         },
         "cause": {
           "type": [

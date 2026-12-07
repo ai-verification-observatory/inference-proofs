@@ -55,9 +55,10 @@ def write_jsonl(path: Path, rows: Iterable[object]) -> str:
     return _write_atomic(path, "".join(lines).encode("utf-8"))
 
 
-def check_format(path: Path) -> bool:
+def check_format(path: Path, data: bytes | None = None) -> bool:
     """RFC-0013 G3: the file's bytes equal the canonical re-serialization."""
-    data = path.read_bytes()
+    if data is None:
+        data = path.read_bytes()
     try:
         obj = json.loads(data)
     except (ValueError, UnicodeDecodeError):
@@ -69,42 +70,49 @@ def _config(path: Path, message: str) -> IProofsError:
     return IProofsError(ErrorKind.CONFIG, f"{path}: {message}")
 
 
-def _check_events(path: Path, text: str) -> None:
-    documents = 0
-    for event in yaml.parse(text, Loader=yaml.SafeLoader):
+class _SubsetLoader(yaml.SafeLoader):
+    """Enforce the repository's event rules as PyYAML's safe constructor consumes the stream."""
+
+    def __init__(self, path: Path, text: str) -> None:
+        super().__init__(text)
+        self.path = path
+        self.started = False
+
+    def get_event(self) -> yaml.Event:
+        event: yaml.Event = super().get_event()  # type: ignore[no-untyped-call]
         if isinstance(event, yaml.DocumentStartEvent):
-            documents += 1
-            if documents > 1:
-                raise _config(path, "more than one YAML document")
+            if self.started:
+                raise _config(self.path, "more than one YAML document")
+            self.started = True
         elif isinstance(event, yaml.AliasEvent):
-            raise _config(path, f"alias *{event.anchor} is not allowed")
+            raise _config(self.path, f"alias *{event.anchor} is not allowed")
         elif isinstance(event, yaml.NodeEvent) and event.anchor is not None:
-            raise _config(path, f"anchor &{event.anchor} is not allowed")
+            raise _config(self.path, f"anchor &{event.anchor} is not allowed")
         elif isinstance(event, yaml.ScalarEvent) and event.value == "<<" and event.style is None:
-            raise _config(path, "merge key << is not allowed")
+            raise _config(self.path, "merge key << is not allowed")
+        return event
 
 
-def _plain(path: Path, node: object, pointer: str) -> object:
-    """Convert a parsed tree to JSON types, failing on anything else."""
+def _check_plain(path: Path, node: object, pointer: str) -> None:
+    """Reject non-JSON values in the tree produced by the safe constructor."""
     if node is None or isinstance(node, bool | int | str):
-        return node
-    if isinstance(node, float):
+        return
+    elif isinstance(node, float):
         if not math.isfinite(node):
             raise _config(path, f"{pointer or '/'}: non-finite number")
-        return node
-    if isinstance(node, datetime.date):  # also datetime.datetime
+    elif isinstance(node, datetime.date):  # also datetime.datetime
         raise _config(path, f'{pointer or "/"}: unquoted date, write "YYYY-MM-DD"')
-    if isinstance(node, list):
-        return [_plain(path, v, f"{pointer}/{i}") for i, v in enumerate(node)]
-    if isinstance(node, dict):
-        out: dict[str, object] = {}
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            _check_plain(path, v, f"{pointer}/{i}")
+    elif isinstance(node, dict):
         for k, v in node.items():
             if not isinstance(k, str):
                 raise _config(path, f"{pointer or '/'}: key {k!r} is not a string")
             escaped = k.replace("~", "~0").replace("/", "~1")
-            out[k] = _plain(path, v, f"{pointer}/{escaped}")
-        return out
-    raise _config(path, f"{pointer or '/'}: {type(node).__name__} is not a JSON type")
+            _check_plain(path, v, f"{pointer}/{escaped}")
+    else:
+        raise _config(path, f"{pointer or '/'}: {type(node).__name__} is not a JSON type")
 
 
 # Parsed YAML by the sha256 of the file's bytes, kept as JSON text: a tree is a function of the
@@ -113,9 +121,10 @@ _YAML_TREES: dict[bytes, str] = {}
 _YAML_TREES_MAX = 4096
 
 
-def load_yaml(path: Path) -> dict[str, object]:
+def load_yaml(path: Path, raw: bytes | None = None) -> dict[str, object]:
     """Load an authored YAML file under the RFC-0012 subset rules; plain JSON types only."""
-    raw = path.read_bytes()
+    if raw is None:
+        raw = path.read_bytes()
     key = hashlib.sha256(raw).digest()
     if key in _YAML_TREES:
         known: dict[str, object] = json.loads(_YAML_TREES[key])
@@ -125,18 +134,19 @@ def load_yaml(path: Path) -> dict[str, object]:
     if b"\r" in raw:
         raise _config(path, "CRLF or CR line endings are not allowed, use LF")
     try:
-        text = raw.decode("utf-8")
-        _check_events(path, text)
-        tree = yaml.safe_load(text)
+        loader = _SubsetLoader(path, raw.decode("utf-8"))
+        try:
+            tree = loader.get_single_data()
+        finally:
+            loader.dispose()
     except UnicodeDecodeError as e:
         raise _config(path, "not valid UTF-8") from e
     except yaml.YAMLError as e:
         raise _config(path, f"invalid YAML: {e}") from e
     if not isinstance(tree, dict):
         raise _config(path, "top level must be a mapping")
-    plain = _plain(path, tree, "")
-    assert isinstance(plain, dict)
+    _check_plain(path, tree, "")
     if len(_YAML_TREES) >= _YAML_TREES_MAX:
         _YAML_TREES.clear()
-    _YAML_TREES[key] = json.dumps(plain, ensure_ascii=False, allow_nan=False)
-    return plain
+    _YAML_TREES[key] = json.dumps(tree, ensure_ascii=False, allow_nan=False)
+    return tree
