@@ -21,42 +21,22 @@ import re
 from typing import Any
 
 from . import state as S
-from .plots import ZERO, hbar
-from .shared import CHECKS_PAGE, bits_words, link, name_of, proved_words, rung_of
+from .shared import bits_words, link, name_of, proved_words, rung_of
 from .words import (
     CAME_FROM,
-    CAUSE_WORD,
-    CHART_BAR,
-    CHART_CAPTION,
-    CHART_NEEDS,
-    CHART_NOT_SHOWN,
-    CONTROL_NAME,
     EVIDENCE,
-    EVIDENCE_TAG,
-    FIELD_TERMS_TITLE,
     FORMAT_WORD,
     FROM_WORD,
     GAP,
     GAP_ANY,
-    GRADE_SCALE,
-    GRADE_SCALE_HEAD,
-    GRADE_SCALE_SEP,
-    HAS_HEAD,
-    IN_FULL,
     KEPT_TIME,
-    MISSING_STEP,
-    MISSING_TAG,
-    NEEDS_HEAD,
     NEEDS_NO_BAR,
     NEEDS_SHORT,
     NEEDS_TINY,
     NOTION_HEAD,
     PETAL_BLOCK,
-    PETAL_PROTECTS,
     PETAL_TERM,
-    PROTECTS_HEAD,
     REACH_LABEL,
-    READING_MARK,
     READING_TOPIC,
     RECORD_LINK,
     RECORDS,
@@ -66,21 +46,13 @@ from .words import (
     SCOPE_COL_WORD,
     SCOPE_LINK,
     SCOPE_ROW_WORD,
-    SCOPE_TERMS,
-    SCOPE_TESTED,
     SCOPE_VALUE_WORD,
     STATED_SECURITY,
-    TRACK_SAID,
     VISIBLE_KINDS,
     VISIBLE_OTHERS,
     VISIBLE_TAG_WORD,
     WHO,
-    WHO_HEAD,
-    WHO_TAG,
-    check_name,
-    counted_words,
     e,
-    petal_ask,
     petal_name,
     petal_step,
     quoted,
@@ -88,44 +60,6 @@ from .words import (
     sig,
     step_word,
 )
-
-# ------------------------------------------------------------------ shared with pages.py
-
-
-def chip(state: Any, word: Any, form: Any = "") -> str:
-    """A state as a chip: ground ink on its state's ink, an outline when undecided or hollow; amber
-    in lesser part notched (cut), a silent red an outline in the red ink (open)."""
-    tok = f"{state} {form}".strip()
-    return f'<span class="schip {tok}">{e(word)}</span>'
-
-
-CHECK_INK = {"held": "green", "failed": "red", "undecided": "hollow"}
-
-
-def state_word(state: Any, word: Any) -> str:
-    """A check's state on a system page as the petals print their grades: a word in its ink, set
-    in display type (passed green, failed red, not decided muted)."""
-    return f'<span class="pvd sw {CHECK_INK.get(state, "hollow")}">{e(word)}</span>'
-
-
-QUANT = re.compile(r"q\d")  # a quantized copy's id ("q8_0", "q4_k_m")
-
-
-def control_name(cid: Any) -> Any:
-    """A control's name as a row prints it: its words (CONTROL_NAME: a quantized copy by its bits,
-    its id in parentheses), else a quantized copy by its id in capitals. Returns (name, title: the
-    id, and for a quantized copy the llama.cpp commit that made it, FI-2)."""
-    name = CONTROL_NAME.get(cid) or (cid.upper() if QUANT.match(cid) else cid)
-    if not QUANT.match(cid):
-        return name, (cid if cid in CONTROL_NAME else "")
-    engine = S.V["constants"].get("fidelity_engine") or {}
-    made = (
-        f", made by {engine['tool']} at {str(engine['commit'])[:7]}"
-        if engine.get("tool") and engine.get("commit")
-        else ""
-    )
-    return name, f"{cid}{made}"
-
 
 # a publisher's Markdown and source-comment marks, which a quote prints without: **strong**, a
 # [link](target) (its words kept), a comment marker opening one of the lines it spans, and " -- "
@@ -1925,7 +1859,7 @@ def in_full(p: Any, row: Any, petals: Any) -> str:
     why = why_html(p, row, petals)
     records = "".join(records_full(p, row))
     today = today_html(p, row, petals)
-    body = (
+    return (
         why
         + block("needs", p_(e(cap(needs_short(p)) + ".")))
         + block("has", "".join(HAS[p["id"]](p, row, petals)))
@@ -1934,256 +1868,48 @@ def in_full(p: Any, row: Any, petals: Any) -> str:
         + limits_html(p)
         + terms_html(p, row, petals)
     )
-    return f'<details class="more pfull"><summary>{e(IN_FULL)}</summary>{body}</details>'
 
 
 LADDER = ("amber_lower", "amber_upper", "green")  # the grades a track draws, lowest first
-# the style sheet draws each
-TRACK_CLASS = {"held": "hd", "open": "op", "unlisted": "un", "lead": "ld"}
 
 
-def track(p: Any) -> Any:
-    """The track a row draws, from the board's `to_met`: one column per grade from Partly met to
-    Met, lowest first, after one for the items that come before any grade (a decision for a Not
-    decided row, a repair for a Failed one) where the row has them. Each column is {key, word,
-    kind, items}: kind `held` for a grade the row holds (drawn solid in its ink), `open` for one
-    it does not hold up to the highest grade the board lists items for (an outline, one open
-    square per item, none where reaching the grade above takes it too), `unlisted` for a grade
-    past that one (dashed: the board lists what it needs only once the grades below are held),
-    `lead` for the decision or the repair; items are (number, item), numbered from 1 in the
-    board's order, the numbers "Why this grade" refers to."""
-    numbered, k = [], 0
-    for g in p["to_met"]:
-        its = []
-        for it in g["items"]:
-            k += 1
-            its.append((k, it))
-        numbered.append((g, its))
-    held = LADDER.index(p["step"]) + 1 if p["step"] in LADDER else 0
-    reach = max((LADDER.index(g["to"]) + 1 for g, _ in numbered if g["to"] in LADDER), default=0)
-    cols = []
-    lead = [(g, its) for g, its in numbered if g["to"] not in LADDER]
-    if any(its for _, its in lead):
-        cols.append(
-            {
-                "key": None,
-                "word": MISSING_STEP[lead[0][0]["kind"]],
-                "kind": "lead",
-                "items": [x for _, its in lead for x in its],
-            }
-        )
-    for i, key in enumerate(LADDER, 1):
-        kind = "held" if i <= held else "open" if i <= reach else "unlisted"
-        cols.append(
-            {
-                "key": key,
-                "word": step_word(key),
-                "kind": kind,
-                "items": [x for g, its in numbered if g["to"] == key for x in its],
-            }
-        )
-    return cols
+def step_items(p: Any, row: Any) -> list[list[str]]:
+    """One list per grade, preceded by the repair or decision items when present."""
+    groups = p["to_met"]
+    lead = [item for group in groups if group["to"] not in LADDER for item in group["items"]]
+    cols = [
+        [item for group in groups if group["to"] == step for item in group["items"]]
+        for step in LADDER
+    ]
+    if lead:
+        cols.insert(0, lead)
+    return [[cap(item_short(item, p, row)) for item in col] for col in cols]
 
 
-def track_said(cols: Any) -> str:
-    """The track in words, for a screen reader: "Partly met: held. Mostly met: 3 missing. Met:
-    2 missing."."""
-    return " ".join(
-        TRACK_SAID[c["kind"]].format(grade=c["word"], n=f"{len(c['items']):,}") + "." for c in cols
-    )
-
-
-def track_head(cols: Any) -> str:
-    """The closed row's track: each grade's word over its cell, a held grade's cell solid in the
-    row's ink, each other cell holding one open square per item missing for it (the style sheet
-    draws the kinds). The drawing is hidden from a screen reader, which reads `track_said`;
-    opened, the squares give way to the items under their cells (`track_items`)."""
-    cells = "".join(
-        f'<span class="ctp {TRACK_CLASS[c["kind"]]}"><span class="cth">{e(c["word"])}'
-        '</span><span class="ctc">' + '<i class="ctq"></i>' * len(c["items"]) + "</span></span>"
-        for c in cols
-    )
-    return (
-        f'<div class="ctk"><p class="sr">{e(track_said(cols))}</p>'
-        f'<div class="ctg n{len(cols)}" aria-hidden="true">{cells}</div></div>'
-    )
-
-
-def track_items(cols: Any, p: Any, row: Any, mixed: Any) -> str:
-    """The opened row's items, the track's columns again: under each grade's cell, in its column,
-    each item missing for it by its number, in a few words, with who acts where both act. A
-    grade's word and cell stand over its items on a phone only, where the columns stand one under
-    another (the style sheet)."""
-    out = []
-    for c in cols:
-        lis = "".join(
-            f'<li><span class="ctn">{n:,}</span><span class="ctx">'
-            f"{e(cap(item_short(it, p, row)))}"
-            + (f'<span class="ctw">{e(WHO_TAG[it["by"]])}</span>' if mixed else "")
-            + "</span></li>"
-            for n, it in c["items"]
-        )
-        out.append(
-            f'<div class="ctp {TRACK_CLASS[c["kind"]]}"><p class="cth">{e(c["word"])}</p>'
-            '<span class="ctc"></span>' + (f'<ul class="ctl">{lis}</ul>' if lis else "") + "</div>"
-        )
-    return f'<div class="ctg cti n{len(cols)}">{"".join(out)}</div>'
-
-
-def kv_lines(p: Any, row: Any, petals: Any, charted: Any = False) -> str:
-    """An opened row's three lines under its question: whom the criterion protects, what Met
-    needs and what the system has, each in a few words, one home for every grade."""
-    lines = (
-        (PROTECTS_HEAD, PETAL_PROTECTS[p["id"]]),
-        (NEEDS_HEAD, needs_tiny(p, row, petals)),
-        (HAS_HEAD, has_tiny(p, row, petals, charted)),
-    )
-    return (
-        '<dl class="ckv">'
-        + "".join(f"<div><dt>{e(k)}</dt><dd>{e(v)}</dd></div>" for k, v in lines if v)
-        + "</dl>"
-    )
-
-
-# a chart line's kind (its class) and how plots.hbar draws its bar: the row's own mean (solid
-# paper), a grade's threshold (an outline), a run on the same prompts (grey)
-CHART_INK = {"cfm": "bp", "cft": "bc", "cfo": "bg"}
-
-
-def fidelity_chart(p: Any, row: Any) -> str:
-    """Fidelity opened: the row's mean matched leading tokens among what its grades are measured
-    against, as bars from zero on one scale: what Mostly met and Met need (outlines), the runs on
-    the same prompts each lies halfway between and the bar's copy (grey, the bar linked to its
-    definition), the row itself (solid), highest first, each beside its figure, a list a screen
-    reader reads line by line; the axis from zero to the reply's length (the request's reply
-    tokens), the measure and n between its ends, the figure's caption. Drawn only where the board
-    holds the row's mean, n, the reply's length and one value at least to set beside the mean,
-    every one on that axis; else nothing."""
+def has_fidelity_chart(p: Any) -> bool:
+    """The short Has line accompanies a chart when all compared means fit the reply length."""
     f, req = facts_of(p), S.V.get("request")
     top = req.get("output_tokens") if isinstance(req, dict) else None
     if (
         p["id"] != "faithful_model"
+        or not isinstance(top, int)
+        or top <= 0
         or not isinstance(f.get("mean"), int | float)
         or not f.get("n")
-        or not isinstance(top, int)
-        or top <= ZERO
     ):
-        return ""
-    lines = [(e(name_of(row)), sig(f["mean"]), f["mean"], "cfm")]
-    for key, step in (("upper", "amber_upper"), ("green", "green")):
+        return False
+    values = [f["mean"]]
+    controls = {(f.get("bar") or {}).get("control")}
+    for key in ("upper", "green"):
         t = f.get(key) or {}
+        controls.update(t.get("controls") or ())
         if isinstance(t.get("display"), int | float):
-            said = tenth(t["display"]) + (
-                CHART_NOT_SHOWN if t.get("shown") is False and f["mean"] > t["display"] else ""
-            )
-            lines.append(
-                (
-                    e(CHART_NEEDS.format(grade=step_word(step))),
-                    said,
-                    t.get("value", t["display"]),
-                    "cft",
-                )
-            )
-    bar = (f.get("bar") or {}).get("control")
-    named = [
-        *((f.get("upper") or {}).get("controls") or ()),
-        *((f.get("green") or {}).get("controls") or ()),
-        *((bar,) if bar else ()),
-    ]
-    for cid in dict.fromkeys(named):
-        c = (f.get("controls") or {}).get(cid) or {}
-        if isinstance(c.get("mean"), int | float):
-            name, title = control_name(cid)
-            label = e(cap(name.partition(" (")[0]))
-            label = f'<span title="{e(title)}">{label}</span>' if title else label
-            if cid == bar:
-                label += f', <a href="/glossary#bar">{e(CHART_BAR)}</a>'
-            lines.append((label, sig(c["mean"]), c["mean"], "cfo"))
-    if len(lines) < 2 or any(not ZERO <= v <= top for _, _, v, _ in lines):
-        return ""
-    bars = "".join(
-        f'<li class="cfr {kind}"><span class="cfl">{label}</span>'
-        f'<span class="cff">{e(said)}</span>{hbar([(v, CHART_INK[kind])], top, h=12)}'
-        "</li>"
-        for label, said, v, kind in sorted(lines, key=lambda r: -r[2])
-    )
-    caption = CHART_CAPTION.format(n=f"{f['n']:,}")
-    axis = (
-        f'<figcaption class="cfx"><span>{ZERO:,}</span><span class="cfu">{e(caption)}</span>'
-        f"<span>{top:,}</span></figcaption>"
-    )
-    return f'<figure class="cfc"><ul class="cfg">{bars}</ul>{axis}</figure>'
-
-
-def verdict(p: Any) -> str:
-    """The grade as a word in its ink, in display type, linked to the rule that sets it on the
-    checks page (its cause's line where a cause set it); "our reading" beside it, linked to what
-    that means there, where a reading of ours sets the grade."""
-    tok = f"{p['state']} {p['form']}".strip()
-    href = f"{CHECKS_PAGE}#cause-{e(p['cause'])}" if p["cause"] else f"{CHECKS_PAGE}#{e(p['id'])}"
-    # the cause in the title, unless the step word already says it ("Not stated")
-    cause = CAUSE_WORD[p["cause"]] if p["cause"] else ""
-    title = f' title="{e(cause)}"' if cause and cause != petal_step(p).lower() else ""
-    mark = (
-        f'<a class="pfr" href="{CHECKS_PAGE}#reading">{e(READING_MARK)}</a>'
-        if read_sets_grade(p)
-        else ""
-    )
-    return f'<a class="pvd {tok}" href="{href}"{title}>{e(petal_step(p))}</a>{mark}'
-
-
-def criterion(p: Any, row: Any, petals: Any) -> str:
-    """One criterion's row. Closed: its name (linked to its rule on the checks page, its field
-    term in the link's title), its plain question, its grade (`verdict`), the one sentence of what
-    is missing first and its track; the whole row opens it, its control the count missing (or
-    "Evidence" where none is), set at the row's top right. The control is a native disclosure's
-    summary laid over the closed row (the style sheet), so nothing a reader can click sits inside
-    it: the name's, the grade's and our reading's links stand over it. Opened (with or without
-    script): Protects, Met needs and Has under the
-    question; the items under their grades' cells, who acts; Fidelity's chart; then the evidence
-    and "Why this grade", one click further each (the evidence open at once where nothing is
-    missing, as the control already says "Evidence"). `data-step` and `data-cause` carry the
-    board's step and cause."""
-    pid, tok = p["id"], f"{p['state']} {p['form']}".strip()
-    data = f' data-step="{e(p["step"] or "none")}"'
-    if p["cause"] is not None:
-        data += f' data-cause="{e(p["cause"])}"'
-    cols, items = track(p), items_of(p)
-    whos = sorted({it["by"] for it in items})
-    gap = gap_sentence(p, row, petals)
-    head = (
-        f'<div class="crh"><h3 class="crn"><a href="{CHECKS_PAGE}#{e(pid)}" '
-        f'title="{e(FIELD_TERMS_TITLE.format(term=PETAL_TERM[pid]))}">'
-        f'{e(petal_name(pid))}</a></h3><p class="crq">{e(petal_ask(pid))}</p>'
-        f'<p class="crg">{verdict(p)}</p><div class="crm">'
-        + (f'<p class="crs">{e(gap)}</p>' if gap else "")
-        + f"{track_head(cols)}</div></div>"
-    )
-    who = (
-        f'<p class="crw"><span class="k">{e(WHO_HEAD)}</span> {e(WHO_TAG[whos[0]])}</p>'
-        if len(whos) == 1
-        else ""
-    )
-    evidence = (
-        f'<details class="more cev"{"" if items else " open"}><summary>'
-        f'{e(EVIDENCE["head"])}</summary><div class="cevb">'
-        f"{evidence_short(p, row, petals)}</div></details>"
-    )
-    chart = fidelity_chart(p, row)
-    body = (
-        f'<div class="crb">{kv_lines(p, row, petals, bool(chart))}<div class="crbm">'
-        f"{track_items(cols, p, row, len(whos) > 1)}{who}{chart}"
-        f'<div class="cro">{evidence}{in_full(p, row, petals)}</div></div></div>'
-    )
-    tag = MISSING_TAG.format(n=f"{len(items):,}") if items else EVIDENCE_TAG
-    toggle = f'<summary class="crt" aria-label="{e(tag)}, {e(petal_name(pid))}">{e(tag)}</summary>'
-    return sup(
-        nobreak(
-            f'<div class="crr {tok}" id="petal-{e(pid)}"{data}>{head}'
-            f'<details class="more crd">{toggle}{body}</details></div>',
-            row,
-        )
-    )
+            values.append(t.get("value", t["display"]))
+    for cid in controls:
+        mean = ((f.get("controls") or {}).get(cid) or {}).get("mean")
+        if isinstance(mean, int | float):
+            values.append(mean)
+    return len(values) > 1 and all(0 <= v <= top for v in values)
 
 
 POWER = re.compile(r"(?<=[0-9q])\^(-?)(\d+)")  # 2^-128, 2^24 as the data writes them
@@ -2247,29 +1973,6 @@ def nobreak(html: Any, row: Any) -> str:
     return "".join(pt if pt.startswith("<") else pat.sub(whole, pt) for pt in parts)
 
 
-def grade_scale() -> str:
-    """The grades on the title's line, always shown: their label, then the grades, best first, each
-    in its ink, each linked to its definition; a line breaks only before a separator, which starts
-    the next line."""
-    seps = ("", *GRADE_SCALE_SEP)
-    words = "".join(
-        '<span class="gw">'
-        + (f'<span class="gsep" aria-hidden="true">{e(sep)}</span>' if sep else "")
-        + f'<a class="pvd {tok}" href="/glossary#{slug}">{e(w)}</a></span>'
-        for (tok, w, slug), sep in zip(GRADE_SCALE, seps, strict=True)
-    )
-    return f'<p class="gscale crsc"><span class="k">{e(GRADE_SCALE_HEAD)}</span>{words}</p>'
-
-
-def criteria_section(row: Any, scope_head: Any) -> str:
-    """The Criteria section (amended 2026-11-22, owner decision): the grade scale on the title's
-    line, always shown, the five criteria in the board's order (`criterion`), then completeness on
-    one line with the stated security and the scope card (`scope_head`) one click down."""
-    petals = {p["id"]: p for p in row["glyph"]}
-    rows = "".join(criterion(p, row, petals) for p in row["glyph"])
-    return f'{grade_scale()}<div class="cri">{rows}</div><div id="scope">{scope_head}</div>'
-
-
 def scope_card_html(formal: Any) -> str:
     """The scope card (MC-6, amended 2026-11-15): for soundness, zero knowledge and completeness,
     the publisher's bound verbatim and linked, then what it states of the protocol, the verifier
@@ -2313,26 +2016,8 @@ def scope_card_html(formal: Any) -> str:
     )
 
 
-def scope_head_html(row: Any) -> str:
-    """Under the five criteria (the paragraph after MC-7, amended 2026-11-17, owner decision):
-    soundness, zero knowledge and completeness on one line, in that order, each linked to its
-    definition, with the petal that grades it or our Run check's count of accepted replies; the
-    publisher's stated security, verbatim with its link, and the scope card one click down."""
-    n = row["honest_accepted"]
-    parts = []
-    for slug_, name, pid in SCOPE_TERMS:
-        term = f'<a class="df" href="/glossary#{slug_}">{e(name)}</a>'
-        if pid is not None:  # graded by its criterion above; the glossary says which
-            continue
-        run = f'<a href="{CHECKS_PAGE}#run">{e(check_name("run"))} check</a>'
-        said = e(SCOPE_TESTED.format(n=f"{n:,}", run="\x00")).replace(" of ", "\u00a0of\u00a0")
-        said = said.replace("\x00", run)
-        if row["incomplete"]:
-            said += e(
-                f", {counted_words(len(row['incomplete']), 'incomplete session')} not counted"
-            )
-        parts.append(f'<span class="szt">{term}: {said}</span>')
-    line = f'<p class="szc">{"".join(parts)}</p>'
+def scope_details(row: Any) -> tuple[str, str] | None:
+    """The scope disclosure's label and contents, from the publisher's words and scope card."""
     sec = row.get("security") or {}
     security = ""
     if sec.get("words"):
@@ -2350,11 +2035,7 @@ def scope_head_html(row: Any) -> str:
     formal = {p["id"]: p for p in row["glyph"]}["machine_checked"]["formal"]
     card = scope_card_html(formal)
     held = [w for w, part in ((STATED_SECURITY, security), (SCOPE_CARD_WORD, card)) if part]
-    more = ""
-    if held:
-        security = f'<dl class="pf">{security}</dl>' if security else ""
-        more = (
-            f'<details class="more"><summary>{e(", ".join(held))}</summary>{security}{card}'
-            "</details>"
-        )
-    return f'<div class="psb">{line}{more}</div>'
+    if not held:
+        return None
+    security = f'<dl class="pf">{security}</dl>' if security else ""
+    return ", ".join(held), security + card

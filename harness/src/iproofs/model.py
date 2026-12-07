@@ -62,11 +62,15 @@ def _pick_dataclass(options: list[Any], value: object) -> Any:
     return fitting[0]
 
 
+_FIELD_TYPES: dict[type[Any], dict[str, Any]] = {}
+
+
 def _build(cls: type[Any], tree: Mapping[str, object]) -> Any:
-    hints = get_type_hints(cls)
-    kwargs = {f.name: _convert(hints[f.name], tree[f.name])
-              for f in dataclasses.fields(cls) if f.name in tree}  # fmt: skip
-    return cls(**kwargs)
+    if cls not in _FIELD_TYPES:
+        hints = get_type_hints(cls)
+        _FIELD_TYPES[cls] = {f.name: hints[f.name] for f in dataclasses.fields(cls)}
+    fields = _FIELD_TYPES[cls]
+    return cls(**{k: _convert(fields[k], v) for k, v in tree.items() if k in fields})
 
 
 class Document:

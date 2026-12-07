@@ -7,8 +7,6 @@ from typing import Any
 from . import state as S
 from .words import FORMAT_WORD, PROVED_HEAD, sig
 
-CHECKS_PAGE = "/checks"  # what each of the six checks tests, the order rule, what is not tested
-
 
 def link(path: Any) -> str:
     """A file of the repository, linked at the branch the site is built from."""

@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "state_label": {
+      "additionalProperties": false,
+      "properties": {
+        "meaning": {
+          "$ref": "#/$defs/text"
+        },
+        "word": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "word",
+        "meaning"
+      ],
+      "type": "object"
+    },
     "cell": {
       "additionalProperties": false,
       "dependentRequired": {
@@ -693,68 +709,16 @@
       "additionalProperties": false,
       "properties": {
         "no": {
-          "additionalProperties": false,
-          "properties": {
-            "meaning": {
-              "$ref": "#/$defs/text"
-            },
-            "word": {
-              "$ref": "#/$defs/text"
-            }
-          },
-          "required": [
-            "word",
-            "meaning"
-          ],
-          "type": "object"
+          "$ref": "#/$defs/state_label"
         },
         "not_stated": {
-          "additionalProperties": false,
-          "properties": {
-            "meaning": {
-              "$ref": "#/$defs/text"
-            },
-            "word": {
-              "$ref": "#/$defs/text"
-            }
-          },
-          "required": [
-            "word",
-            "meaning"
-          ],
-          "type": "object"
+          "$ref": "#/$defs/state_label"
         },
         "partly": {
-          "additionalProperties": false,
-          "properties": {
-            "meaning": {
-              "$ref": "#/$defs/text"
-            },
-            "word": {
-              "$ref": "#/$defs/text"
-            }
-          },
-          "required": [
-            "word",
-            "meaning"
-          ],
-          "type": "object"
+          "$ref": "#/$defs/state_label"
         },
         "yes": {
-          "additionalProperties": false,
-          "properties": {
-            "meaning": {
-              "$ref": "#/$defs/text"
-            },
-            "word": {
-              "$ref": "#/$defs/text"
-            }
-          },
-          "required": [
-            "word",
-            "meaning"
-          ],
-          "type": "object"
+          "$ref": "#/$defs/state_label"
         }
       },
       "required": [

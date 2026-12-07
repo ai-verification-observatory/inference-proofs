@@ -30,7 +30,7 @@ const Metrics = z.object({
     }),
   ),
 });
-type Table = { adv: ReadonlyMap<string, number>; kern: ReadonlyMap<string, number> };
+type Table = { adv: ReadonlyMap<string, number>; kern: ReadonlyMap<string, number>; widths: Map<string, number> };
 
 const M = Metrics.parse(raw);
 const CHARS = [...M.chars];
@@ -42,6 +42,7 @@ function tableFrom(name: string, t: z.infer<typeof Stored>): Table {
   return {
     adv: new Map(t.adv.map((w, i) => [CHARS[i] ?? '', w])),
     kern: new Map(t.kern.by.map((k, i) => [`${pairs[2 * i]}${pairs[2 * i + 1]}`, k])),
+    widths: new Map(),
   };
 }
 /* every face and weight a card is set in, by "face weight" (a weight drawn as another one shares its table) */
@@ -87,13 +88,18 @@ function tableOf(face: Face, weight: number): Table {
 /* the width of text set at `size` px, in px */
 export function width(text: string, weight = 900, size: number = M.size, face: Face = 'disp'): number {
   const t = tableOf(face, weight);
-  const cs = [...text];
-  let w = 0;
-  cs.forEach((c, i) => {
-    w += t.adv.get(c) ?? MISSING * M.size;
-    const next = cs[i + 1];
-    if (next !== undefined) w += t.kern.get(c + next) ?? 0;
-  });
+  let w = t.widths.get(text);
+  if (w === undefined) {
+    let prev = '';
+    w = 0;
+    for (const c of text) {
+      if (prev) w += t.kern.get(prev + c) ?? 0;
+      w += t.adv.get(c) ?? MISSING * M.size;
+      prev = c;
+    }
+    if (t.widths.size >= 1024) t.widths.clear();
+    t.widths.set(text, w);
+  }
   return (w * size * scale) / M.size;
 }
 

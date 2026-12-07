@@ -117,7 +117,8 @@ const LLMS_HEAD = [
   '',
 ];
 const LISTED = /^\/([a-z-]*|axes\/size\/proving|[pm]\/[a-z0-9.-]+|learn\/read\/[a-z0-9-]+)$/;
-export function llms(site: string, pages: ReadonlyArray<{ address: string; page: Page }>): string {
+type ListedPage = { address: string; page: Pick<Page, 'title' | 'description'> };
+export function llms(site: string, pages: readonly ListedPage[]): string {
   const lines = pages
     .filter(({ address }) => LISTED.test(address))
     .map(({ address, page: p }) => `- [${p.title}](${site}${address})${p.description ? `: ${p.description}` : ''}`);
@@ -159,7 +160,7 @@ export async function prerender(
   const data = entry.loadData(o.data);
   const list = await entry.addresses(data);
   if (new Set(list).size !== list.length) throw new Error('an address is listed twice');
-  const written: { address: string; page: Page }[] = [];
+  const written: ListedPage[] = [];
   const home = pictureIn(o.out, HOME);
   if (!home) throw new Error(`the build holds no ${HOME.file}`);
   /* a page whose own picture is not the one its data draws names the home's: no page shows a picture of other figures */
@@ -171,7 +172,7 @@ export async function prerender(
     const file = path.join(o.out, fileOf(address));
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, page(template, p, o.base, { site: o.site, address, picture: own ?? home }));
-    written.push({ address, page: p });
+    written.push({ address, page: { title: p.title, description: p.description } });
   }
   if (stale.size)
     console.warn(

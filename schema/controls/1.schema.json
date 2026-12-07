@@ -1,5 +1,26 @@
 {
   "$defs": {
+    "twin": {
+      "additionalProperties": false,
+      "properties": {
+        "raw_exit_code": {
+          "type": "integer"
+        },
+        "verdict": {
+          "enum": [
+            "accept",
+            "reject",
+            "no_verdict",
+            "invalid_call"
+          ]
+        }
+      },
+      "required": [
+        "verdict",
+        "raw_exit_code"
+      ],
+      "type": "object"
+    },
     "control": {
       "additionalProperties": false,
       "allOf": [
@@ -114,68 +135,7 @@
         },
         "trials": {
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "detail": {
-                "$ref": "#/$defs/trialDetail"
-              },
-              "mutation": {
-                "$comment": "open map: control-specific mutation details",
-                "type": "object"
-              },
-              "outcome": {
-                "enum": [
-                  "rejected",
-                  "accepted",
-                  "no_verdict",
-                  "invalid_call",
-                  "void",
-                  "not_applicable",
-                  "error",
-                  "prover_failed"
-                ]
-              },
-              "raw_exit_code": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "raw_last_line": {
-                "maxLength": 4096,
-                "type": "string"
-              },
-              "seconds": {
-                "minimum": 0,
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "seed_index": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "verdict": {
-                "enum": [
-                  null,
-                  "accept",
-                  "reject",
-                  "no_verdict",
-                  "invalid_call"
-                ]
-              }
-            },
-            "required": [
-              "seed_index",
-              "mutation",
-              "verdict",
-              "outcome",
-              "raw_exit_code",
-              "raw_last_line",
-              "seconds"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/trial"
           },
           "type": "array"
         },
@@ -185,25 +145,7 @@
               "type": "null"
             },
             {
-              "additionalProperties": false,
-              "properties": {
-                "raw_exit_code": {
-                  "type": "integer"
-                },
-                "verdict": {
-                  "enum": [
-                    "accept",
-                    "reject",
-                    "no_verdict",
-                    "invalid_call"
-                  ]
-                }
-              },
-              "required": [
-                "verdict",
-                "raw_exit_code"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/twin"
             }
           ]
         }
@@ -303,25 +245,7 @@
           ]
         },
         "twin": {
-          "additionalProperties": false,
-          "properties": {
-            "raw_exit_code": {
-              "type": "integer"
-            },
-            "verdict": {
-              "enum": [
-                "accept",
-                "reject",
-                "no_verdict",
-                "invalid_call"
-              ]
-            }
-          },
-          "required": [
-            "verdict",
-            "raw_exit_code"
-          ],
-          "type": "object"
+          "$ref": "#/$defs/twin"
         },
         "verdicts": {
           "items": {

@@ -6,6 +6,10 @@ Every pull request that changes the public API, a schema, or the methodology add
 
 ## [Unreleased]
 
+### Changed
+
+- Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules (RFC-0012).
+
 ## [1.0.0] - 2026-12-02
 
 ### Added

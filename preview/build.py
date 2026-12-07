@@ -18,7 +18,8 @@ job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung'
 each run's record, the top token at every position of every prompt, and the KL values measured
 from the passes' lists.
 
-1. Copies the tree (PATH, default this repository; no .git, caches or node_modules) to OUT/tree.
+1. Copies the tree (PATH, default this repository) to OUT/tree, excluding dependencies,
+   caches, site build and browser test output, and other Git worktrees nested in the checkout.
 2. There, removes the SASH sessions of results/v1.0/sash and puts the three development sessions
    in their place, one per manifest slot. They share one run id, so each is renamed
    `<stem>-<slot>` (its directory, and `run_id` in run.json, manifest.json and
@@ -41,6 +42,7 @@ on records that are not a release's. Each check shows what ran.
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -56,6 +58,28 @@ FIGURES = ("further_reply_multiple", "further_reply_proving_multiple",
            "further_reply_gpu_seconds", "further_reply_generation_gpu_seconds",
            "further_reply_proving_gpu_seconds", "one_time_gpu_seconds",
            "one_time_mark_replies")  # fmt: skip
+
+
+def copy_tree(src: Path, tree: Path) -> None:
+    excluded = {
+        src / "web/app/dist",
+        *(src / "web/app/e2e" / name for name in (".out", ".refs", ".report", ".lab")),
+    }
+    if (src / ".git").exists():
+        worktrees = subprocess.check_output(
+            ["git", "-C", str(src), "worktree", "list", "--porcelain", "-z"]
+        )
+        excluded.update(
+            Path(os.fsdecode(field.removeprefix(b"worktree ")))
+            for field in worktrees.split(b"\0")
+            if field.startswith(b"worktree ")
+        )
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        parent = Path(directory)
+        return {name for name in names if name in SKIP or parent / name in excluded}
+
+    shutil.copytree(src, tree, ignore=ignore, symlinks=True)
 
 
 def place_sessions(tree: Path) -> list[str]:
@@ -157,7 +181,7 @@ def main() -> None:
     tree = out / "tree"
     if tree.exists():
         shutil.rmtree(tree)
-    shutil.copytree(src, tree, ignore=shutil.ignore_patterns(*SKIP), symlinks=True)
+    copy_tree(src, tree)
     print("SASH sessions placed:", ", ".join(place_sessions(tree)))
 
     def iproofs(*args: str) -> None:  # the tree's own code, run from the copy

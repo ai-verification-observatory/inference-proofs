@@ -1,5 +1,38 @@
 {
   "$defs": {
+    "scope_row": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "$ref": "#/$defs/scope_cell"
+        },
+        "prover_run": {
+          "$ref": "#/$defs/scope_cell"
+        },
+        "verifier_run": {
+          "$ref": "#/$defs/scope_cell"
+        },
+        "bound": {
+          "$comment": "the publisher's bound for this property, verbatim, a substring of one of its quotes; null when none is stated. Printed, sets no state",
+          "$ref": "#/$defs/fact",
+          "properties": {
+            "value": {
+              "minLength": 1,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "protocol",
+        "verifier_run",
+        "prover_run"
+      ],
+      "type": "object"
+    },
     "cardRefs": {
       "$comment": "fields of the system's claim card by their path (`assumptions.0`, `coverage.policy.detail`), whose text and source the page prints; \"not stated\" where the card says nothing on it",
       "anyOf": [
@@ -376,103 +409,13 @@
                   "additionalProperties": false,
                   "properties": {
                     "completeness": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "protocol": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "prover_run": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "verifier_run": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "bound": {
-                          "$comment": "the publisher's bound for this property, verbatim, a substring of one of its quotes; null when none is stated. Printed, sets no state",
-                          "$ref": "#/$defs/fact",
-                          "properties": {
-                            "value": {
-                              "minLength": 1,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      "required": [
-                        "protocol",
-                        "verifier_run",
-                        "prover_run"
-                      ],
-                      "type": "object"
+                      "$ref": "#/$defs/scope_row"
                     },
                     "soundness": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "protocol": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "prover_run": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "verifier_run": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "bound": {
-                          "$comment": "the publisher's bound for this property, verbatim, a substring of one of its quotes; null when none is stated. Printed, sets no state",
-                          "$ref": "#/$defs/fact",
-                          "properties": {
-                            "value": {
-                              "minLength": 1,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      "required": [
-                        "protocol",
-                        "verifier_run",
-                        "prover_run"
-                      ],
-                      "type": "object"
+                      "$ref": "#/$defs/scope_row"
                     },
                     "zero_knowledge": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "protocol": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "prover_run": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "verifier_run": {
-                          "$ref": "#/$defs/scope_cell"
-                        },
-                        "bound": {
-                          "$comment": "the publisher's bound for this property, verbatim, a substring of one of its quotes; null when none is stated. Printed, sets no state",
-                          "$ref": "#/$defs/fact",
-                          "properties": {
-                            "value": {
-                              "minLength": 1,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      "required": [
-                        "protocol",
-                        "verifier_run",
-                        "prover_run"
-                      ],
-                      "type": "object"
+                      "$ref": "#/$defs/scope_row"
                     }
                   },
                   "required": [

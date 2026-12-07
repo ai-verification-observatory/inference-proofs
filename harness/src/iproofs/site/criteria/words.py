@@ -51,10 +51,6 @@ PETAL_TERM = {
 }
 
 
-# the title of a criterion's name on a system page, which the probe shows beside it: its field term
-FIELD_TERMS_TITLE = "in the field's terms: {term}"
-
-
 # whom each petal protects (the "Protects" line on the checks page and in an opened criterion)
 PETAL_PROTECTS = {
     "unforgeable": "the customer",
@@ -62,17 +58,6 @@ PETAL_PROTECTS = {
     "faithful_model": "the customer",
     "machine_checked": "the customer",
     "no_trusted_party": "the customer",
-}
-
-
-# why a petal is red or hollow (GL-1, GL-3); the checks page defines each at #cause-<id>
-CAUSE_WORD = {
-    "not_stated": "not stated",
-    "stated": "below Partly met, as the publisher states it",
-    "check_failed": "a check failed, or the proof build failed",
-    "not_read": "not read yet",
-    "not_decided": "Fidelity check not decided or not recorded",
-    "proof_build_not_run": "waits on our finished build of the publisher's machine-checked proof",
 }
 
 
@@ -111,21 +96,6 @@ SCOPE_BOUND_HEAD = "Bound, as stated"
 SCOPE_CARD_HEAD = (
     "What is verified, and for which code, as the publisher states it. It sets no state."
 )
-
-
-# the one line under the five criteria (RFC-0018, the paragraph after MC-7, amended 2026-11-17,
-# owner
-# decision): the three properties a proof system is read for, in priority order, each its
-# glossary entry, then where it is graded or tested; what each means and whom it protects is the
-# glossary's. (glossary id, name, the petal that grades it or None)
-SCOPE_TERMS = (
-    ("soundness", "Soundness", "unforgeable"),
-    ("zero-knowledge", "Zero knowledge", "weights_hidden"),
-    ("completeness", "Completeness", None),
-)
-
-
-SCOPE_TESTED = "{n} of {n} replies accepted, our {run}"
 
 
 SCOPE_CARD_WORD = "scope card"  # with the stated security, behind one disclosure under the line
@@ -173,32 +143,6 @@ REACH_LABEL: dict[Any, str] = {
 }
 
 
-# amended 2026-11-17 and 2026-11-22, owner decisions): what full marks need, what the system has,
-# what it misses
-# and who acts, and where to check. Every line is worded here from the board's keys; nothing is
-# typed per system.
-# the grade scale, one click down at the Criteria section's title (amended 2026-11-22, owner
-# decision): each grade in its ink, best first, linked to its definition in the glossary
-GRADE_SCALE = (
-    ("green", "Met", "met-mostly-met-partly-met"),
-    ("amber", "Mostly met", "met-mostly-met-partly-met"),
-    ("amber cut", "Partly met", "met-mostly-met-partly-met"),
-    ("red", "Not met", "not-met"),
-    ("red open", "Not stated", "not-stated"),
-    ("red", "Failed", "failed"),
-    ("hollow", "Not decided", "not-decided"),
-)
-
-
-GRADE_SCALE_HEAD = "Grades"
-
-
-# between two grades on the scale line: an angle quote (U+203A) where the left one is higher, a
-# slash between the three reds, which are not ranked among themselves, a middle dot before Not
-# decided, which is on no rank
-GRADE_SCALE_SEP = ("\u203a", "\u203a", "\u203a", "/", "/", "\u00b7")
-
-
 # what a grade comes from (the board's `sources`), beside the grade
 CAME_FROM = {
     "test": "our test",
@@ -210,54 +154,6 @@ CAME_FROM = {
 
 
 FROM_WORD = "from"
-
-
-# beside the grade, where a reading of ours sets it (GL-10), linked to the checks page's #reading
-READING_MARK = "our reading"
-
-
-# the row's one control: how many items Met lacks; with none, the evidence alone
-MISSING_TAG = "{n} missing"
-
-
-EVIDENCE_TAG = "Evidence"
-
-
-# who acts on an opened row's items: under each item where both act, else once under them all
-WHO_HEAD = "Who acts"
-
-
-WHO_TAG = {"publisher": "publisher", "us": "us"}
-
-
-# the track in words, for a screen reader (the drawing is hidden from it): each grade the row
-# holds, and for each it does not how many items it lacks, or that the board lists none for it
-# yet (a grade past the last one listed, drawn dashed); a decision or a repair before any grade
-TRACK_SAID = {
-    "held": "{grade}: held",
-    "open": "{grade}: {n} missing",
-    "unlisted": "{grade}: items not listed",
-    "lead": "{grade}: {n} missing",
-}
-
-
-# Fidelity's opened row: its mean, what each grade needs and the runs those thresholds are
-# halfway between (and the bar's copy), as bars from zero to the reply's length; the axis says
-# the measure and n
-CHART_CAPTION = "matched leading tokens, mean, n\u00a0=\u00a0{n} prompts"
-
-
-CHART_NEEDS = "{grade} needs"  # a grade's threshold, as the "Met needs" line names it
-
-
-CHART_NOT_SHOWN = ", not shown"  # a threshold the mean is above, not shown above by the test
-
-
-CHART_BAR = "the bar"  # after the pass bar's copy, linked to its glossary entry
-
-
-# the one more click down in an opened row: this system's own facts in full
-IN_FULL = "Why this grade"
 
 
 # what full marks need, per petal, in a few words for the opened row ({green}: Fidelity's Met
@@ -322,7 +218,7 @@ NEEDS_SHORT = {
 }
 
 
-# the blocks one click down in an opened row (IN_FULL), in order: this system's own facts
+# The detailed blocks of a criterion, in order: this system's own facts
 PETAL_BLOCK = {
     "needs": "Met needs, in full",
     "has": "What this system has",
@@ -335,11 +231,6 @@ PETAL_BLOCK = {
 
 # who acts on an item, one click down where both act ("for the publisher")
 WHO = {"publisher": "for the publisher", "us": "for us"}
-
-
-# the word over a track's first cell, where a row lacks items before any grade: a Not decided
-# row's decision, a Failed row's repair
-MISSING_STEP = {"decide": "To decide", "repair": "To repair"}
 
 
 # the topics our reading covers, per fact: (subject, predicate), so two that share a subject
@@ -416,17 +307,6 @@ FORMAT_WORD: dict[Any, str] = {
 PROVED_HEAD = "proved"
 
 
-CONTROL_NAME = {
-    "reference-2": "the original, run again",
-    "q8_0": "8-bit copy (Q8_0)",
-    "q4_k_m": "4-bit copy (Q4_K_M)",
-    "q3_k_s": "3-bit copy (Q3_K_S)",
-    "q2_k": "2-bit copy (Q2_K)",
-    "drop-every-4th-block": "a quarter of blocks cut",
-    "smaller-model": "a smaller model",
-}
-
-
 def sig(v: Any, d: Any = 4) -> str:
     """v at d significant digits, thousands separated."""
     if v == 0:
@@ -437,23 +317,10 @@ def sig(v: Any, d: Any = 4) -> str:
     return f"{round(v, places):,.0f}"
 
 
-def counted_words(k: Any, one: Any) -> str:
-    """A count in words: "1 quote", "16 quotes"."""
-    return f"{k:,} {one}" if k == 1 else f"{k:,} {one}s"
-
-
 # ------------------------------------------------------------------ the names of the records' ids
 # (web/content/names.yaml, iproofs.site.names), as the criteria print them
 def petal_name(pid: str) -> str:
     return S.names().criterion[pid]
-
-
-def petal_ask(pid: str) -> str:
-    return S.names().ask[pid]
-
-
-def check_name(cid: str) -> str:
-    return S.names().check[cid]
 
 
 def step_word(key: Any) -> str:

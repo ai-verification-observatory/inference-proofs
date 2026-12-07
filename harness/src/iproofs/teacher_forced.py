@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from iproofs.fidelity import PairTest, SignFlipRule, matched_prefix, pair_seed, sign_flip_p
+from iproofs.provenance import hex_digests, listing_digest
 from iproofs.quantity import Unit
 
 SCHEMA = "teacher-forced/1"
@@ -370,11 +371,7 @@ def kl_figure(
 def raw_digest(directory: Path) -> str:
     """The digest that names an engine's lists: sha256 over `<file name> TAB <sha256>` lines of
     its `.topk` files, sorted by name. The lists stay outside the repository."""
-    lines = "".join(
-        f"{p.name}\t{hashlib.sha256(p.read_bytes()).hexdigest()}\n"
-        for p in sorted(directory.glob("*.topk"), key=lambda p: p.name)
-    )
-    return "sha256:" + hashlib.sha256(lines.encode()).hexdigest()
+    return listing_digest(hex_digests({p.name: p for p in directory.glob("*.topk")}))
 
 
 def measure_kl(reference: Path, engine: Path, n: int) -> dict[str, object]:
