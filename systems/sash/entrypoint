@@ -1177,7 +1177,8 @@ def perturb(job: dict) -> dict:
         "unit": f"{abs(change.steps)} BF16 step(s) {'up' if change.steps > 0 else 'down'} of row "
                 f"{row}, column {change.col}: int8 code {change.code_before} to "
                 f"{change.code_after} at scale {change.scale!r}, byte {at} of {shard.name}",
-        "digest_w": "sha256:" + file_digest(shard), "digest_w_prime": "sha256:" + file_digest(changed),
+        "digest_w": "sha256:" + file_digest(shard),
+        "digest_w_prime": "sha256:" + file_digest(changed),
         "digest_tool": None}}
 
 

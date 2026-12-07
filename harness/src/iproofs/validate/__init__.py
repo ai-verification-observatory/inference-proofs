@@ -1,5 +1,6 @@
 """Validation checks behind the CI gates (RFC-0013)."""
 
+import copy
 import dataclasses
 import re
 from collections.abc import Callable, Iterable, Mapping
@@ -240,7 +241,7 @@ def _resolver(root: Path, run_dir: Path | None) -> Callable[[str], object]:
                 node = node[int(key)]
             else:
                 return None
-        return node
+        return copy.deepcopy(node)  # the cached tree stays as parsed
 
     return lookup
 
