@@ -6,29 +6,44 @@ contract: "adapter/1"
 upstream:
   repo: "Lagrange-Labs/deep-prove"
   url: "https://github.com/Lagrange-Labs/deep-prove"
-  commit: "9d1a53e2ef49ffa2c902b8689cd3c58057a4e662"
-# Built by the images workflow (run 43072194975, adapter commit e4ec75d1); README.md §Licence.
+  commit: "099797630784ee3868d5755de439c2826439f4ff"
+# Built by the images workflow (run 43072194975, adapter commit e4ec75d1) at the previous pin,
+# 9d1a53e2ef49ffa2c902b8689cd3c58057a4e662; the image of this pin is not built yet, and this
+# digest is replaced by the workflow's when it is (README.md §Open items, §Licence).
 image:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
   digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
-# STANDARD.md §11.1: the prover base, the image its stored records ran, so they keep
-# counting together (§11.4)
+# STANDARD.md §11.1: the prover base, the image this row's sessions run over
 base:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
   digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
 # l1-gpt2-p512-o512 (STANDARD.md §3.1): 512 + 512 on GPT-2 124M, five requests a session, one
-# worker call and one proof per request. README.md §Level 1 has the route and the open items.
+# setup in commit, one worker call and one proof per request. README.md §Level 1 has the route.
 workloads: ["l1-gpt2-p512-o512"]
-# README.md §Machine: the documented route proves on CPU (the publisher's figures are from a
-# 24-core, 504 GB host); this profile id is proposed, for the integrator to define and map.
-profile: "prover-cpu-hosted"
-deterministic_proofs: false  # a fresh random setup in every proving call (README.md)
+# README.md §Machine: one H200 with its CPUs, like every Level 1 row (reference/v1.0.yaml). The
+# worker is built with upstream's `cuda` feature (inference on burn's CUDA backend, HyperKZG's
+# MSMs on the GPU); verify runs the CPU build of deep-prove-cli with no GPU (STANDARD.md §6.4).
+profile: "prover-h200-hosted"
+# Under --params a proving call draws no randomness, but the proof's bytes still differ between
+# runs: zkml's Proof holds std HashMaps (zkml/src/iop/mod.rs L8, L71, L73), which serialize in a
+# per-process random order. Read, not run (README.md §4).
+deterministic_proofs: false
 # one worker process per request; each proof is released as its process ends
 incremental_proofs: true
 proofs:
   granularity: "request"
   tokens_covered: "prompt_plus_output"
-  # the verifier reads the one part, proof.bin, whole
+  # the verifier reads the one part, proof.bin; its head's model_name, prompt and llm_response
+  # are only logged or ignored, a gap the per-part declaration cannot name (README.md
+  # §Open items, 3)
   verify_reads: "all"
-# no upstream option weakens the statement; the adapter refuses every control flag
-forbidden_flags: []
+# upstream calls this flag insecure: a pinned KZG trapdoor lets its holder forge proofs
+# (zkml/src/srs.rs L134-L137). The adapter never passes it.
+forbidden_flags: ["--kzg-trapdoor-file"]
+# STANDARD.md §6.2: one-shot --params loads the pk and runs its compatibility check before any
+# proving; W' at /models makes it push its last problem, "model file: parameters were generated
+# from <pk's digest>, this run loaded <W' digest>", and exit 1 (zkml/src/params.rs L251-L272,
+# deep-prove/src/bin/worker/immediate.rs L345-L349). The adapter ends its stderr with that line.
+p1_refusals:
+  stops: ["parameters were generated from"]
+  source: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/params.rs#L250-L273"

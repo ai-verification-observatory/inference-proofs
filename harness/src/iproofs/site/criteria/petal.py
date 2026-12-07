@@ -1411,15 +1411,15 @@ def has_trust(p: Any, row: Any, petals: Any) -> list[str]:
     rests = next((r for r in used_facts(p) if r["fact"] == "rests_on"), None)
     if rests:
         out.append(p_(quoted(rests["plain"] or rests["note"])))
-        out.append(
-            p_(
-                e(
-                    "So, on our reading, soundness rests on cryptographic assumptions only, "
-                    "and no setup step produced a secret. But the publisher does not say this "
-                    "in one sentence."
-                )
-            )
+        so = (
+            "So, on our reading, soundness rests on an open setup ceremony whose secret stays "
+            "unknown if one participant was honest. But no sentence of the publisher's says "
+            "this of the setup we run."
+            if f.get("rests_on") == "open_ceremony"
+            else "So, on our reading, soundness rests on cryptographic assumptions only, and no "
+            "setup step produced a secret. But the publisher does not say this in one sentence."
         )
+        out.append(p_(e(so)))
     else:
         out.append(p_(e(cap(has_short(p, row, petals)) + ".")))
     return out
