@@ -191,6 +191,10 @@ def perturbation(model_dir: Path, out_dir: Path, change: str) -> dict[str, objec
     made = choose(values, codes, a, s)
     at = offset + 4 * made.index
     shutil.copytree(model_dir, out_dir, copy_function=shutil.copyfile, dirs_exist_ok=True)
+    # copytree copies a directory's mode, and /models is read-only: the harness moves W' out of
+    # /io/perturbed afterwards, which needs writable directories (runner.py _perturb)
+    for q in [out_dir, *out_dir.rglob("*")]:
+        q.chmod(0o755 if q.is_dir() else 0o644)
     with (out_dir / MODEL).open("r+b") as f:
         f.seek(at)
         f.write(struct.pack("<f", made.new))

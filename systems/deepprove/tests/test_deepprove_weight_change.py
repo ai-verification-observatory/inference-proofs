@@ -17,6 +17,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import shutil
 import struct
 from pathlib import Path
 from types import ModuleType
@@ -118,6 +119,25 @@ def test_perturbation(tool: ModuleType, change: str, tmp_path: Path) -> None:
     doc = {"schema": "adapter-out/1", "contract": "adapter/1", "subcommand": "perturb",
            "phases": [], "warnings": [], "perturbation": record}  # fmt: skip
     assert SchemaRegistry.from_tree(ROOT / "schema").errors("adapter-out/1", doc) == []
+
+
+def test_perturbation_from_read_only_models(tool: ModuleType, change: str, tmp_path: Path) -> None:
+    """/models is read-only on the host: W' must still move out of /io/perturbed, as the
+    harness moves it (runner.py _perturb), across file systems (copy then delete)."""
+    src, out = tmp_path / "models", tmp_path / "perturbed"
+    write_model(src, VALUES)
+    for q in [*src.iterdir(), src]:
+        q.chmod(0o555 if q.is_dir() else 0o444)
+    try:
+        tool.perturbation(src, out, change)
+        moved = tmp_path / "cache" / "w-prime"
+        shutil.copytree(out, moved)
+        shutil.rmtree(out)  # what shutil.move does across file systems
+    finally:
+        for q in [src, *src.iterdir()]:
+            q.chmod(0o755 if q.is_dir() else 0o644)
+    assert not out.exists()
+    assert sorted(p.name for p in moved.iterdir()) == sorted(p.name for p in src.iterdir())
 
 
 @pytest.mark.parametrize(
