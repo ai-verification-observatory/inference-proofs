@@ -1,17 +1,19 @@
 """STANDARD.md §6.2 MODEL on the fake: W' from the adapter's `perturb`, its stored commitment,
 C3 and P1."""
 
+import dataclasses
 import io
 import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 
 from iproofs import cli
-from iproofs.adapter import InProcessRunner
+from iproofs.adapter import InProcessRunner, StepResult
 from iproofs.errors import IProofsError
 from iproofs.provenance import model_digest
 from iproofs.runner import JobSpec, Runner, prepare_perturbed
@@ -131,6 +133,40 @@ def test_a_w_prime_other_than_system_yaml_records_is_refused(tmp_path: Path, cac
     with pytest.raises(IProofsError, match=f"perturb made W' {made}"):
         prepare_perturbed(runner(other), spec(other, False), cache, CHANGE)
     assert not (other / "results/v0.1/fake/_controls").exists()
+
+
+class Keyed:
+    """The fake adapter, whose commit also leaves a verifier key and a prover key in /io/state."""
+
+    def __init__(self, r: Path) -> None:
+        self.inner = InProcessRunner(r / "systems/fake/entrypoint", REGISTRY, env=ENV)
+
+    def run(self, image: str, sub: str, io: Path, **kw: Any) -> StepResult:
+        result = self.inner.run(image, sub, io, **kw)
+        if sub != "commit" or result.out is None:
+            return result
+        (io / "state/vk.bin").write_bytes(b"verifier key")
+        (io / "state/pk.bin").write_bytes(b"prover key")
+        out = dataclasses.replace(result.out, verifier_files=("/io/state/vk.bin",),
+                                  prover_files=("/io/state/pk.bin",))  # fmt: skip
+        return dataclasses.replace(result, out=out)
+
+
+def test_perturbed_commitment_stores_no_prover_file(tmp_path: Path, cache: Path) -> None:
+    """A prover key can run to gigabytes: the stored perturbed commitment keeps its digest in
+    the record, its verifier files for C3, and no prover file; C3 and P1 still run."""
+    r = repo(tmp_path)
+    keyed = Runner(Keyed(r), root=r, registry=REGISTRY, image=IMAGE)  # type: ignore[arg-type]
+    stored = prepare_perturbed(keyed, spec(r, False), cache, CHANGE)
+    record = json.loads(stored.read_text())
+    assert [f["name"] for f in record["commitment"]["prover_files"]] == ["pk.bin"]
+    kept = stored.parent / "commitment"
+    assert sorted(str(p.relative_to(kept)) for p in kept.rglob("*")) == [
+        "verifier", "verifier/vk.bin"
+    ]  # fmt: skip
+    doc = json.loads((keyed.run(spec(r, True)) / "controls.json").read_text())
+    for cid in ("C3", "P1"):
+        assert (control(doc, cid)["outcome"], control(doc, cid)["passed"]) == ("rejected", True)
 
 
 def test_prover_side_without_perturbed_commitment(tmp_path: Path, cache: Path) -> None:

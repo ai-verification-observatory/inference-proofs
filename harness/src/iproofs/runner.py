@@ -3870,9 +3870,13 @@ def prepare_perturbed(runner: Runner, spec: JobSpec, cache: Path, change: str) -
     own `perturb` subcommand with the level's model change (`systems.<id>.model_change`) into
     `<cache>/perturbed/<system>/<model digest>/`, refused when its `info` does not list it; the
     setup and commit of W' run as control C3 with that perturbation in their job, and the commit
-    record and its files are stored under `results/<release>/<system>/_controls/<workload>/`.
-    Once per workload per release; W' stays in the cache on this host. Refused: a W' whose
-    digest is not the one `system.yaml` `w_prime` records, when it records one."""
+    record and its verifier files are stored under
+    `results/<release>/<system>/_controls/<workload>/`. Once per workload per release; W' stays
+    in the cache on this host. Refused: a W' whose digest is not the one `system.yaml` `w_prime`
+    records, when it records one. The record keeps the prover files' digests, not their bytes:
+    C3 verifies with W''s verifier files and P1 proves with the session's own commitment, so
+    nothing reads them, and a prover key can run to gigabytes (DeepProve's, about 8.5 GiB),
+    which git never holds (§12)."""
     import tempfile  # noqa: PLC0415
 
     out = perturbed_dir(Path(spec.results_root), spec.release, spec.system, spec.workload)
@@ -3920,7 +3924,9 @@ def prepare_perturbed(runner: Runner, spec: JobSpec, cache: Path, change: str) -
         if errors:
             raise IProofsError(ErrorKind.INTERNAL, "perturbed.json: " + "; ".join(errors))
         out.mkdir(parents=True)
-        shutil.copytree(job.staging / COMMITMENT_STORE, out / "commitment")
+        verifier = STORE_SIDES["verifier_files"]
+        shutil.copytree(job.staging / COMMITMENT_STORE / verifier,
+                        out / COMMITMENT_STORE / verifier)  # fmt: skip
         if job.raw:
             shutil.copytree(job.staging / RAW_DIR, out / RAW_DIR)
         write_json(out / "perturbed.json", record)
