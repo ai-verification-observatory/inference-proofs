@@ -154,9 +154,9 @@ One `one-shot` call generates the reply and proves it. STANDARD.md §4.3 splits 
 | `generate` | that line | "Running last iteration (heavy)" ([L635](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L615-L637)), logged after the loop's results thread has returned every generated token: the token loop that writes the reply's 512 tokens |
 | `trace` | that line | "Proving the trace" ([L832](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L832)): the whole sequence run once more, the trace the proof is of |
 | `prove` | that line | "Proof generated" ([L842](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L842)) |
-| `write` | that line | the call's end: the proof file encoded and written |
+| `write` | that line | the call's end: the proof file encoded and written, and the process's teardown (its ~190 GiB of host memory, the pk and the temporary tensor store freed) |
 
-The board reads `generate`, the phase `system.yaml` names in `generation_phase`, as the reply's generation; `load`, `trace`, `prove` and `write` are the proving part, as SASH's witness and proof are. `trace` is the model run once more over the reply already generated, to record what the proof checks; it produces no token. `prove` logs each call's steps to stderr. When any call's four lines are not each logged once, with a time and in order inside the call, the session reports one `prove` phase and a warning, and the board shows no split: the proofs are kept.
+The board reads `generate`, the phase `system.yaml` names in `generation_phase`, as the reply's generation; `load`, `trace`, `prove` and `write` are the proving part, as SASH's witness and proof are. `trace` is the model run once more over the reply already generated, to record what the proof checks; it produces no token. `prove` logs each call's steps to stderr. When any call's four lines are not each logged once under `zkml::model::llm`, with a time and in order inside the call, or the wall clock stepped during the call (its span differs from the monotonic one), the session reports one `prove` phase and a warning, and the board shows no split: the proofs are kept.
 
 ## Level 1 checks: how each control reaches the verifier
 

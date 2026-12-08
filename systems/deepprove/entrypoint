@@ -647,6 +647,7 @@ def prove_problems(proof: ProofFile, pk_setup: SetupId, digest: str) -> list[str
 # the last: the proof file's writing.
 STEP_LINES = ("LLM: running model with initial shape", "Running last iteration (heavy)",
               "Proving the trace", "Proof generated")  # fmt: skip
+STEP_TARGET = "zkml::model::llm:"  # the tracing target all four are logged under
 STEPS = ("load", "generate", "trace", "prove", "write")
 GENERATE = "generate"  # the step system.yaml `generation_phase` names
 STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?Z\s")
@@ -661,14 +662,20 @@ def stamp_of(line: str) -> float | None:
     return whole + (int(m[2]) / 10 ** len(m[2]) if m[2] else 0.0)
 
 
-def call_steps(stdout: str, started: float, ended: float) -> dict[str, float] | str:
+def call_steps(stdout: str, started: float, ended: float,
+               elapsed: float) -> dict[str, float] | str:  # fmt: skip
     """One worker call's wall time, from `started` to `ended` (time.time(), the clock tracing
-    stamps its lines with), cut at STEP_LINES into STEPS; or why it cannot be cut: a line
-    logged other than once, without its time, or out of order."""
+    stamps its lines with), cut at STEP_LINES into STEPS; or why it cannot be cut: the wall
+    clock stepped during the call (its span differs from `elapsed`, the monotonic one, by more
+    than 0.1 s and 0.01 %), or a line logged other than once, without its time, or out of
+    order."""
+    if abs((ended - started) - elapsed) > max(0.1, 1e-4 * elapsed):
+        return (f"the wall clock moved {ended - started - elapsed:+.3f} s against the monotonic "
+                "one during the call")  # fmt: skip
     lines = ANSI.sub("", stdout).splitlines()
     bounds = [started]
     for words in STEP_LINES:
-        hits = [ln for ln in lines if words in ln]
+        hits = [ln for ln in lines if STEP_TARGET in ln and words in ln]
         if len(hits) != 1:
             return f"{words!r} logged {len(hits)} times"
         at = stamp_of(hits[0])
@@ -720,8 +727,9 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         # (README.md §7). TMPDIR places the temporary tensor store and zkml's polynomial store
         # on /io
         p = run(worker_argv(model, text), cwd=STATE, env={"TMPDIR": STATE + "/tmp"})
-        seconds += time.monotonic() - t
-        cut = call_steps(p.stdout, wall, time.time())
+        elapsed = time.monotonic() - t
+        seconds += elapsed
+        cut = call_steps(p.stdout, wall, time.time(), elapsed)
         if isinstance(cut, str):
             uncut.append(f"req-{i}: {cut}")
         else:

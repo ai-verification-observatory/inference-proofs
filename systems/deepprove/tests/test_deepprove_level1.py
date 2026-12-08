@@ -279,17 +279,23 @@ def test_call_steps_hand_case(adapter: ModuleType) -> None:
             line("02:09.000000", "Proof generated"),
         ]
     )
-    assert adapter.call_steps(out, 100.0, 130.0) == {
+    assert adapter.call_steps(out, 100.0, 130.0, 30.0) == {
         "load": 10.25,
         "generate": 2.25,
         "trace": 0.5,
         "prove": 16.0,
         "write": 1.0,
     }
-    assert adapter.call_steps(out, 111.0, 130.0) == ("the logged steps are not in order inside "
-                                                     "the call")  # fmt: skip
+    assert adapter.call_steps(out, 111.0, 130.0, 19.0) == ("the logged steps are not in order "
+                                                           "inside the call")  # fmt: skip
+    assert adapter.call_steps(out, 100.0, 130.0, 25.0) == ("the wall clock moved +5.000 s "
+                                                           "against the monotonic one during "
+                                                           "the call")  # fmt: skip
+    other = out.replace("zkml::model::llm: Proof generated", "dp_crypto::x: Proof generated")
+    assert adapter.call_steps(other, 100.0, 130.0, 30.0) == "'Proof generated' logged 0 times"
     bare = out.replace("\x1b[2m1970-01-01T00:01:53Z\x1b[0m ", "")
-    assert adapter.call_steps(bare, 100.0, 130.0) == "'Proving the trace' logged without a time"
+    assert adapter.call_steps(bare, 100.0, 130.0, 30.0) == ("'Proving the trace' logged "
+                                                            "without a time")  # fmt: skip
 
 
 def test_prove_refuses_a_proof_of_other_tokens(
