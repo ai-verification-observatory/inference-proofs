@@ -10,7 +10,8 @@ standard error (`<case>.stderr`) and exit code (`<case>.exit`), kept as it print
   (the CPU build, default features), taken from the image's layer that holds it, run in `ubuntu:24.04` (linux/amd64,
   emulated). The verifier needs no GPU.
 - **Captured:** 8 Dec 2026.
-- **The proof:** req-0 of the 2026-12-08 session 1 on the GPT-2 rung (`preview/deepprove/slot-1`), 14,575,818 bytes,
+- **The proof:** req-0 of the first of the 2026-12-08 sessions on the GPT-2 rung with run 47869755657's image (its record was
+  `preview/deepprove/slot-1` until the sessions with the step split replaced it), 14,575,818 bytes,
   SHA-256 `62732e22f6e40103102822d072debd2375519f71ca84f00331bc353dc803e0e5`; its key is that session's setup's
   `gpt2.vk`. Neither is stored here.
 - **The command:** `deep-prove-cli verify proof.bin --vk gpt2.vk --max-context 1024 --ignore-eos true`, per case:

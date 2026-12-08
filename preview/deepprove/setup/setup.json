@@ -1,7 +1,7 @@
 {
   "archive": {
     "bytes": 9207152640,
-    "digest": "sha256:3a0520c3cec59892a3f4c9ce64a5ffbdc72bf8ba1965d70fc679371ecc12b613",
+    "digest": "sha256:8c6db68d0ec948ef9aaa9c41e7ef14347241844a721459c3109d47cfdd1f1a0c",
     "name": "state.tar",
     "root": "/io/state"
   },
@@ -15,7 +15,7 @@
     },
     "tier": "reported",
     "unit": "s",
-    "value": 12.351756409
+    "value": 13.041166248
   },
   "commands": [
     {
@@ -23,19 +23,19 @@
         "hosted",
         "taskset",
         "-c",
-        "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+        "48,49,50,51,52,53,54,55,56,57,58,59,60,61,62",
         "python3",
         "/opt/deepprove/entrypoint",
         "info",
         "/io/job.json",
         "/io/out.json"
       ],
-      "cpuset": "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+      "cpuset": "48,49,50,51,52,53,54,55,56,57,58,59,60,61,62",
       "exit_code": 0,
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-12-08T13:49:29Z",
+      "started_at": "2026-12-08T18:31:15Z",
       "step": "info"
     },
     {
@@ -43,19 +43,19 @@
         "hosted",
         "taskset",
         "-c",
-        "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+        "48,49,50,51,52,53,54,55,56,57,58,59,60,61,62",
         "python3",
         "/opt/deepprove/entrypoint",
         "setup",
         "/io/job.json",
         "/io/out.json"
       ],
-      "cpuset": "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+      "cpuset": "48,49,50,51,52,53,54,55,56,57,58,59,60,61,62",
       "exit_code": 0,
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-12-08T13:49:29Z",
+      "started_at": "2026-12-08T18:31:15Z",
       "step": "setup"
     },
     {
@@ -63,45 +63,45 @@
         "hosted",
         "taskset",
         "-c",
-        "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+        "48,49,50,51,52,53,54,55,56,57,58,59,60,61,62",
         "python3",
         "/opt/deepprove/entrypoint",
         "commit",
         "/io/job.json",
         "/io/out.json"
       ],
-      "cpuset": "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+      "cpuset": "48,49,50,51,52,53,54,55,56,57,58,59,60,61,62",
       "exit_code": 0,
       "gpus": "device=0",
       "mems": "1",
       "network": "provider",
-      "started_at": "2026-12-08T13:49:29Z",
+      "started_at": "2026-12-08T18:31:15Z",
       "step": "commit"
     }
   ],
   "commitment": {
-    "commitment_id": "sha256:65e9c2e511e4289c73d1fb4e8494822f98519e8b78c9927ec1b7eca2e9c42525",
+    "commitment_id": "sha256:4d713c1a0e1802486460c212906e3e0dedab2170eb3adcd6b1360ea9aa190205",
     "prover_files": [
       {
         "bytes": 9207004960,
-        "digest": "sha256:883ddbcfe274ecb74e9ed7312e85b73a2153082f9a1265b042c0c41b54b72bf5",
+        "digest": "sha256:2e83b9588ddc5fa1b5390ea11c1127398a62ae8ad4f44047ae42f0b81ba889a7",
         "name": "gpt2.pk"
       }
     ],
     "verifier_files": [
       {
-        "bytes": 48638,
-        "digest": "sha256:3bcdf63d95595a76d1ef52dfe490e30540ff606631b4d7da0127cff5a98ab77a",
+        "bytes": 48633,
+        "digest": "sha256:64f2c094bb67c5d604450bf7c902afcb1acfc88b698cc83b0d03cbebc2da6fb8",
         "name": "gpt2.vk"
       },
       {
         "bytes": 2059,
-        "digest": "sha256:e37f0f1c874a54c59e20255a40f17924a6d18e438965ff062a69ea1ce4745100",
+        "digest": "sha256:3b99c98be4c8d420ed82c10a165c4433a451e2e5ea09c2c97ce38a2c2ce7fff7",
         "name": "commit.json"
       }
     ]
   },
-  "ended_at": "2026-12-08T13:52:54Z",
+  "ended_at": "2026-12-08T18:35:00Z",
   "failure": null,
   "gpu_count": {
     "grade": "asserted",
@@ -129,10 +129,10 @@
     },
     "tier": "reported",
     "unit": "gpu_s",
-    "value": 205.879415183
+    "value": 225.834260395
   },
   "harness": {
-    "git_commit": "f1be28e8a9fda44068fc1f4b2b6d1d6b545a83ba",
+    "git_commit": "99fde2b67bc4d3e4b91cc53316d3b24e08ab29fd",
     "git_dirty": false,
     "lock_digest": "sha256:65a347f185a7de70e162c0d4184fb6aa1a52e560ba34a75ecb1d4ce8838c4c30",
     "nonconforming": true,
@@ -206,17 +206,27 @@
     "container": {
       "cgroup_version": "2",
       "execution": "hosted",
-      "shm_bytes": 3117615865856
+      "shm_bytes": 2144787095552
     },
     "cpu": {
       "bound_prover": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
         56,
         57,
         58,
         59,
         60,
         61,
-        62,
+        62
+      ],
+      "bound_verifier": [
         63,
         64,
         65,
@@ -226,45 +236,35 @@
         69,
         70
       ],
-      "bound_verifier": [
-        71,
-        72,
-        73,
-        74,
-        75,
-        76,
-        77,
-        78
-      ],
       "bound_verifier_single": [
-        71
+        63
       ],
-      "cgroup_quota_cpus": 26.0,
-      "logical_cpus": 224,
-      "model": "INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.10GHz",
-      "physical_cores": 112,
+      "cgroup_quota_cpus": 23.0,
+      "logical_cpus": 192,
+      "model": "Intel(R) Xeon(R) Platinum 8488C",
+      "physical_cores": 96,
       "smt_active": true,
       "sockets": 2
     },
     "disk": {
-      "free_bytes_at_start": 10298555998208
+      "free_bytes_at_start": 29041174147072
     },
     "gpu": {
       "bound_index": 0,
       "count_visible": 1,
-      "cuda_driver_api": "13.0",
-      "driver_version": "580.196.07",
+      "cuda_driver_api": "13.2",
+      "driver_version": "595.112.13",
       "memory_total_mib": 143771,
       "model": "NVIDIA H200",
       "numa_node": 1
     },
     "kernel": {
-      "release": "6.18.55+"
+      "release": "6.12.115-140.210.amzn2023.x86_64"
     },
     "memory": {
-      "available_bytes_at_start": 2798466707456,
-      "cgroup_limit_bytes": 360000000000,
-      "total_bytes": 3119975161856
+      "available_bytes_at_start": 1936004632576,
+      "cgroup_limit_bytes": 256000000000,
+      "total_bytes": 2147443138560
     },
     "numa": {
       "bound_mems": [
@@ -288,7 +288,7 @@
         },
         "tier": "reported",
         "unit": "s",
-        "value": 7.94495017407462
+        "value": 7.983627541019814
       },
       "setup": {
         "grade": "measured",
@@ -300,7 +300,7 @@
         },
         "tier": "reported",
         "unit": "s",
-        "value": 175.1471570758149
+        "value": 193.78790922398912
       }
     }
   },
@@ -319,7 +319,7 @@
   },
   "schema": "setup/1",
   "setup_id": "2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1",
-  "started_at": "2026-12-08T13:49:28Z",
+  "started_at": "2026-12-08T18:31:14Z",
   "status": "completed",
   "steps": {
     "commit": {
@@ -332,7 +332,7 @@
       },
       "tier": "reported",
       "unit": "s",
-      "value": 183.16680212
+      "value": 201.899857506
     },
     "info": {
       "grade": "measured",
@@ -344,7 +344,7 @@
       },
       "tier": "reported",
       "unit": "s",
-      "value": 0.06438115
+      "value": 0.114396415
     },
     "setup": {
       "grade": "measured",
@@ -356,16 +356,16 @@
       },
       "tier": "reported",
       "unit": "s",
-      "value": 0.064625061
+      "value": 0.064477237
     }
   },
   "system": {
-    "adapter_commit": "726a7685bd5586be443bdfb93f2256e7b2bfd24e",
+    "adapter_commit": "7bdeeeaf4c86bb889fe28388aae86ec0bf3c34ed",
     "adapter_dirty": false,
     "claim_digest": "sha256:de8ef219a2607c471f7503ef48e43d3935770c9f22a5ba729511c1d03f5df294",
     "image": {
       "digest_kind": "manifest",
-      "ref": "ghcr.io/ai-verification-observatory/deepprove@sha256:d8a5673e6399e0a12038302b9ae9f8129de74dae8469703ae65fbb2471da4333"
+      "ref": "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
     },
     "image_inputs": [
       {
@@ -389,7 +389,7 @@
       "perturb",
       "mutate_reply"
     ],
-    "system_manifest_digest": "sha256:d76ea370a06e1a61d2b6f9628c48001676caaefaf0b2a23fa03ac2b34a87767f",
+    "system_manifest_digest": "sha256:cb12047c1daa3e8c09a49228b65c5006097e6feac0a9bf2b3b6f773930271725",
     "upstream": {
       "commit": "099797630784ee3868d5755de439c2826439f4ff",
       "repo": "Lagrange-Labs/deep-prove"
@@ -405,10 +405,10 @@
     },
     "tier": "reported",
     "unit": "s",
-    "value": 205.879415183
+    "value": 225.834260395
   },
   "warnings": [
-    "conformance: PC-DRIVER: driver '580.196.07', the profile pins 'unpinned'"
+    "conformance: PC-DRIVER: driver '595.112.13', the profile pins 'unpinned'"
   ],
   "workload": {
     "file_digest": "sha256:78f63eaf75a7e91e658734ad7c47d81bb159052af99564760884a1891c7c8218",

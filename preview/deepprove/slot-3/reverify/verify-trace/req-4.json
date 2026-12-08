@@ -313,6 +313,10 @@
     },
     {
       "bytes": null,
+      "path": "/usr/lib/python3.12/__pycache__/datetime.cpython-312.pyc"
+    },
+    {
+      "bytes": null,
       "path": "/usr/lib/python3.12/__pycache__/pathlib.cpython-312.pyc"
     },
     {
@@ -336,7 +340,7 @@
       "path": "/usr/lib/python3.12/__pycache__/typing.cpython-312.pyc"
     },
     {
-      "bytes": 9997,
+      "bytes": 10139,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-4/job.json"
     },
     {
@@ -344,15 +348,15 @@
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-4/verifier/commit.json"
     },
     {
-      "bytes": 48638,
+      "bytes": 48633,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-4/verifier/gpt2.vk"
     },
     {
-      "bytes": 14575584,
+      "bytes": 14575450,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-4/proof/proof.bin"
     },
     {
-      "bytes": 14575584,
+      "bytes": 14575450,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-4/verify/proof.bin"
     },
     {
@@ -376,7 +380,7 @@
       "path": "/sys/fs/cgroup/cpu.max"
     },
     {
-      "bytes": 225,
+      "bytes": 224,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-4/commands.jsonl"
     },
     {
@@ -389,7 +393,7 @@
   "schema": "verify-trace/1",
   "tool": "strace",
   "trace": {
-    "bytes": 32860,
-    "digest": "sha256:b897d74f7c0c3ed9e5852b342c2f397f79bd4a7c09bdcdfa3f8142b093e7cc46"
+    "bytes": 33056,
+    "digest": "sha256:80badbfc3c4b0d3887efe2b95542fc2401ea91591535e515becaa019d1e28888"
   }
 }

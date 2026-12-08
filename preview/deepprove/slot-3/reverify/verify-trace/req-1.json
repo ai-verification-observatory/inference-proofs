@@ -313,6 +313,10 @@
     },
     {
       "bytes": null,
+      "path": "/usr/lib/python3.12/__pycache__/datetime.cpython-312.pyc"
+    },
+    {
+      "bytes": null,
       "path": "/usr/lib/python3.12/__pycache__/pathlib.cpython-312.pyc"
     },
     {
@@ -336,7 +340,7 @@
       "path": "/usr/lib/python3.12/__pycache__/typing.cpython-312.pyc"
     },
     {
-      "bytes": 9976,
+      "bytes": 9900,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/job.json"
     },
     {
@@ -344,15 +348,15 @@
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/verifier/commit.json"
     },
     {
-      "bytes": 48638,
+      "bytes": 48633,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/verifier/gpt2.vk"
     },
     {
-      "bytes": 14594036,
+      "bytes": 14598462,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/proof/proof.bin"
     },
     {
-      "bytes": 14594036,
+      "bytes": 14598462,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/verify/proof.bin"
     },
     {
@@ -376,11 +380,11 @@
       "path": "/sys/fs/cgroup/cpu.max"
     },
     {
-      "bytes": 225,
+      "bytes": 224,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/commands.jsonl"
     },
     {
-      "bytes": 513,
+      "bytes": 512,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-1/out.json"
     }
   ],
@@ -389,7 +393,7 @@
   "schema": "verify-trace/1",
   "tool": "strace",
   "trace": {
-    "bytes": 32860,
-    "digest": "sha256:828c861fe2ecd7e4a799b64d83f43305e3c59589f2ac8a9589059923e110c600"
+    "bytes": 33056,
+    "digest": "sha256:51d9f3a71a830bde7ccb334ffed56a84be0f5ba6360082ea99351772cd229671"
   }
 }

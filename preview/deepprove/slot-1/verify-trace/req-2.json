@@ -1,5 +1,5 @@
 {
-  "failed_opens": 51,
+  "failed_opens": 58,
   "gpu_devices_opened": [],
   "gpu_visible": false,
   "mode": "hosted",
@@ -94,10 +94,6 @@
     {
       "bytes": null,
       "path": "/lib/x86_64-linux-gnu/libcrypto.so.3"
-    },
-    {
-      "bytes": null,
-      "path": "/proc/sys/crypto/fips_enabled"
     },
     {
       "bytes": null,
@@ -313,6 +309,10 @@
     },
     {
       "bytes": null,
+      "path": "/usr/lib/python3.12/__pycache__/datetime.cpython-312.pyc"
+    },
+    {
+      "bytes": null,
       "path": "/usr/lib/python3.12/__pycache__/pathlib.cpython-312.pyc"
     },
     {
@@ -336,7 +336,7 @@
       "path": "/usr/lib/python3.12/__pycache__/typing.cpython-312.pyc"
     },
     {
-      "bytes": 10038,
+      "bytes": 10008,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-2/job.json"
     },
     {
@@ -344,15 +344,15 @@
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-2/verifier/commit.json"
     },
     {
-      "bytes": 48638,
+      "bytes": 48633,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-2/verifier/gpt2.vk"
     },
     {
-      "bytes": 14575683,
+      "bytes": 14575346,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-2/proof/proof.bin"
     },
     {
-      "bytes": 14575683,
+      "bytes": 14575346,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-2/verify/proof.bin"
     },
     {
@@ -376,7 +376,7 @@
       "path": "/sys/fs/cgroup/cpu.max"
     },
     {
-      "bytes": 223,
+      "bytes": 226,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-2/commands.jsonl"
     },
     {
@@ -389,7 +389,7 @@
   "schema": "verify-trace/1",
   "tool": "strace",
   "trace": {
-    "bytes": 34145,
-    "digest": "sha256:f2ea19aa51dea4059c873ed6fe73a42e92c65236c5cdfddccdcc8c25c164f380"
+    "bytes": 36013,
+    "digest": "sha256:60a16cb428369b393c00f88414e8b6764d205d759834e8b925991d5666acfcdc"
   }
 }

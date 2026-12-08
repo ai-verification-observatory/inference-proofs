@@ -309,6 +309,10 @@
     },
     {
       "bytes": null,
+      "path": "/usr/lib/python3.12/__pycache__/datetime.cpython-312.pyc"
+    },
+    {
+      "bytes": null,
       "path": "/usr/lib/python3.12/__pycache__/pathlib.cpython-312.pyc"
     },
     {
@@ -340,15 +344,15 @@
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-0/verifier/commit.json"
     },
     {
-      "bytes": 48638,
+      "bytes": 48633,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-0/verifier/gpt2.vk"
     },
     {
-      "bytes": 14573488,
+      "bytes": 14573463,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-0/proof/proof.bin"
     },
     {
-      "bytes": 14573488,
+      "bytes": 14573463,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-0/verify/proof.bin"
     },
     {
@@ -385,7 +389,7 @@
   "schema": "verify-trace/1",
   "tool": "strace",
   "trace": {
-    "bytes": 35817,
-    "digest": "sha256:1434b032c79582782493b276aad52030968da4ab7f8664552c6268a0c611e102"
+    "bytes": 36013,
+    "digest": "sha256:9b4fdd5564eccf722e12a80e89337fe7c09a7bb7e346fea61249ef0cf5f41edb"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "failed_opens": 41,
+  "failed_opens": 42,
   "gpu_devices_opened": [],
   "gpu_visible": false,
   "mode": "hosted",
@@ -313,6 +313,10 @@
     },
     {
       "bytes": null,
+      "path": "/usr/lib/python3.12/__pycache__/datetime.cpython-312.pyc"
+    },
+    {
+      "bytes": null,
       "path": "/usr/lib/python3.12/__pycache__/pathlib.cpython-312.pyc"
     },
     {
@@ -336,7 +340,7 @@
       "path": "/usr/lib/python3.12/__pycache__/typing.cpython-312.pyc"
     },
     {
-      "bytes": 10038,
+      "bytes": 10008,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-2/job.json"
     },
     {
@@ -344,15 +348,15 @@
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-2/verifier/commit.json"
     },
     {
-      "bytes": 48638,
+      "bytes": 48633,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-2/verifier/gpt2.vk"
     },
     {
-      "bytes": 14575683,
+      "bytes": 14575346,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-2/proof/proof.bin"
     },
     {
-      "bytes": 14575683,
+      "bytes": 14575346,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-2/verify/proof.bin"
     },
     {
@@ -376,10 +380,6 @@
       "path": "/sys/fs/cgroup/cpu.max"
     },
     {
-      "bytes": null,
-      "path": "/sys/devices/system/cpu/online"
-    },
-    {
       "bytes": 225,
       "path": "/tmp/iproofs/stored/dev-results/v1.0/deepprove/2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/.reverify-staging/verify/req-2/commands.jsonl"
     },
@@ -393,7 +393,7 @@
   "schema": "verify-trace/1",
   "tool": "strace",
   "trace": {
-    "bytes": 32748,
-    "digest": "sha256:2a51721fed70604deb0262ed095818bd0cd426820156ec0af3d3269cac042138"
+    "bytes": 33056,
+    "digest": "sha256:d2279be241a5c4d026d5b7686e8c5aee4eef62c4c68808dbe7598df7480298ba"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "failed_opens": 50,
+  "failed_opens": 58,
   "gpu_devices_opened": [],
   "gpu_visible": false,
   "mode": "hosted",
@@ -94,10 +94,6 @@
     {
       "bytes": null,
       "path": "/lib/x86_64-linux-gnu/libcrypto.so.3"
-    },
-    {
-      "bytes": null,
-      "path": "/proc/sys/crypto/fips_enabled"
     },
     {
       "bytes": null,
@@ -313,6 +309,10 @@
     },
     {
       "bytes": null,
+      "path": "/usr/lib/python3.12/__pycache__/datetime.cpython-312.pyc"
+    },
+    {
+      "bytes": null,
       "path": "/usr/lib/python3.12/__pycache__/pathlib.cpython-312.pyc"
     },
     {
@@ -336,7 +336,7 @@
       "path": "/usr/lib/python3.12/__pycache__/typing.cpython-312.pyc"
     },
     {
-      "bytes": 10006,
+      "bytes": 10003,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/job.json"
     },
     {
@@ -344,15 +344,15 @@
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/verifier/commit.json"
     },
     {
-      "bytes": 48638,
+      "bytes": 48633,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/verifier/gpt2.vk"
     },
     {
-      "bytes": 14598944,
+      "bytes": 14598954,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/proof/proof.bin"
     },
     {
-      "bytes": 14598944,
+      "bytes": 14598954,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/verify/proof.bin"
     },
     {
@@ -376,15 +376,11 @@
       "path": "/sys/fs/cgroup/cpu.max"
     },
     {
-      "bytes": null,
-      "path": "/sys/devices/system/cpu/online"
-    },
-    {
-      "bytes": 223,
+      "bytes": 226,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/commands.jsonl"
     },
     {
-      "bytes": 500,
+      "bytes": 501,
       "path": "/tmp/iproofs/out/dev-results/v1.0/deepprove/.staging-2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/verify/req-3/out.json"
     }
   ],
@@ -393,7 +389,7 @@
   "schema": "verify-trace/1",
   "tool": "strace",
   "trace": {
-    "bytes": 34385,
-    "digest": "sha256:8cd1c3cfa6a4436e9f785c23cdc00c094e24579dfe1136be3f1fa0b119c37868"
+    "bytes": 36013,
+    "digest": "sha256:0ae4896c11292c5c50ff8de6990e428a7c79bbe9af9eed68b1ab327a54d1164d"
   }
 }
