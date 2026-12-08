@@ -107,6 +107,10 @@
     },
     "deepprove": {
       "code": "restricted_licence",
+      "licence": {
+        "name": "Lagrange's software licence agreement (proprietary)",
+        "url": "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/LICENSE"
+      },
       "models": [
         "GPT-2, Gemma 3, Llama 2",
         "google/gemma-3-1b-it (model id as given)",
@@ -114,10 +118,6 @@
       ],
       "name": "DeepProve",
       "reason": "not yet run",
-      "reason_source": {
-        "url": "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/deep-prove/src/verify.rs#L30-L34",
-        "words": "At 09979763, deep-prove-cli verify takes a verifying key of its own (--vk), \"as written by `deep-prove-worker setup`\"; no session has run at this commit yet."
-      },
       "status": {
         "state": "active"
       },

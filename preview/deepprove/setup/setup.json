@@ -1,0 +1,430 @@
+{
+  "archive": {
+    "bytes": 9207152640,
+    "digest": "sha256:3a0520c3cec59892a3f4c9ce64a5ffbdc72bf8ba1965d70fc679371ecc12b613",
+    "name": "state.tar",
+    "root": "/io/state"
+  },
+  "archive_seconds": {
+    "grade": "measured",
+    "null_reason": null,
+    "scope": "primitive",
+    "source": {
+      "kind": "harness",
+      "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/archive"
+    },
+    "tier": "reported",
+    "unit": "s",
+    "value": 12.351756409
+  },
+  "commands": [
+    {
+      "argv": [
+        "hosted",
+        "taskset",
+        "-c",
+        "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+        "python3",
+        "/opt/deepprove/entrypoint",
+        "info",
+        "/io/job.json",
+        "/io/out.json"
+      ],
+      "cpuset": "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+      "exit_code": 0,
+      "gpus": "device=0",
+      "mems": "1",
+      "network": "provider",
+      "started_at": "2026-12-08T13:49:29Z",
+      "step": "info"
+    },
+    {
+      "argv": [
+        "hosted",
+        "taskset",
+        "-c",
+        "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+        "python3",
+        "/opt/deepprove/entrypoint",
+        "setup",
+        "/io/job.json",
+        "/io/out.json"
+      ],
+      "cpuset": "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+      "exit_code": 0,
+      "gpus": "device=0",
+      "mems": "1",
+      "network": "provider",
+      "started_at": "2026-12-08T13:49:29Z",
+      "step": "setup"
+    },
+    {
+      "argv": [
+        "hosted",
+        "taskset",
+        "-c",
+        "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+        "python3",
+        "/opt/deepprove/entrypoint",
+        "commit",
+        "/io/job.json",
+        "/io/out.json"
+      ],
+      "cpuset": "56,57,58,59,60,61,62,63,64,65,66,67,68,69,70",
+      "exit_code": 0,
+      "gpus": "device=0",
+      "mems": "1",
+      "network": "provider",
+      "started_at": "2026-12-08T13:49:29Z",
+      "step": "commit"
+    }
+  ],
+  "commitment": {
+    "commitment_id": "sha256:65e9c2e511e4289c73d1fb4e8494822f98519e8b78c9927ec1b7eca2e9c42525",
+    "prover_files": [
+      {
+        "bytes": 9207004960,
+        "digest": "sha256:883ddbcfe274ecb74e9ed7312e85b73a2153082f9a1265b042c0c41b54b72bf5",
+        "name": "gpt2.pk"
+      }
+    ],
+    "verifier_files": [
+      {
+        "bytes": 48638,
+        "digest": "sha256:3bcdf63d95595a76d1ef52dfe490e30540ff606631b4d7da0127cff5a98ab77a",
+        "name": "gpt2.vk"
+      },
+      {
+        "bytes": 2059,
+        "digest": "sha256:e37f0f1c874a54c59e20255a40f17924a6d18e438965ff062a69ea1ce4745100",
+        "name": "commit.json"
+      }
+    ]
+  },
+  "ended_at": "2026-12-08T13:52:54Z",
+  "failure": null,
+  "gpu_count": {
+    "grade": "asserted",
+    "null_reason": null,
+    "scope": null,
+    "source": {
+      "kind": "reference_file",
+      "ref": "reference/v1.0.yaml#/profiles/prover-h200-hosted/gpu/count"
+    },
+    "tier": "reported",
+    "unit": "count",
+    "value": 1
+  },
+  "gpu_seconds": {
+    "grade": "derived",
+    "null_reason": null,
+    "scope": "whole_wall",
+    "source": {
+      "inputs": [
+        "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/gpu_count",
+        "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/total_seconds"
+      ],
+      "kind": "derivation",
+      "ref": "iproofs.setups.gpu_seconds@1"
+    },
+    "tier": "reported",
+    "unit": "gpu_s",
+    "value": 205.879415183
+  },
+  "harness": {
+    "git_commit": "f1be28e8a9fda44068fc1f4b2b6d1d6b545a83ba",
+    "git_dirty": false,
+    "lock_digest": "sha256:65a347f185a7de70e162c0d4184fb6aa1a52e560ba34a75ecb1d4ce8838c4c30",
+    "nonconforming": true,
+    "version": "1.0.0"
+  },
+  "jobs": {
+    "commit": {
+      "contract": "adapter/1",
+      "control": false,
+      "model_dir": "/models",
+      "run_id": "2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1",
+      "schema": "adapter-job/1",
+      "shape": {
+        "batch_size": 1,
+        "batches_per_session": 5,
+        "context_window": 1024,
+        "output_tokens": 512,
+        "prompt_tokens": 512
+      },
+      "subcommand": "commit",
+      "workload": {
+        "id": "l1-gpt2-p512-o512",
+        "version": 1
+      }
+    },
+    "info": {
+      "contract": "adapter/1",
+      "control": false,
+      "run_id": "2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1",
+      "schema": "adapter-job/1",
+      "shape": {
+        "batch_size": 1,
+        "batches_per_session": 5,
+        "context_window": 1024,
+        "output_tokens": 512,
+        "prompt_tokens": 512
+      },
+      "subcommand": "info",
+      "workload": {
+        "id": "l1-gpt2-p512-o512",
+        "version": 1
+      }
+    },
+    "setup": {
+      "contract": "adapter/1",
+      "control": false,
+      "run_id": "2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1",
+      "schema": "adapter-job/1",
+      "shape": {
+        "batch_size": 1,
+        "batches_per_session": 5,
+        "context_window": 1024,
+        "output_tokens": 512,
+        "prompt_tokens": 512
+      },
+      "subcommand": "setup",
+      "workload": {
+        "id": "l1-gpt2-p512-o512",
+        "version": 1
+      }
+    }
+  },
+  "kernels": null,
+  "level": {
+    "digest": "sha256:6b7b0a069f46a5d6646e3768b57d0b77c01492ea12e80f639b59cb3d819aaa3e",
+    "id": "L1",
+    "rung": "gpt-2"
+  },
+  "logs": [],
+  "machine": {
+    "container": {
+      "cgroup_version": "2",
+      "execution": "hosted",
+      "shm_bytes": 3117615865856
+    },
+    "cpu": {
+      "bound_prover": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70
+      ],
+      "bound_verifier": [
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78
+      ],
+      "bound_verifier_single": [
+        71
+      ],
+      "cgroup_quota_cpus": 26.0,
+      "logical_cpus": 224,
+      "model": "INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.10GHz",
+      "physical_cores": 112,
+      "smt_active": true,
+      "sockets": 2
+    },
+    "disk": {
+      "free_bytes_at_start": 10298555998208
+    },
+    "gpu": {
+      "bound_index": 0,
+      "count_visible": 1,
+      "cuda_driver_api": "13.0",
+      "driver_version": "580.196.07",
+      "memory_total_mib": 143771,
+      "model": "NVIDIA H200",
+      "numa_node": 1
+    },
+    "kernel": {
+      "release": "6.18.55+"
+    },
+    "memory": {
+      "available_bytes_at_start": 2798466707456,
+      "cgroup_limit_bytes": 360000000000,
+      "total_bytes": 3119975161856
+    },
+    "numa": {
+      "bound_mems": [
+        1
+      ],
+      "nodes": 2
+    },
+    "os": {},
+    "provider": "Hugging Face Jobs",
+    "verifier_host": "same_as_prover"
+  },
+  "phases": {
+    "commit": {
+      "record": {
+        "grade": "measured",
+        "null_reason": null,
+        "scope": "primitive",
+        "source": {
+          "kind": "adapter",
+          "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/record"
+        },
+        "tier": "reported",
+        "unit": "s",
+        "value": 7.94495017407462
+      },
+      "setup": {
+        "grade": "measured",
+        "null_reason": null,
+        "scope": "primitive",
+        "source": {
+          "kind": "adapter",
+          "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/phases/commit/setup"
+        },
+        "tier": "reported",
+        "unit": "s",
+        "value": 175.1471570758149
+      }
+    }
+  },
+  "profile": {
+    "prover": "prover-h200-hosted",
+    "reference_digest": "sha256:5efc64f73f37097073813728a545d6037032e125586202b72bfa52acfe7949ee",
+    "reference_file": "reference/v1.0.yaml"
+  },
+  "prompts_file": null,
+  "provider": "Hugging Face Jobs",
+  "release": "v1.0",
+  "runner": {
+    "affiliated_systems": [],
+    "handle": "undeclared",
+    "organisation": "undeclared"
+  },
+  "schema": "setup/1",
+  "setup_id": "2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1",
+  "started_at": "2026-12-08T13:49:28Z",
+  "status": "completed",
+  "steps": {
+    "commit": {
+      "grade": "measured",
+      "null_reason": null,
+      "scope": "commit",
+      "source": {
+        "kind": "harness",
+        "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/steps/commit"
+      },
+      "tier": "reported",
+      "unit": "s",
+      "value": 183.16680212
+    },
+    "info": {
+      "grade": "measured",
+      "null_reason": null,
+      "scope": "setup",
+      "source": {
+        "kind": "harness",
+        "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/steps/info"
+      },
+      "tier": "reported",
+      "unit": "s",
+      "value": 0.06438115
+    },
+    "setup": {
+      "grade": "measured",
+      "null_reason": null,
+      "scope": "setup",
+      "source": {
+        "kind": "harness",
+        "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/steps/setup"
+      },
+      "tier": "reported",
+      "unit": "s",
+      "value": 0.064625061
+    }
+  },
+  "system": {
+    "adapter_commit": "726a7685bd5586be443bdfb93f2256e7b2bfd24e",
+    "adapter_dirty": false,
+    "claim_digest": "sha256:de8ef219a2607c471f7503ef48e43d3935770c9f22a5ba729511c1d03f5df294",
+    "image": {
+      "digest_kind": "manifest",
+      "ref": "ghcr.io/ai-verification-observatory/deepprove@sha256:d8a5673e6399e0a12038302b9ae9f8129de74dae8469703ae65fbb2471da4333"
+    },
+    "image_inputs": [
+      {
+        "digest": "sha256:68b57ef62906238643d83f53f11d72e8ee36e20e22b660e5895c011076c1e54b",
+        "name": "deep-prove",
+        "url": "https://github.com/Lagrange-Labs/deep-prove.git#099797630784ee3868d5755de439c2826439f4ff"
+      },
+      {
+        "digest": "sha256:12d13a398249b6e26a5364d66299b1628b817ca93ddf3ad53e2b8d0803c0e3e5",
+        "name": "rust-nightly-2026-01-27",
+        "url": "https://static.rust-lang.org/dist/2026-01-27/rust-nightly-x86_64-unknown-linux-gnu.tar.xz"
+      },
+      {
+        "digest": "sha256:560412532a1205145d5f21585274fb2cef61273496ddc7186aec855aab01a8cd",
+        "name": "ppot-0080-20",
+        "url": "https://pse-trusted-setup-ppot.s3.eu-central-1.amazonaws.com/pot28_0080/ppot_0080_20.ptau"
+      }
+    ],
+    "name": "deepprove",
+    "optional_subcommands": [
+      "perturb",
+      "mutate_reply"
+    ],
+    "system_manifest_digest": "sha256:d76ea370a06e1a61d2b6f9628c48001676caaefaf0b2a23fa03ac2b34a87767f",
+    "upstream": {
+      "commit": "099797630784ee3868d5755de439c2826439f4ff",
+      "repo": "Lagrange-Labs/deep-prove"
+    }
+  },
+  "total_seconds": {
+    "grade": "measured",
+    "null_reason": null,
+    "scope": "whole_wall",
+    "source": {
+      "kind": "harness",
+      "ref": "/tmp/iproofs/out/dev-results/v1.0/deepprove/_setups/2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1/setup.json#/started_at"
+    },
+    "tier": "reported",
+    "unit": "s",
+    "value": 205.879415183
+  },
+  "warnings": [
+    "conformance: PC-DRIVER: driver '580.196.07', the profile pins 'unpinned'"
+  ],
+  "workload": {
+    "file_digest": "sha256:78f63eaf75a7e91e658734ad7c47d81bb159052af99564760884a1891c7c8218",
+    "id": "l1-gpt2-p512-o512",
+    "model": {
+      "digest": "sha256:703f4985110b821e5511ec79888fc1de225d9a3ecc4315b7d4e7fb80ae7264ce",
+      "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+      "source": "huggingface:openai-community/gpt2"
+    },
+    "shape": {
+      "batch_size": 1,
+      "batches_per_session": 5,
+      "context_window": 1024,
+      "output_tokens": 512,
+      "prompt_tokens": 512
+    },
+    "version": 1
+  }
+}

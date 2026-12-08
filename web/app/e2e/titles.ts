@@ -48,7 +48,6 @@ export const TITLES: Record<string, string> = {
   '/not-run/another-kind-of-check': 'Systems not run, Inference Proofs',
   '/not-run/a-different-statement': 'Systems not run, Inference Proofs',
   '/not-run/no-public-verifier?s=attestable': 'Attestable prover, not run, Inference Proofs',
-  '/not-run/no-public-verifier?s=deepprove': 'DeepProve, not run, Inference Proofs',
   '/not-run/licence?s=ezkl': 'EZKL, not run, Inference Proofs',
   '/not-run/no-public-verifier?s=jolt-atlas': 'JOLT Atlas, not run, Inference Proofs',
   '/not-run/licence?s=jstprove': 'JSTprove, not run, Inference Proofs',
