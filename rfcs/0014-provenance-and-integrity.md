@@ -165,7 +165,7 @@ Defined by `schema/manifest/1.schema.json`, the manifest captures everything req
 
 - As soon as the release watcher detects a renamed proof directory, the harness computes its proof digest (RFC-0012) and writes it to both `manifest.proofs[]` and `digests.txt` (formatted as `<proof_id>\t<digest>`, sorted by proof id bytes).
 - Immediately before every `verify` call and every negative control mutation, the harness recomputes the proof digest so any unexpected on-disk alteration between proving and verifying triggers `ErrorKind.integrity`.
-- Proof bytes are never committed to git (RFC-0009 §Storage). Proofs are tracked by digest and MAY be removed from the runner's disk once controls finish. The optional `manifest.proofs[].archive` field (`{uri, digest, bytes}` or `null`) remains supported in `manifest/1`, though no external proof archive is required (RFC-0009 Q1).
+- Proof bytes are never committed to git (RFC-0009 §Storage). Proofs are tracked by digest and MAY be removed from the runner's disk once controls finish. The optional `manifest.proofs[].archive` field (`{uri, digest, bytes}` or `null`) remains supported in `manifest/1`, though no external proof archive is required (RFC-0009 Q1). The harness archives one proof per configuration in full: the first proof of repetition 1 that verified `accept`. A level session is the exception (amended 2026-12-08, RFC-0018 SE-3c): it keeps every proof it released and its commitment's verifier files, for publication.
 
 ### Eligibility
 

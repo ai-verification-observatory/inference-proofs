@@ -380,7 +380,7 @@ Amendment of 2026-11-09 (site review): incorporates an owner-approved design rev
 
 ## Decisions
 
-- Q1. Proofs are archived strictly by cryptographic digest; storing raw proof archives is not required.
+- Q1. Proofs are archived strictly by cryptographic digest; storing raw proof archives is not required. Amended 2026-12-08: level sessions keep and publish their proof bytes (RFC-0018 SE-3c, Q57).
 - Q2. Each release's `index.json`, published alongside the static site, serves as the machine-readable feed for external comparison maps.
 - Q3. The live site is deployed by Vercel directly from the committed `web/` directory (§Site).
 - Q4. Cross-system tables satisfy RFC-0002 INV-CLAIM-1 ("the card for that number's configuration appears before the number") and RFC-0003 §Divisions ("with the claim cards above them") via row headers containing the glyph, system name, and pin without inline card text (S1): each header precedes its row's figures, maps to one exact claim card, reflects validated glyph states from that card and its negative controls (RFC-0016), and links to full quotes and the complete card on the system page. This implements the 2026-11-07 decision that the benchmark validates claims rather than auditing them and uses glyphs rather than raw card paragraphs on the overview. The same practical reading applies to RFC-0008 §Reporting ("per row" control summaries and full unexpected `accepted` outcomes appear on the system page and in `index.json` per configuration rather than inline inside overview row headers).

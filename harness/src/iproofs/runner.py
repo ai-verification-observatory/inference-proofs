@@ -191,6 +191,7 @@ SECOND_CUT_HEAD_BYTES = 64 * 1024
 SECOND_CUT_TAIL_BYTES = 192 * 1024
 COMMITMENT_STORE = "commitment"
 STORE_SIDES = {"verifier_files": "verifier", "prover_files": "prover"}
+VERIFIER_FILES_TAR = "verifier-files.tar"  # RFC-0018 SE-3c: a level session's verifier files
 SCRATCH = (COMMITMENT_STORE, "prover-ro")
 
 STATES = (
@@ -645,7 +646,7 @@ class Job:
     resources: dict[str, StepResources] = field(default_factory=dict)  # step -> readings
     proof_records: list[dict[str, object]] = field(default_factory=list)
     proof_bytes: dict[str, int] = field(default_factory=dict)
-    archive: tuple[str, str, int] | None = None  # (proof id, tar digest, bytes), RFC-0014
+    archives: list[tuple[str, str, int]] = field(default_factory=list)  # (name, digest, bytes)
     agreement: dict[str, dict[str, int | None]] = field(default_factory=dict)  # RFC-0015 RC-3
     # RFC-0015 SRV-1, SRV-6, SRV-8: a production-serving job's entry, record and shape
     serving_entry: ReferenceWorkload | None = None
@@ -2029,10 +2030,10 @@ class Runner:
                     raise IProofsError(ErrorKind.ADAPTER, f"INV-TOK-2: honest proof {proof_id} "
                                        f"not accepted on one CPU: {single}",
                                        step="verify")  # fmt: skip
+        self._archive(job)  # a level session's proofs are kept whatever their verdicts
         failure = honest_verdict_failure(job.verdicts)
         if failure is not None:
             raise failure
-        self._archive(job)
 
     def _mode(self) -> str:
         if isinstance(self.containers, DockerRunner):
@@ -2163,17 +2164,30 @@ class Runner:
             )
 
     def _archive(self, job: Job) -> None:
-        """RFC-0014: one proof per configuration in full, the first proof of repetition 1 that
-        verified `accept`, as a deterministic tar under `<results>/.archive/` (never committed;
-        uploaded per docs/runbooks/gpu-run.md). Its digest goes into digests.txt."""
+        """Proofs kept in full as deterministic tars under `<results>/.archive/` (never
+        committed; uploaded by the job), each digest in digests.txt. RFC-0014: one proof per
+        configuration, the first proof of repetition 1 that verified `accept`. RFC-0018 SE-3c: a
+        level session, every proof it released and its commitment's verifier files as
+        `verifier-files.tar`, unless --keep-io keeps io/proofs and the commitment store."""
+        if _reference(job) or (job.level is not None and self.keep_io):
+            return
         spec = job.spec
         where = Path(spec.results_root) / ".archive" / spec.release / spec.system
         where = where / spec.workload / spec.profile
-        first = next((pid for pid, _ in job.releases if job.verdicts.get(pid) == "accept"), None)
-        if spec.repetition != 1 or first is None or _reference(job) or any(where.glob("*.tar")):
-            return
-        job.archive = (first, *archive_proof(job.staging / "io/proofs" / first,
-                                             where / f"{job.run_id}-{first}.tar"))  # fmt: skip
+        proofs = job.staging / "io/proofs"
+        kept: list[tuple[str, Path, Path]]  # (digests.txt name, directory, tar)
+        if job.level is not None:
+            where = where / job.run_id
+            kept = [(f"{pid}.tar", proofs / pid, where / f"{pid}.tar") for pid, _ in job.releases]
+            store = job.staging / COMMITMENT_STORE / STORE_SIDES["verifier_files"]
+            if any(store.iterdir()):
+                kept.append((VERIFIER_FILES_TAR, store, where / VERIFIER_FILES_TAR))
+        else:
+            first = next((p for p, _ in job.releases if job.verdicts.get(p) == "accept"), None)
+            if spec.repetition != 1 or first is None or any(where.glob("*.tar")):
+                return
+            kept = [(f"{first}.tar", proofs / first, where / f"{job.run_id}-{first}.tar")]
+        job.archives = [(name, *archive_proof(src, tar)) for name, src, tar in kept]
 
     def _verify_one(
         self, job: Job, proof_id: str, entry: ProofEntry, *, single: bool
@@ -2729,8 +2743,7 @@ class Runner:
         if manifest is not None:
             write_json(job.staging / "manifest.json", manifest)
         lines = [f"proofs/{p['proof_id']}\t{p['digest']}\n" for p in job.proof_records]
-        if job.archive:
-            lines.append(f"archive/{job.archive[0]}.tar\t{job.archive[1]}\n")
+        lines += [f"archive/{name}\t{digest}\n" for name, digest, _ in job.archives]
         lines += self._write_command_log(job)
         for name, capture in sorted(job.logs.items()):
             if capture.total:  # the digest of the whole stream, before redaction and cuts

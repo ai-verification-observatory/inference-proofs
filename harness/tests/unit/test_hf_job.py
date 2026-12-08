@@ -435,6 +435,9 @@ def stored(bucket: Path, *, done: bool = True, kept: bool = True, seed: bool = T
         ("seed", ["sash"], {}, "usage: hf-job.sh seed SYSTEM RUN_PATH"),
         ("seed", ["sash", RUN_PATH], {}, "already has controls-seed.json"),
         ("merge", ["sash", RUN_PATH], {"seed": False}, "no part can have run"),
+        ("publish", ["sash"], {}, "usage: hf-job.sh publish SYSTEM RUN_PATH"),
+        ("publish", ["sash", RUN_PATH], {"done": False}, "did not finish (no upload.done)"),
+        ("publish", ["sash", RUN_PATH], {}, "publish needs IPROOFS_PUBLISH_REPO"),
     ],
 )
 def test_stored_run_modes_refuse_before_the_probe(
@@ -465,6 +468,19 @@ def test_a_controlled_run_is_never_controlled_again(tmp_path: Path) -> None:
                    IPROOFS_UPLOAD_DIR=str(bucket))  # fmt: skip
         assert done.returncode == 2
         assert "already has controls.json" in log_of(repo, "upload:")
+
+
+def test_a_published_run_is_never_published_again(tmp_path: Path) -> None:
+    repo, head = checkout(tmp_path)
+    bucket = tmp_path / "bucket"
+    (stored(bucket) / "published.json").write_text("{}")
+    done = job(repo, "publish", "sash", RUN_PATH, IPROOFS_COMMIT=head,
+               IPROOFS_UPLOAD_DIR=str(bucket), IPROOFS_PUBLISH_REPO="o/p",
+               HF_TOKEN="hf_secret_x")  # fmt: skip
+    assert done.returncode == 2
+    log = log_of(repo, "upload:")
+    assert "already has published.json" in log
+    assert "install the harness" not in log
 
 
 def test_controls_knows_the_system_controls(tmp_path: Path) -> None:
@@ -562,6 +578,21 @@ def test_every_job_uploads_through_the_bucket_api(tmp_path: Path, profile: str) 
     assert (folder / "job.log").is_file()
     assert not (folder / "upload.done").exists()
     assert "hf_secret_x" not in log
+
+
+def test_a_level_step_uploads_the_proof_archives(tmp_path: Path) -> None:
+    """RFC-0018 SE-3c: a job with a level step sends the proof archives (*.tar) with the large
+    files, where any other job leaves them out."""
+    repo, head, env = stubbed(tmp_path)
+    done = job(repo, "run", "ref-serve", "fake-tiny-ci:1:level=L1:session=1",
+               IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="2000", IPROOFS_UPLOAD_BUCKET="ns/b",
+               IPROOFS_LABEL="level-x", **env)  # fmt: skip
+    log = log_of(repo, "upload: FAILED or incomplete")
+    assert done.returncode == 3, log  # the corpus is not in this checkout; the upload still runs
+    records, large = [c for c in calls(tmp_path) if " hf buckets sync " in c]
+    assert "--exclude *.tar" in records
+    assert "*.tar" not in large
+    assert "(proof archives: 1)" in log
 
 
 def test_runbook_helpers_upload_alike() -> None:

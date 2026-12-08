@@ -9,6 +9,12 @@ Every pull request that changes the public API, a schema, or the methodology add
 ### Changed
 
 - Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules (RFC-0012).
+- A level session run without `--keep-io` archives every proof it released and its commitment's verifier files (`verifier-files.tar`) under `<results>/.archive/<release>/<system>/<workload>/<profile>/<run id>/`, each digest in `digests.txt`; other runs still archive one proof per configuration. `hf-job.sh` uploads proof archives for any job with a `level=` step (RFC-0018 SE-3c).
+- Added `published/1` and the publication of a run's proofs (RFC-0018 SE-3c): `docs/runbooks/publish-proofs.py` (and `hf-job.sh publish SYSTEM RUN_PATH` on a stored run) finds the run's proofs and verifier files by content among the given directories and tars, never a prover file, commits them to a public Hugging Face dataset, checks every file at that revision against the manifest's sha256 and writes `published.json` beside the manifest, listing the proofs whose bytes were not kept. `iproofs results import` refuses a level session with proofs and no `published.json`, keeps the record's dataset path as published and writes the imported run id in its `run_id`; `iproofs validate` checks each record against its manifest (G2 `PUBLISHED`) and lets a merged run gain one.
+
+### Methodology
+
+- [RFC-0018](rfcs/0018-level-1-ladder.md) SE-3c and Q57: every level session keeps and publishes what anyone needs to verify its verdicts again (every proof's bytes and the commitment's verifier files, never the prover's). RFC-0009 Q1 and RFC-0014 §Proof digests now point to it for level runs. Release v1.0 kept 15 of SASH's 15 counted proofs and 2 of FlashProve's 360; its board and figures are unchanged.
 
 ## [1.0.0] - 2026-12-02
 

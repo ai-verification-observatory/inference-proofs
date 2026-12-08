@@ -48,6 +48,8 @@ G2_GLOBS = (
     "results/**/fidelity/*/fidelity-run.json",
     "results/**/fidelity/*/fidelity-run-*.json",
     "results/**/reverify/reverify.json",
+    "results/**/published.json",
+    "preview/**/published.json",
     "results/**/controls-seed.json",
     "results/**/controls-parts/**/*.json",
     "results/**/teacher-forced/*/teacher-forced.json",
@@ -286,6 +288,25 @@ def g2_beacon(root: Path, files: list[str]) -> list[Finding]:
     return found
 
 
+def g2_published(root: Path, files: list[str]) -> list[Finding]:
+    """RFC-0018 SE-3c: a publication record names its run and manifest, and the proofs and
+    verifier files it publishes are the manifest's (iproofs.published.problems)."""
+    from iproofs.published import PUBLISHED, problems  # noqa: PLC0415
+
+    found = []
+    for rel in files:
+        run_dir = (root / rel).parent
+        if Path(rel).name != PUBLISHED or not (run_dir / "manifest.json").is_file():
+            continue
+        try:
+            doc = parse_tree(root / rel)
+        except IProofsError:
+            continue  # the schema gate reports a file that does not parse
+        found += [Finding("G2", rel, "PUBLISHED", m, ErrorKind.CONFIG)
+                  for m in problems(run_dir, doc)]  # fmt: skip
+    return found
+
+
 def g2_glyph(root: Path, files: list[str]) -> list[Finding]:
     """RFC-0018 GL-1 and GL-9: what the properties/2 schema cannot check (the pin, the quote
     urls, the facts copied from the quotes), and no `not_read` petal on a frozen release's
@@ -324,12 +345,16 @@ def g2_glyph(root: Path, files: list[str]) -> list[Finding]:
 # files it adds (whole, or merged from parts with their seed record)
 CONTROLS_ADDED = ("controls.json", "controls-seed.json", "controls-parts/")
 REVERIFY_ADDED = "reverify/"  # RFC-0018 CH-4a: added once, to a run whose base has none
+PUBLISHED_ADDED = "published.json"  # RFC-0018 SE-3c: added once, to a run whose base has none
 
 
 def _controls_added(root: Path, base_ref: str, run_dir: str, path: str) -> bool:
-    """A controls record added to a run whose base has no controls.json (RFC-0008, once), or a
-    re-verify record to one whose base has no reverify/ (RFC-0018 CH-4a, once)."""
+    """A controls record added to a run whose base has no controls.json (RFC-0008, once), a
+    re-verify record to one whose base has no reverify/ (RFC-0018 CH-4a, once), or its
+    publication record (RFC-0018 SE-3c, once: a second one would change the first)."""
     inside = path[len(run_dir) + 1 :]
+    if inside == PUBLISHED_ADDED:  # an added file: the base has none
+        return True
     if inside.startswith(REVERIFY_ADDED):
         reverify = f"{run_dir}/{REVERIFY_ADDED}reverify.json"
         return not _git(root, "ls-tree", "-z", "--name-only", base_ref, "--", reverify)
@@ -610,7 +635,7 @@ def validate_tree(
         + gate(partial(g4_derived, registry=registry))
         + gate(g5_labels)
     )
-    found += gate(g2_glyph) + gate(g6_policy) + gate(g7_pins)
+    found += gate(g2_glyph) + gate(g2_published) + gate(g6_policy) + gate(g7_pins)
     found += g9_secrets(root, files, wanted, memo)
     found += gate(partial(precision.check, registry=registry)) + gate(cost.check)
     if memo is not None:
