@@ -10,7 +10,7 @@ The proofs that the Inference Proofs benchmark ran and verified, with the public
 ## Layout
 
 ```
-<job folder>/<system>/<run id at the job>/
+runs/<job folder>/<system>/<run id at the job>/
   proofs/<proof id>/<part>      every part of one proof, as the prover released it
   verifier/<file>               the files the commitment hands to a verifier
 ```

@@ -8,7 +8,7 @@ RUN_DIR holds the run's records (run.json, manifest.json); `published.json` is w
 run's `io/proofs` and `commitment/verifier`, a job's `.archive/` tars, or the run directory as
 the job stored it. Proofs and verifier files are found by content (iproofs.published.plan), so
 naming and layout do not matter and nothing of the prover's is ever sent. FOLDER is the run's
-folder in the dataset, `<job folder>/<system>/<run id at the job>` by convention: unique, and
+folder in the dataset, `runs/<job folder>/<system>/<run id at the job>` by convention: unique, and
 never rewritten by `iproofs results import`. The upload is one commit; before the record is
 written, every file at that revision is checked against the manifest's sha256 (from the Hub's
 LFS metadata, or by download for a small file stored in git). A proof no source holds is listed

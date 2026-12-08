@@ -735,7 +735,7 @@ if [ "$MODE" = publish ]; then
   fi
   log "publish $RUN_PATH to $IPROOFS_PUBLISH_REPO from ${sources[*]}"
   "$PY" docs/runbooks/publish-proofs.py "$LOCAL" --repo "$IPROOFS_PUBLISH_REPO" \
-    --path "${folder#runs/}/$CSYSTEM/$(basename "$RUN_PATH")" --from "${sources[@]}"
+    --path "$folder/$CSYSTEM/$(basename "$RUN_PATH")" --from "${sources[@]}"
   rc=$?
   log "publish exit $rc"
   [ "$rc" -eq 0 ] || exit "$rc"
