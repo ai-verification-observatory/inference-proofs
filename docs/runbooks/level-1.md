@@ -68,7 +68,7 @@ hf-job.sh fidelity llama-3.1-8b                                         # ref-fi
 hf-job.sh fidelity llama-4-maverick   # fidelity-h200x8-hosted, IPROOFS_FIDELITY_SLOTS=16
 ```
 
-Run verifier-side controls on a kept SASH session using the split-suite flow in `hf-jobs.md` stage 5 (`seed`, `controls`, `merge`); `iproofs controls RUN_DIR` reads the level directly from the run's manifest. Any session whose verification host exposed a GPU (such as SASH) must be reverified on `cpu-xl` with `hf-job.sh reverify SYSTEM RUN_PATH` (RFC-0018 CH-4a). That job writes `reverify/` beside the stored run, and `iproofs results import JOB_RUN --add-to results/<release>/<system>/<run id>` merges it into the imported run directory.
+Run verifier-side controls on a kept SASH session using the split-suite flow in `hf-jobs.md` stage 5 (`seed`, `controls`, `merge`); `iproofs controls RUN_DIR` reads the level directly from the run's manifest. Any session whose verification host exposed a GPU (such as SASH) must be reverified on `cpu-xl` with `hf-job.sh reverify SYSTEM RUN_PATH` (RFC-0018 CH-4a). That job writes `reverify/` beside the stored run, and `iproofs results import JOB_RUN --add-to results/<release>/<system>/<run id>` merges it into the imported run directory. Every session is then published with `hf-job.sh publish SYSTEM RUN_PATH` before it is imported (RFC-0018 SE-3c, `hf-jobs.md` §Publishing a run's proofs): the import refuses a level session without its `published.json`.
 
 SASH's slot 2 required a replacement session because its 2026-11-13 run failed the machine self-test. See [`sash-slot2-rerun.md`](sash-slot2-rerun.md) for the rerun jobs, cost estimates, import steps, and the two follow-up weakened-prover control jobs.
 

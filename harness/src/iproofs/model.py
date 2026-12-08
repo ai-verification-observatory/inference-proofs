@@ -974,6 +974,7 @@ TREES = frozenset(
         "properties/1",
         "properties/2",
         "proof-build/1",
+        "published/1",
         "board/1",
         "controls/1",
         "controls-part/1",

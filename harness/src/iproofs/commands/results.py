@@ -13,12 +13,17 @@ it, and:
 - then rewrites the digests the controls and reverify records hold of the files that changed
   (`run_manifest_digest` of manifest.json, `seed_record_digest` of controls-seed.json), so a
   record made against the job's manifest names the imported one;
+- writes the new id in the publication record's `run_id` field only: its `path` is a folder of
+  the public dataset, named when it was published, and stays as it is (RFC-0018 SE-3c);
 - moves run.json's metric and adapter-phase citations (`source.ref`, `source.inputs`) from the
   job's results root (`/tmp/iproofs/out/dev-results/`) to `results/`. Values are unchanged; gate
   G4 recomputes each derived one from them. Command lines and verify traces keep the job's paths.
 
 digests.txt is copied as written: it names no run id, and its log digests are of the streams
 before redaction, not of the files.
+
+A level session that holds proofs is imported with its publication record (`published.json`,
+RFC-0018 SE-3c), which lists any proof whose bytes were not kept; without one it is refused.
 """
 
 import argparse
@@ -33,6 +38,7 @@ from iproofs.errors import ErrorKind, IProofsError
 LEFT_OUT = ("io", "verify", "commitment", "controls-io", "logprobs-io", ".archive")
 JOB_ROOT = "/tmp/iproofs/out/dev-results/"
 TEXT = (".json", ".jsonl", ".txt", ".log", ".stderr", ".stdout")
+PUBLISHED = "published.json"  # iproofs.published.PUBLISHED, without importing the harness here
 
 
 def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command: Command) -> None:
@@ -138,6 +144,7 @@ def resync_digests(source: Path, target: Path, paths: list[Path]) -> None:
 
 def import_run(source: Path, results: Path, release: str) -> Path:
     """Copy `source` into results/<release>/<system>/ under the next free id; returns it."""
+    require_published(source)
     run = json.loads((source / "run.json").read_text())
     old, system = str(run["run_id"]), str(run["system"])
     parent = results / release / system
@@ -146,7 +153,7 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     shutil.copytree(source, target, ignore=lambda d, names: [n for n in names if
                     Path(d) == source and n in LEFT_OUT])  # fmt: skip
     files = sorted(p for p in target.rglob("*") if p.is_file())
-    rewrite_id(files, old, new)
+    retarget(files, old, new)
     resync_digests(source, target, files)
     from iproofs.serialize import write_json  # noqa: PLC0415
 
@@ -157,7 +164,7 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     return target
 
 
-ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "reverify")
+ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "reverify", PUBLISHED)
 
 
 def add_records(source: Path, target: Path) -> list[Path]:
@@ -180,9 +187,33 @@ def add_records(source: Path, target: Path) -> list[Path]:
             shutil.copyfile(src, dst)
         added.append(dst)
     files = [p for dst in added for p in ([dst] if dst.is_file() else sorted(dst.rglob("*")))]
-    rewrite_id(files, old, new)
+    retarget(files, old, new)
     resync_digests(source, target, files)
     return added
+
+
+def retarget(files: list[Path], old: str, new: str) -> None:
+    """The id rewrite of an import: every text file but the publication record, whose
+    `run_id` field alone names the imported run (its dataset `path` keeps the job's id)."""
+    rewrite_id([p for p in files if p.name != PUBLISHED], old, new)
+    from iproofs.serialize import write_json  # noqa: PLC0415
+
+    for path in files:
+        if path.name == PUBLISHED and path.is_file():
+            doc = json.loads(path.read_text())
+            if doc.get("run_id") == old:
+                doc["run_id"] = new
+                write_json(path, doc)
+
+
+def require_published(source: Path) -> None:
+    """RFC-0018 SE-3c: a level session that holds proofs has its publication record."""
+    manifest = source / "manifest.json"
+    doc = json.loads(manifest.read_text()) if manifest.is_file() else {}
+    if doc.get("level") and doc.get("proofs") and not (source / PUBLISHED).is_file():
+        raise IProofsError(ErrorKind.CONFIG, f"{source} is a level session with no {PUBLISHED}: "
+                           "publish its proofs first (docs/runbooks/publish-proofs.py, "
+                           "RFC-0018 SE-3c)")  # fmt: skip
 
 
 def results_import(args: argparse.Namespace) -> int:

@@ -10,6 +10,7 @@ Every pull request that changes the public API, a schema, or the methodology add
 
 - Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules (RFC-0012).
 - A level session run without `--keep-io` archives every proof it released and its commitment's verifier files (`verifier-files.tar`) under `<results>/.archive/<release>/<system>/<workload>/<profile>/<run id>/`, each digest in `digests.txt`; other runs still archive one proof per configuration. `hf-job.sh` uploads proof archives for any job with a `level=` step (RFC-0018 SE-3c).
+- Added `published/1` and the publication of a run's proofs (RFC-0018 SE-3c): `docs/runbooks/publish-proofs.py` (and `hf-job.sh publish SYSTEM RUN_PATH` on a stored run) finds the run's proofs and verifier files by content among the given directories and tars, never a prover file, commits them to a public Hugging Face dataset, checks every file at that revision against the manifest's sha256 and writes `published.json` beside the manifest, listing the proofs whose bytes were not kept. `iproofs results import` refuses a level session with proofs and no `published.json`, keeps the record's dataset path as published and writes the imported run id in its `run_id`; `iproofs validate` checks each record against its manifest (G2 `PUBLISHED`) and lets a merged run gain one.
 
 ### Methodology
 
