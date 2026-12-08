@@ -247,9 +247,9 @@ os.execv(command[0], command)
     return directory
 
 
-def level_runner(path: str, system: str = "fake", level: LevelRun = LEVEL) -> Runner:
+def level_runner(path: str, system: str = "fake", level: LevelRun = LEVEL, **extra: str) -> Runner:
     entry = ROOT / "systems" / system / "entrypoint"
-    env = {**ENV, "PATH": path}
+    env = {**ENV, "PATH": path, **extra}
     if system == "fake-broken":
         env["IPROOFS_FAKE_UPSTREAM"] = "f7cf1d696bd15cf1601f48ea4c51ae20e57c9d82"
     return Runner(InProcessRunner(entry, REGISTRY, env=env), root=ROOT, registry=REGISTRY,
@@ -319,6 +319,41 @@ def test_level_session_without_strace_records_no_tool(tmp_path: Path) -> None:
         trace = read(path.parent, path.name)
         assert (trace["tool"], trace["trace"], trace["opened"]) == (None, None, [])
         assert REGISTRY.errors("verify-trace/1", trace) == []
+
+
+def test_level_session_archives_every_proof_and_its_verifier_files(tmp_path: Path) -> None:
+    """RFC-0018 SE-3c: without --keep-io, a level session leaves every proof it released and
+    its commitment's verifier files as tars, each part the bytes its manifest records and each
+    tar's digest in digests.txt; with --keep-io, io/ holds them and no tar is written."""
+    import hashlib  # noqa: PLC0415
+    import tarfile  # noqa: PLC0415
+
+    empty = tmp_path / "no-strace"
+    empty.mkdir()
+    runner = level_runner(str(empty), IPROOFS_FAKE_VERIFIER_FILE="1")
+    run_dir = runner.run(spec(tmp_path / "r", controls=False))
+    manifest = read(run_dir, "manifest.json")
+    where = tmp_path / "r/.archive/v0.1/fake/fake-tiny-ci/ci-cpu" / run_dir.name
+    tars = {t.name: t for t in where.glob("*.tar")}
+    expected = {f"{p['proof_id']}.tar": p["parts"] for p in manifest["proofs"]}
+    verifier_files = manifest["commitment"]["verifier_files"]
+    assert verifier_files
+    expected["verifier-files.tar"] = verifier_files
+    assert sorted(tars) == sorted(expected)
+    digests = (run_dir / "digests.txt").read_text()
+    for name, path in tars.items():
+        assert (
+            f"archive/{name}\tsha256:{hashlib.sha256(path.read_bytes()).hexdigest()}\n" in digests
+        )
+        with tarfile.open(path) as tar:
+            got = {m.name: "sha256:" + hashlib.sha256(tar.extractfile(m).read()).hexdigest()  # type: ignore[union-attr]
+                   for m in tar.getmembers()}  # fmt: skip
+        assert got == {f["name"]: f["digest"] for f in expected[name]}
+    kept = level_runner(str(empty))
+    kept.keep_io = True
+    kept_dir = kept.run(spec(tmp_path / "k", controls=False))
+    assert (kept_dir / "io/proofs").is_dir()
+    assert not list((tmp_path / "k/.archive").rglob("*.tar"))
 
 
 def test_level_suite_of_a_broken_verifier_accepts_c1(tmp_path: Path) -> None:

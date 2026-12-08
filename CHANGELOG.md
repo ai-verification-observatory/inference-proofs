@@ -9,6 +9,11 @@ Every pull request that changes the public API, a schema, or the methodology add
 ### Changed
 
 - Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules (RFC-0012).
+- A level session run without `--keep-io` archives every proof it released and its commitment's verifier files (`verifier-files.tar`) under `<results>/.archive/<release>/<system>/<workload>/<profile>/<run id>/`, each digest in `digests.txt`; other runs still archive one proof per configuration. `hf-job.sh` uploads proof archives for any job with a `level=` step (RFC-0018 SE-3c).
+
+### Methodology
+
+- [RFC-0018](rfcs/0018-level-1-ladder.md) SE-3c and Q57: every level session keeps and publishes what anyone needs to verify its verdicts again (every proof's bytes and the commitment's verifier files, never the prover's). RFC-0009 Q1 and RFC-0014 §Proof digests now point to it for level runs. Release v1.0 kept 15 of SASH's 15 counted proofs and 2 of FlashProve's 360; its board and figures are unchanged.
 
 ## [1.0.0] - 2026-12-02
 

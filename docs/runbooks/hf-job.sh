@@ -74,7 +74,9 @@
 #   IPROOFS_UPLOAD_BUCKET <namespace>/<bucket>: with the HF_TOKEN secret (--secrets-file), out/
 #                         goes through the bucket API and is checked file by file (upload_api),
 #                         for every mode and profile, in place of the copy to the mount
-#   IPROOFS_UPLOAD_ARCHIVES  1: the API upload also sends the proof archives (*.tar)
+#   IPROOFS_UPLOAD_ARCHIVES  1: the API upload also sends the proof archives (*.tar); a run
+#                         with a level=ID step sets it (RFC-0018 SE-3c: every proof of a level
+#                         session and its verifier files, archived when io/ is not kept)
 #   IPROOFS_UPLOAD        fallback when no bucket is mounted: a private dataset repository id,
 #                         written with the HF_TOKEN secret (--secrets-file); see hf-jobs.md for
 #                         who can read that secret in the container
@@ -447,6 +449,9 @@ fi
 if [ "$MODE" = run ] && [ $# -ge 1 ]; then
   for step in "${@:2}"; do
     IFS=: read -r _ _ opts <<< "$step"
+    case ":${opts:-}:" in  # RFC-0018 SE-3c: a level step's proof archives leave the job too
+      *:level=*) export IPROOFS_UPLOAD_ARCHIVES=1 ;;
+    esac
     has_opt "${opts:-}" keep-io || continue
     if [ "$1" = flashprove ]; then
       log "keep-io is refused for flashprove: io/ holds a weights copy, commitment/ the prover's key"

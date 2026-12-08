@@ -564,6 +564,21 @@ def test_every_job_uploads_through_the_bucket_api(tmp_path: Path, profile: str) 
     assert "hf_secret_x" not in log
 
 
+def test_a_level_step_uploads_the_proof_archives(tmp_path: Path) -> None:
+    """RFC-0018 SE-3c: a job with a level step sends the proof archives (*.tar) with the large
+    files, where any other job leaves them out."""
+    repo, head, env = stubbed(tmp_path)
+    done = job(repo, "run", "ref-serve", "fake-tiny-ci:1:level=L1:session=1",
+               IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="2000", IPROOFS_UPLOAD_BUCKET="ns/b",
+               IPROOFS_LABEL="level-x", **env)  # fmt: skip
+    log = log_of(repo, "upload: FAILED or incomplete")
+    assert done.returncode == 3, log  # the corpus is not in this checkout; the upload still runs
+    records, large = [c for c in calls(tmp_path) if " hf buckets sync " in c]
+    assert "--exclude *.tar" in records
+    assert "*.tar" not in large
+    assert "(proof archives: 1)" in log
+
+
 def test_runbook_helpers_upload_alike() -> None:
     """docs/runbooks/hf-jobs.md: the prover and the serving job helpers both pass the secrets
     file and IPROOFS_UPLOAD_BUCKET, so every job takes the checked API upload; S2 replays a b24

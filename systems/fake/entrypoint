@@ -21,6 +21,8 @@ exits 3, `sleep` outlasts any timeout, `escape` lists a part outside its proof d
 `setup-id` makes a commit over a restored setup return another commitment than the setup's.
 IPROOFS_FAKE_KERNELS=1 makes `commit` and `prove` report a one-kernel store (`kernels`), and
 `prove` one reply that rebuilt it.
+IPROOFS_FAKE_VERIFIER_FILE=1 makes `commit` hand the verifier one file, `/io/state/key.txt`
+(the commitment, as a public key would be).
 IPROOFS_FAKE_L1=1 turns on what RFC-0018 adds (AD-4 to AD-6): `info` lists the optional
 subcommands `perturb` and `mutate_reply`, and `prove` writes the generation marks.
 """
@@ -135,9 +137,13 @@ def commit(job: dict) -> dict:
     state.mkdir(parents=True, exist_ok=True)
     key = model_commitment(host(job["model_dir"]))
     (state / "commitment.txt").write_text(key + "\n")
-    return {**base("commit"), "commitment_id": key, "verifier_files": [], "prover_files": [],
-            "sizes": {"verifier_bytes": 0, "prover_bytes": 0}, "warnings": control_warnings(job),
-            **kernels()}
+    verifier = []
+    if os.environ.get("IPROOFS_FAKE_VERIFIER_FILE") == "1":
+        (state / "key.txt").write_text(key + "\n")
+        verifier = ["/io/state/key.txt"]
+    return {**base("commit"), "commitment_id": key, "verifier_files": verifier,
+            "prover_files": [], "sizes": {"verifier_bytes": len(verifier) * (len(key) + 1),
+            "prover_bytes": 0}, "warnings": control_warnings(job), **kernels()}  # fmt: skip
 
 
 def reuse(job: dict) -> dict:
