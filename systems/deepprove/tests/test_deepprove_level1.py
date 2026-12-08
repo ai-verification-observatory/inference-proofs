@@ -383,6 +383,22 @@ def test_an_unknown_outcome_fails_the_adapter(
         verify(adapter, c)
 
 
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "verifier"
+
+
+@pytest.mark.parametrize(("case", "verdict"), [
+    ("accept", "accept"), ("reply-changed", "reject"), ("prompt-changed", "reject"),
+    ("other-setup", "reject"), ("truncated", "invalid_call"), ("missing", "invalid_call"),
+    ("bitflip-rejected", "reject"), ("bitflip-panic", "no_verdict"),
+    ("bitflip-unread", "accept")])  # fmt: skip
+def test_verdicts_of_the_real_verifier(adapter: ModuleType, case: str, verdict: str) -> None:
+    """INV-ADAPTER-9: every documented exit code (0, 1, 101) of upstream's verifier, from its own
+    output (tests/fixtures/verifier/README.md)."""
+    code = int((FIXTURES / f"{case}.exit").read_text())
+    out, err = ((FIXTURES / f"{case}.{s}").read_text() for s in ("stdout", "stderr"))
+    assert adapter.verdict_of(code, out, err) == verdict
+
+
 @pytest.mark.parametrize(("code", "stdout", "stderr"), [
     (0, "", ""),  # exit 0 without the success line
     (1, "", "Error: loading `/io/verifier/gpt2.vk`\n\nCaused by:\n    decoding"),  # our vk
