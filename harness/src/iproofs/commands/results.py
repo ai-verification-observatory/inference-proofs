@@ -22,8 +22,9 @@ it, and:
 digests.txt is copied as written: it names no run id, and its log digests are of the streams
 before redaction, not of the files.
 
-A level session that holds proofs is imported with its publication record (`published.json`,
-RFC-0018 SE-3c), which lists any proof whose bytes were not kept; without one it is refused.
+A prover's level session that holds proofs is imported with its publication record
+(`published.json`, RFC-0018 SE-3c), which lists any proof whose bytes were not kept; without one
+it is refused.
 """
 
 import argparse
@@ -207,10 +208,13 @@ def retarget(files: list[Path], old: str, new: str) -> None:
 
 
 def require_published(source: Path) -> None:
-    """RFC-0018 SE-3c: a level session that holds proofs has its publication record."""
+    """RFC-0018 SE-3c: a prover's level session that holds proofs has its publication record
+    (a serving baseline's outputs are not proofs)."""
     manifest = source / "manifest.json"
     doc = json.loads(manifest.read_text()) if manifest.is_file() else {}
-    if doc.get("level") and doc.get("proofs") and not (source / PUBLISHED).is_file():
+    run = json.loads((source / "run.json").read_text())
+    prover = run.get("system_kind") == "prover"
+    if prover and doc.get("level") and doc.get("proofs") and not (source / PUBLISHED).is_file():
         raise IProofsError(ErrorKind.CONFIG, f"{source} is a level session with no {PUBLISHED}: "
                            "publish its proofs first (docs/runbooks/publish-proofs.py, "
                            "RFC-0018 SE-3c)")  # fmt: skip

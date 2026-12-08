@@ -47,7 +47,7 @@ def run(tmp: Path, *, prover: bytes = b"secret key") -> tuple[Path, Path]:
     run_dir.mkdir()
     parts = [[{"name": f.name, "digest": file_digest(f), "bytes": f.stat().st_size}
               for f in sorted(d.iterdir())] for d in proofs]  # fmt: skip
-    write_json(run_dir / "run.json", {"run_id": RUN_ID, "system": "fake"})
+    write_json(run_dir / "run.json", {"run_id": RUN_ID, "system": "fake", "system_kind": "prover"})
     write_json(run_dir / "manifest.json", {
         "run_id": RUN_ID, "level": {"id": "L1"},
         "proofs": [{"proof_id": d.name, "digest": proof_digest(d), "parts": p, "archive": None}
@@ -131,6 +131,13 @@ def test_a_level_session_is_imported_only_with_its_record_and_keeps_its_path(
     (results / "v1.0" / "fake" / RUN_ID).mkdir(parents=True)  # session 1, already imported
     with pytest.raises(IProofsError, match="publish its proofs first"):
         import_run(run_dir, results, "v1.0")
+    serving = tmp_path / "serving"  # a serving baseline's outputs are not proofs
+    serving.mkdir()
+    for name in ("manifest.json", "run.json"):
+        doc = json.loads((run_dir / name).read_text())
+        doc |= {"system_kind": "reference"} if name == "run.json" else {}
+        write_json(serving / name, doc)
+    assert import_run(serving, results, "v1.0").is_dir()
     path = "runs/job/fake/" + RUN_ID
     write_record(run_dir, record(run_dir, plan(run_dir, [held], tmp_path), REPO, REVISION,
                                  path), REGISTRY)  # fmt: skip
