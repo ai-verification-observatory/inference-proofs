@@ -1,0 +1,15 @@
+# DeepProve with this checkout's adapter files over the pinned build: the image the 2026-12-08
+# sessions ran (deep-prove-worker, deep-prove-cli, the ceremony file and every tool in it
+# unchanged, by digest), plus the entrypoint whose prove reports each call's steps (README.md
+# §The steps of a prove call). Minutes to build: no layer below is rebuilt.
+# Build with the systems/ directory as context (the images workflow, dockerfile Dockerfile.adapter):
+#   docker build --build-arg IPROOFS_ADAPTER_COMMIT=$(git rev-parse HEAD) \
+#     --build-arg IPROOFS_ADAPTER_DIRTY=$(test -z "$(git status --porcelain)" && echo false || echo true) \
+#     -f systems/deepprove/Dockerfile.adapter systems
+FROM ghcr.io/ai-verification-observatory/deepprove@sha256:d8a5673e6399e0a12038302b9ae9f8129de74dae8469703ae65fbb2471da4333
+COPY deepprove/entrypoint deepprove/weight_change.py /opt/deepprove/
+ARG IPROOFS_ADAPTER_COMMIT=unknown
+ARG IPROOFS_ADAPTER_DIRTY=true
+ENV IPROOFS_ADAPTER_COMMIT=${IPROOFS_ADAPTER_COMMIT} IPROOFS_ADAPTER_DIRTY=${IPROOFS_ADAPTER_DIRTY}
+USER 10001
+ENTRYPOINT ["python3", "/opt/deepprove/entrypoint"]
