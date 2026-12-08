@@ -920,7 +920,9 @@ def _scan(text: str) -> list[tuple[int, str, str]]:
                     or line[: m.start()].endswith("==")  # a requirement pin, pkg==13.4.1.3
                 ):
                     continue
-                if p.rule == "SEC-6" and (not is_ipv6(hit) or _source_location(line, m)):
+                if p.rule == "SEC-6" and (
+                    not is_ipv6(hit) or _source_location(line, m) or _in_identifier(line, m)
+                ):
                     continue
                 spans.append(m.span())
                 found.append((p.rule, p.kind))
@@ -941,6 +943,18 @@ def _source_location(line: str, m: "re.Match[str]") -> bool:
     """A compiler's file, line and column (`File.lean:83:0:`), whose line and column the IPv6
     pattern reads as an address: never one (a build log in a proof-build record, §8.5)."""
     return bool(_LINE_COL.fullmatch(m.group(0)) and _FILE_EXTENSION.search(line[: m.start()]))
+
+
+_NOT_HEX = re.compile(r"[G-Zg-z_]")
+
+
+def _in_identifier(line: str, m: "re.Match[str]") -> bool:
+    """A Rust path such as ark_bn254 then curves, joined by two colons, whose digits, colons and
+    first letter the IPv6 pattern reads as an address: the hit's first or last character is a
+    hex digit that runs on into a letter no address holds, or `_`, so the hit is mid-word."""
+    hit, before, after = m.group(0), line[m.start() - 1 : m.start()], line[m.end() : m.end() + 1]
+    return bool((hit[0] != ":" and _NOT_HEX.fullmatch(before or "0"))
+                or (hit[-1] != ":" and _NOT_HEX.fullmatch(after or "0")))  # fmt: skip
 
 
 def _allowlisted(rel: str) -> bool:

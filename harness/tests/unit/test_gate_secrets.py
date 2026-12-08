@@ -84,6 +84,7 @@ def test_machine_record_example_passes() -> None:
         '"driver_version": "560.35.03.01"',  # four groups inside a version field
         "nvidia-cublas==13.4.1.3 \\",  # a pip requirement pin
         "info: ././Johnson/X.lean:83:0: 'X' depends on axioms",  # a compiler's file:line:col
+        'pcs: "HyperKZG<ark_ec::models::bn::Bn<ark_bn254::curves::Config>>"',  # a Rust path
     ],
 )
 def test_not_secrets(line: str) -> None:
@@ -100,6 +101,12 @@ def test_ipv6_after_a_file_name_still_found() -> None:
     addr = ":".join(["fe80", "", "1"])  # built here so the repository scan (G9) passes
     assert [f.rule for f in scan_text(f"see X.lean {addr}", "x")] == ["SEC-6"]
     assert [f.rule for f in scan_text(f"X.lean:{addr}", "x")] == ["SEC-6"]
+
+
+def test_ipv6_beside_a_path_separator_still_found() -> None:
+    addr = ":".join(["fe80", "", "1"])  # built here so the repository scan (G9) passes
+    assert [f.rule for f in scan_text(f"addr={addr}", "x")] == ["SEC-6"]
+    assert [f.rule for f in scan_text(f"[{addr}]:22", "x")] == ["SEC-6"]
 
 
 def test_redactor_and_scanner_share_patterns() -> None:
