@@ -7,10 +7,11 @@ upstream:
   repo: "Lagrange-Labs/deep-prove"
   url: "https://github.com/Lagrange-Labs/deep-prove"
   commit: "099797630784ee3868d5755de439c2826439f4ff"
-# Built by the images workflow (run 47869755657, adapter commit 726a7685); README.md §Licence.
+# Built by the images workflow (run 48129683722: Dockerfile.adapter over run 47869755657's
+# build, adapter commit 7bdeeeaf); README.md §Licence.
 image:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
-  digest: "sha256:d8a5673e6399e0a12038302b9ae9f8129de74dae8469703ae65fbb2471da4333"
+  digest: "sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
 # STANDARD.md §11.1: the prover base, the build Dockerfile.adapter layers this adapter over
 base:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
