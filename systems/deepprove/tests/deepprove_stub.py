@@ -29,6 +29,7 @@ import itertools
 import os
 import sys
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -199,7 +200,8 @@ def proof_file(prompt_text: str, tokens: list[int], prompt: list[int], reply: li
 
 def log(where: str, message: str) -> None:
     """One tracing line as upstream's compact format writes it to stdout, colours and all."""
-    print(f"\x1b[2m2026-12-07T10:00:00.000000Z\x1b[0m \x1b[32m INFO\x1b[0m {where}: {message}")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")
+    print(f"\x1b[2m{now}Z\x1b[0m \x1b[32m INFO\x1b[0m {where}: {message}")
 
 
 class Failure(Exception):
@@ -289,6 +291,19 @@ def one_shot(argv: list[str]) -> int:
                     verifier=b"\x09" * 300 if knob == "verifier" else None,
                     trailing=b"\x00" if knob == "trailing" else b"")  # fmt: skip
     autotune()
+    # the lines upstream logs at the bounds of its steps (zkml/src/model/llm.rs L527, L635,
+    # L832, L842); IPROOFS_DEEPPROVE_STUB_STEPS drops one or logs one twice
+    steps = os.environ.get("IPROOFS_DEEPPROVE_STUB_STEPS", "")
+    for where, line in (("zkml::model::llm", f"LLM: running model with initial shape: "
+                         f"[{len(tokens)}]"),
+                        ("zkml::model::llm", f"Running last iteration (heavy) with "
+                         f"{len(tokens) + n} tokens"),
+                        ("zkml::model::llm", "Proving the trace"),
+                        ("zkml::model::llm", "Proof generated")):  # fmt: skip
+        if not (steps == "missing" and line == "Proving the trace"):
+            log(where, line)
+        if steps == "twice" and line.startswith("LLM: running model"):
+            log(where, line)
     data = proof_file(text, tokens, prompt, reply_of(prompt, n), setup_id(s), fields)
     Path(f"llm-proof-{os.getpid():010d}.bin").write_bytes(data)
     log("deep_prove_worker::immediate", "Successfully generated LLM proof")

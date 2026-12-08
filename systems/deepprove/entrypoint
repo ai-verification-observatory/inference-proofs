@@ -37,6 +37,7 @@ import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -638,6 +639,48 @@ def prove_problems(proof: ProofFile, pk_setup: SetupId, digest: str) -> list[str
     return problems + setup_problems(proof.setup, digest)
 
 
+# STANDARD.md §4.3: the steps of one worker call, cut at the lines upstream logs at their bounds
+# (U/zkml/src/model/llm.rs): the reply's tokens begin with "LLM: running model" (L527) and are
+# all collected before "Running last iteration (heavy)" (L615-L637), the whole sequence run once
+# more for the trace the proof is of; "Proving the trace" and "Proof generated" (L832, L842)
+# bound the proof. Before the first: the model's load and quantization and the pk's load; after
+# the last: the proof file's writing.
+STEP_LINES = ("LLM: running model with initial shape", "Running last iteration (heavy)",
+              "Proving the trace", "Proof generated")  # fmt: skip
+STEPS = ("load", "generate", "trace", "prove", "write")
+GENERATE = "generate"  # the step system.yaml `generation_phase` names
+STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?Z\s")
+
+
+def stamp_of(line: str) -> float | None:
+    """The UTC time a log line begins with (tracing's RFC 3339 form), in Unix seconds."""
+    m = STAMP.match(line)
+    if m is None:
+        return None
+    whole = datetime.strptime(m[1], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=UTC).timestamp()
+    return whole + (int(m[2]) / 10 ** len(m[2]) if m[2] else 0.0)
+
+
+def call_steps(stdout: str, started: float, ended: float) -> dict[str, float] | str:
+    """One worker call's wall time, from `started` to `ended` (time.time(), the clock tracing
+    stamps its lines with), cut at STEP_LINES into STEPS; or why it cannot be cut: a line
+    logged other than once, without its time, or out of order."""
+    lines = ANSI.sub("", stdout).splitlines()
+    bounds = [started]
+    for words in STEP_LINES:
+        hits = [ln for ln in lines if words in ln]
+        if len(hits) != 1:
+            return f"{words!r} logged {len(hits)} times"
+        at = stamp_of(hits[0])
+        if at is None:
+            return f"{words!r} logged without a time"
+        bounds.append(at)
+    bounds.append(ended)
+    if any(b < a for a, b in zip(bounds, bounds[1:], strict=False)):
+        return "the logged steps are not in order inside the call"
+    return {s: b - a for s, a, b in zip(STEPS, bounds, bounds[1:], strict=False)}
+
+
 def prove(job: dict[str, Any]) -> dict[str, Any]:
     check_shape(job)
     if job["batch_size"] != 1:
@@ -659,6 +702,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
     host("/io/proofs").mkdir(parents=True, exist_ok=True)
     host(STATE + "/tmp").mkdir(parents=True, exist_ok=True)
     proofs, seconds = [], 0.0
+    steps: dict[str, float] = dict.fromkeys(STEPS, 0.0)
+    uncut: list[str] = []
     for i in range(count):
         ids = [int(t) for t in json.loads(prompts[i])]
         if len(ids) != CAPACITY - REPLY:
@@ -668,14 +713,22 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         proof_id = f"req-{i}"
         tmp = f"/io/proofs/.tmp-{proof_id}"
         host(tmp).mkdir()
-        t = time.monotonic()
+        t, wall = time.monotonic(), time.time()
         # the worker writes llm-proof-<random>.bin into its working directory (immediate.rs
         # L398-L406). The working directory is /io/state, as for setup, so CubeCL's autotune
         # cache (<cwd>/target with no Cargo.toml above) is one cache for setup and every call
         # (README.md §7). TMPDIR places the temporary tensor store and zkml's polynomial store
         # on /io
-        run(worker_argv(model, text), cwd=STATE, env={"TMPDIR": STATE + "/tmp"})
+        p = run(worker_argv(model, text), cwd=STATE, env={"TMPDIR": STATE + "/tmp"})
         seconds += time.monotonic() - t
+        cut = call_steps(p.stdout, wall, time.time())
+        if isinstance(cut, str):
+            uncut.append(f"req-{i}: {cut}")
+        else:
+            for name, s in cut.items():
+                steps[name] += s
+            print(f"deepprove: req-{i}: seconds "
+                  + ", ".join(f"{k} {v:.3f}" for k, v in cut.items()), file=sys.stderr)  # fmt: skip
         written = sorted(host(STATE).glob("llm-proof-*.bin"))
         if len(written) != 1:
             raise SystemExit(f"deepprove: request {i}: {STATE} holds "
@@ -695,8 +748,13 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         os.rename(host(tmp), host(f"/io/proofs/{proof_id}"))  # atomic release (systems/README.md)
         proofs.append({"proof_id": proof_id, "request_index": i, "parts": [PROOF],
                        "claimed_output": proof.reply})  # fmt: skip
+    if uncut:  # steps summed over some replies only would misstate the session
+        return {**base("prove"), "proofs": proofs,
+                "phases": [{"name": "prove", "seconds": seconds}],
+                "warnings": ["prove is not reported by step (STANDARD.md §4.3): "
+                             + "; ".join(uncut)]}  # fmt: skip
     return {**base("prove"), "proofs": proofs,
-            "phases": [{"name": "prove", "seconds": seconds}]}  # fmt: skip
+            "phases": [{"name": k, "seconds": v} for k, v in steps.items()]}  # fmt: skip
 
 
 # Upstream's verifier exits 0 on success and 1 on every error, a rejection or not, printing

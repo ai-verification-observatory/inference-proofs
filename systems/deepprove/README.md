@@ -144,6 +144,20 @@ The worker writes the 8-byte magic `DPLLMPF1` and then `LlmOneShotOutput` in bin
 [U-sf]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/lib.rs#L56-L61
 [U-srskind]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/srs.rs#L46-L56
 
+## The steps of a prove call
+
+One `one-shot` call generates the reply and proves it. STANDARD.md §4.3 splits a reply's cost into generation and proving (§4.2, figures 2 and 3) when the adapter reports the generation as a phase of `prove`, named in `system.yaml` `generation_phase`, and the phases it reports sum to the harness-timed call within 1 %. `prove` cuts each worker call at four lines upstream logs, each with its UTC time, into five steps; it times the call itself with the same clock (`time.time()`), so the steps sum to the call:
+
+| Step | From | To |
+|---|---|---|
+| `load` | the call's start | "LLM: running model with initial shape" ([`llm.rs` L527](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L527-L530)): the model loaded and quantized at capacity 1,024, the 9 GiB pk loaded and checked |
+| `generate` | that line | "Running last iteration (heavy)" ([L635](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L615-L637)), logged after the loop's results thread has returned every generated token: the token loop that writes the reply's 512 tokens |
+| `trace` | that line | "Proving the trace" ([L832](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L832)): the whole sequence run once more, the trace the proof is of |
+| `prove` | that line | "Proof generated" ([L842](https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L842)) |
+| `write` | that line | the call's end: the proof file encoded and written |
+
+The board reads `generate`, the phase `system.yaml` names in `generation_phase`, as the reply's generation; `load`, `trace`, `prove` and `write` are the proving part, as SASH's witness and proof are. `trace` is the model run once more over the reply already generated, to record what the proof checks; it produces no token. `prove` logs each call's steps to stderr. When any call's four lines are not each logged once, with a time and in order inside the call, the session reports one `prove` phase and a warning, and the board shows no split: the proofs are kept.
+
 ## Level 1 checks: how each control reaches the verifier
 
 - **REPLY, C1.** The verifier takes no separate claimed reply: it reads the reply from `proof.io.input` and checks each reply token against the argmax of the row before ([`llm.rs` L969-L978][U-shift]). `mutate_reply` (STANDARD.md §6.2) overwrites IO input element `512 + k` and IO output element `511 + k` (32 bytes each, in place) and leaves every other byte, the head and the fields after IO included. The two stay consistent with each other, so only the cryptographic check ([`llm.rs` L955][U-zkv]) can reject the result. `mutate_reply` decides nothing.

@@ -13,6 +13,7 @@ from typing import Any
 
 import deepprove_stub as stub
 import pytest
+import yaml
 from deepprove_fixtures import ROOT, commands, load, run_step, vocab
 
 from iproofs.adapter import check_requests
@@ -228,6 +229,67 @@ def test_one_commit_five_proofs_of_512(adapter: ModuleType) -> None:
         assert argv == adapter.worker_argv("/models", argv[-1].removeprefix("--prompt="))
         assert [stub.byte_ids()[b] for b in argv[-1].removeprefix("--prompt=").encode()] == prompt
     check_requests(AdapterOut.from_tree(done["prove"]), 512)  # INV-REQ-2, STANDARD.md §6.1
+
+
+# ------------------------------------------------------------------ the steps of a prove call
+
+
+def test_prove_reports_its_steps(adapter: ModuleType) -> None:
+    """STANDARD.md §4.3: every call cut at upstream's lines, summed over the session's calls."""
+    out = session(adapter)["prove"]
+    assert [p["name"] for p in out["phases"]] == ["load", "generate", "trace", "prove", "write"]
+    assert all(p["seconds"] >= 0 for p in out["phases"])
+    assert out["warnings"] == []
+
+
+def test_the_board_reads_the_generate_step_as_generation(adapter: ModuleType) -> None:
+    """§4.3 splits a reply only at the phase system.yaml names for this system."""
+    system = yaml.safe_load((ROOT / "systems/deepprove/system.yaml").read_text())
+    assert system["generation_phase"] == adapter.GENERATE
+    assert adapter.GENERATE in adapter.STEPS
+
+
+@pytest.mark.parametrize(("knob", "why"), [
+    ("missing", "'Proving the trace' logged 0 times"),
+    ("twice", "'LLM: running model with initial shape' logged 2 times")])  # fmt: skip
+def test_a_call_whose_lines_are_off_reports_no_steps(
+    adapter: ModuleType, monkeypatch: pytest.MonkeyPatch, knob: str, why: str
+) -> None:
+    """The proofs stand; the session's time is one prove phase, and the warning says why."""
+    monkeypatch.setenv("IPROOFS_DEEPPROVE_STUB_STEPS", knob)
+    out = session(adapter, PROMPTS[:2])["prove"]
+    assert [p["proof_id"] for p in out["proofs"]] == ["req-0", "req-1"]
+    assert [p["name"] for p in out["phases"]] == ["prove"]
+    assert out["warnings"] == [f"prove is not reported by step (STANDARD.md §4.3): req-0: {why}; "
+                               f"req-1: {why}"]  # fmt: skip
+
+
+def test_call_steps_hand_case(adapter: ModuleType) -> None:
+    """A call from 100.0 s to 130.0 s (Unix time) with its four lines at 110.25, 112.5, 113.0
+    and 129.0 s: load 10.25, generate 2.25, trace 0.5, prove 16, write 1 (seconds)."""
+
+    def line(at: str, words: str) -> str:
+        return f"\x1b[2m1970-01-01T00:{at}Z\x1b[0m \x1b[32m INFO\x1b[0m zkml::model::llm: {words}"
+
+    out = "\n".join(
+        [
+            line("01:50.250000", "LLM: running model with initial shape: [512]"),
+            line("01:52.5", "Running last iteration (heavy) with 1024 tokens"),
+            line("01:53", "Proving the trace"),
+            line("02:09.000000", "Proof generated"),
+        ]
+    )
+    assert adapter.call_steps(out, 100.0, 130.0) == {
+        "load": 10.25,
+        "generate": 2.25,
+        "trace": 0.5,
+        "prove": 16.0,
+        "write": 1.0,
+    }
+    assert adapter.call_steps(out, 111.0, 130.0) == ("the logged steps are not in order inside "
+                                                     "the call")  # fmt: skip
+    bare = out.replace("\x1b[2m1970-01-01T00:01:53Z\x1b[0m ", "")
+    assert adapter.call_steps(bare, 100.0, 130.0) == "'Proving the trace' logged without a time"
 
 
 def test_prove_refuses_a_proof_of_other_tokens(

@@ -28,6 +28,10 @@ profile: "prover-h200-hosted"
 deterministic_proofs: false
 # one worker process per request; each proof is released as its process ends
 incremental_proofs: true
+# STANDARD.md §4.3: DeepProve generates inside prove; its adapter reports the worker's token
+# loop, cut at the lines upstream logs at its bounds, as the prove phase `generate` (README.md
+# §The steps of a prove call; entrypoint, `call_steps`)
+generation_phase: "generate"
 proofs:
   granularity: "request"
   tokens_covered: "prompt_plus_output"
