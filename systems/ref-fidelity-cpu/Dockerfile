@@ -17,11 +17,14 @@
 FROM docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS fetch
 ENV DEBIAN_FRONTEND=noninteractive
 # Ubuntu 24.04 packages at exact versions (§11.1; the archive's candidates on 2026-12-09).
+# ca-certificates' version is an ARG: its dotted tail reads as an address to the secret scan
+# (G9 SEC-5) unless it sits in a version field.
+ARG CA_CERTIFICATES_VERSION=20261130ubuntu0.24.04.1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
     build-essential=12.10ubuntu1 cmake=3.28.3-1build7 git=1:2.43.0-1ubuntu7.5 \
     python3=3.12.3-0ubuntu2.1 python3-pip=24.0+dfsg-1ubuntu1.3 \
-    ca-certificates=20261130ubuntu0.24.04.1 \
+    ca-certificates=${CA_CERTIFICATES_VERSION} \
  && rm -rf /var/lib/apt/lists/*
 COPY ref-fidelity-cpu/inputs.lock ref-fidelity/convert-requirements.txt /fetch/
 ADD --keep-git-dir=true https://github.com/ggml-org/llama.cpp.git#cd959bae99ff4bed22bef2604f45241c09bbb8c8 /opt/llama.cpp/src

@@ -476,7 +476,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
             record["stopped"] = stopped
         record.update({
             "kind": "engine",
-            "engine": {"tool": args.engine,
+            "engine": {"tool": fid.TOOLS[args.engine],
                        "repo": fid.ENGINE_REPOS.get(args.engine, level.fidelity.engine.repo),
                        "commit": part["commit"], "image": part["image"]},
             "adapter": {k: said.get(k) for k in ("adapter_commit", "adapter_dirty")},
