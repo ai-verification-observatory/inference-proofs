@@ -1,5 +1,6 @@
 """DeepProve adapter image on CPU: the Dockerfile rules and `info`/`setup`, in process."""
 
+import hashlib
 import re
 from pathlib import Path
 from types import ModuleType
@@ -74,7 +75,8 @@ def test_profile_is_a_gpu_prover(adapter: ModuleType) -> None:
 def test_ceremony_file_pinned_where_setup_reads_it(adapter: ModuleType) -> None:
     """The image holds the ptau at the path and name setup is given, fetched at the lock's
     sha256 and checked at build against the BLAKE2b-512 upstream checks at setup; the image
-    carries weight_change.py beside the entrypoint, which perturb loads."""
+    carries weight_change.py and mutate_reply.py beside the entrypoint, which perturb and
+    mutate_reply load."""
     dockerfile = (SYSTEM / "Dockerfile").read_text()
     lock = {
         line.split("\t")[0]: line.split("\t")[1:]
@@ -86,7 +88,10 @@ def test_ceremony_file_pinned_where_setup_reads_it(adapter: ModuleType) -> None:
     assert f"ADD --checksum={sha} {url} {adapter.PTAU}" in dockerfile
     assert f"= {adapter.PTAU_B2} \\" in dockerfile
     assert adapter.PTAU.rsplit("/", 1)[1] == adapter.PTAU_NAME
-    assert "COPY deepprove/entrypoint deepprove/weight_change.py /opt/deepprove/" in dockerfile
+    assert (
+        "COPY deepprove/entrypoint deepprove/weight_change.py deepprove/mutate_reply.py "
+        "/opt/deepprove/"
+    ) in dockerfile
 
 
 def test_info_and_setup(adapter: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -96,6 +101,8 @@ def test_info_and_setup(adapter: ModuleType, monkeypatch: pytest.MonkeyPatch) ->
     assert (out["system"], out["upstream_commit"]) == ("deepprove", COMMIT)
     assert out["workloads"] == ["l1-gpt2-p512-o512"]
     assert out["optional_subcommands"] == ["perturb", "mutate_reply"]
+    mutate = (SYSTEM / "mutate_reply.py").read_bytes()
+    assert out["mutate_reply_digest"] == "sha256:" + hashlib.sha256(mutate).hexdigest()
     assert (out["adapter_commit"], out["adapter_dirty"]) == ("a" * 40, False)
     assert [i["name"] for i in out["image_inputs"]] == [
         "deep-prove", "rust-nightly-2026-01-27", "ppot-0080-20"]  # fmt: skip

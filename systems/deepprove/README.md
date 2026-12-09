@@ -52,7 +52,9 @@ Practical implications for this benchmark (our reading, not legal advice):
 | `prove` | `deep-prove-worker --tensor-store temporary one-shot --model /models/model.safetensors --model-format safetensors --tokenizer /models/tokenizer.json --config /models/config.json --max-new-tokens 512 --ignore-eos --params /io/state/params/gpt2 --prompt=<text>`, once per request, cwd `/io/state` (§7), `TMPDIR=/io/state/tmp` | [main.rs L202-L221, L327-L413][U-wos]; `--ignore-eos` is a bare switch here (L391-L398); `--prompt=` keeps a prompt that begins with `-` a value |
 | `verify` | `deep-prove-cli verify /io/verify/proof.bin --vk /io/verifier/gpt2.vk --max-context 1024 --ignore-eos true` (a proof the adapter cannot read is passed as it is) | [`cli/main.rs` L58-L66, L167-L170][U-cm]; options [`verify.rs` L25-L45][U-vopts]; `--ignore-eos` takes a value here |
 | `perturb` | No upstream command: `weight_change.py`'s `perturbation(model_dir, out_dir, change)` (STANDARD.md §6.2) | `weight_change.py` |
-| `mutate_reply` | No upstream command (STANDARD.md §6.2) | [§Proof file](#proof-file) |
+| `mutate_reply` | No upstream command: `mutate_reply.py`'s `mutate`, on the proof as the entrypoint's `read_proof` decodes it (STANDARD.md §6.2). `info` reports the file's SHA-256 as `mutate_reply_digest`, which C1 keys on (§11.1) | [§Proof file](#proof-file) |
+
+Every upstream process writes its whole stdout and stderr to `/io/raw/<call>.out` and `.err`, `<call>` being `<subcommand>-<NNN>-<program>` with `NNN` its line's index in `/io/commands.jsonl` (STANDARD.md §4.3, §5.2). That line carries `raw` (the call), `env` (`TMPDIR=/io/state/tmp` for setup and one-shot, none for verify), `inputs` (none: the adapter writes no configuration file an upstream call reads) and `request_args`: the `--prompt=<text>` argument of a one-shot call, since DeepProve takes the prompt as text in argv, and the proof path of a verify (§11.1). The prover identity leaves those arguments out.
 
 `commit` step by step:
 
@@ -217,7 +219,7 @@ Choices made here:
 - `deterministic_proofs: false`: under `--params` a proving call draws no randomness, but zkml's `ChunkProof` holds std `HashMap`s ([`zkml/src/iop/mod.rs` L8, L64-L80][U-iopmod]), which serialize in a per-process random order, so the proof's bytes differ between runs (read, not run).
 - `verify_reads: all`: the verifier reads `proof.bin` whole.
 - `forbidden_flags: ["--kzg-trapdoor-file"]` ([`srs.rs` L134-L137][U-trap]). The adapter never passes it.
-- `image`: `ghcr.io/ai-verification-observatory/deepprove`, at the manifest digest the `images` workflow emits.
+- `image`: `ghcr.io/ai-verification-observatory/deepprove`, at the manifest digest the `images` workflow emits. The pinned image (`837aa45b…`) was built before the raw output, the command-log fields and `mutate_reply.py` above; it runs the stored sessions' adapter. An image rebuilt from `Dockerfile.adapter` at this commit is needed before the next paid run, not before: the stored records do not change.
 - `base`: the image the 2026-12-08 sessions ran (`837aa45b…`), which `Dockerfile.adapter` layers this checkout's adapter files over (STANDARD.md §11.1, §11.4); `identity`: the legacy prover identity of the 2026-12-08 sessions (§11.4); `w_prime`: the W' digest of their control suite (§6.2); `generation_phase: generate` ([§The steps of a prove call](#the-steps-of-a-prove-call)).
 - Time limits: per call and profile in [`plan.yaml`](plan.yaml) (STANDARD.md §10.2, [§Plan](#plan)).
 

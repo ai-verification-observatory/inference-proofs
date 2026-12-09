@@ -231,6 +231,26 @@ def test_one_commit_five_proofs_of_512(adapter: ModuleType) -> None:
     check_requests(AdapterOut.from_tree(done["prove"]), 512)  # INV-REQ-2, STANDARD.md §6.1
 
 
+def test_each_call_keeps_its_raw_output_and_marks_its_request(adapter: ModuleType) -> None:
+    """STANDARD.md §5.2, §11.1: every upstream call's whole stdout and stderr under /io/raw, named
+    by its command-log line, and the prompt text and the verify proof path marked as request
+    arguments, which the prover identity leaves out."""
+    verify(adapter, session(adapter, PROMPTS[:1])["commit"])
+    lines = [json.loads(ln) for ln in adapter.host("/io/commands.jsonl").read_text().splitlines()]
+    assert [c["raw"] for c in lines] == ["commit-000-deep-prove-worker",
+                                         "prove-001-deep-prove-worker",
+                                         "verify-002-deep-prove-cli"]  # fmt: skip
+    raw = adapter.host("/io/raw")
+    assert sorted(p.name for p in raw.iterdir()) == sorted(
+        f"{c['raw']}{s}" for c in lines for s in (".out", ".err"))  # fmt: skip
+    assert "Proof generated" in (raw / "prove-001-deep-prove-worker.out").read_text()
+    assert [c["env"] for c in lines] == [{"TMPDIR": "/io/state/tmp"}] * 2 + [{}]
+    assert [c["inputs"] for c in lines] == [{}] * 3
+    marked = [[c["argv"][i] for i in c["request_args"]] for c in lines]
+    assert marked == [[], [lines[1]["argv"][-1]], ["/io/verify/proof.bin"]]
+    assert marked[1][0].startswith("--prompt=")
+
+
 # ------------------------------------------------------------------ the steps of a prove call
 
 
@@ -591,19 +611,22 @@ def test_perturb_returns_weight_changes_record(
         return {**PERTURBATION, "extra": 1}
 
     monkeypatch.setattr(
-        adapter, "weight_change", lambda: SimpleNamespace(perturbation=perturbation)
+        adapter, "adapter_module", lambda name: SimpleNamespace(perturbation=perturbation)
     )
     out = run_step(adapter, "perturb", change="one weight", model_dir="/models",
                    out_dir="/io/perturbed")  # fmt: skip
     assert out["perturbation"] == PERTURBATION
     assert calls == [(adapter.host("/models"), adapter.host("/io/perturbed"), "one weight")]
     monkeypatch.setattr(
-        adapter, "weight_change", lambda: SimpleNamespace(perturbation=lambda *a: {"tensor": "t"})
+        adapter,
+        "adapter_module",
+        lambda name: SimpleNamespace(perturbation=lambda *a: {"tensor": "t"}),
     )
     with pytest.raises(SystemExit, match="record has no"):
         run_step(adapter, "perturb", change="one weight", model_dir="/models",
                  out_dir="/io/perturbed")  # fmt: skip
 
 
-def test_weight_change_lies_beside_the_entrypoint(adapter: ModuleType) -> None:
-    assert callable(adapter.weight_change().perturbation)
+def test_weight_change_and_mutate_reply_lie_beside_the_entrypoint(adapter: ModuleType) -> None:
+    assert callable(adapter.adapter_module("weight_change").perturbation)
+    assert callable(adapter.adapter_module("mutate_reply").mutate)

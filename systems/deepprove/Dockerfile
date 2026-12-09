@@ -81,7 +81,7 @@ RUN --network=none CUDARC_CUDA_VERSION=13000 \
  && ! readelf -d /usr/local/bin/deep-prove-cli | grep -q libcuda \
  && rm -rf target
 COPY fake/write_inputs.py /opt/iproofs/write_inputs.py
-COPY deepprove/entrypoint deepprove/weight_change.py /opt/deepprove/
+COPY deepprove/entrypoint deepprove/weight_change.py deepprove/mutate_reply.py /opt/deepprove/
 RUN --network=none useradd --uid 10001 --no-create-home adapter \
  && python3 /opt/iproofs/write_inputs.py /fetch/inputs.lock /opt/iproofs/inputs.json \
     rust="$(rustc --version)" cargo="$(cargo --version)" gcc="$(gcc -dumpfullversion)" \

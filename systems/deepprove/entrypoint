@@ -20,7 +20,13 @@ Every upstream step is a program DeepProve ships at the pin, called with the fla
   request the harness gave, stating the window and the end-token handling, so upstream's own
   prompt check binds the request (README.md §2).
 - `perturb` (STANDARD.md §6.2) writes W' with weight_change.py's change; `mutate_reply` (§6.2)
-  changes one reply token where the verifier reads it and in the field it pairs with it.
+  changes one reply token where the verifier reads it and in the field it pairs with it
+  (mutate_reply.py).
+
+Every upstream process leaves its whole stdout and stderr in /io/raw/<call>.{out,err} and one
+line in /io/commands.jsonl (STANDARD.md §4.3, §5.2), whose `request_args` mark the arguments
+that carry a request: the prompt text of a one-shot call and the proof path of a verify
+(§11.1).
 
 IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories when the tests run this
 file in process. IPROOFS_DEEPPROVE_EXEC names a program every upstream process is run through
@@ -32,7 +38,6 @@ import importlib.util
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -47,6 +52,8 @@ WORKLOADS = ["l1-gpt2-p512-o512"]
 PROFILE = "prover-h200-hosted"  # README.md §Machine
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
 STUB = os.environ.get("IPROOFS_DEEPPROVE_EXEC")
+HERE = Path(__file__).resolve().parent  # weight_change.py and mutate_reply.py lie beside this file
+CALLS = {"sub": "", "next": 0}  # set by main(): the subcommand, the next command-log line
 OPTIONAL = ["perturb", "mutate_reply"]  # STANDARD.md §6.2
 WORKER = "/usr/local/bin/deep-prove-worker"
 CLI = "/usr/local/bin/deep-prove-cli"
@@ -76,7 +83,6 @@ PTAU_B2 = ("117b49e5570b4490b9377962c295e369506116e1db6ee035a7a28bcd83011366297b
 # the files setup and the one-shot worker read for a safetensors GPT-2 (--model, --tokenizer,
 # --config), and vocab.json, which the adapter reads to turn the request's ids into text
 MODEL_FILES = ("model.safetensors", "config.json", "tokenizer.json", "vocab.json")
-FIELD = 33  # one BN254 scalar as bincode bytes: length 32, then 32 bytes little-endian
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -115,25 +121,36 @@ def last_line(text: str) -> str:
     return tail.decode("utf-8", errors="ignore")
 
 
-def run(argv: list[str], *, cwd: str, env: dict[str, str] | None = None,
-        check: bool = True) -> "subprocess.CompletedProcess[str]":  # fmt: skip
-    """One upstream process, logged to /io/commands.jsonl (STANDARD.md §5.2)."""
+def run(argv: list[str], *, cwd: str, env: dict[str, str] | None = None, check: bool = True,
+        request: tuple[str, ...] = ()) -> "subprocess.CompletedProcess[str]":  # fmt: skip
+    """One upstream process (STANDARD.md §4.3, §5.2): its stdout and stderr whole in
+    /io/raw/<call>.{out,err}, and its line in /io/commands.jsonl: `raw` the call, `env` the
+    variables set for it, `inputs` none (the adapter writes no configuration file an upstream
+    call reads; the proof copy verify reads is a request's own file), `request_args` the
+    arguments that are one of `request` (§11.1)."""
+    call = f"{CALLS['sub']}-{CALLS['next']:03d}-{Path(argv[0]).name}"
+    CALLS["next"] += 1
+    raw = host("/io/raw")
+    raw.mkdir(exist_ok=True)
     started = time.monotonic_ns()
     real = [STUB, *argv] if STUB else argv
-    p = subprocess.run([*map(mapped, real)], cwd=mapped(cwd),
-                       env={**os.environ, **{k: mapped(v) for k, v in (env or {}).items()}},
-                       capture_output=True, text=True, errors="replace",
-                       check=False)  # fmt: skip
-    line = {"argv": argv, "cwd": cwd, "started_mono_ns": started, "exit_code": p.returncode}
+    with (raw / f"{call}.out").open("wb") as o, (raw / f"{call}.err").open("wb") as e:
+        code = subprocess.run([*map(mapped, real)], cwd=mapped(cwd),
+                              env={**os.environ, **{k: mapped(v) for k, v in (env or {}).items()}},
+                              stdout=o, stderr=e, check=False).returncode  # fmt: skip
+    line = {"argv": argv, "cwd": cwd, "started_mono_ns": started, "exit_code": code, "raw": call,
+            "env": dict(env or {}), "inputs": {},
+            "request_args": [i for i, a in enumerate(argv) if a in request]}  # fmt: skip
     with host("/io/commands.jsonl").open("a") as f:
         f.write(json.dumps(line, sort_keys=True) + "\n")
-    if check and p.returncode != 0:
+    p = subprocess.CompletedProcess(argv, code, (raw / f"{call}.out").read_text(errors="replace"),
+                                    (raw / f"{call}.err").read_text(errors="replace"))  # fmt: skip
+    if check and code != 0:
         # upstream logs to stdout and prints its `Error:` chain to stderr: the log first, so the
         # chain's last line (the reason) ends the message and the harness's last line
         out, err = (ANSI.sub("", s).splitlines() for s in (p.stdout, p.stderr))
         tail = "\n".join([*out[-40:], *err[-50:]])
-        raise SystemExit(f"deepprove: {Path(argv[0]).name} {argv[1]} exited {p.returncode}\n"
-                         f"{tail}")  # fmt: skip
+        raise SystemExit(f"deepprove: {Path(argv[0]).name} {argv[1]} exited {code}\n{tail}")
     return p
 
 
@@ -143,7 +160,11 @@ def write_json(path: str, doc: object) -> None:
 
 
 def file_digest(path: str) -> str:
-    with host(path).open("rb") as f:
+    return file_digest_of(host(path))
+
+
+def file_digest_of(path: Path) -> str:
+    with path.open("rb") as f:
         return "sha256:" + hashlib.file_digest(f, "sha256").hexdigest()
 
 
@@ -507,7 +528,8 @@ def info(job: dict[str, Any]) -> dict[str, Any]:
     out = {**base("info"), "system": "deepprove", "upstream_commit": UPSTREAM_COMMIT,
            "image_inputs": json.loads(INPUTS.read_text())["inputs"] if INPUTS.is_file() else [],
            "workloads": WORKLOADS, "profile": PROFILE, "contract_versions": ["adapter/1"],
-           "optional_subcommands": OPTIONAL}  # fmt: skip
+           "optional_subcommands": OPTIONAL,
+           "mutate_reply_digest": file_digest_of(HERE / "mutate_reply.py")}  # fmt: skip
     if "IPROOFS_ADAPTER_COMMIT" in os.environ:  # baked in by the image build (B6)
         out["adapter_commit"] = os.environ["IPROOFS_ADAPTER_COMMIT"]
         out["adapter_dirty"] = os.environ.get("IPROOFS_ADAPTER_DIRTY", "true") != "false"
@@ -726,7 +748,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         # cache (<cwd>/target with no Cargo.toml above) is one cache for setup and every call
         # (README.md §7). TMPDIR places the temporary tensor store and zkml's polynomial store
         # on /io
-        p = run(worker_argv(model, text), cwd=STATE, env={"TMPDIR": STATE + "/tmp"})
+        argv = worker_argv(model, text)
+        p = run(argv, cwd=STATE, env={"TMPDIR": STATE + "/tmp"}, request=(argv[-1],))
         elapsed = time.monotonic() - t
         seconds += elapsed
         cut = call_steps(p.stdout, wall, time.time(), elapsed)
@@ -842,7 +865,7 @@ def verify(job: dict[str, Any]) -> dict[str, Any]:
                          "deep-prove-cli verify takes no claimed output, so this decides "
                          "nothing")  # fmt: skip
     started = time.monotonic()
-    p = run(verify_argv(target, vk), cwd="/io", check=False)
+    p = run(verify_argv(target, vk), cwd="/io", check=False, request=(target,))
     seconds = time.monotonic() - started
     verdict = verdict_of(p.returncode, p.stdout, p.stderr)
     line = last_line(p.stderr) or last_line(p.stdout)
@@ -857,12 +880,13 @@ def verify(job: dict[str, Any]) -> dict[str, Any]:
             "raw_last_line": line, "seconds": seconds, "warnings": notes}  # fmt: skip
 
 
-def weight_change() -> ModuleType:
-    """weight_change.py, which lies beside this file (in the image: /opt/deepprove)."""
-    path = Path(__file__).resolve().parent / "weight_change.py"
-    spec = importlib.util.spec_from_file_location("weight_change", path)
+def adapter_module(name: str) -> ModuleType:
+    """weight_change.py or mutate_reply.py, which lie beside this file (in the image:
+    /opt/deepprove)."""
+    path = HERE / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None or not path.is_file():
-        raise SystemExit("deepprove: no weight_change.py beside the entrypoint")
+        raise SystemExit(f"deepprove: no {name}.py beside the entrypoint")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -875,7 +899,7 @@ def perturb(job: dict[str, Any]) -> dict[str, Any]:
     """STANDARD.md §6.2 on a CPU: W' written by weight_change.py, which returns the perturbation
     record (what changed, in what unit, and the digests of W and W')."""
     t0 = time.monotonic()
-    record = weight_change().perturbation(host(job["model_dir"]), host(job["out_dir"]),
+    record = adapter_module("weight_change").perturbation(host(job["model_dir"]), host(job["out_dir"]),
                                           job["change"])  # fmt: skip
     if missing := [k for k in AD5 if k not in record]:
         raise SystemExit(f"deepprove: weight_change.py's record has no {missing}")
@@ -884,34 +908,13 @@ def perturb(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def mutate_reply(job: dict[str, Any]) -> dict[str, Any]:
-    """STANDARD.md §6.2 on a CPU: the proof with reply token `position` changed where the verifier
-    reads it, IO input element P + position, and in the element the verifier pairs with it, IO
-    output element P + position - 1, the argmax of the row before (zkml/src/model/llm.rs
-    L969-L978). Every other byte is unchanged: the head, the setup identity and the fields
-    after IO. Decides nothing."""
-    src = host(job["proof_dir"]) / PROOF
-    buf = bytearray(src.read_bytes())
-    proof = read_proof(buf)
-    p, t, token = len(proof.head.tokens), int(job["position"]), int(job["token"])
-    if not 0 <= t < proof.length - p:
-        raise SystemExit(f"deepprove: position {t} is outside the reply's {proof.length - p} "
-                         "tokens")  # fmt: skip
-    i = p + t
-    old = proof.input.data[i]
-    if proof.output.data[i - 1] != old:
-        raise SystemExit(f"deepprove: output[{i - 1}] is {proof.output.data[i - 1]}, not reply "
-                         f"position {t}'s id {old}")  # fmt: skip
-    value = token.to_bytes(32, "little")
-    for offset in (proof.input.data_at + FIELD * i, proof.output.data_at + FIELD * (i - 1)):
-        buf[offset + 1 : offset + FIELD] = value
-    out = host(job["out_dir"])
-    out.mkdir(parents=True, exist_ok=True)
-    for f in sorted(src.parent.iterdir()):
-        if f.is_file() and f.name != PROOF:
-            shutil.copyfile(f, out / f.name)
-    (out / PROOF).write_bytes(bytes(buf))
-    fields = [f"{PROOF} io.input[0][{i}]", f"{PROOF} io.output[0][{i - 1}]"]
-    return {**base("mutate_reply"), "mutated": {"parts": [PROOF], "fields": fields}}
+    """STANDARD.md §6.2 on a CPU: mutate_reply.py's change of one reply token where the verifier
+    reads it, on the proof as read_proof decodes it. Decides nothing."""
+    src = host(job["proof_dir"])
+    buf = (src / PROOF).read_bytes()
+    mutated = adapter_module("mutate_reply").mutate(src, host(job["out_dir"]), buf, read_proof(buf),
+                                                    int(job["position"]), int(job["token"]))  # fmt: skip
+    return {**base("mutate_reply"), "mutated": mutated}
 
 
 def main() -> int:
@@ -923,6 +926,8 @@ def main() -> int:
                 "perturb": perturb, "mutate_reply": mutate_reply}  # fmt: skip
     if sub not in handlers:
         raise SystemExit(f"deepprove: no subcommand {sub!r}")
+    lines = host("/io/commands.jsonl")
+    CALLS.update(sub=sub, next=len(lines.read_bytes().splitlines()) if lines.is_file() else 0)
     host(out_path).write_text(json.dumps(handlers[sub](job), sort_keys=True, indent=2) + "\n")
     return 0
 
