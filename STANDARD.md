@@ -128,7 +128,7 @@ Figures 18 to 20 and the claim card are copied from the publisher's documents at
 
 ### 4.5 Baseline
 
-- Engine: vLLM at the pinned image digest, on the release at its own precision (the rung's serving record), on the fewest H200 that hold it. Defaults plus three flags only: `--tensor-parallel-size`, `--max-model-len`, `--max-num-seqs`. A precision substitution is declared, flagged on every figure, and never lower than the release.
+- Engine: vLLM at the pinned image digest, on the release at its own precision (the rung's serving record), on the fewest H200 that hold it. Defaults plus four flags only: `--tensor-parallel-size`, `--max-model-len`, `--max-num-seqs`, and `--dtype` set to the release's dtype. The adapter compares the dtype the engine resolved with the release's and refuses a mismatch. A precision substitution is declared, flagged on every figure, and never lower than the release.
 - Concurrency ladder `1, 2, 4, …` up to the first power of two at or above the engine's KV capacity in requests, read from its startup log; `--max-num-seqs` is set to that top. Per concurrency `c`: 1 warm-up batch, then 3 timed batches of `c` distinct prompts from the rung's 4,096 serving prompts, each batch submitted whole, greedy, `ignore_eos`, with a per-batch cache salt so no prefix cache carries across batches.
 - Batches run one after another, each submitted when the previous one's last reply arrives; the timed span runs from the last warm-up reply to the last timed reply, on the harness clock. Engine start-up and the warm-up batch are excluded. `r_c` = 3·`c` replies ÷ (timed span × GPUs). Full load is the lowest `c` with `r_c ≥ 0.95 × max r`. If that is the top of the ladder, the rate was still rising: the rung has no baseline ("not saturated") until the ladder grows. `b = 1 / r` at full load.
 - Why: the multiple compares against an engine a provider would actually run, at the load where it is cheapest per reply.
@@ -145,6 +145,7 @@ Figures 18 to 20 and the claim card are copied from the publisher's documents at
 | `prover-h200-hosted` | 1 H200 SXM bound; ≥ 15 CPUs on its NUMA node, ≥ 23 in all; ≥ 200 GiB host memory; ≥ 500 GiB disk | GPU prover rows |
 | `serving-h200x<g>-hosted` | the fewest H200 that hold the release, host minimums scaled per GPU | baseline |
 | `fidelity-h200x8-hosted` | 8 H200 | Maverick reference and controls in vLLM |
+| `fidelity-h200x1-hosted` | 1 H200, host minimums of `prover-h200-hosted` | `llama.cpp` reference passes that fit one GPU (the 8B top-token scoring) |
 | `verifier-cpu-hosted` | 16 vCPU, 115 GiB, no GPU | every timed verify |
 | CPU prover | the smallest on-demand instance with at least the publisher's documented core count and at least 1.1 × the probe's peak host memory; it and its price exist before the plan is complete | CPU rows |
 
@@ -392,7 +393,7 @@ Each stored output keys on the calls that made it: a setup on its own calls; ses
 - Changes that never force a rerun:
   - an adapter change that leaves every key unchanged (shown by the command log of a stub run before and after);
   - an image rebuild over the same base;
-  - a harness, board or site change: figures are recomputed from stored records. A change to how a record is captured (clock, release watcher, samplers, trace) lists the stored records it affects. Merge accepts parts made at different harness commits;
+  - a harness, board or site change: figures are recomputed from stored records. A change to how a record is captured (clock, release watcher, samplers, trace) lists the stored records it affects; those records keep counting and print the difference as a note (§11.4). Merge accepts parts made at different harness commits;
   - reading a new figure from stored records, including upstream's raw output;
   - a new price reading;
   - editing a claim card, the properties file, a README, or level text outside the constants of §3 to §9;
@@ -415,7 +416,17 @@ A required figure missing because a record was never stored makes the sessions i
 
 ### 11.4 Records made before this standard
 
-A required figure that records made before this standard cannot give prints as missing, with reason "not recorded before STANDARD.md <commit>". No job runs only to fill it until the owner decides from the plan's cost. A record made before this standard has no log of keyed calls: it is keyed on its upstream commit, the image it ran (read as its base), its model digest and request shape, and matches only records keyed the same way.
+A record made before this standard (its manifest names no prover identity) keeps counting where its figure was captured by an older method. The figure prints with a note naming the difference, one step below the figure (`web/DEPTH.md`). The board derives each note from the record's own fields, never from a list of systems. A figure is missing only where the quantity itself was not recorded: it prints with reason "not recorded before STANDARD.md <commit>", and no job runs only to fill it until the owner decides from the plan's cost. New records follow this text.
+
+Known differences:
+
+- peak host memory sampled at 10 Hz: the harness read the cgroup's anonymous memory at every second sample before commit `c65191fa`; the sampler's achieved rate and gaps were not stored;
+- upstream's raw output not kept (`run.json#/raw` empty), so an adapter-reported generation split cannot be read again from upstream's lines;
+- generation timed by the adapter's own clock, not read from an upstream line (the plan names no `upstream_line`);
+- the verifier bound to fewer CPUs than `verifier-cpu-hosted` holds (8 of 16);
+- verdicts or controls reached on the prover host, in the session's own job; with no re-verify, verify time per reply (§4.2 #13) is read from the session's own verdicts.
+
+A record made before this standard has no log of keyed calls: it is keyed on its upstream commit, the image it ran (read as its base), its model digest and request shape, and matches only records keyed the same way.
 
 ## 12. Publication
 
