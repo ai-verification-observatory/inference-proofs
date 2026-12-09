@@ -66,7 +66,6 @@ export function fidelityView(c: Ctx): FidelityView {
   const barId = vr?.fidelity?.bar?.control;
   const bar = barId ? ((vr?.fidelity?.controls ?? []).find((x) => x.id === barId)?.mean_prefix ?? null) : null;
   const nf = pr?.number_format;
-  const cover = pr?.bits_covers === 'part' ? ', for part of the weights' : '';
   /* §7.5: the KL the system's own code gives, where it gives one */
   const klv = vfig(row?.kl);
   const iv = f.interval;
@@ -77,7 +76,7 @@ export function fidelityView(c: Ctx): FidelityView {
     cells: {
       proved:
         pr && nf
-          ? `${pr.bits == null ? '' : `${plain(pr.bits)}-bit `}${nf.weights.value.replace(/_/g, '-')} weights, ${nf.activations.value.replace(/_/g, '-')} activations${cover}`
+          ? `${pr.bits == null ? '' : `${plain(pr.bits)}-bit `}${nf.weights.value.replace(/_/g, '-')} weights, ${nf.activations.value.replace(/_/g, '-')} activations`
           : `${plain(s.proved_copy.bits ?? 0)} bits per weight, ${s.proved_copy.words}`,
       check: {
         word: st[0],

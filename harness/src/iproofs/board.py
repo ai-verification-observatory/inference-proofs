@@ -745,7 +745,8 @@ def _precision(card: Mapping[str, Any] | None, root: Path,
         return {"scope": stated["scope"], "bits": stated["bits"], "source": stated["source"]}
     bits = _key(root / "workloads" / f"{workload}.yaml", "precision", "weight_bits")
     if isinstance(bits, Mapping) and bits.get("basis") == "computed":
-        return {"scope": bits.get("covers"), "bits": bits.get("bits"),
+        # bits computed from weight files cover the weights only
+        return {"scope": "part", "bits": bits.get("bits"),
                 "source": f"workloads/{workload}.yaml#/precision/weight_bits"}  # fmt: skip
     return None
 

@@ -71,7 +71,7 @@ function provedOf(c: Ctx): Proved | null {
     words:
       pr.bits == null
         ? ''
-        : `${pr.proved_words ? ` (${pr.proved_words})` : ''}, ${plain(pr.bits)} bits per weight${pr.bits_covers === 'part' ? ' for part of the weights' : ''}, `,
+        : `${pr.proved_words ? ` (${pr.proved_words})` : ''}, ${plain(pr.bits)} bits per weight${pr.bits_covers === 'all' ? ' and activation' : ''}, `,
     source: pr.bits == null ? null : (pr.bits_source ?? null),
     /* a width the publisher states is sourced to the pin; one the format fixes is computed from the workload's files
        (STANDARD.md §4.2 #20) */
