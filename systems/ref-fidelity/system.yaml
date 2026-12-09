@@ -27,10 +27,13 @@ engine:
 # Maverick's Q8_0 and Q4_K_M teacher-forced passes of 2026-11-13 ran sha256:5a65ddf7... (the
 # entrypoint of b0cafa57). The build below adds the entrypoint of 973a1015 over the same base
 # (Dockerfile.adapter, run 43632507695): a teacher-forced pass may start llama-server with
-# --swa-full, which the Q3_K_S and Q2_K passes use.
+# --swa-full, which the Q3_K_S and Q2_K passes use. That build was sha256:fe1c5421.... The
+# build below adds the entrypoint of d5f63d9a over the same base (Dockerfile.adapter, run
+# 48304426469, adapter_dirty false), with the top-token call (§7.4) that writes each request as
+# it finishes (§10.5).
 image:
   repository: "ghcr.io/ai-verification-observatory/ref-fidelity"
-  digest: "sha256:fe1c5421e0943b4793be8a00ed47251c3c08a4da34ffa98e8b3f832cea0e6c7c"
+  digest: "sha256:88d07753f23d8b4ef9c9cf68dfc583ce259df48ca07e711d9948e1bbdc67237b"
 # §11.1: the image Dockerfile.adapter builds over (the pinned build the 8B passes ran).
 base:
   repository: "ghcr.io/ai-verification-observatory/ref-fidelity"

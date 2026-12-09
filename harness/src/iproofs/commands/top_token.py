@@ -10,7 +10,10 @@ before is never sent again, and identical replies to one prompt are sent once (�
 under `results/<release>/top-token/<rung>/` the lines the image finished (`scores-<name>.jsonl`),
 the logs, and its record (`run-<name>.json`, schema `top-token-run/1`), including on the job's
 deadline (SIGTERM), so no finished line is lost (§10.5). `--limit N` sends the first N keys
-only: the probe of the rate before a whole pass (§10); its scores count.
+only: the probe of the rate before a whole pass (§10); its scores count. `--tree DIR` reads the
+replies and the earlier runs from a copy of the checkout (preview/build.py's, which places
+development sessions as rows); the code, the pins and the recorded git state stay the
+checkout's.
 
 `report` reads the stored scores at the reference identity of the rung's newest run (§7.4:
 one identity per rung) and prints, as JSON, each set's figure or why it has none, and the
@@ -100,7 +103,16 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
         type=Path,
         help="the job's io directory (default: fidelity-work/<release>/<rung>/top-token)",
     )
-    p.add_argument("--results", type=Path, help="where the run is stored (default: results/)")
+    p.add_argument(
+        "--tree",
+        type=Path,
+        help="a copy of this checkout whose results/ hold the rung's fidelity run, its rows and "
+        "earlier top-token runs (preview/build.py's OUT/tree); the code, pins and git state are "
+        "this checkout's (default: this checkout)",
+    )
+    p.add_argument(
+        "--results", type=Path, help="where the run is stored (default: the tree's results/)"
+    )
     p.add_argument("--name", help="the run's name (default: <engine>-<k>, the next free k)")
     p.add_argument("--hosted", action="store_true", help="this container is the pinned image")
     p.add_argument("--image", metavar="IMAGE_ID", help="a locally built image by ID")
@@ -235,10 +247,10 @@ def _expected_gguf(runs: Sequence[tuple[str, Mapping[str, Any]]], ident: str) ->
 # ---------------------------------------------------------------- run
 
 
-def _next_name(out: Path, engine: str) -> str:
-    """`<engine>-<k>`, k the first count no stored run or scores file of the folder takes."""
+def _next_name(folders: Sequence[Path], engine: str) -> str:
+    """`<engine>-<k>`, k the first count no stored run or scores file of the folders takes."""
     k = 1
-    while any((out / f"{kind}-{engine}-{k}.{ext}").exists()
+    while any((out / f"{kind}-{engine}-{k}.{ext}").exists() for out in folders
               for kind, ext in (("run", "json"), ("scores", "jsonl"))):  # fmt: skip
         k += 1
     return f"{engine}-{k}"
@@ -331,16 +343,19 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
     io.mkdir(parents=True, exist_ok=True)
     prompts = rung_prompts(read_replies(args.prompts_dir / "prompts.jsonl"), level, rung)
     prompts_digest = write_jsonl(io / "prompts.jsonl", prompts)
-    stored_run = json.loads((fidelity_dir(root / "results", args.release, rung.id)
+    tree = args.tree.resolve() if args.tree else root
+    stored_run = json.loads((fidelity_dir(tree / "results", args.release, rung.id)
                              / RUN_RECORD).read_text())  # fmt: skip
     if stored_run.get("prompts_digest") != prompts_digest:
         raise IProofsError(ErrorKind.INTEGRITY, "these prompts are not the ones the rung's "
                            "fidelity run answered")  # fmt: skip
-    found, causes = reply_sets(root, args.release, level, rung)
+    found, causes = reply_sets(tree, args.release, level, rung)
     sets = {i: found[i] for i in _chosen(found, causes, args.sets)}
-    out = top_token_dir(args.results or root / "results", args.release, rung.id)
+    out = top_token_dir(args.results or tree / "results", args.release, rung.id)
     out.mkdir(parents=True, exist_ok=True)
-    name = args.name or _next_name(out, args.engine)
+    # the folder this run writes, and the tree's own, whose stored runs it continues
+    folders = list(dict.fromkeys((out, top_token_dir(tree / "results", args.release, rung.id))))
+    name = args.name or _next_name(folders, args.engine)
     if any((out / f).exists() for f in (f"run-{name}.json", f"scores-{name}.jsonl")):
         raise IProofsError(ErrorKind.CONFIG, f"a run named {name} is stored under {out} (§12: "
                            "records are never edited); give another --name")  # fmt: skip
@@ -369,8 +384,9 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
     ident = identity_digest(identity)
     keys = {i: [score_key(ident, prompts_digest, k, r) for k, r in enumerate(replies)]
             for i, replies in sets.items()}  # fmt: skip
-    todo = _todo(sets, keys, read_scores(out, positions), prompts, args.limit)
-    expected = _expected_gguf(runs(out), ident)
+    scored = {k: v for f in folders for k, v in read_scores(f, positions).items()}
+    todo = _todo(sets, keys, scored, prompts, args.limit)
+    expected = _expected_gguf([r for f in folders for r in runs(f)], ident)
     commit_sha, dirty = git_state(root)
     record: dict[str, Any] = {
         "schema": RUN_SCHEMA,

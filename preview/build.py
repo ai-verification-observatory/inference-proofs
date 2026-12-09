@@ -170,7 +170,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path, help="a directory this script may delete and rewrite")
     ap.add_argument("--tree", type=Path, default=HERE.parent,
-                    help="the checkout to build from (default: this one)")  # fmt: skip
+                    help="the checkout to copy (default: this one); the code that runs is this "
+                         "environment's iproofs")  # fmt: skip
     ap.add_argument("--data", type=Path, default=None,
                     help="where the data goes (default: the checkout's web/app/data)")  # fmt: skip
     ap.add_argument("--note", choices=("none", "preview"), default="none",
@@ -186,8 +187,12 @@ def main() -> None:
     copy_tree(src, tree)
     print("SASH sessions placed:", ", ".join(place_sessions(tree)))
 
-    def iproofs(*args: str) -> None:  # the tree's own code, run from the copy
-        subprocess.run(["uv", "run", "--project", str(src), "iproofs", *args], cwd=tree, check=True)
+    # the checkout's own code, the iproofs of this interpreter's environment (`uv run python
+    # preview/build.py`, or a job's installed harness), run from the copy
+    command = str(Path(sys.executable).with_name("iproofs"))
+
+    def iproofs(*args: str) -> None:
+        subprocess.run([command, *args], cwd=tree, check=True)
 
     print("runs imported:", ", ".join(import_runs(tree, iproofs)))
     print("fidelity runs copied:", ", ".join(copy_fidelity(tree)))

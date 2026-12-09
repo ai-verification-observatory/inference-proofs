@@ -132,7 +132,9 @@
 #                         every position of the stored replies not scored before, with
 #                         IPROOFS_FIDELITY_SLOTS slots. IPROOFS_TOP_TOKEN_SETS=ID[,ID] keeps those
 #                         sets (control ids, row systems, reference), IPROOFS_TOP_TOKEN_LIMIT=N the
-#                         first N keys (the probe of the rate, §10)
+#                         first N keys (the probe of the rate, §10). IPROOFS_TOP_TOKEN_TREE=preview
+#                         reads the rows and earlier top-token runs from the copy preview/build.py
+#                         writes (its development sessions placed as rows), built before any weights
 #   IPROOFS_STORED_DIR    controls only: a read-only mount of the stored run (`hf jobs run -v
 #                         hf://buckets/<namespace>/<bucket>/RUN_PATH:/stored:ro`)
 #   IPROOFS_CALL_LIMIT_S  fidelity only (required): each `fidelity run` call's limit, the rung
@@ -161,7 +163,8 @@ UPLOAD_FOLDER=""                     # keep-io: the bucket folder, fixed at the 
 RETRY_S=${IPROOFS_UPLOAD_RETRY_S:-600}  # a failed upload is tried again every 10 min, until
 RETRY_STOP_S=${IPROOFS_UPLOAD_RETRY_STOP_S:-1800}  # 30 min before the budget ends
 MODE=${1:-}
-[ "$MODE" = fidelity ] && RELEASE=v1.0  # the fidelity profiles are in reference/v1.0.yaml
+# the fidelity profiles: the plan's reference/<release>.yaml (fidelity-h200x1-hosted is v1.1's)
+[ "$MODE" = fidelity ] && RELEASE=${IPROOFS_RELEASE:-v1.0}
 [ $# -gt 0 ] && shift
 has_opt() { case ":$1:" in *":$2:"*) return 0 ;; esac; return 1; }  # STEP options
 
@@ -1038,6 +1041,19 @@ if [ "$MODE" = fidelity ]; then  # STANDARD.md §7.1: hf-job.sh fidelity RUNG, i
   fi
   RUNG=$1
   RELEASE=v1.0
+  tree_args=()
+  case "${IPROOFS_TOP_TOKEN_TREE:-}" in
+    '') ;;
+    preview)  # STANDARD.md §7.4: the rows are the sessions preview/build.py places in its copy
+      log "preview/build.py: the copy whose rows the top-token run scores, at most $(left) s"
+      if ! budgeted "$PY" preview/build.py "$WORK/preview" --data "$WORK/preview/site-data" \
+          > "$OUT/preview-build.log" 2>&1; then
+        log "preview/build.py failed (out/preview-build.log); stopping before any weights"
+        exit 3
+      fi
+      tree_args=(--tree "$WORK/preview/tree") ;;
+    *) log "IPROOFS_TOP_TOKEN_TREE is preview or unset, not '$IPROOFS_TOP_TOKEN_TREE'"; exit 2 ;;
+  esac
   case "${IPROOFS_CALL_LIMIT_S:-}" in
     ''|*[!0-9]*|0) log "IPROOFS_CALL_LIMIT_S is not a positive number of seconds: launch sets it from the rung job's call_limit_s"; exit 2 ;;
   esac
@@ -1106,7 +1122,7 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
     budgeted env -u HF_TOKEN "$IP" top-token run --level L1 --rung "$RUNG" --timeout-h "$CALL_LIMIT_H" \
       --release "$RELEASE" --prompts-dir "$WORK/prompts" --engine "$ENGINE" --slots "$SLOTS" --hosted \
       --results "$DEV" --work "$WORK/top-token-io" ${gpu_args[@]+"${gpu_args[@]}"} \
-      ${fetch_args[@]+"${fetch_args[@]}"} \
+      ${fetch_args[@]+"${fetch_args[@]}"} ${tree_args[@]+"${tree_args[@]}"} \
       ${IPROOFS_TOP_TOKEN_SETS:+--sets "$IPROOFS_TOP_TOKEN_SETS"} \
       ${IPROOFS_TOP_TOKEN_LIMIT:+--limit "$IPROOFS_TOP_TOKEN_LIMIT"}
     rc=$?

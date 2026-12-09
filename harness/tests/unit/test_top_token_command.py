@@ -112,7 +112,8 @@ def args(tree: Tree, prompts: Path, **more: object) -> argparse.Namespace:
                             "prompts_dir": prompts, "engine": "llama.cpp-cpu",
                             "reference_dir": None, "sets": None, "limit": None, "slots": 1,
                             "gpus": [], "cpuset": None, "timeout_h": 1.0,
-                            "work": tree.root.parent / "work", "results": None, "name": None,
+                            "work": tree.root.parent / "work", "tree": None, "results": None,
+                            "name": None,
                             "hosted": False, "image": None, "in_process": False,
                             "quiet": True}  # fmt: skip
     return argparse.Namespace(**{**base, **more})
@@ -147,6 +148,31 @@ def test_each_key_is_sent_once_and_never_again(rung: tuple[Tree, FakeImage, Path
     # nothing left: no call
     assert cmd.run(args(tree, prompts)) == 0
     assert len(fake.sent) == 2
+
+
+def test_a_tree_copy_gives_the_replies_and_the_earlier_runs(
+    rung: tuple[Tree, FakeImage, Path], tmp_path: Path
+) -> None:
+    """--tree: the sets and the stored runs come from the copy, the git state from the checkout;
+    a key the copy stores is not sent again, and the run takes the copy's next free name."""
+    import shutil  # noqa: PLC0415
+
+    tree, fake, prompts = rung
+    assert cmd.run(args(tree, prompts, sets="q8_0", limit=1)) == 0
+    copy = tmp_path / "copy"
+    shutil.copytree(tree.root, copy, ignore=shutil.ignore_patterns(".git"))
+    shutil.rmtree(tree.root / "results" / RELEASE / "fidelity")  # only the copy has the replies
+    from_copy = args(tree, prompts, sets="q8_0")
+    from_copy.tree = copy
+    assert cmd.run(from_copy) == 0
+    assert len(fake.sent[1]) == 14
+    assert not set(fake.sent[1]) & set(fake.sent[0])
+    out = top_token_dir(copy / "results", RELEASE, RUNG)
+    doc = json.loads((out / "run-llama.cpp-cpu-2.json").read_text())
+    assert doc["requested"] == 14
+    head = subprocess.run(["git", "-C", str(tree.root), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()  # fmt: skip
+    assert doc["harness"]["git_commit"] == head
 
 
 def test_report_reads_every_set_at_the_newest_identity(
