@@ -37,7 +37,6 @@ G2_GLOBS = (
     "systems/*/claim.yaml",
     "systems/*/claims/*.yaml",
     "systems/*/system.yaml",
-    "systems/*/controls.yaml",
     "systems/*/properties.yaml",
     "systems/*/plan.yaml",  # reference/<release>-plan.yaml is matched by reference/*.yaml
     "workloads/**/*.yaml",
@@ -683,8 +682,6 @@ def g6_policy(root: Path, files: list[str]) -> list[Finding]:
             found += _manifest_policy(root, rel)
         elif re.fullmatch(r"results/[^/]+/[^/]+/[^/]+/logs/commands\.jsonl", rel):
             found += _command_log_policy(root, rel)
-        elif re.fullmatch(r"releases/[^/]+/index\.json", rel):
-            found += _release_controls(root, rel)
         elif rel.startswith("results/") and rel.endswith("/run.json"):
             doc = json.loads((root / rel).read_text())
             extra = sorted(set(doc.get("metrics", {})) - {"verdicts_accept_count"})
@@ -757,42 +754,6 @@ def _command_log_policy(root: Path, rel: str) -> list[Finding]:
                         f"measured run used forbidden flag {token!r}",
                         ErrorKind.POLICY,
                         "/argv",
-                    )
-                )
-    return found
-
-
-def _release_controls(root: Path, rel: str) -> list[Finding]:
-    """POL-2: a control run stays out of a release's tables other than the controls table:
-    no configuration of its index lists one (checked against the runs release.yaml names)."""
-    release = root / rel.rsplit("/", 1)[0] / "release.yaml"
-    try:
-        listed = parse_tree(release).get("runs") if release.is_file() else None
-        index = parse_tree(root / rel)
-    except IProofsError:
-        return []
-    control_runs = set()
-    for run_dir in listed if isinstance(listed, list) else []:
-        run_file = root / str(run_dir) / "run.json"
-        try:
-            if run_file.is_file() and parse_tree(run_file).get("control") is True:
-                control_runs.add(str(run_dir).rstrip("/").rsplit("/", 1)[-1])
-        except IProofsError:
-            continue
-    found: list[Finding] = []
-    configurations = index.get("configurations")
-    for i, c in enumerate(configurations if isinstance(configurations, list) else []):
-        runs = c.get("runs") if isinstance(c, Mapping) else None
-        for j, run_id in enumerate(runs if isinstance(runs, list) else []):
-            if str(run_id) in control_runs:
-                found.append(
-                    Finding(
-                        "G6",
-                        rel,
-                        "POL-2",
-                        f"control run {run_id} is in a configuration table",
-                        ErrorKind.POLICY,
-                        f"/configurations/{i}/runs/{j}",
                     )
                 )
     return found

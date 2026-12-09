@@ -1,6 +1,6 @@
-"""Production-serving jobs through the runner (RFC-0015 SRV-1, SRV-6, SRV-8; RFC-0006 R6;
-RFC-0004 INV-DERIVE-8), with the fake adapter declared as a serve-role reference on fixture
-serving profiles. CPU only: the bound GPUs are indices the fake environment reports, and the
+"""Production-serving jobs through the runner (STANDARD.md §4.5, §4.6; SRV-1, SRV-6, SRV-8,
+INV-DERIVE-8), with the fake adapter declared as a serve-role reference on fixture serving
+profiles. CPU only: the bound GPUs are indices the fake environment reports, and the
 GPU sampler is replaced by one without a GPU. Every value is a fixture value, not a result."""
 
 import json
@@ -114,7 +114,7 @@ def read(run_dir: Path, name: str) -> dict[str, Any]:
 def test_matched_serving_run_counts_its_gpus(repo: Path) -> None:
     """TC-GSPT-X4 on fixture GPUs: a 2-GPU serving job records `inputs.gpu_count` 2, so
     D-GSPT = D-SPT x 2, D-COST-1K reads the same pointer, and the manifest names the load
-    point, the run's shape and the engine (RFC-0010)."""
+    point, the run's shape and the engine (§4.5)."""
     run_dir = runner(repo, (0, 1), replay_seed=7).run(spec(repo, "ci-serving-x2"))
     doc, manifest = read(run_dir, "run"), read(run_dir, "manifest")
     assert doc["status"] == "completed", doc["failure"]
@@ -194,7 +194,7 @@ def test_lengthened_matched_replay(repo: Path) -> None:
 
 
 def test_sizing_capture(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """TC-SRV-SIZE-RUN (SRV-1, RFC-0015 Q10): with the matched entry's
+    """TC-SRV-SIZE-RUN (SRV-1, §4.5): with the matched entry's
     `batches_per_session_run` null, `--sizing-batches 4` replaying a run serves 4 x 2 = 8
     prompts, whose first 6 are the source run's set; the manifest marks the sizing capture,
     run.json warns that it joins no overhead, and `iproofs serving size-session` sizes from its
@@ -252,7 +252,7 @@ def test_bound_gpu_count(repo: Path) -> None:
 
 
 def test_profile_rules(repo: Path) -> None:
-    """RFC-0006 R6: a serving profile runs only a serve-role system; production serving never
+    """§4.6: a serving profile runs only a serve-role system; production serving never
     runs on a GPU prover profile; --load is for production serving; an entry must exist."""
     fake = InProcessRunner(repo / "systems/fake/entrypoint", REGISTRY,
                            env={"IPROOFS_FAKE_NAME": "fake"})  # fmt: skip
@@ -265,7 +265,7 @@ def test_profile_rules(repo: Path) -> None:
     assert "--load is for production serving" in read(
         high.run(spec(repo, "ci-cpu", "fake")), "run")["failure"]["message"]  # fmt: skip
     gpu = read(runner(repo, (0,)).run(spec(repo, "ci-gpu")), "run")
-    assert "runs on a serving profile (RFC-0006 R6), not ci-gpu" in gpu["failure"]["message"]
+    assert "runs on a serving profile (§4.6), not ci-gpu" in gpu["failure"]["message"]
     system = repo / "systems/fake-ref/system.yaml"
     doc = yaml.safe_load(system.read_text())
     doc["workloads"] = [w for w in doc["workloads"] if w["gpus"] == 4]
@@ -317,7 +317,7 @@ class Gpu:
 
 
 def test_many_gpus_reads_as_one() -> None:
-    """RFC-0011 amendment: memory the maximum, utilisation the mean, energy and processes the
+    """§4.6: memory the maximum, utilisation the mean, energy and processes the
     sum over the bound GPUs (fixture readings)."""
     many = ManyGpus([Gpu(100.0, 50, 10, 1), Gpu(300.0, 70, 20, 0)])
     got = (many.memory_used_mib(), many.util_pct(), many.energy_mj(), many.compute_processes())
@@ -327,7 +327,7 @@ def test_many_gpus_reads_as_one() -> None:
 
 
 def test_machine_record_serving_fields(tmp_path: Path) -> None:
-    """RFC-0006 R6 record fields, PC-GPU-COUNT on a serving profile, PC-GPU-IDLE on an unbound
+    """§4.6 record fields, PC-GPU-COUNT on a serving profile, PC-GPU-IDLE on an unbound
     GPU, PC-SHM below the minimum (fixture NVML readings)."""
     from iproofs.model import load_reference  # noqa: PLC0415
 
@@ -367,7 +367,7 @@ def test_machine_record_serving_fields(tmp_path: Path) -> None:
 
 
 def test_declared_failure(tmp_path: Path) -> None:
-    """RFC-0005 amendment: a reference adapter's /io/failure.json turns a non-zero exit into
+    """§4.5: a reference adapter's /io/failure.json turns a non-zero exit into
     `config` or `resource`; another kind, bad JSON or a proving system stays `adapter`."""
     from types import SimpleNamespace  # noqa: PLC0415
 
@@ -387,7 +387,7 @@ def test_declared_failure(tmp_path: Path) -> None:
 
 
 def test_unbound_gpus_watched_during_a_step() -> None:
-    """RFC-0006 PC-GPU-IDLE through a step (RFC-0004 INV-DERIVE-8): the visible unbound GPUs
+    """PC-GPU-IDLE through a step (INV-DERIVE-8): the visible unbound GPUs
     are read on their own thread while the call runs; a compute process, memory more than
     1,024 MiB above the machine record's reading, or utilisation above 5 % is a problem
     (fixture readings, not results)."""

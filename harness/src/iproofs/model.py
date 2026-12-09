@@ -556,6 +556,13 @@ class ProofsSpec(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class SystemIdentity(Document):
+    """The prover identity a row is at (STANDARD.md §5.1, §11.1): `iproofs identity RUN_DIR`."""
+
+    session: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class System(Document):
     schema: str
     name: str
@@ -575,26 +582,16 @@ class System(Document):
     max_proof_parts: int | None = None
     max_proof_bytes: int | None = None
     proofs: ProofsSpec | None = None
+    base: ImageSpec | None = None  # the prover base image (§11.1)
+    identity: SystemIdentity | None = None
+    w_prime: str | None = None  # the W' model digest `perturb` must reach (§6.2)
+
+    @property
+    def base_ref(self) -> str | None:
+        return f"{self.base.repository}@{self.base.digest}" if self.base else None
 
     def workload_ids(self) -> tuple[str, ...]:
         return tuple(w if isinstance(w, str) else w.id for w in self.workloads)
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class SystemControl(Document):
-    id: str
-    kind: str
-    expected: tuple[str, ...]
-    description: str | None = None
-    source: str | None = None
-    control_flags: tuple[str, ...] | None = None
-    requires_unbound_edge: str | None = None
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class SystemControls(Document):
-    schema: str
-    controls: tuple[SystemControl, ...]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -1016,6 +1013,8 @@ MODELS: dict[tuple[str, str], type[Any]] = {
     ("system/1", "#"): System,
     ("system/1", "#/properties/upstream"): UpstreamSpec,
     ("system/1", "#/properties/image"): ImageSpec,
+    ("system/1", "#/properties/base"): ImageSpec,
+    ("system/1", "#/properties/identity"): SystemIdentity,
     ("system/1", "#/properties/engine"): Engine,
     ("system/1", "#/properties/maintainers/items"): Maintainer,
     ("system/1", "#/properties/workloads/items/anyOf/1"): ReferenceWorkload,
@@ -1024,8 +1023,6 @@ MODELS: dict[tuple[str, str], type[Any]] = {
         "#/properties/workloads/items/anyOf/1/properties/precision_substitution/anyOf/1",
     ): PrecisionSubstitution,
     ("system/1", "#/properties/proofs"): ProofsSpec,
-    ("system-controls/1", "#"): SystemControls,
-    ("system-controls/1", "#/$defs/control"): SystemControl,
     ("reference/1", "#"): ReferenceFile,
     ("reference/1", "#/$defs/prover"): ProverProfile,
     ("reference/1", "#/$defs/serving"): ServingProfile,

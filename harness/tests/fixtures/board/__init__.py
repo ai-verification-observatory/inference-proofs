@@ -1,12 +1,14 @@
 """Synthetic Level 1 records for the checks and board tests (STANDARD.md). Not results.
 
 `Tree(root)` copies `levels/L1.yaml` and the schema tree into `root`, writes a price file,
-the systems' forbidden flags and a claim card per system, and holds the level as the tree read
-from the file. `session(...)` writes one session's run directory in the shape the runner
-workstream records under a level (`manifest.level` with the constants it used (§3.1),
-`manifest.session.slot`, `verify-trace/<proof_id>.json`), its manifest a valid `manifest/1`
-eligible for the release (§5.1) unless the test edits it (`manifest_edit`); `controls(...)`
-builds a `controls.json` whose C1, C2, C3 and P1 trials the test chooses.
+each system's `system.yaml` (forbidden flags, base, prover identity and W' digest, §11.1) and
+claim card, and holds the level as the tree read from the file. `session(...)` writes one
+session's run directory in the shape the runner workstream records under a level
+(`manifest.level` with the constants it used (§3.1),
+`manifest.session.slot`, `manifest.identity`, `verify-trace/<proof_id>.json`), its manifest
+a valid `manifest/1` eligible for the release (§5.1) unless the test edits it
+(`manifest_edit`); `controls(...)` builds a `controls.json` whose C1, C2, C3 and P1 trials the
+test chooses, each record made at the row's identity.
 """
 
 import copy
@@ -31,6 +33,18 @@ SEED = "0x0123456789abcdef"
 OUTPUT = 512
 NS = 1_000_000_000
 REJECT = "rejected"
+# the prover base, identity and W' digest every system.yaml names (§11.1)
+BASE_REPOSITORY = "ghcr.io/example/prover"
+BASE = f"{BASE_REPOSITORY}@sha256:{'ab' * 32}"
+IDENTITY = "sha256:" + "1d" * 32
+W_PRIME = "sha256:" + "cd" * 32
+PINS = {
+    "base": {"repository": BASE_REPOSITORY, "digest": BASE.split("@")[1]},
+    "identity": {"session": IDENTITY},
+    "w_prime": W_PRIME,
+}  # system.yaml's (§11.1)
+SHAPE = {"prompt_tokens": 512, "output_tokens": OUTPUT, "batch_size": 1,
+         "batches_per_session": 5, "context_window": 1024}  # fmt: skip
 # a valid manifest/1 under a level, the base of every session's manifest
 MANIFEST = json.loads((ROOT / "schema/manifest/examples/valid/level-session.json").read_text())
 
@@ -54,7 +68,7 @@ class Tree:
         for system in ("sash", "flashprove", "other"):
             path = root / "systems" / system / "system.yaml"
             path.parent.mkdir(parents=True)
-            path.write_text(yaml.safe_dump({"forbidden_flags": ["--unsound-skip-"]}))
+            path.write_text(yaml.safe_dump({"forbidden_flags": ["--unsound-skip-"], **PINS}))
             self.claim_card(system)
             self.properties(system, properties2(system=system))
         self.level: dict[str, object] = yaml.safe_load((root / "levels/L1.yaml").read_text())
@@ -137,9 +151,11 @@ def controls(  # noqa: PLR0913 (one keyword per control a test varies)
     interior_index: int | None = None,
     perturbed: str = "perturbed",
     omit: Sequence[str] = (),
+    made_at: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """A controls.json: each sequence holds the outcomes of trials k = 0, 1, ...; C1 holds its
-    three positions as mutated indices (0, R - 1 and the seeded interior one)."""
+    three positions as mutated indices (0, R - 1 and the seeded interior one). Every record is
+    made at `made_at` (default: the row's identity, its base's verifier and W')."""
     c1 = [
         *(trial(o, k, {"index": 0}, "first") for k, o in enumerate(first)),
         *(trial(o, k, {"index": OUTPUT - 1}, "last") for k, o in enumerate(last)),
@@ -152,10 +168,11 @@ def controls(  # noqa: PLR0913 (one keyword per control a test varies)
         "C3": control("C3", [trial(o, k) for k, o in enumerate(c3)]),
         "P1": control("P1", [trial(o, k) for k, o in enumerate(p1)]),
     }
+    at = dict(made_at or {"session": IDENTITY, "verifier": BASE, "w_prime": W_PRIME})
     return {"schema": "controls/1", "control_seed": SEED,
-            "perturbed_commitment": {"commitment_id": perturbed,
-                                     "model_digest": "sha256:" + "cd" * 32},
-            "controls": [c for cid, c in found.items() if cid not in omit]}  # fmt: skip
+            "perturbed_commitment": {"commitment_id": perturbed, "model_digest": W_PRIME},
+            "controls": [{**c, "identity": at} for cid, c in found.items()
+                         if cid not in omit]}  # fmt: skip
 
 
 def trace(*, opened: Sequence[str] = (), failed: Sequence[str] = (),
@@ -196,11 +213,13 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
     commit_end: float | None = None,
     prove_start: float | None = None,
     run_edit: Callable[[dict[str, Any]], None] | None = None,
+    identity: str = IDENTITY,
 ) -> Path:
     """One session's run directory; `groups` lists (release second, replies) per group,
     requests numbered in release order, 1 ms apart inside a group. `prove_start` adds the
     `prove.start` event (§4.2 times a further reply from it); `run_edit` edits run.json
-    before it is written (adapter phases, a reused setup)."""
+    before it is written (adapter phases, a reused setup); `identity` is the digest its
+    manifest's prover identity records (§11.1)."""
     run_id = f"2026-12-{day:02d}-{system}-{workload}-prover-h200-hosted-{k}"
     path = tree.run_dir(system, run_id)
     path.mkdir(parents=True)
@@ -237,6 +256,9 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
                      "commands": [{**manifest["commands"][0], "step": "prove",
                                    "argv": ["prove", *argv],
                                    "started_at": f"2026-12-{day:02d}T00:{k:02d}:00Z"}],
+                     "identity": {"upstream_commit": "a" * 40, "base": BASE,
+                                  "model_digest": manifest["workload"]["model"]["digest"],
+                                  "shape": SHAPE, "calls": {}, "digest": identity},
                      })  # fmt: skip
     manifest["system"] = {**manifest["system"], "name": system, "adapter_dirty": False,
                           "claim_digest": tree.claim_card(system),

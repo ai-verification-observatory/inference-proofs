@@ -16,6 +16,16 @@ upstream:
 image:
   repository: "ghcr.io/ai-verification-observatory/sash"
   digest: "sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
+# STANDARD.md §11.1: the prover base, the image its stored records ran, so they keep
+# counting together (§11.4)
+base:
+  repository: "ghcr.io/ai-verification-observatory/sash"
+  digest: "sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
+# the row's prover identity, `iproofs identity` of its 2026-11-27 sessions (preview/sash/slot-1)
+identity:
+  session: "legacy:sha256:924dff61ac85b38b79bb792bb0933c50aa8f2d3345d4413c8e6101b46ccc2714"
+# the W' model digest `perturb` reaches with the level's model change (§6.2)
+w_prime: "sha256:d49c9b0ff4386170843a37cb76aea1844ccedbdd74ca71ceab47b3be476a475e"
 # l1-l31-8b-p512-o512 (STANDARD.md §3.1): 512 + 512, five requests a session, one grid of two
 # blocks per request; README.md §Level 1 has the geometry and the open items.
 workloads: ["sash-l31-8b-c4096", "sash-l31-8b-c1024", "l1-l31-8b-p512-o512"]

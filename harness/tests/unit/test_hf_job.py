@@ -296,7 +296,7 @@ def test_dataset_upload_keeps_io_only_for_a_development_run(tmp_path: Path, dev:
 
 
 def test_serving_profile_binds_every_gpu(tmp_path: Path) -> None:
-    """RFC-0006 R6: IPROOFS_PROFILE=serving-h200x4-hosted binds GPUs 0 to 3 for the binding
+    """§4.6: IPROOFS_PROFILE=serving-h200x4-hosted binds GPUs 0 to 3 for the binding
     check, the self-test, the development install's engine check and every run (`--gpus`)."""
     repo, head, env = stubbed(tmp_path)
     done = job(repo, "run", "ref-serve", "fp-maverick-w1024-b24:1", IPROOFS_COMMIT=head,
@@ -316,7 +316,7 @@ def test_serving_profile_binds_every_gpu(tmp_path: Path) -> None:
 
 def test_step_fields_high_and_replay(tmp_path: Path) -> None:
     """A step's `:high` is a high-load production-serving job and `:from=DIR` replays the run
-    DIR of the mounted bucket (RFC-0015 SRV-1, SRV-8); an unknown field stops the job."""
+    DIR of the mounted bucket (SRV-1, SRV-8); an unknown field stops the job."""
     repo, head, env = stubbed(tmp_path)
     step = "fp-maverick-w1024-b24:1:high:from=runs/t/dev-results/v0.1/flashprove/r1"
     done = job(repo, "run", "ref-serve", step, IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="5000",
@@ -334,7 +334,7 @@ def test_step_fields_high_and_replay(tmp_path: Path) -> None:
 
 def test_step_field_sizing_with_replay(tmp_path: Path) -> None:
     """A step's `:sizing=N` is a matched sizing capture of N batches (`--sizing-batches N`,
-    RFC-0015 SRV-1), and it composes with `:from=DIR` (SRV-8)."""
+    SRV-1), and it composes with `:from=DIR` (SRV-8)."""
     repo, head, env = stubbed(tmp_path)
     step = "sash-l31-8b-c1024:1:sizing=50:from=runs/t/dev-results/v0.1/sash/r1"
     done = job(repo, "run", "ref-serve", step, IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="5000",
@@ -347,7 +347,7 @@ def test_step_field_sizing_with_replay(tmp_path: Path) -> None:
 
 
 def test_serving_shm_below_the_profile_stops_before_the_weights(tmp_path: Path) -> None:
-    """RFC-0006 PC-SHM on a serving profile of several GPUs: /dev/shm below `shm_gib_min` (or
+    """PC-SHM on a serving profile of several GPUs: /dev/shm below `shm_gib_min` (or
     unread) stops the job before any weights are fetched; a 1-GPU profile needs none."""
     repo, head, env = stubbed(tmp_path)
     done = job(repo, "run", "ref-serve", "fp-maverick-w1024-b24:1", IPROOFS_COMMIT=head,
@@ -471,22 +471,6 @@ def test_a_controlled_run_is_never_controlled_again(tmp_path: Path) -> None:
                    IPROOFS_UPLOAD_DIR=str(bucket))  # fmt: skip
         assert done.returncode == 2
         assert "already has controls.json" in log_of(repo, "upload:")
-
-
-def test_controls_knows_the_system_controls(tmp_path: Path) -> None:
-    """The ids of systems/<system>/controls.yaml are accepted before the probe; the job then
-    goes on to the probe (absent here) and the install, which fails in this checkout."""
-    repo, head = checkout(tmp_path)
-    (repo / "systems/sash").mkdir(parents=True)
-    shutil.copy(ROOT / "systems/sash/controls.yaml", repo / "systems/sash/controls.yaml")
-    bucket = tmp_path / "bucket"
-    stored(bucket)
-    done = job(repo, "controls", "sash", RUN_PATH, "C1,sash-unsound-skip-argmax",
-               IPROOFS_COMMIT=head, IPROOFS_UPLOAD_DIR=str(bucket))  # fmt: skip
-    assert done.returncode == 3
-    log = log_of(repo, "upload:")
-    assert "unknown control id" not in log
-    assert "probe exit" in log
 
 
 def test_controls_part_and_logs_are_uploaded(tmp_path: Path) -> None:

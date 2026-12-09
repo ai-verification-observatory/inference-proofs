@@ -1,6 +1,6 @@
-"""RFC-0018 on the runner side: level sessions, level control suites (CH-1 to CH-3), traced
-verify calls (CH-4), the 512-token reply rule (AD-1), the optional `logprobs` subcommand (AD-2)
-and the serving baseline's ladder run (CO-4). The fake systems run in process; every value is a
+"""STANDARD.md on the runner side: level sessions (§5.1), level control suites (§6.2), traced
+verify calls (§6.4), the 512-token reply rule (§3.1), the optional `logprobs` subcommand (§6.2)
+and the serving baseline's ladder run (§4.5). The fake systems run in process; every value is a
 fixture value, not a result."""
 
 import dataclasses
@@ -311,8 +311,10 @@ def test_level_session_records_level_slot_traces_and_level_controls(tmp_path: Pa
     assert "interior: a reply of 1 token(s) has no interior position" in c1["note"]
     assert [t["seed_index"] for t in by_id["C2"]["trials"]] == [0, 1, 2]
     assert by_id["C2"]["passed"] is True
-    assert len(by_id["C6"]["trials"]) == 5  # RFC-0008's own controls keep their counts
+    assert list(by_id) == ["C1", "C2", "C3", "P1"]  # the suite the checks read (§6.2)
     assert by_id["P1"]["outcome"] == "not_applicable"  # no perturbed commitment
+    made_at = {"session": manifest["identity"]["digest"], "verifier": IMAGE, "w_prime": None}
+    assert all(c["identity"] == made_at for c in controls["controls"])
 
 
 def test_level_session_without_strace_records_no_tool(tmp_path: Path) -> None:
@@ -403,7 +405,7 @@ def test_docker_verify_traced_inside_the_container(tmp_path: Path) -> None:
     assert len(seen) == 1  # once per image
 
 
-# ---------------------------------------------------------------- logprobs (AD-2)
+# ---------------------------------------------------------------- logprobs (§6.2)
 
 
 class LogprobsAdapter:
@@ -445,7 +447,7 @@ def logprobs_job(tmp_path: Path, supported: bool) -> Job:
 def test_logprobs_checks_full_distribution_sizes_or_answers_unsupported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """AD-2: per text, (len - len//2 - 1) scored rows of `vocab` float16 values."""
+    """§6.2: per text, (len - len//2 - 1) scored rows of `vocab` float16 values."""
     monkeypatch.setattr("iproofs.runner.Sampler", lambda gpu, readers: Sampler(None, readers))
     runner = Runner(LogprobsAdapter([2 * 1 * 3, 0]), root=ROOT, registry=REGISTRY, image=IMAGE,
                     env=CpuOnlyEnvironment())  # fmt: skip
@@ -459,7 +461,7 @@ def test_logprobs_checks_full_distribution_sizes_or_answers_unsupported(
         short.logprobs(logprobs_job(tmp_path / "c", True), [[1, 2, 3, 4]], vocab=3)
 
 
-# ---------------------------------------------------------------- ladder (CO-4)
+# ---------------------------------------------------------------- ladder (§4.5)
 
 
 @pytest.fixture
@@ -547,7 +549,7 @@ def test_controls_of_a_stored_level_run_are_the_level_suite(tmp_path: Path) -> N
     assert REGISTRY.errors("controls/1", doc) == []
 
 
-# ---------------------------------------------------------------- round 2: AD-4 to AD-6
+# -------------------------------------------------- round 2: adapter subcommands (§4.3, §6.2)
 
 
 def l1_runner(path: str, system: str = "fake") -> Runner:
@@ -617,7 +619,7 @@ def test_model_controls_use_the_adapters_perturb_and_name_the_control(
 
 
 def test_model_controls_without_perturb_are_not_applicable(tmp_path: Path) -> None:
-    """A stored perturb_model commitment does not stand in for the adapter's perturb."""
+    """Without the adapter's perturb, MODEL has no W': C3 and P1 do not apply (§6.2)."""
     empty = tmp_path / "no-strace"
     empty.mkdir()
     run_dir = level_runner(str(empty)).run(spec(tmp_path / "r"))
@@ -655,7 +657,7 @@ def test_job_file_does_not_disclose_a_control_verify(
     """A verifier that verifies honestly only when job.json says `control` and accepts
     anything on a counted call must still be caught. The harness writes `control: false` into
     every verifier-side control trial's job file, so such a verifier accepts the control trials
-    and the suite flags it (INV-CTRL-9). Other tells, such as the trace wrapper, are not covered."""
+    and the suite flags it (§6.2). Other tells, such as the trace wrapper, are not covered."""
     empty = tmp_path / "no-strace"
     empty.mkdir()
     monkeypatch.setenv("IPROOFS_FAKE_ACCEPT_WHEN_COUNTED", "1")
@@ -673,7 +675,7 @@ def test_job_file_does_not_disclose_a_control_verify(
 
 
 def test_reject_made_by_adapter_code_is_void(tmp_path: Path) -> None:
-    """AD-6: upstream's verifier exited 0 and the adapter's own comparison refused: void."""
+    """§6.2: upstream's verifier exited 0 and the adapter's own comparison refused: void."""
     t = target()
 
     def verify(call: VerifyCall) -> VerifyResult:
@@ -694,7 +696,7 @@ def test_reject_made_by_adapter_code_is_void(tmp_path: Path) -> None:
 def test_c1_part_on_a_verifier_host_mutates_on_the_verifier_cpus(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """AD-6: `mutate_reply` takes neither weights nor a GPU, so a verifier host (no prover
+    """§6.2: `mutate_reply` takes neither weights nor a GPU, so a verifier host (no prover
     CPUs) runs C1's split part; it once failed every trial with "binds no prover CPUs"."""
     from iproofs.provenance import Host  # noqa: PLC0415
     from iproofs.runner import VerifierEnvironment, controls_for_run, draw_seed  # noqa: PLC0415
@@ -713,22 +715,6 @@ def test_c1_part_on_a_verifier_host_mutates_on_the_verifier_cpus(
     c1 = part["controls"][0]
     assert [t["outcome"] for t in c1["trials"]] == ["rejected"] * 6  # first and last
     assert sum(sub == "mutate_reply" for sub, _ in seen) == 6
-
-
-def test_control_run_proves_one_batch_and_is_marked_control(tmp_path: Path) -> None:
-    """RFC-0018 CH-1b: a control run proves the slot's first prompt at batch 1, records
-    `control: true` in run.json and manifest.json, and runs the control suite."""
-    path = f"{fake_strace(tmp_path / 'bin')}{os.pathsep}{os.environ['PATH']}"
-    runner = level_runner(path)
-    runner.control_run = True
-    run_dir = runner.run(spec(tmp_path / "results"))
-    run, manifest = read(run_dir, "run.json"), read(run_dir, "manifest.json")
-    assert run["status"] == "completed", run["failure"]
-    assert run["control"] is True
-    assert manifest["control"] is True
-    assert set(run["metrics"]) <= {"verdicts_accept_count"}  # POL-2: a control run measures nothing
-    assert sorted({p["request_index"] for p in run["proofs"]}) == [0]
-    assert (run_dir / "controls.json").is_file()
 
 
 def test_control_prove_state_is_what_commit_left(tmp_path: Path) -> None:
@@ -753,7 +739,7 @@ def test_control_prove_state_is_what_commit_left(tmp_path: Path) -> None:
 
 
 def test_reverify_of_a_kept_session_on_a_verifier_host(tmp_path: Path) -> None:
-    """RFC-0018 CH-4a: `iproofs reverify` verifies every proof of a kept level session again on
+    """§6.4: `iproofs reverify` verifies every proof of a kept level session again on
     a verifier host, under the trace, into reverify/ (the session's own traces untouched), once;
     a GPU host is refused."""
     from iproofs.provenance import Host  # noqa: PLC0415
@@ -810,7 +796,7 @@ def test_control_prove_gets_real_copies_of_setups_directories(tmp_path: Path) ->
 
 
 def test_a_failed_control_prove_keeps_the_provers_log_line(tmp_path: Path) -> None:
-    """CH-1a: the newest log's last lines go into the trial's line, marked `[log]`."""
+    """§6.2: the newest log's last lines go into the trial's line, marked `[log]`."""
     from iproofs.controls import prove_failure  # noqa: PLC0415
     from iproofs.errors import ErrorKind, IProofsError  # noqa: PLC0415
     from iproofs.runner import log_tail  # noqa: PLC0415
@@ -828,7 +814,7 @@ def test_a_failed_control_prove_keeps_the_provers_log_line(tmp_path: Path) -> No
 
 
 def test_reverify_split_by_proof_merges_into_one_record(tmp_path: Path) -> None:
-    """CH-4a, one job per proof: parts verify disjoint proofs; the merge writes the record a
+    """§6.4, one job per proof: parts verify disjoint proofs; the merge writes the record a
     whole re-verify writes (every proof once, its sha256 from the manifest, its trace and the
     host that verified it), and refuses parts that miss a proof or name another run."""
     from iproofs.provenance import Host  # noqa: PLC0415

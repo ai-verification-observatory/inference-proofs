@@ -11,6 +11,11 @@ upstream:
 image:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
   digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
+# STANDARD.md §11.1: the prover base, the image its stored records ran, so they keep
+# counting together (§11.4)
+base:
+  repository: "ghcr.io/ai-verification-observatory/deepprove"
+  digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
 # l1-gpt2-p512-o512 (RFC-0018 Level 1): 512 + 512 on GPT-2 124M, five requests a session, one
 # worker call and one proof per request. README.md §Level 1 has the route and the open items.
 workloads: ["l1-gpt2-p512-o512"]

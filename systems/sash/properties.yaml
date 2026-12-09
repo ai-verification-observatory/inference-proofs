@@ -148,8 +148,8 @@ verifier_inputs:
   request: ["assumptions.3"]
   proof: ["assumptions.0", "coverage.tokens_covered"]
   # the Fixed statement carries the gadget switches (compose.rs L7-L8, "trusted by the verifier");
-  # controls.yaml registers the switched provers with `expected: ["accepted"]`, and the adapter's
-  # verdict reads the exit status, not `provenance.unsound_skips` (entrypoint verify)
+  # the adapter's verdict reads the exit status, not `provenance.unsound_skips` (entrypoint
+  # verify)
   proof_caveat: "because the proof's Fixed statement carries the gadget switches, a proof generated with an --unsound-skip- flag is expected to verify while reporting the skip, and our adapter does not yet reject that flag (no such proof has been tested yet)"
   decoding: ["coverage.policy.detail"]
   unchecked: "not stated"

@@ -138,7 +138,7 @@ KERNEL_FAMILIES = ("zk_chan_eval,zk_key_eval,zk_row_eval,zk_attn_out_eval,zk_deq
                    "zk_residual_stream_table_eval")  # fmt: skip
 SLICE = 64  # segments per compose-chunks process
 # claim.yaml binding.edges, in upstream's order (compose.rs EDGES, numbered from 1): the binding
-# report names each edge as the claim card does, so controls.yaml's requires_unbound_edge matches
+# report names each edge as the claim card does
 CARD_EDGES = (
     "1 residual stream into the first norm's reduction",
     "2 first norm's output into the q, k, v matmul inputs",

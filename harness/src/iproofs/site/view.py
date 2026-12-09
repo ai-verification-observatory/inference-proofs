@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from iproofs.runview import REASONS
+from iproofs.runview import STORED_REASONS
 from iproofs.schema import SchemaRegistry
 from iproofs.site import inputs, system
 from iproofs.site.inputs import REPOSITORY
@@ -270,9 +270,9 @@ def _row(raw: dict[str, Any], at: str, board: str | None, rung: dict[str, Any]) 
         "sessions": [dict(s) for s in raw["sessions"]],
         "incomplete": [dict(s) for s in raw["incomplete_sessions"]],
         "replaced": [dict(s) for s in raw.get("replaced_sessions", [])],
-        # SE-3b: kept out of the release by RFC-0014, each reason code with its stable words
+        # kept out of the release (STANDARD.md §5.1), each reason code with its stable words
         "ineligible": [
-            {**s, "words": [REASONS[c] for c in s["reasons"]]}
+            {**s, "words": [STORED_REASONS[c] for c in s["reasons"]]}
             for s in raw.get("ineligible_sessions", [])
         ],
         "fidelity": None if fid is None else {

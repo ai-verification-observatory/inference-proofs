@@ -1,14 +1,13 @@
 """Measurement integrity: release digests (W-3), commitment bytes from the record (Z-2), the
-hosted read-only copies (RFC-0014), sampler errors and the degraded flag (RFC-0011 S-5, S-7),
-process groups and bounded joins, the slice hold, the archive, the perturbed cache, crash
-recovery, the single-thread verdict and the Dockerfile rules (RFC-0014 B1, B2)."""
+hosted read-only copies, sampler errors and the degraded flag (S-5, S-7), process groups and
+bounded joins, the slice hold, the perturbed cache, crash recovery, the single-thread verdict
+and the Dockerfile rules (B1, B2)."""
 
 import dataclasses
 import json
 import os
 import subprocess
 import sys
-import tarfile
 import time
 from pathlib import Path
 from typing import Any
@@ -31,7 +30,7 @@ from iproofs.measure import (
     timed_call,
 )
 from iproofs.model import PerturbedCommitmentRecord
-from iproofs.provenance import archive_proof, dockerfile_problems, model_digest
+from iproofs.provenance import dockerfile_problems, model_digest
 from iproofs.runner import Job, JobSpec, Runner, _max_anon, perturbed_weights
 from iproofs.schema import SchemaRegistry
 
@@ -175,7 +174,7 @@ class Gpu:
 
 
 def test_sampler_read_errors_stop_it_degraded() -> None:
-    """RFC-0011: failed reads are skipped; ten in a row stop the sampler, marked degraded."""
+    """§4.6: failed reads are skipped; ten in a row stop the sampler, marked degraded."""
     sampler = Sampler(None, NullCgroupReader(), target_hz=200.0, backend=Gpu(fail_after=1))
     start = time.monotonic_ns()
     sampler.start()
@@ -344,35 +343,6 @@ def test_slice_start_waits_for_the_scope_and_reaps_its_hold(tmp_path: Path) -> N
     s.finish()
     assert isinstance(s.hold, subprocess.Popen)
     assert s.hold.returncode is not None
-
-
-# ---------------------------------------------------------------- archive (M-18)
-
-
-def test_archive_takes_a_long_part_name(tmp_path: Path) -> None:
-    proof = tmp_path / "req-0"
-    proof.mkdir()
-    name = "p" * 120 + ".bin"  # adapter-out/1 allows 128 characters, ustar 100
-    (proof / name).write_bytes(b"x" * 10)
-    out = tmp_path / "a/req-0.tar"
-    archive_proof(proof, out)
-    with tarfile.open(out) as tar:
-        assert tar.getnames() == [name]
-
-
-def test_failed_archive_leaves_no_tar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A partial tar would stop every later run from archiving (`any(*.tar)`)."""
-    proof = tmp_path / "req-0"
-    proof.mkdir()
-    (proof / "body.bin").write_bytes(b"x")
-
-    def broken(*_: object, **__: object) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr(tarfile.TarFile, "addfile", broken)
-    with pytest.raises(OSError, match="disk full"):
-        archive_proof(proof, tmp_path / "a/req-0.tar")
-    assert list((tmp_path / "a").iterdir()) == []
 
 
 # ---------------------------------------------------------------- perturbed cache (M-19)

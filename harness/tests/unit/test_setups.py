@@ -212,23 +212,36 @@ def test_a_wrong_archive_digest_stops_the_run(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("what", "change"),
     [
-        ("upstream_commit", lambda d: d["system"]["upstream"].update(commit="1" * 40)),
-        ("image", lambda d: d["system"]["image"].update(ref="local/other@sha256:" + "1" * 64)),
-        ("adapter_commit", lambda d: d["system"].update(adapter_commit="2" * 40)),
-        ("adapter_dirty", lambda d: d["system"].update(adapter_dirty=not d["system"][
-            "adapter_dirty"])),
-        ("model_digest", lambda d: d["workload"]["model"].update(digest="sha256:" + "3" * 64)),
-        ("shape", lambda d: d["workload"]["shape"].update(batch_size=3)),
+        ("upstream_commit", lambda d: d["identity"].update(upstream_commit="1" * 40)),
+        ("base", lambda d: d["identity"].update(base="local/other@sha256:" + "1" * 64)),
+        ("model_digest", lambda d: d["identity"].update(model_digest="sha256:" + "3" * 64)),
+        ("shape", lambda d: d["identity"]["shape"].update(batch_size=3)),
     ],
 )  # fmt: skip
 def test_a_setup_made_for_another_session_stops_the_run(
     tmp_path: Path, what: str, change: Any
 ) -> None:
+    """§11.1: a setup is reused only at the session's fixed identity fields."""
     made = make(tmp_path)
     edit(made, change)
     doc, containers = session(tmp_path, made)
     message = failed_at_commit(doc, containers, "config", called=False)
     assert f"{what}: the setup has" in message
+
+
+def test_a_setup_made_in_another_image_over_the_same_base_restores(tmp_path: Path) -> None:
+    """§11.2: the image ref and adapter commit are recorded, never keyed; a setup made in
+    another image over the same base is restored, not made again."""
+    made = make(tmp_path)
+
+    def rebuilt(d: dict[str, Any]) -> None:
+        d["system"]["image"]["ref"] = "local/rebuilt@sha256:" + "1" * 64
+        d["system"]["adapter_commit"] = "2" * 40
+
+    edit(made, rebuilt)
+    doc, _ = session(tmp_path, made)
+    assert doc["status"] == "completed", doc["failure"]
+    assert doc["setup"]["restore_seconds"]["value"] is not None
 
 
 def test_a_differing_commitment_id_stops_the_run(tmp_path: Path) -> None:

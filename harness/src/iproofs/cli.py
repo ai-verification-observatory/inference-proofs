@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -103,12 +103,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     )
     p.add_argument(
         "--session", type=int, metavar="K", help="with --level: the session slot, 1 to 3"
-    )
-    p.add_argument(
-        "--control-run",
-        action="store_true",
-        help="with --level, --session and --control-suite: a control run (§6.2): "
-        "the slot's first prompt at batch 1, run.json control true, never a session",
     )
     p.add_argument("--provider", metavar="NAME")
     p.add_argument("--prompts-from", type=Path, metavar="RUN_DIR")
@@ -209,15 +203,15 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--prepare-perturbed",
         metavar="WORKLOAD",
         help="commit the C3 and P1 perturbed weights once per workload and release (with "
-        "--system and --profile)",
+        "--system, --profile and --level)",
     )
     p.add_argument("--system", help="with --prepare-perturbed")
     p.add_argument("--profile", help="with --prepare-perturbed")
     p.add_argument(
         "--level",
         metavar="ID",
-        help="with --prepare-perturbed: W' from the adapter's perturb with the level's model "
-        "change, in the level's release (§6.2)",
+        help="with --prepare-perturbed (required): W' from the adapter's perturb with the "
+        "level's model change, in the level's release (§6.2)",
     )
     p.add_argument("--results", type=Path, default=Path("results"))
     p.add_argument("--image", metavar="IMAGE_ID", help="a locally built image by ID")
@@ -255,6 +249,10 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--gpu", type=int, metavar="INDEX", help="the bound GPU, for prover-side controls"
     )
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
+
+    p = command("identity", "print the prover identity digest of a stored session or setup (§11.1)")
+    p.add_argument("run_dir", type=Path, help="a run or setup directory")
+    p.set_defaults(handler=identity_command)
 
     p = command("machine-record", "print the machine record as JSON (§4.6)")
     p.add_argument("--selftest", action="store_true", help="run the calibration self-test (§5.2)")
@@ -498,9 +496,6 @@ def run(args: argparse.Namespace) -> int:
         if args.level is not None
         else None
     )
-    if args.control_run and (level is None or level.slot is None or not args.control_suite):
-        raise IProofsError(ErrorKind.CONFIG, "--control-run needs --level, --session and "
-                           "--control-suite (§6.2)")  # fmt: skip
     setup = _session_setup(args, role, registry)
     runner = Runner(
         containers,
@@ -529,7 +524,6 @@ def run(args: argparse.Namespace) -> int:
         source_prompt_digest=_prompt_digest(args.prompts_from) if args.prompts_from else None,
         sizing_batches=args.sizing_batches,
         level=level,
-        control_run=args.control_run,
         setup=setup,
     )
     spec = JobSpec(
@@ -568,9 +562,9 @@ def _session_setup(
 
 
 # options a setup run refuses: it draws no prompt, proves nothing and is made once
-_NOT_IN_A_SETUP = (("session", None), ("control_suite", False), ("control_run", False),
-                   ("prompts_from", None), ("sizing_batches", None), ("repetitions", None),
-                   ("keep_io", False), ("setup", None), ("load", "matched"))  # fmt: skip
+_NOT_IN_A_SETUP = (("session", None), ("control_suite", False), ("prompts_from", None),
+                   ("sizing_batches", None), ("repetitions", None), ("keep_io", False),
+                   ("setup", None), ("load", "matched"))  # fmt: skip
 
 
 def _make_setup(root: Path, args: argparse.Namespace) -> int:
@@ -835,12 +829,13 @@ def controls(args: argparse.Namespace) -> int:
         raise IProofsError(ErrorKind.CONFIG, "--seed goes with --only; a whole suite draws one")
     seed = parse_control_seed(args.seed) if args.seed is not None else None
     run = json.loads((args.run_dir / "run.json").read_text())
-    image_ref = json.loads((args.run_dir / "manifest.json").read_text())["system"]["image"]["ref"]
+    manifest = json.loads((args.run_dir / "manifest.json").read_text())
+    image_ref = manifest["system"]["image"]["ref"]
     system_file = root / "systems" / run["system"] / "system.yaml"
     in_process = image_ref.startswith("local/in-process@") and not args.hosted
     containers, _, registry = _containers(system_file, in_process, hosted=args.hosted)
     if args.hosted:
-        _check_hosted_image(system_file, registry, image_ref)
+        _check_hosted_image(system_file, registry, manifest)
     env: Environment | None = None  # without --gpu or --hosted: the CPU-only host
     if args.gpu is not None:
         n_prover = _prover_cpus(root, run["profile"], registry, run["release"])
@@ -877,10 +872,10 @@ def reverify(args: argparse.Namespace) -> int:
     if not args.hosted:
         raise IProofsError(ErrorKind.CONFIG, "reverify runs in the run's image: give --hosted")
     run = json.loads((args.run_dir / "run.json").read_text())
-    image_ref = json.loads((args.run_dir / "manifest.json").read_text())["system"]["image"]["ref"]
+    manifest = json.loads((args.run_dir / "manifest.json").read_text())
     system_file = root / "systems" / run["system"] / "system.yaml"
     containers, _, registry = _containers(system_file, False, hosted=True)
-    _check_hosted_image(system_file, registry, image_ref)
+    _check_hosted_image(system_file, registry, manifest)
     runner = Runner(
         containers,
         root=root,
@@ -895,18 +890,23 @@ def reverify(args: argparse.Namespace) -> int:
     return 0
 
 
-def _check_hosted_image(system_file: Path, registry: "SchemaRegistry", image_ref: str) -> None:
-    """A hosted container is the one the provider started from the system's pinned image, so
-    it can verify a run only if the run used that image (§4.6)."""
+def _check_hosted_image(
+    system_file: Path, registry: "SchemaRegistry", manifest: Mapping[str, object]
+) -> None:
+    """A hosted container is the one the provider started from the system's pinned image, built
+    over `system.yaml` `base`; it can verify a run only if the run ran over that base (§11.1,
+    §11.2). A run made before STANDARD.md ran over the image it names (§11.4)."""
+    from iproofs.identity import base_of  # noqa: PLC0415
     from iproofs.model import System, load  # noqa: PLC0415
 
     system = load(system_file, registry)
     assert isinstance(system, System)
     pinned = f"{system.image.repository}@{system.image.digest}" if system.image else None
-    if image_ref != pinned:
+    base = system.base_ref or pinned
+    ran = base_of(manifest)
+    if ran != base:
         raise IProofsError(
-            ErrorKind.CONFIG,
-            f"--hosted runs in the pinned image {pinned}, but the run used {image_ref}",
+            ErrorKind.CONFIG, f"--hosted runs over the base {base}, but the run ran over {ran}"
         )
 
 
@@ -924,15 +924,16 @@ def _verifier_host(root: Path, release: str, registry: "SchemaRegistry") -> "Env
 
 
 def _prepare_perturbed(args: argparse.Namespace) -> int:
-    """`iproofs controls --prepare-perturbed WORKLOAD --system S --profile P`: prints the path
-    of the stored perturbed commitment record (§6.2: C3 and P1)."""
+    """`iproofs controls --prepare-perturbed WORKLOAD --system S --profile P --level ID`: prints
+    the path of the stored perturbed commitment record (§6.2: C3 and P1)."""
     from iproofs.runner import JobSpec, Runner, prepare_perturbed  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
     from iproofs.workloads import default_cache, load_workload  # noqa: PLC0415
 
-    if not (args.system and args.profile) or args.run_dir is not None:
+    if not (args.system and args.profile and args.level) or args.run_dir is not None:
         raise IProofsError(
-            ErrorKind.CONFIG, "--prepare-perturbed takes --system and --profile, not a RUN_DIR"
+            ErrorKind.CONFIG,
+            "--prepare-perturbed takes --system, --profile and --level, not a RUN_DIR",
         )
     if args.only or args.seed or args.merge or args.draw_seed:
         raise IProofsError(
@@ -956,16 +957,13 @@ def _prepare_perturbed(args: argparse.Namespace) -> int:
                     progress=None if args.quiet else sys.stderr, env=env)  # fmt: skip
     spec = JobSpec(args.system, wl.id, wl.version, args.profile, 1, False, str(args.results),
                    release)  # fmt: skip
-    change = None
-    if args.level is not None:
-        from iproofs.level import load_level  # noqa: PLC0415
+    from iproofs.level import load_level  # noqa: PLC0415
 
-        found = load_level(root, args.level, registry=registry).systems.get(args.system)
-        if found is None:
-            raise IProofsError(ErrorKind.CONFIG, f"{args.level} names no model change for "
-                               f"{args.system} (§6.2)")  # fmt: skip
-        change = found.model_change
-    print(prepare_perturbed(runner, spec, default_cache(), change))
+    found = load_level(root, args.level, registry=registry).systems.get(args.system)
+    if found is None:
+        raise IProofsError(ErrorKind.CONFIG, f"{args.level} names no model change for "
+                           f"{args.system} (§6.2)")  # fmt: skip
+    print(prepare_perturbed(runner, spec, default_cache(), found.model_change))
     return 0
 
 
@@ -1262,6 +1260,21 @@ def _weight_bits_from_headers(wl: "Workload") -> int:
         "expert_used_count": result.expert_used_count,
     }
     sys.stdout.write(dumps(out).decode())
+    return 0
+
+
+def identity_command(args: argparse.Namespace) -> int:
+    """`iproofs identity RUN_DIR`: {"session": digest} of the run's manifest.json, or of a setup
+    directory's setup.json; the value `system.yaml` `identity.session` names (§11.1)."""
+    from iproofs.identity import of_run  # noqa: PLC0415
+    from iproofs.setups import SETUP_RECORD  # noqa: PLC0415
+
+    found = [args.run_dir / n for n in ("manifest.json", SETUP_RECORD)]
+    path = next((p for p in found if p.is_file()), None)
+    if path is None:
+        raise IProofsError(ErrorKind.CONFIG, f"{args.run_dir} holds no manifest.json or "
+                           f"{SETUP_RECORD}")  # fmt: skip
+    print(json.dumps({"session": of_run(json.loads(path.read_text()))}))
     return 0
 
 

@@ -1426,6 +1426,7 @@
                   "enum": [
                     "other_release",
                     "manifest_invalid",
+                    "base_not_public",
                     "self_test_failed",
                     "claim_card_not_listed",
                     "harness_dirty",

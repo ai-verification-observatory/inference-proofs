@@ -1,5 +1,5 @@
-"""RFC-0018 §Order (OR-1 to OR-6) on hand-built rows, and the board built from synthetic
-stored records (§The board file)."""
+"""The order of rows (STANDARD.md §9, OR-1 to OR-6) on hand-built rows, and the board built
+from synthetic stored records (§12)."""
 
 import json
 import math
@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from fixtures.board import (
+    PINS,
     RELEASE,
     RUNG,
     SYSTEM,
@@ -402,9 +404,9 @@ def test_fake_binding_system_holds_six_checks_and_takes_no_position(tree: Tree) 
     it takes no position and does not make its rung the frontier (SI-4a)."""
     assert not (ROOT / "systems/fake/properties.yaml").exists()
     tree.add_system(RUNG, "fake", "l1-fake")
-    flags = (ROOT / "systems/fake/system.yaml").read_text()
+    fake = yaml.safe_load((ROOT / "systems/fake/system.yaml").read_text())
     (tree.root / "systems/fake").mkdir()
-    (tree.root / "systems/fake/system.yaml").write_text(flags)
+    (tree.root / "systems/fake/system.yaml").write_text(yaml.safe_dump({**fake, **PINS}))
     three_sessions(tree, system="fake", workload="l1-fake")
     fidelity(tree, {"fake": fidelity_row()})  # the stored replies are the model's own
     board = build_board(tree.root, RELEASE, tree.level)
@@ -437,20 +439,20 @@ def test_level_statement_false_or_at_another_commit_takes_no_position(tree: Tree
 
 
 def test_board_lists_an_ineligible_session_with_its_reason(tree: Tree) -> None:
-    """SE-3b: a session whose host failed its self-test is listed with its reason and enters
-    no figure: the row's sessions are the three eligible ones."""
+    """§5.1: a session over a base that is not public is listed with its reason and enters no
+    figure: the row's sessions are the three eligible ones."""
     three_sessions(tree)
     fidelity(tree, {SYSTEM: fidelity_row()})
 
-    def failed(m: dict[str, object]) -> None:
-        m["self_test"] = {"passed": False, "checks": [{"name": "ST-SAMPLER", "passed": False}]}
+    def local(m: dict[str, Any]) -> None:
+        m["identity"] = {**m["identity"], "base": "local/prover@sha256:" + "ab" * 32}
 
-    late = session(tree, 2, 9, day=2, manifest_edit=failed)
+    late = session(tree, 2, 9, day=2, manifest_edit=local)
     board = build_board(tree.root, RELEASE, tree.level)
     valid(board)
     (r,) = board["rungs"][1]["rows"]  # type: ignore[index]
     assert r["ineligible_sessions"] == [
-        {"run_id": late.name, "slot": 2, "reasons": ["self_test_failed"]}
+        {"run_id": late.name, "slot": 2, "reasons": ["base_not_public"]}
     ]
     assert late.name not in [s["run_id"] for s in r["sessions"]]
     assert r["steady_gpu_seconds_per_reply"]["stats"]["n"] == 3

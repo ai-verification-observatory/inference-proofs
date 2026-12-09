@@ -1,7 +1,7 @@
 {
   "$id": "https://inference-proofs.org/schema/reverify/1.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "A re-verify of a kept run on a verifier host with no GPU (RFC-0018 CH-4a)",
+  "title": "A re-verify of a kept run on a verifier host with no GPU (STANDARD.md §6.4)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -57,7 +57,7 @@
       }
     },
     "host": {
-      "$comment": "this host's RFC-0006 machine record, allowlisted fields only, and the profile checks it does not meet",
+      "$comment": "this host's machine record (STANDARD.md §4.6), allowlisted fields only, and the profile checks it does not meet",
       "$ref": "../controls-part/1.schema.json#/properties/host"
     },
     "proofs": {
@@ -101,6 +101,25 @@
             "$comment": "the host that verified this proof (one job per proof: hosts differ)",
             "$ref": "../controls-part/1.schema.json#/properties/host"
           }
+        }
+      }
+    },
+    "identity": {
+      "$comment": "the session re-verified, by its identity digest, and the prover base whose verifier build ran (STANDARD.md §11.1)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "verifier"
+      ],
+      "properties": {
+        "session": {
+          "pattern": "^(legacy:)?sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "verifier": {
+          "pattern": "^[^@\\s]+@sha256:[0-9a-f]{64}$",
+          "type": "string"
         }
       }
     }

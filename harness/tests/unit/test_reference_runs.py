@@ -1,4 +1,4 @@
-"""RFC-0015 §Steps per job: TC-REF-SKIP, TC-REF-TOKENS, TC-PROMPTS-FROM."""
+"""Baseline jobs (STANDARD.md §4.5): TC-REF-SKIP, TC-REF-TOKENS, TC-PROMPTS-FROM."""
 
 import json
 import shutil
@@ -173,7 +173,7 @@ def test_recompute_agreement(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_recompute_needs_claims(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """RFC-0015 §Failure modes: no source run, or one without claims, is a config error."""
+    """§4.5: no source run, or one without claims, is a config error."""
     monkeypatch.setattr("iproofs.cli._containers", _in_process_any)
     assert run("fake-recompute", repo / "none", "--allow-nonconforming") == 2
     assert run("fake", repo / "results") == 0
@@ -199,7 +199,7 @@ def test_agreement_positions() -> None:
 def test_reference_without_a_served_system_is_refused(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RFC-0015 REF-3: a reference row counts tokens by the rule of the proving system the
+    """§4.5: a reference row counts tokens by the rule of the proving system the
     workload lists; without one the job stops at resolve with a config failure."""
     from iproofs.runner import Runner  # noqa: PLC0415
 
@@ -208,13 +208,13 @@ def test_reference_without_a_served_system_is_refused(
     assert run("fake-ref", repo / "results", "--allow-nonconforming") == 4
     doc = json.loads((only_run(repo / "results", "fake-ref") / "run.json").read_text())
     assert doc["failure"]["kind"] == "config"
-    assert "REF-3" in doc["failure"]["message"]
+    assert "lists no proving system whose token rule" in doc["failure"]["message"]
 
 
 def test_engine_command_must_end_with_the_commits_engine_args(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RFC-0015 SRV-3: system.yaml at the run's commit lists other options than the adapter
+    """SRV-3: system.yaml at the run's commit lists other options than the adapter
     ran with (an image built from another system.yaml): the run fails with kind config, not as
     a run of the committed configuration. The fake's engine command is `fake-prover prove`."""
     monkeypatch.setattr("iproofs.cli._containers", _in_process_any)
@@ -253,7 +253,7 @@ def test_engine_command_problem(tmp_path: Path) -> None:
 def test_serving_replay_needs_the_steady_rule(
     repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """RFC-0004 INV-SCOPE-5 and INV-DERIVE-2 (f): at batch size 2 (fake-tiny-ci), a production-
+    """INV-SCOPE-5 and INV-DERIVE-2 (f): at batch size 2 (fake-tiny-ci), a production-
     serving job that replays a run recorded without `workload.steady_rule` is refused (config)
     before any step, since that run joins no overhead; a run with the rule replays."""
     monkeypatch.setattr("iproofs.cli._containers", _in_process_any)

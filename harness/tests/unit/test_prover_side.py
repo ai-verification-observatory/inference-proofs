@@ -1,6 +1,6 @@
-"""RFC-0008 §Shared controls, prover side: the perturbed commitment, C3 and P1 on the fake."""
+"""STANDARD.md §6.2 MODEL on the fake: W' from the adapter's `perturb`, its stored commitment,
+C3 and P1."""
 
-import hashlib
 import io
 import json
 import shutil
@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-from test_perturb import f32, write_safetensors
 
 from iproofs import cli
 from iproofs.adapter import InProcessRunner
@@ -21,12 +20,13 @@ from iproofs.schema import SchemaRegistry
 ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = SchemaRegistry.from_tree(ROOT / "schema")
 ENV = {"IPROOFS_FAKE_UPSTREAM": "64168df9fd0706dfd955b6795fa6f535872dff78",
-       "IPROOFS_FAKE_DELAY_S": "0"}  # fmt: skip
+       "IPROOFS_FAKE_DELAY_S": "0", "IPROOFS_FAKE_L1": "1"}  # fmt: skip
 IMAGE = "local/in-process@sha256:" + "0" * 64
+CHANGE = "byte 0 of weights.bin raised by one"
 
 
 def repo(tmp_path: Path) -> Path:
-    """A repository copy whose fake model also holds a safetensors tensor of 1,024 F32s."""
+    """A repository copy holding the fakes, their workload and the reference files, committed."""
     r = tmp_path / "repo"
     copied = [
         "schema",
@@ -42,22 +42,23 @@ def repo(tmp_path: Path) -> Path:
         src, dst = ROOT / rel, r / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)
-    weights = r / "systems/fake/model"
-    write_safetensors(weights / "model.safetensors", {"w": ("F32", [1024], f32(*[0.25] * 1024))})
-    path = r / "workloads/fake-tiny-ci.yaml"
-    doc = yaml.safe_load(path.read_text())
-    doc["model"]["files"] = [
-        {"path": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
-         "bytes": p.stat().st_size}
-        for p in sorted(weights.iterdir())
-    ]  # fmt: skip
-    doc["model"]["digest"] = model_digest(weights)
-    path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    git = ["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-    subprocess.run([*git, "init", "-q"], check=True)
-    subprocess.run([*git, "add", "-A"], check=True)
-    subprocess.run([*git, "commit", "-qm", "fixture", "--no-gpg-sign"], check=True)
+    commit(r, "fixture")
     return r
+
+
+def commit(r: Path, message: str) -> None:
+    git = ["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    if not (r / ".git").is_dir():
+        subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", message, "--no-gpg-sign"], check=True)
+
+
+def pin_w_prime(r: Path, digest: str) -> None:
+    """Record `digest` as the fake's W' in its system.yaml (§6.2)."""
+    path = r / "systems/fake/system.yaml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), "w_prime": digest}))
+    commit(r, "w_prime")
 
 
 @pytest.fixture
@@ -82,18 +83,18 @@ def control(doc: dict[str, object], cid: str) -> dict[str, object]:
 
 def test_prover_side_p1_and_c3_reject_perturbed_weights(tmp_path: Path, cache: Path) -> None:
     r = repo(tmp_path)
-    stored = prepare_perturbed(runner(r), spec(r, False), cache)
+    stored = prepare_perturbed(runner(r), spec(r, False), cache, CHANGE)
     record = json.loads(stored.read_text())
     assert stored == r / "results/v0.1/fake/_controls/fake-tiny-ci/perturbed.json"
     assert REGISTRY.errors("perturbed-commitment/1", record) == []
-    assert record["perturbation"]["tensor"] == "w"
+    assert (record["change"], record["perturbation"]["tensor"]) == (CHANGE, "weights.bin")
     assert record["model_digest"] != record["source_model_digest"]
     assert (
         model_digest(cache / "perturbed" / "fake" / record["source_model_digest"][7:])
-        == (record["model_digest"])
+        == record["model_digest"]
     )
     with pytest.raises(IProofsError, match="already holds"):
-        prepare_perturbed(runner(r), spec(r, False), cache)  # once per workload per release
+        prepare_perturbed(runner(r), spec(r, False), cache, CHANGE)  # once per workload
 
     run_dir = runner(r).run(spec(r, True))
     doc = json.loads((run_dir / "controls.json").read_text())
@@ -102,14 +103,34 @@ def test_prover_side_p1_and_c3_reject_perturbed_weights(tmp_path: Path, cache: P
         "commitment_id": record["commitment"]["commitment_id"],
         "model_digest": record["model_digest"],
     }
-    p1, c3, p2 = control(doc, "P1"), control(doc, "C3"), control(doc, "P2")
+    assert [c["id"] for c in doc["controls"]] == ["C1", "C2", "C3", "P1"]
+    p1, c3 = control(doc, "P1"), control(doc, "C3")
     assert (p1["side"], p1["outcome"], p1["passed"]) == ("prover", "rejected", True)
-    assert p1["twin"] == {"verdict": "accept", "raw_exit_code": 0}
-    assert len(p1["trials"]) == 2  # type: ignore[arg-type]  # one batch of batch size 2
     assert (c3["outcome"], c3["passed"]) == ("rejected", True)
-    assert (p2["outcome"], p2["note"]) == ("not_applicable", "the workload declares one precision")
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    made_at = {"session": manifest["identity"]["digest"], "verifier": IMAGE,
+               "w_prime": record["model_digest"]}  # fmt: skip
+    assert {json.dumps(c["identity"]) for c in doc["controls"]} == {json.dumps(made_at)}
     run = json.loads((run_dir / "run.json").read_text())
     assert sorted(p["proof_id"] for p in run["proofs"]) == [f"req-{i}" for i in range(6)]  # no P1
+
+
+def test_a_w_prime_other_than_system_yaml_records_is_refused(tmp_path: Path, cache: Path) -> None:
+    """§6.2: W' must be the one system.yaml records: perturb making another is refused, and a
+    stored W' of another digest gives C3 and P1 no W'."""
+    r = repo(tmp_path)
+    stored = prepare_perturbed(runner(r), spec(r, False), cache, CHANGE)
+    made = json.loads(stored.read_text())["model_digest"]
+    pin_w_prime(r, "sha256:" + "e" * 64)
+    doc = json.loads((runner(r).run(spec(r, True)) / "controls.json").read_text())
+    for cid in ("C3", "P1"):
+        assert control(doc, cid)["outcome"] == "not_applicable"
+        assert "is not the W' system.yaml records" in str(control(doc, cid)["note"])
+    other = repo(tmp_path / "other")
+    pin_w_prime(other, "sha256:" + "e" * 64)
+    with pytest.raises(IProofsError, match=f"perturb made W' {made}"):
+        prepare_perturbed(runner(other), spec(other, False), cache, CHANGE)
+    assert not (other / "results/v0.1/fake/_controls").exists()
 
 
 def test_prover_side_without_perturbed_commitment(tmp_path: Path, cache: Path) -> None:
@@ -128,7 +149,7 @@ def test_prover_side_without_perturbed_commitment(tmp_path: Path, cache: Path) -
 
 def test_prover_side_weights_missing_on_host(tmp_path: Path, cache: Path) -> None:
     r = repo(tmp_path)
-    prepare_perturbed(runner(r), spec(r, False), cache)
+    prepare_perturbed(runner(r), spec(r, False), cache, CHANGE)
     shutil.rmtree(cache / "perturbed")
     doc = json.loads((runner(r).run(spec(r, True)) / "controls.json").read_text())
     p1 = control(doc, "P1")
@@ -139,15 +160,13 @@ def test_prover_side_weights_missing_on_host(tmp_path: Path, cache: Path) -> Non
     assert control(doc, "C3")["outcome"] == "rejected"  # C3 needs only the stored record
 
 
-def test_perturb_cli_toy_model_has_no_tensor(
+def test_prepare_perturbed_needs_a_level(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The repository's fake model is 64 raw bytes: no tensor qualifies, so nothing is stored."""
+    """W' comes from the adapter's perturb with a level's model change only (§6.2)."""
     monkeypatch.chdir(ROOT)
-    monkeypatch.setenv("IPROOFS_CACHE", str(tmp_path / "cache"))
     argv = ["controls", "--prepare-perturbed", "fake-tiny-ci", "--system", "fake", "--profile",
             "ci-cpu", "--in-process", "--results", str(tmp_path / "results")]  # fmt: skip
     assert cli.main(argv) == 2
-    assert "cannot perturb fake-tiny-ci" in capsys.readouterr().err
+    assert "--prepare-perturbed takes --system, --profile and --level" in capsys.readouterr().err
     assert not (tmp_path / "results").exists()
-    assert cli.main(["controls", "--prepare-perturbed", "fake-tiny-ci"]) == 2  # no --system

@@ -713,10 +713,7 @@ case "$MODE" in
       log "$RUN_PATH has no controls-seed.json: draw it once with hf-job.sh seed $CSYSTEM $RUN_PATH"
       exit 2
     fi
-    known=" C1 C2 C3 C4 C5 C6 C7 C8 P1 P2 "
-    if [ -f "systems/$CSYSTEM/controls.yaml" ]; then
-      known+="$(sed -n 's/^  - id: "\(.*\)"$/\1/p' "systems/$CSYSTEM/controls.yaml" | tr '\n' ' ')"
-    fi
+    known=" C1 C2 C3 P1 C4 C5 C6 C7 C8 "
     IFS=, read -ra asked <<< "$IDS"
     for id in "${asked[@]}"; do
       case "$known" in
@@ -1158,7 +1155,7 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
   exit "$rc"
 fi
 if { [ "$MODE" != run ] && [ "$MODE" != setup ]; } || [ $# -lt 2 ]; then
-  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:sizing=N][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:control-run][:setup=PATH]..."
+  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:sizing=N][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:setup=PATH]..."
   log "       hf-job.sh setup SYSTEM WORKLOAD[:level=ID]"
   log "       hf-job.sh seed|merge SYSTEM RUN_PATH | hf-job.sh controls SYSTEM RUN_PATH ID[,ID...]"
   exit 2
@@ -1239,7 +1236,6 @@ for step in "$@"; do
       session=*) extra+=(--session "${flag#session=}") ;;
       ladder) extra+=(--load ladder) ;;
       perturbed) ;;  # handled below: the Model check's W' is committed before the run
-      control-run) extra+=(--control-run) ;;  # STANDARD.md §6.2: one batch, P1, never a session
       setup=*) setup_from=${flag#setup=}; setup_from=${setup_from%/} ;;  # checked above
       *) log "unknown step field $flag in $step"; exit 2 ;;
     esac

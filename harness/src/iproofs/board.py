@@ -1470,7 +1470,7 @@ def _row_tree(  # noqa: PLR0913 (the token pointer is keyword-only)
                              session_generation)  # fmt: skip
     commit_proving_in = (f"{index}/session_commit_and_proving_gpu_seconds_per_reply",
                          commit_proving)  # fmt: skip
-    first = (row.sessions.counted_in_order() or row.sessions.all
+    first = (row.sessions.counted_in_order() or row.sessions.all or row.sessions.archived
              or [s for s, _ in row.sessions.ineligible])[0]  # fmt: skip
     commit = first.run.get("manifest", "system", "upstream", "commit")
     configuration = first.run.get("manifest", "claim", "configuration")
@@ -1516,11 +1516,7 @@ def _row_tree(  # noqa: PLR0913 (the token pointer is keyword-only)
         "session_usd_per_reply": _usd(Scope.WHOLE_WALL, session_in, price),
         "sessions": [f.tree() for f in figures],
         "incomplete_sessions": [s.incomplete_tree() for s in row.sessions.incomplete],
-        "replaced_sessions": [
-            {"run_id": a.run_id, "slot": a.slot, "replaced_by": b.run_id, "cause": why}
-            for a, b, why in row.sessions.replaced
-        ],
-        # SE-3b: runs kept out of the release by RFC-0014 §Eligibility, with its reason codes
+        # runs kept out of the release, with their reason codes (STANDARD.md §5.1)
         "ineligible_sessions": [
             {"run_id": s.run_id, "slot": s.slot, "reasons": list(reasons)}
             for s, reasons in row.sessions.ineligible
@@ -1614,12 +1610,13 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
         for system, workload in sorted(_workloads(rung).items()):
             sessions = row_sessions(root, release, level, rung_id, system)
             kept_out = [s for s, _ in sessions.ineligible]
-            if not sessions.all and not kept_out:
-                continue  # not run: no row (RFC-0018 §The board file)
-            dates |= {s.run_id[:10] for s in (*sessions.all, *kept_out)}
+            if not sessions.all and not sessions.archived and not kept_out:
+                continue  # not run: no row
+            dates |= {s.run_id[:10] for s in (*sessions.all, *sessions.archived, *kept_out)}
             states = checks_from(root, release, level, rung_id, system, sessions)
             security, stated = _security(level, system)
-            first = (sessions.counted_in_order() or sessions.all or kept_out)[0]
+            first = (sessions.counted_in_order() or sessions.all or sessions.archived
+                     or kept_out)[0]  # fmt: skip
             commit = first.run.get("manifest", "system", "upstream", "commit")
             configuration = first.run.get("manifest", "claim", "configuration")
             coverage = Coverage(_granularity(root, system), _batch_size(root, str(workload)))

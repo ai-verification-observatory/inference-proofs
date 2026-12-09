@@ -172,7 +172,7 @@
       ]
     },
     "gpu_count": {
-      "$comment": "the profile's gpu.count (RFC-0004 INV-DERIVE-8); null with not_applicable on a CPU-only profile",
+      "$comment": "the profile's gpu.count (INV-DERIVE-8); null with not_applicable on a CPU-only profile",
       "allOf": [
         {
           "$ref": "../run/1.schema.json#/$defs/asserted"
@@ -205,6 +205,10 @@
     },
     "harness": {
       "$ref": "../manifest/1.schema.json#/properties/harness"
+    },
+    "identity": {
+      "$comment": "the setup's prover identity key, over its setup and commit calls (STANDARD.md §11.1)",
+      "$ref": "../manifest/1.schema.json#/$defs/identity"
     },
     "jobs": {
       "$comment": "the exact adapter-job/1 document of each adapter call; adapter-job/1 refuses a prompts file on info, setup and commit",
@@ -263,7 +267,7 @@
       ]
     },
     "phases": {
-      "$comment": "the seconds commit's output reports per phase (RFC-0004 adapter_phases)",
+      "$comment": "the seconds commit's output reports per phase (STANDARD.md §4.3)",
       "additionalProperties": false,
       "properties": {
         "commit": {
