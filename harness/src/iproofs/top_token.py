@@ -288,25 +288,30 @@ def rung_block(
     sets: Mapping[str, Sequence[Sequence[int]]],
     causes: Mapping[str, str],
     kinds: Mapping[str, str],
+    rule: SignFlipRule,
 ) -> dict[str, object] | None:
     """§4.2 #16 of a rung as the board prints it, from the stored scores at the identity of its
     newest run made on the rung's prompts (one identity per rung): the reference's own replies,
     each control (`kinds`: id to honest or damaged, in level-file order) and each row, a figure
-    or why it has none. `sets` holds the replies, `causes` why a set has none. None when no run
-    on these prompts is stored."""
+    or why it has none, and the adoption check over the controls (§7.4, `rule` its test). `sets`
+    holds the replies, `causes` why a set has none. None when no run on these prompts is
+    stored."""
     stored = [r for r in runs(folder) if r[1].get("prompts_digest") == prompts_digest]
     if not stored:
         return None
     newest = stored[-1][1]
     ident = str(newest["identity_digest"])
     scores = read_scores(folder, positions)
+    found = {i: SetFigure(i, positions, cause=c) if (c := causes.get(i)) is not None
+             else set_figure(i, sets[i], scores, ident, prompts_digest, positions)
+             for i in (*sets, *causes)}  # fmt: skip
 
     def figure(i: str) -> dict[str, object]:
-        if i in causes:
-            return {"cause": causes[i]}
-        return _printed(set_figure(i, sets[i], scores, ident, prompts_digest, positions))
+        return {"cause": causes[i]} if i in causes else _printed(found[i])
 
-    rows = sorted(i for i in (*sets, *causes) if i != "reference" and i not in kinds)
+    rows = sorted(i for i in found if i != "reference" and i not in kinds)
+    check = adoption([(k, found.get(i) or SetFigure(i, positions, cause="no replies stored"))
+                      for i, k in kinds.items()], rule)  # fmt: skip
     return {
         "records": [name for name, _ in stored],
         "identity": newest["identity"],
@@ -316,4 +321,5 @@ def rung_block(
         "reference": figure("reference") if "reference" in sets else None,
         "controls": [{"id": i, "kind": k, **figure(i)} for i, k in kinds.items()],
         "rows": {system: figure(system) for system in rows},
+        "adoption": check.record(),
     }

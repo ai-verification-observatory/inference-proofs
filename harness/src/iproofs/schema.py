@@ -196,24 +196,32 @@ def load_document(
 
 
 def check_examples(root: Path, registry: SchemaRegistry) -> list[str]:
-    """G2 example rule: every valid example validates (fixtures load them)."""
+    """G2 example rule: every valid example validates (fixtures load them), and every invalid
+    one fails."""
     problems: list[str] = []
-    for example in sorted(root.glob("*/examples/valid/*")):
-        if example.suffix not in {".json", ".yaml", ".yml"}:
-            continue
-        try:
-            schema_id = f"{example.parents[2].name}/1"
-            if schema_id in registry.ids() and registry.is_defs_only(schema_id):
-                # `<def>.<name>.json` exercises `$defs/<def>` of a definitions-only schema
-                tree = parse_tree(example)
-                error = "\n".join(
-                    registry.errors(schema_id, tree, def_name=example.name.split(".", 1)[0])
-                )
-            else:
-                load_document(example, registry)
-                error = ""
-        except IProofsError as e:
-            error = e.message
-        if error:
-            problems.append(f"{example}: valid example fails:\n{error}")
+    for kind in ("valid", "invalid"):
+        for example in sorted(root.glob(f"*/examples/{kind}/*")):
+            if example.suffix not in {".json", ".yaml", ".yml"}:
+                continue
+            error = _example_error(example, registry)
+            if kind == "valid" and error:
+                problems.append(f"{example}: valid example fails:\n{error}")
+            if kind == "invalid" and not error:
+                problems.append(f"{example}: invalid example validates")
     return problems
+
+
+def _example_error(example: Path, registry: SchemaRegistry) -> str:
+    """Why an example fails its schema, "" when it validates."""
+    try:
+        schema_id = f"{example.parents[2].name}/1"
+        if schema_id in registry.ids() and registry.is_defs_only(schema_id):
+            # `<def>.<name>.json` exercises `$defs/<def>` of a definitions-only schema
+            tree = parse_tree(example)
+            return "\n".join(
+                registry.errors(schema_id, tree, def_name=example.name.split(".", 1)[0])
+            )
+        load_document(example, registry)
+    except IProofsError as e:
+        return e.message
+    return ""

@@ -16,7 +16,7 @@ from math import fsum
 from pathlib import Path
 from typing import Any
 
-from iproofs import __version__
+from iproofs import __version__, capture
 from iproofs.checks import (
     CHECKS,
     HELD,
@@ -32,6 +32,7 @@ from iproofs.checks import (
     row_sessions,
     started_at,
 )
+from iproofs.controls import LEVEL_SUITE
 from iproofs.derive import (
     QuantityTree,
     generation_seconds,
@@ -50,6 +51,7 @@ from iproofs.fidelity import (
     RowResult,
     StoredFidelity,
     fidelity_dir,
+    level_rule,
     row_fidelity,
     row_replies,
     rung_bar,
@@ -83,6 +85,9 @@ NOT_STATED = "not stated"  # §4.4: the publisher's silence, printed as such
 MARKS, ADAPTER = "marks", "adapter"  # §4.3: where a generation part comes from
 NOT_ON_VERIFIER_HOST = "not measured on verifier-cpu-hosted"  # §4.2 #13
 NOT_READ_AT_PIN = "not read at the pin"  # §4.2 #20
+# §7.4: the rung's controls do not pass the adoption check at its reference identity
+NOT_ADOPTED = ("the rung's controls do not separate under top-token agreement (§7.4): every "
+               "damaged control's mean below every honest one's, every control scored")  # fmt: skip
 
 # ---------------------------------------------------------------- order rule (§9)
 
@@ -321,11 +326,6 @@ def _event(run: RunView, name: str) -> int | None:
 def _profile(run: RunView) -> str | None:
     found = run.get("manifest", "profile", "prover")
     return found if isinstance(found, str) and found else None
-
-
-def _legacy(run: RunView) -> bool:
-    """§11.4: a record made before STANDARD.md (its manifest names no prover identity)."""
-    return not isinstance(run.manifest.get("identity"), dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -650,7 +650,8 @@ def _top_token_block(
     kinds = {str(field_of(c, "id")): str(field_of(c, "kind")) for c in controls}
     try:
         block = rung_block(folder, int_of(field_of(level, "request"), "output_tokens", 0),
-                           str(record.get("prompts_digest")), sets, causes, kinds)  # fmt: skip
+                           str(record.get("prompts_digest")), sets, causes, kinds,
+                           level_rule(root, level))  # fmt: skip
     except ValueError as e:
         raise IProofsError(ErrorKind.INTEGRITY, f"{rel(root, folder)}: {e}") from e
     return None if block is None else {"path": rel(root, folder), **block}
@@ -691,16 +692,24 @@ def _row_fidelity(found: RowResult) -> dict[str, object] | None:
             "p_above_bar": found.p_above_bar, "p_below_bar": found.p_below_bar}  # fmt: skip
 
 
-def _top_token(block: Mapping[str, object] | None, system: str) -> dict[str, object] | None:
+def _top_token(block: Mapping[str, object] | None, system: str,
+               replies: int) -> tuple[dict[str, object] | None, str | None]:  # fmt: skip
     """§4.2 #16 from the rung's top-token block: the share of the row's proved tokens that are
     the reference's top token after the prompt and the proved tokens before (§7.4), its interval
-    and n; None when the row is not scored."""
+    and n; printed only while the rung's controls pass the adoption check and the row has its
+    `replies` (3·N) scored. Else (None, why)."""
     rows = block.get("rows") if block else None
     found = rows.get(system) if isinstance(rows, Mapping) else None
     if not isinstance(found, Mapping) or found.get("percent") is None:
-        return None
+        cause = found.get("cause") if isinstance(found, Mapping) else None
+        return None, f"{_MISSING['top_token']}{f': {cause}' if cause else ''}"
+    adopted = block.get("adoption") if block else None
+    if not isinstance(adopted, Mapping) or adopted.get("passed") is not True:
+        return None, NOT_ADOPTED
+    if found.get("n") != replies:
+        return None, f"{found.get('n')} of the row's {replies} proved replies scored"
     return {"percent": found["percent"], "percent_interval": found["percent_interval"],
-            "n": found["n"], "definition": "proved-reply"}  # fmt: skip
+            "n": found["n"], "definition": "proved-reply"}, None  # fmt: skip
 
 
 # ---------------------------------------------------------------- statements (§4.4)
@@ -811,9 +820,13 @@ def _missing(key: str, value: object) -> str | None:  # noqa: PLR0911 (one retur
 
 
 def incomplete(
-    row: Mapping[str, object], baseline: Mapping[str, object]
+    row: Mapping[str, object],
+    baseline: Mapping[str, object],
+    causes: Mapping[str, str] | None = None,
 ) -> list[dict[str, object]]:
-    """§4.1: each figure of §4.2 the row lacks, with the reason of its first missing part."""
+    """§4.1: each figure of §4.2 the row lacks, with the reason of its first missing part;
+    `causes` holds the reason of a figure that is not a quantity where the board knows a more
+    precise one (§4.2 #16)."""
     out: list[dict[str, object]] = []
     for figure, name, keys in REQUIRED:
         for key in keys:
@@ -821,6 +834,8 @@ def incomplete(
             node: object = baseline if head == "baseline" else row.get(head)
             value = node.get(tail) if tail and isinstance(node, Mapping) else node
             why = _missing(key, value)
+            if why is not None and causes and key in causes:
+                why = causes[key]
             if why is not None:
                 out.append({"figure": figure, "name": name, "reason": why})
                 break
@@ -839,6 +854,7 @@ class _Row:
     sessions: RowSessions
     profile: str | None
     phase: str | None  # system.yaml `generation_phase` (§4.3)
+    plan_line: bool  # the plan names the upstream line the generation phase is read from
     figures: list[SessionFigures]
     checks: dict[str, dict[str, object]]
     passed: bool
@@ -856,10 +872,14 @@ class _RowTree:
     """The row's §4.2 figures as `board/2` holds them, each null with its cause where the
     records cannot give it."""
 
-    def __init__(self, row: _Row, index: str, baseline: Baseline, prices: Callable[[str], Price],
-                 *, tokens: int, tokens_ref: str, share: float, standard: str) -> None:  # fmt: skip
+    def __init__(self, row: _Row, index: str, baseline: Baseline,  # noqa: PLR0913
+                 prices: Callable[[str], Price], *, tokens: int, tokens_ref: str,
+                 share: float, standard: str, verifier_cpus: int | None) -> None:  # fmt: skip
         self.row, self.index, self.baseline, self.prices = row, index, baseline, prices
         self.tokens, self.tokens_ref, self.share = tokens, tokens_ref, share
+        self.verifier_cpus = verifier_cpus  # §4.6: the CPUs of verifier-cpu-hosted
+        # §11.4: (figures, note, run id) of each figure captured by an older method
+        self.captured: list[capture.Found] = []
         self.not_recorded = f"{NOT_RECORDED} {standard}"
         self.price = prices(row.profile) if row.profile else None
         gpu = self.price is None or self.price.gpu
@@ -912,6 +932,9 @@ class _RowTree:
                             else f.held - f.generation, f.replies) for f in figs],
                           self.per_reply, formula.replace("GENERATION", "PROVING"),
                           [*times, *parts], mixed or why)  # fmt: skip
+        if source == ADAPTER and self.row.phase is not None:
+            self.captured += capture.split([f.session.run for f in figs], self.row.phase,
+                                           self.row.plan_line)  # fmt: skip
         cost = self._usd(held, "held_seconds_per_reply")
         proving_usd = self._usd(proving, "proving_seconds_per_reply")
         out: dict[str, object] = {
@@ -974,9 +997,8 @@ class _RowTree:
     def _metric_mean(self, values: Sequence[float | None], unit: Unit, formula: str,
                      pointer: str) -> QuantityTree:  # fmt: skip
         figs = self.row.figures
-        legacy = [
-            f for f, v in zip(figs, values, strict=True) if v is None and _legacy(f.session.run)
-        ]
+        legacy = [f for f, v in zip(figs, values, strict=True)
+                  if v is None and capture.legacy(f.session.run)]  # fmt: skip
         why = self.not_recorded if legacy else "not recorded"
         # a time unit carries its scope (the prove call); the others are samples over it
         scope = Scope.PROVE_SESSION if unit in TIME_UNITS else None
@@ -1022,6 +1044,7 @@ class _RowTree:
             "run.json#/metrics/prove_host_memory_peak_anon",
         )
         out["cpu_model"] = ", ".join(sorted(models)) if figs and models else None
+        self.captured += capture.device([f.session.run for f in figs])
         return out  # fmt: skip
 
     def verify(self) -> QuantityTree:
@@ -1030,10 +1053,13 @@ class _RowTree:
         values: list[float | None] = []
         causes: list[str] = []
         for f in self.row.figures:
-            value, cause = _reverify_seconds(f.session)
+            value, cause, note = _verify_seconds(f.session, self.verifier_cpus)
+            cause = self.not_recorded if cause == NOT_RECORDED else cause
             values.append(value)
             if cause:
                 causes.append(f"slot {f.session.slot}: {cause}")
+            if note:
+                self.captured.append(((13,), note, f.session.run_id))
         return _mean(values, Unit.S_PER_REQUEST, Scope.VERIFY, "D-L1-VERIFY-PER-REPLY",
                      self._runs(REVERIFY_RECORD),
                      "; ".join(causes) or "no counted session")  # fmt: skip
@@ -1059,26 +1085,49 @@ class _RowTree:
         return out
 
 
-def _reverify_seconds(s: Session) -> tuple[float | None, str | None]:
+def _verify_seconds(s: Session, cpus: int | None) -> tuple[float | None, str | None, str | None]:
     """§4.2 #13 for one session: its re-verify's summed seconds over the requests its proofs
-    cover, or why there is none."""
+    cover, on verifier-cpu-hosted (hosted, no GPU, a host apart, the profile's `cpus`), as
+    (seconds, None, note); or (None, why, None). A record made before STANDARD.md (§11.4) keeps
+    a re-verify bound to fewer CPUs, and with no re-verify gives the verdicts of its own job;
+    each with the note naming the difference."""
     doc = s.run.reverify
+    legacy = capture.legacy(s.run)
     if doc is None:
-        return None, NOT_ON_VERIFIER_HOST
+        return _own_job_seconds(s) if legacy else (None, NOT_ON_VERIFIER_HOST, None)
     machine = (doc.get("host") or {}).get("machine") or {}  # type: ignore[attr-defined]
     if doc.get("run_id") != s.run_id:
-        return None, "the re-verify names another run"
+        return None, "the re-verify names another run", None
     if ((machine.get("container") or {}).get("execution") != "hosted" or machine.get("gpu")
             or machine.get("verifier_host") != "separate"):  # fmt: skip
-        return None, NOT_ON_VERIFIER_HOST
+        return None, NOT_ON_VERIFIER_HOST, None
+    bound = capture.bound_verifier(machine)
+    short = (capture.FEW_VERIFIER_CPUS.format(n=bound, m=cpus)
+             if bound is not None and cpus is not None and bound < cpus else None)  # fmt: skip
+    if short and not legacy:
+        return None, short, None
     timed = {str(p.get("proof_id")): p.get("seconds") for p in s.run.reverified()}
     proofs = [p for p in s.run.run.get("proofs") or () if isinstance(p, dict)]  # type: ignore[attr-defined]
     seconds = [timed.get(str(p.get("proof_id"))) for p in proofs]
     if not proofs or any(not isinstance(x, int | float) for x in seconds):
         return None, f"the re-verify times {sum(isinstance(x, int | float) for x in seconds)} " \
-            f"of the session's {len(proofs)} proofs"  # fmt: skip
+            f"of the session's {len(proofs)} proofs", None  # fmt: skip
     requests = {p.get("request_index") for p in proofs}
-    return sum(float(x) for x in seconds if isinstance(x, int | float)) / len(requests), None
+    return sum(float(x) for x in seconds if isinstance(x, int | float)) / len(requests), None, \
+        short  # fmt: skip
+
+
+def _own_job_seconds(s: Session) -> tuple[float | None, str | None, str | None]:
+    """§11.4: the verify seconds per request of the verdicts a session made before STANDARD.md
+    reached in its own job (`run.json#/metrics/verify_seconds_total` over `requests_count`),
+    with the note naming its host and bound CPUs; or why it recorded none."""
+    total = s.run.get("run", "metrics", "verify_seconds_total", "value")
+    count = s.run.get("run", "metrics", "requests_count", "value")
+    if not isinstance(total, int | float) or not isinstance(count, int) or count < 1:
+        return None, NOT_RECORDED, None
+    machine = s.run.manifest.get("machine")
+    bound = capture.bound_verifier(machine if isinstance(machine, Mapping) else {})
+    return float(total) / count, None, capture.OWN_JOB_VERIFY.format(n=bound)
 
 
 def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
@@ -1096,14 +1145,17 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
     share: float,
     standard: str,
     root: Path,
+    verifier_cpus: int | None,
+    replies: int,
 ) -> dict[str, object]:
     t = _RowTree(row, index, baseline, prices, tokens=tokens, tokens_ref=tokens_ref,
-                 share=share, standard=standard)  # fmt: skip
+                 share=share, standard=standard, verifier_cpus=verifier_cpus)  # fmt: skip
     costs = t.costs()
     cost = costs["usd_per_reply"]
     assert isinstance(cost, dict)
     card = _at_pin(row.card, row.commit)
     batch = _batch_size(root, row.workload)
+    top_token, top_token_cause = _top_token(scored, row.system, replies)
     tree: dict[str, object] = {
         "system": row.system,
         "workload": row.workload,
@@ -1126,8 +1178,9 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
         "proof_bytes_per_reply": _mean(
             [_metric(f, "proof_bytes_per_request") for f in row.figures], Unit.B_PER_REQUEST,
             None, "D-BPR", t._runs("run.json#/metrics/proof_bytes_per_request"), "not recorded"),
+        "verifier_inputs": _verifier_inputs(row.figures),
         "fidelity": _row_fidelity(row.fidelity),
-        "top_token": _top_token(scored, row.system),
+        "top_token": top_token,
         "security": _security(card),
         "proved_precision": _precision(card, root, row.workload),
         "sessions": t.sessions(),
@@ -1140,8 +1193,26 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
                               for s in row.sessions.archived],
         "details": {"kl": kl},
     }  # fmt: skip
-    tree["incomplete"] = incomplete(tree, baseline_block)
+    t.captured += capture.checks([s.run for s in row.sessions.counted_in_order()],
+                                 [s.run for s in row.sessions.all], LEVEL_SUITE)  # fmt: skip
+    tree["capture"] = [n.tree() for n in capture.notes(t.captured)]
+    tree["incomplete"] = incomplete(
+        tree, baseline_block, None if top_token_cause is None else {"top_token": top_token_cause}
+    )
     return tree
+
+
+def _verifier_inputs(figures: Sequence[SessionFigures]) -> list[dict[str, object]]:
+    """§4.2 #14: the verifier inputs given once per model or commitment, outside the proof size:
+    each file the counted sessions' commitments name (`manifest.json#/commitment/verifier_files`),
+    in first-seen order, with its bytes in each session that has it."""
+    out: dict[str, list[int]] = {}
+    for f in figures:
+        files = f.session.run.get("manifest", "commitment", "verifier_files")
+        for v in files if isinstance(files, list) else ():
+            if isinstance(v, dict) and isinstance(v.get("bytes"), int):
+                out.setdefault(str(v.get("name")), []).append(int(v["bytes"]))
+    return [{"name": name, "bytes": sizes} for name, sizes in out.items()]
 
 
 def _summary(row: _Row, tree: Mapping[str, object]) -> RowSummary:
@@ -1196,11 +1267,12 @@ def _rows(root: Path, release: str, level: object, rung: object, n: int,
         profile = _profile(first.run)
         named = _system_yaml(root, system, "generation_phase")
         phase = named if isinstance(named, str) else None
+        line = _key(root / "systems" / system / "plan.yaml", "generation", "upstream_line")
         gpu = profile is None or prices(profile).gpu
         figures = [session_figures(s, n, units=bound_gpus(s.run) if gpu else 1, phase=phase,
                                    root=root) for s in counted]  # fmt: skip
         rows.append(_Row(system, workload, configuration, commit, sessions, profile, phase,
-                         figures,
+                         bool(line), figures,
                          {name: states[name].tree() for name in CHECKS},
                          all(states[name].state == HELD for name in CHECKS), glyph(petals),
                          _card(root, system, configuration), scored))  # fmt: skip
@@ -1217,9 +1289,12 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
         raise IProofsError(ErrorKind.CONFIG, f"level {level_id(level)} has no order.margin or "
                            "one_time_share")  # fmt: skip
     prices = Prices(root, release)
+    reference = root / "reference" / f"{release}.yaml"
+    verifier_cpus = capture.verifier_cpus(load_yaml(reference) if reference.is_file() else {})
     runs = [RunView.read(p) for p in release_run_dirs(root, release)]
     tokens = int_of(field_of(level, "request"), "output_tokens", 0)
     tokens_ref = f"levels/{level_id(level)}.yaml#/request/output_tokens"
+    slots = int_of(field_of(level, "sessions"), "slots", 0)
     dates: set[str] = set()
     rungs_out = []
     rung_list: Sequence[object] = field_of(level, "rungs") or ()  # type: ignore[assignment]
@@ -1250,7 +1325,8 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
                              kl=kls[row.system],  # noqa: B023
                              tokens=tokens,
                              tokens_ref=tokens_ref, share=float(share), standard=standard,
-                             root=root)  # fmt: skip
+                             root=root, verifier_cpus=verifier_cpus,
+                             replies=n * slots)  # noqa: B023  # fmt: skip
 
         drafts = {r.system: tree(r, j, None) for j, r in enumerate(rows)}
         ordered = order([_summary(r, drafts[r.system]) for r in rows], float(margin))

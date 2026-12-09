@@ -1384,12 +1384,66 @@
           "workload": "l1-l31-8b-p512-o512",
           "details": {
             "kl": null
-          }
+          },
+          "verifier_inputs": [
+            {
+              "name": "model-roots.json",
+              "bytes": [
+                66722,
+                66722,
+                66722
+              ]
+            },
+            {
+              "name": "grid.json",
+              "bytes": [
+                144,
+                144,
+                144
+              ]
+            }
+          ],
+          "capture": [
+            {
+              "figures": [
+                12
+              ],
+              "note": "peak host memory sampled at 10 Hz: the harness read the job cgroup's anonymous memory at every second sample (before commit c65191fa)",
+              "runs": [
+                "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
+                "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
+                "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3"
+              ]
+            }
+          ]
         }
       ],
       "systems_run": 1,
       "top_token": {
-        "controls": [],
+        "controls": [
+          {
+            "id": "q8_0",
+            "kind": "honest",
+            "n": 15,
+            "mean": 505.2,
+            "percent": 98.671875,
+            "percent_interval": [
+              98.1,
+              99.2
+            ]
+          },
+          {
+            "id": "q2_k",
+            "kind": "damaged",
+            "n": 15,
+            "mean": 492.1,
+            "percent": 96.11328125,
+            "percent_interval": [
+              95.0,
+              97.1
+            ]
+          }
+        ],
         "identity": {
           "build": "sha256:034f8130ebb6855b192ec60093f46541c63efb859756d5d2857c71328f15be6f",
           "commit": "cd959bae",
@@ -1416,6 +1470,23 @@
               99.8046875
             ]
           }
+        },
+        "adoption": {
+          "passed": true,
+          "means": {
+            "q8_0": 505.2,
+            "q2_k": 492.1
+          },
+          "pairs": [
+            {
+              "a": "q8_0",
+              "b": "q2_k",
+              "n": 15,
+              "p": 0.000244140625,
+              "method": "exact",
+              "seed": null
+            }
+          ]
         }
       }
     },

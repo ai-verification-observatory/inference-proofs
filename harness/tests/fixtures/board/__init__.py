@@ -84,7 +84,8 @@ class Tree:
             "profiles": {PROFILE: {"gpu": dict(gpu), "cost": "h200"},
                          "serving-h200x1-hosted": {"gpu": dict(gpu), "cost": "h200"},
                          SETUP_PROFILE: {"gpu": {**gpu, "model": "NVIDIA H100"}, "cost": "h100"},
-                         CPU_PROFILE: {"gpu": None, "cost": "cpu"}},
+                         CPU_PROFILE: {"gpu": None, "cost": "cpu"},
+                         "verifier-cpu-hosted": {"gpu": None, "cpu": {"logical_cpus": 16}}},
             "costs": {"h200": cost("h200", RATE), "h100": cost("h100", SETUP_RATE),
                       "cpu": cost("cpu", CPU_RATE, "instance")}}))  # fmt: skip
         for system in ("sash", "flashprove", "other"):
@@ -251,6 +252,7 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
     identity: str = IDENTITY,
     profile: str = PROFILE,
     reverify: str | None = "hosted",
+    verifier_cpus: int = 16,
 ) -> Path:
     """One session's run directory; `groups` lists (release second, replies) per group,
     requests numbered in release order, 1 ms apart inside a group. `prove_start` is the
@@ -260,7 +262,7 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
     ran on. The session's `prove` used 80 % of its GPUs, 1,000 MiB, 200 CPU-seconds and
     2 GiB of host memory, and wrote 1,000,000 B of proof per request. `reverify` is where its
     re-verify ran (`hosted`: on verifier-cpu-hosted, 2 s per proof; `local`: in a container
-    on the prover's host; None: no re-verify stored)."""
+    on the prover's host; None: no re-verify stored), its verifier bound to `verifier_cpus`."""
     run_id = f"2026-12-{day:02d}-{system}-{workload}-prover-h200-hosted-{k}"
     path = tree.run_dir(system, run_id)
     path.mkdir(parents=True)
@@ -339,7 +341,8 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
     if reverify is not None and not failure:
         hosted = reverify == "hosted"
         machine = {"container": {"execution": "hosted" if hosted else "local"},
-                   "verifier_host": "separate" if hosted else "same_as_prover"}  # fmt: skip
+                   "verifier_host": "separate" if hosted else "same_as_prover",
+                   "cpu": {"bound_verifier": list(range(verifier_cpus))}}  # fmt: skip
         (path / "reverify").mkdir()
         (path / "reverify" / "reverify.json").write_text(json.dumps({
             "run_id": run_id, "host": {"machine": machine}, "profile": "verifier-cpu-hosted",
@@ -416,7 +419,9 @@ def top_token(tree: Tree, prompts: int = 15) -> Path:
     """The rung's top-token scores (§4.2 #16, §7.4): one run on the fidelity run's prompts and,
     for the reply of OUTPUT tokens 7 (the sessions' own replies) at each of `prompts` prompts,
     the reference's top token 7 at every position but the first, so each such reply scores
-    OUTPUT - 1 positions. Returns the scores file."""
+    OUTPUT - 1 positions; for each control's stored replies (`fidelity(...)`), the reference's
+    own reply as the top tokens, so a control scores its matched leading tokens and the honest
+    ones separate from the damaged ones. Returns the scores file."""
     from iproofs.top_token import identity_digest, score_key, top_token_dir  # noqa: PLC0415
 
     fid = tree.root / "results" / RELEASE / "fidelity" / RUNG
@@ -433,9 +438,13 @@ def top_token(tree: Tree, prompts: int = 15) -> Path:
         "identity": identity, "identity_digest": ident, "prompts_digest": digest,
         "started": "2026-12-01T00:00:00Z"}))  # fmt: skip
     top = [0] + [7] * (OUTPUT - 1)
+    lines = [{"key": score_key(ident, digest, i, [7] * OUTPUT), "top": top} for i in range(prompts)]
+    reference = json.loads((fid / "reference.jsonl").read_text().splitlines()[0])
+    for replies in sorted((fid / "replies").glob("*.jsonl")) if (fid / "replies").is_dir() else ():
+        for i, line in enumerate(replies.read_text().splitlines()):
+            lines.append({"key": score_key(ident, digest, i, json.loads(line)), "top": reference})
     path = folder / "scores-llama.cpp-1.jsonl"
-    path.write_text("".join(json.dumps({"key": score_key(ident, digest, i, [7] * OUTPUT),
-                                        "top": top}) + "\n" for i in range(prompts)))  # fmt: skip
+    path.write_text("".join(json.dumps(x) + "\n" for x in lines))
     return path
 
 

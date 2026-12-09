@@ -130,6 +130,11 @@ export const viewRow = {
   ),
   /* §4.1: each required figure the row lacks */
   incomplete: opt(z.array(Missing)),
+  /* §11.4: each figure a record made before STANDARD.md captured by an older method, with the note naming the
+     difference and the runs that show it */
+  capture: opt(z.array(z.object({ figures: z.array(num), note: str, runs: z.array(str) }))),
+  /* §4.2 #14: the verifier inputs given once per model or commitment, outside proof size, bytes per session */
+  verifier_inputs: opt(z.array(z.object({ name: str, bytes: z.array(num) }))),
   incomplete_sessions: opt(z.array(Kept)),
   /* §5.1: sessions at another prover identity, listed and never counted */
   archived_sessions: opt(z.array(Kept)),

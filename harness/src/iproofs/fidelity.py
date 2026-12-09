@@ -708,6 +708,17 @@ def _randomness(root: Path, level_id: str) -> str:
     return found
 
 
+def level_rule(root: Path, level: object) -> SignFlipRule:
+    """§7.3: the level's test constants and the beacon randomness that seeds them."""
+    fid = _at(level, "fidelity")
+    return SignFlipRule(
+        float(_at(fid, "alpha")),
+        int(_at(fid, "exact_up_to")),
+        int(_at(fid, "resamples")),
+        _randomness(root, str(_at(level, "id"))),
+    )
+
+
 def rung_bar(root: Path, release: str, level: object, rung_id: str) -> StoredFidelity:
     """The rung's controls, bar and steps from `results/<release>/fidelity/<rung>/`: the run
     records (`fidelity-run.json`, then each part's), the reference replies, each control's
@@ -744,13 +755,7 @@ def rung_bar(root: Path, release: str, level: object, rung_id: str) -> StoredFid
     if len(reference) != slots * per_session:
         raise IProofsError(ErrorKind.INTEGRITY, f"{ref}/reference.jsonl: {len(reference)} "
                            f"replies for {slots * per_session} prompts")  # fmt: skip
-    fid = _at(level, "fidelity")
-    rule = SignFlipRule(
-        float(_at(fid, "alpha")),
-        int(_at(fid, "exact_up_to")),
-        int(_at(fid, "resamples")),
-        _randomness(root, str(_at(level, "id"))),
-    )
+    rule = level_rule(root, level)
     not_run = records[0].get("not_run")
     controls = stored_controls(base, _at(rung, "controls") or (), ref,
                                not_run if isinstance(not_run, Mapping) else {})  # fmt: skip

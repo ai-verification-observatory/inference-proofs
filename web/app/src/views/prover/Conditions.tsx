@@ -2,13 +2,13 @@
    sessions and their held seconds, the split, writing, the verifier, the files of a proof, where it ran, the price per
    held unit), or for a prover the view holds no row for, what the card's record says of its runs; and with either,
    from which reply the one-time work is a set share of the total and the device use during prove (STANDARD.md §4.2
-   #8, #12, §4.6). */
+   #8, #12, §4.6); last, each figure a record made before STANDARD.md took by an earlier method (§11.4). */
 import type { ReactNode } from 'react';
 import { Html } from '../../frame/Html';
 import { html, Kv, Out, Rec, T, Term } from './bits';
 import { bareRan, deviceView, onceMark } from './costing';
 import type { Ctx } from './ctx';
-import { commitWords, conditions } from './records';
+import { type Captured, captured, commitWords, conditions } from './records';
 
 /* the lines of the fold that need no row of the view: the one-time work's share, the device use */
 function Lines({ c }: { c: Ctx }) {
@@ -44,6 +44,26 @@ function Lines({ c }: { c: Ctx }) {
     </>
   );
 }
+
+/* §11.4: a figure a record made before STANDARD.md captured by an older method, one line per note */
+export function Earlier({ list }: { list: readonly Captured[] }) {
+  return (
+    <>
+      {list.map((x) => (
+        <div key={x.key}>
+          <dt className="label">Earlier method</dt>
+          <dd>
+            <span className="muted">{T(`${x.figures}: `)}</span>
+            {T(x.words)}
+          </dd>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/* the figures of Cost (STANDARD.md §4.2 #1 to #14) */
+const COST_FIGURES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 
 function Commit({ c, x, name }: { c: Ctx; x: string | null; name: string }): ReactNode {
   if (!x) return null;
@@ -125,6 +145,7 @@ export function Conditions({ c }: { c: Ctx }) {
           </>
         ) : null}
       </Kv>
+      <Earlier list={captured(c, COST_FIGURES)} />
       {v.price.map((p) => (
         <div key={p.words}>
           <dt className="label">Price</dt>

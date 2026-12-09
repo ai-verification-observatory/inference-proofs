@@ -224,3 +224,33 @@ export function records(c: Ctx): RecordRow[] | null {
     };
   });
 }
+
+/* ---------------- figures taken by an earlier method ---------------- */
+/* §11.4: the figures a note of a record made before STANDARD.md touches, in the page's names */
+const FIGURE_NAME: Readonly<Record<number, string>> = {
+  1: 'further reply',
+  2: 'generation',
+  3: 'proving',
+  4: 'cost vs serving',
+  5: 'proving vs serving',
+  7: 'one-time work',
+  8: 'one-time mark',
+  10: 'proved rate',
+  12: 'device use',
+  13: 'verify time',
+  14: 'proof size',
+  15: 'matched leading tokens',
+  16: 'top-token agreement',
+  17: 'checks',
+};
+export type Captured = { key: string; figures: string; words: string };
+/* each note of the row touching one of `figures`, with the figures it touches and the runs that show it */
+export function captured(c: Ctx, figures: readonly number[]): Captured[] {
+  return (c.row?.capture ?? [])
+    .filter((x) => x.figures.some((f) => figures.includes(f)))
+    .map((x) => ({
+      key: x.note,
+      figures: x.figures.map((f) => FIGURE_NAME[f] ?? `figure ${f}`).join(', '),
+      words: `${x.note} (${plural(x.runs.length, 'run')})`,
+    }));
+}

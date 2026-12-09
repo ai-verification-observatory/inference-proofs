@@ -152,7 +152,7 @@ export function Cost({ c }: { c: Ctx }) {
           o={s.proof_bytes}
           kind="mb"
           part="proof-size"
-          note={v.sizeNote ? T(v.sizeNote) : null}
+          note={v.sizeNote || v.inputsNote ? T([v.sizeNote, v.inputsNote].filter(Boolean).join(' ')) : null}
         />
         <div className="prover-cell">
           <p className="label">Price</p>

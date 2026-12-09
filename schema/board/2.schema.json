@@ -759,6 +759,67 @@
             "kl"
           ],
           "type": "object"
+        },
+        "capture": {
+          "$comment": "STANDARD.md §11.4: each figure a record made before STANDARD.md captured by an older method, with the note naming the difference and the runs whose records show it; printed one step below the figure",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "figures": {
+                "items": {
+                  "maximum": 20,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "note": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "runs": {
+                "items": {
+                  "$ref": "../quantity/1.schema.json#/$defs/runId"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "figures",
+              "note",
+              "runs"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "verifier_inputs": {
+          "$comment": "STANDARD.md §4.2 #14: the verifier inputs given once per model or commitment, outside the proof size: each file the counted sessions' commitments name, with its bytes in each session that has it",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "bytes": {
+                "items": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "bytes"
+            ],
+            "type": "object"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -799,7 +860,9 @@
         "total_multiple",
         "usd_per_reply",
         "verify_seconds_per_reply",
-        "workload"
+        "workload",
+        "verifier_inputs",
+        "capture"
       ],
       "type": "object"
     },
@@ -1093,6 +1156,79 @@
                 "$ref": "#/$defs/top_token_figure"
               },
               "type": "object"
+            },
+            "adoption": {
+              "$comment": "STANDARD.md §7.4: the adoption check over the rung's controls at its reference identity: passed when every control is scored and every damaged control's mean is below every honest one's; each honest-over-damaged pair's sign-flip test (§7.3) beside it. A row's #16 prints only while it passes",
+              "additionalProperties": false,
+              "properties": {
+                "passed": {
+                  "type": "boolean"
+                },
+                "means": {
+                  "additionalProperties": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                "pairs": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "a": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "b": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "n": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "p": {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "method": {
+                        "enum": [
+                          "exact",
+                          "monte-carlo"
+                        ]
+                      },
+                      "seed": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "pattern": "^0x[0-9a-f]{16}$",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "a",
+                      "b",
+                      "n",
+                      "p",
+                      "method",
+                      "seed"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "passed",
+                "means",
+                "pairs"
+              ],
+              "type": "object"
             }
           },
           "required": [
@@ -1104,7 +1240,8 @@
             "label",
             "reference",
             "controls",
-            "rows"
+            "rows",
+            "adoption"
           ],
           "type": "object"
         }

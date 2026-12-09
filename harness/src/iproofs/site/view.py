@@ -266,6 +266,11 @@ def _row(raw: dict[str, Any], at: str, board: str, rung: dict[str, Any]) -> dict
         "security": raw["security"],
         "proved_precision": raw["proved_precision"],
         "proving_batch": raw["proving_batch"],
+        # §4.2 #14: the verifier inputs given once per model or commitment, outside proof size
+        "verifier_inputs": [dict(v) for v in raw["verifier_inputs"]],
+        # §11.4: each figure a record made before STANDARD.md captured by an older method, with
+        # the note naming the difference, printed one step below the figure
+        "capture": [dict(n) for n in raw["capture"]],
         "split": _split(raw["split"]),
         "one_time_setups": [dict(s) for s in raw["one_time_setups"]],
         # completeness, the one property tested here: every reply of a counted session is

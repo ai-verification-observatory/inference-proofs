@@ -29,6 +29,7 @@ from fixtures.board import (
 )
 from fixtures.serving_baseline import full_load_of, serving_baseline_run
 from iproofs.board import (
+    NOT_ADOPTED,
     NOT_ON_VERIFIER_HOST,
     NOT_READ_AT_PIN,
     NOT_STATED,
@@ -38,7 +39,9 @@ from iproofs.board import (
     placed_above,
     positions,
 )
+from iproofs.capture import HOST_MEMORY_10HZ, SESSIONS_ON_PROVER
 from iproofs.errors import IProofsError
+from iproofs.identity import legacy_digest
 from iproofs.provenance import file_digest
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import dumps
@@ -211,8 +214,93 @@ def test_a_row_missing_a_figure_is_not_ranked(tree: Tree, monkeypatch: pytest.Mo
     (tree.root / "results" / RELEASE / "top-token" / RUNG / "scores-llama.cpp-1.jsonl").unlink()
     r = row_of(board(tree))
     assert (r["passed"], r["position"]) == (True, None)
-    why = "no top-token agreement scored for this row"
-    assert r["incomplete"] == [{"figure": 16, "name": "top-token agreement", "reason": why}]
+    assert figures(r) == [16]
+    assert r["incomplete"][0]["reason"].startswith("no top-token agreement scored for this row")
+
+
+def test_top_token_agreement_prints_only_once_the_controls_separate(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§7.4: the rung's adoption check is carried with each pair's p; with a damaged control
+    scoring above an honest one (q2_k matching 500 leading tokens, q4_k_m 450), the row's #16
+    is missing and the row takes no position."""
+    complete(tree, monkeypatch)
+    b = board(tree)
+    check = b["rungs"][1]["top_token"]["adoption"]
+    assert check["passed"] is True
+    assert (check["means"]["q8_0"], check["means"]["smaller-model"]) == (480, 10)
+    assert len(check["pairs"]) == 3 * 4  # each honest control over each damaged one
+    shutil.rmtree(tree.root / "results" / RELEASE / "top-token")
+    shutil.rmtree(tree.root / "results" / RELEASE / "fidelity")
+    fidelity(tree, prefix={"q2_k": 500})
+    top_token(tree)
+    b = board(tree)
+    assert b["rungs"][1]["top_token"]["adoption"]["passed"] is False
+    r = row_of(b)
+    assert (r["top_token"], figures(r), r["position"]) == (None, [16], None)
+    assert r["incomplete"][0]["reason"] == NOT_ADOPTED
+
+
+def legacy(manifest: dict[str, Any]) -> None:
+    """A manifest made before STANDARD.md: it names no prover identity (§11.4)."""
+    del manifest["identity"]
+
+
+def at_legacy_identity(tree: Tree) -> None:
+    """system.yaml names the identity of the sessions made before STANDARD.md (§11.4)."""
+    manifest = next((tree.root / "results" / RELEASE / SYSTEM).glob("*/manifest.json"))
+    path = tree.root / "systems" / SYSTEM / "system.yaml"
+    doc = yaml.safe_load(path.read_text())
+    doc["identity"] = {"session": legacy_digest(json.loads(manifest.read_text()))}
+    path.write_text(yaml.safe_dump(doc))
+
+
+def in_job_verify(run: dict[str, Any]) -> None:
+    """The verify seconds a session made before STANDARD.md timed in its own job: 12 s over
+    its 5 requests."""
+    source = {"kind": "harness", "ref": "run.json#/verifier"}
+    for name, v, unit in (("verify_seconds_total", 12.0, "s"), ("requests_count", 5, "count")):
+        run["metrics"][name] = {"value": v, "unit": unit, "scope": None, "grade": "measured",
+                                "null_reason": None, "source": source}  # fmt: skip
+
+
+def test_a_record_made_before_the_standard_keeps_its_figures_with_notes(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§11.4: sessions made before STANDARD.md with no re-verify give verify time from their own
+    job's verdicts (12 s / 5 = 2.4 s a reply), with a note; their host-memory peak prints with
+    the 10 Hz note; the row lacks no figure."""
+    complete(tree, monkeypatch, reverify=None, manifest_edit=legacy, run_edit=in_job_verify)
+    at_legacy_identity(tree)
+    r = row_of(board(tree))
+    assert value(r["verify_seconds_per_reply"]) == pytest.approx(2.4)
+    noted = {n["note"]: (n["figures"], len(n["runs"])) for n in r["capture"]}
+    assert noted[HOST_MEMORY_10HZ] == ([12], 3)
+    assert noted[SESSIONS_ON_PROVER] == ([17], 3)
+    assert [f for f, _ in noted.values()].count([13]) == 1
+    assert figures(r) == []
+
+
+def test_a_verifier_on_fewer_cpus_than_its_profile(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.2 #13, §4.6: a re-verify bound to 8 of verifier-cpu-hosted's 16 CPUs gives no verify
+    time for a session made under STANDARD.md."""
+    complete(tree, monkeypatch, verifier_cpus=8)
+    r = row_of(board(tree))
+    assert (value(r["verify_seconds_per_reply"]), figures(r)) == (None, [13])
+    assert r["capture"] == []
+
+
+def test_the_verifier_inputs_are_listed_with_their_bytes(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.2 #14: the files each counted session's commitment gives the verifier, with their
+    bytes per session, outside proof size."""
+    complete(tree, monkeypatch)
+    files = row_of(board(tree))["verifier_inputs"]
+    assert files
+    assert all(len(f["bytes"]) == 3 for f in files)
 
 
 def stored_kl(tree: Tree, value: float) -> None:

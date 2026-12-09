@@ -23,6 +23,8 @@ export type CostView = {
   partsNote: string | null;
   verifyNote: string | null;
   sizeNote: string | null;
+  /* §4.2 #14: the verifier inputs given once, outside proof size, each with its size */
+  inputsNote: string | null;
   /* the price per held unit the row's figures are priced at (§4.6), or why there is none */
   price: { name: string; n: string | null; unit: string; nil: string | null };
   summary: string;
@@ -56,6 +58,7 @@ export function costView(c: Ctx): CostView {
         : null,
     verifyNote: tile('Verify time'),
     sizeNote: tile('Proof size'),
+    inputsNote: inputsWords(row?.verifier_inputs ?? []),
     price: {
       name: p?.unit === 'USD/instance_hour' ? `${s.profile}, per instance-h` : `${gpu}, per GPU-h`,
       n: p?.rate == null ? null : sig(p.rate),
@@ -64,6 +67,18 @@ export function costView(c: Ctx): CostView {
     },
     summary: dc?.summary || 'Held time, hardware and serving',
   };
+}
+
+/* §4.2 #14: the verifier inputs given once per model or commitment, each in MB as proof size is, its range over the
+   sessions where they differ */
+function inputsWords(list: readonly { name: string; bytes: readonly number[] }[]): string | null {
+  if (!list.length) return null;
+  const size = (b: readonly number[]): string => {
+    const lo = num(Math.min(...b), 'mb');
+    const hi = num(Math.max(...b), 'mb');
+    return lo === hi ? `${lo} MB` : `${lo} to ${hi} MB`;
+  };
+  return `Given to the verifier once, outside it: ${list.map((x) => `${x.name} ${size(x.bytes)}`).join(', ')}.`;
 }
 
 /* one fold down, beside the record it rests on: from which reply the one-time work is at most the level's share of the
