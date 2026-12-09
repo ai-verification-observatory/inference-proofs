@@ -167,7 +167,7 @@ from iproofs.workloads import (
 )
 
 VERIFY_TRACE = "verify-trace"  # §6.4: <run-dir>/verify-trace/<proof_id>.json
-UNTIMED = ("verify", "logprobs", "perturb", "mutate_reply")  # no step of the run's timing
+UNTIMED = ("verify", "perturb", "mutate_reply")  # no step of the run's timing
 MARKS = ("generation.start", "generation.end")  # §4.3, under /io/marks
 
 # AGENTS.md hard rule 6: <job tmp>/commitment/{verifier,prover}/, never mounted
@@ -2095,42 +2095,6 @@ class Runner:
         (job.staging / VERIFY_TRACE).mkdir(exist_ok=True)
         write_json(job.staging / VERIFY_TRACE / f"{proof_id}.json", doc)
 
-    def logprobs(self, job: Job, texts: Sequence[Sequence[int]], vocab: int) -> list[Path] | None:
-        """§7.5: the system's own next-token distributions over each KL text, from
-        the optional `logprobs` subcommand with the run's commitment and prover files. Each
-        returned file holds, for the scored positions only (the second half of the text), one
-        row of `vocab` float16 log-probabilities per position, row r predicting token
-        len(text)/2 + r + 1. The files are large, so the paths are returned, each size checked.
-        None, the defined unsupported outcome, when `info` does not list it; nothing is called."""
-        if "logprobs" not in job.optional_subcommands:
-            return None
-        assert job.commit is not None
-        io = job.staging / "logprobs-io"
-        io.mkdir(parents=True)
-        write_jsonl(io / "texts.jsonl", [list(t) for t in texts])
-        recorded = self._recorded(job, "prover_files", job.staging / "prover-ro", "logprobs")
-        ro = list(zip(recorded, job.commit.prover_files or (), strict=True))
-        out, _ = self._call(job, "logprobs", {
-            "commitment_id": job.commit.commitment_id,
-            "prover_files": list(job.commit.prover_files or ()),
-            "model_dir": "/models",
-            "texts_file": "/io/texts.jsonl",
-        }, io=io, ro_mounts=ro)  # fmt: skip
-        files = out.logprobs_files or ()
-        if len(files) != len(texts):
-            raise IProofsError(ErrorKind.ADAPTER, f"logprobs: {len(files)} files for "
-                               f"{len(texts)} texts", step="logprobs")  # fmt: skip
-        paths = []
-        for text, name in zip(texts, files, strict=True):
-            path = IoDirs(io).host(name, "logprobs")
-            rows = max(len(text) - len(text) // 2 - 1, 0)
-            if path.stat().st_size != 2 * rows * vocab:
-                raise IProofsError(ErrorKind.ADAPTER, f"logprobs: {name} has "
-                                   f"{path.stat().st_size} bytes, not 2 x {rows} x {vocab}",
-                                   step="logprobs")  # fmt: skip
-            paths.append(path)
-        return paths
-
     def _check_proof(self, job: Job, proof_id: str, step: str) -> None:
         """AGENTS.md hard rule 6: the proof's digest, rechecked immediately before a verify or a
         control mutation, still equals the one taken at its release."""
@@ -2651,9 +2615,9 @@ class Runner:
         write_text(job.staging / "digests.txt", "".join(sorted(lines)))
         # proof bytes never stay in a run directory (§12) unless --keep-io
         for scratch in (
-            ("prover-ro", "verify", "controls-io", "logprobs-io")
+            ("prover-ro", "verify", "controls-io")
             if self.keep_io
-            else (*SCRATCH, "io", "verify", "controls-io", "logprobs-io")
+            else (*SCRATCH, "io", "verify", "controls-io")
         ):
             shutil.rmtree(job.staging / scratch, ignore_errors=True)
         (job.staging / "job.lock").unlink()

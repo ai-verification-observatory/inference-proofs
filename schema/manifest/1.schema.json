@@ -486,7 +486,6 @@
               "commit",
               "prove",
               "verify",
-              "logprobs",
               "perturb",
               "mutate_reply",
               "score",
@@ -998,7 +997,6 @@
           "$comment": "STANDARD.md §6.2: the optional subcommands the adapter's info listed (iproofs.adapter.OPTIONAL_SUBCOMMANDS)",
           "items": {
             "enum": [
-              "logprobs",
               "perturb",
               "mutate_reply",
               "score"

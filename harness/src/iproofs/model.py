@@ -472,7 +472,6 @@ class AdapterOut(Document):
     adapter_commit: str | None = None  # info, §11.1
     adapter_dirty: bool | None = None
     optional_subcommands: tuple[str, ...] | None = None  # info
-    logprobs_files: tuple[str, ...] | None = None  # the files `logprobs` writes
     perturbation: Mapping[str, object] | None = None  # perturb, §6.2
     mutated: Mapping[str, object] | None = None  # mutate_reply, §6.2
     scores: Mapping[str, object] | None = None  # score, §7.4

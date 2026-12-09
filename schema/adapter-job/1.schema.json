@@ -29,7 +29,6 @@
           "request": false,
           "requests_file": false,
           "setup_state": false,
-          "texts_file": false,
           "token": false,
           "top_k": false,
           "verifier_files": false
@@ -63,7 +62,6 @@
           "request": false,
           "requests_file": false,
           "setup_state": false,
-          "texts_file": false,
           "token": false,
           "top_k": false,
           "verifier_files": false
@@ -95,7 +93,6 @@
           "prover_files": false,
           "request": false,
           "requests_file": false,
-          "texts_file": false,
           "token": false,
           "top_k": false,
           "verifier_files": false
@@ -123,7 +120,6 @@
           "request": false,
           "requests_file": false,
           "setup_state": false,
-          "texts_file": false,
           "token": false,
           "top_k": false,
           "verifier_files": false
@@ -160,7 +156,6 @@
           "prover_files": false,
           "requests_file": false,
           "setup_state": false,
-          "texts_file": false,
           "token": false,
           "top_k": false
         },
@@ -170,41 +165,6 @@
           "request",
           "claimed_output",
           "proof_dir"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "subcommand": {
-            "const": "logprobs"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "batch_size": false,
-          "batches": false,
-          "change": false,
-          "claimed_output": false,
-          "claims_file": false,
-          "control_flags": false,
-          "out_dir": false,
-          "position": false,
-          "prompts_file": false,
-          "proof_dir": false,
-          "request": false,
-          "requests_file": false,
-          "setup_state": false,
-          "token": false,
-          "top_k": false,
-          "verifier_files": false
-        },
-        "required": [
-          "commitment_id",
-          "prover_files",
-          "model_dir",
-          "texts_file"
         ]
       }
     },
@@ -276,7 +236,6 @@
           "request": false,
           "requests_file": false,
           "setup_state": false,
-          "texts_file": false,
           "timed_batches": false,
           "token": false,
           "top_k": false,
@@ -316,7 +275,6 @@
           "request": false,
           "requests_file": false,
           "setup_state": false,
-          "texts_file": false,
           "timed_batches": false,
           "top_k": false,
           "verifier_files": false,
@@ -355,7 +313,6 @@
           "proof_dir": false,
           "request": false,
           "setup_state": false,
-          "texts_file": false,
           "timed_batches": false,
           "token": false,
           "verifier_files": false,
@@ -606,16 +563,10 @@
         "commit",
         "prove",
         "verify",
-        "logprobs",
         "perturb",
         "mutate_reply",
         "score"
       ]
-    },
-    "texts_file": {
-      "$comment": "logprobs (RFC-0018 AD-2): one JSON array of token ids per text",
-      "pattern": "^/io/[^\\x00]+$",
-      "type": "string"
     },
     "timed_batches": {
       "$comment": "RFC-0018 CO-4: timed batches per concurrency of a ladder prove job (baseline.timed_batches)",

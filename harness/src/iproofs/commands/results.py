@@ -7,7 +7,7 @@ run directory into `results/<release>/<system>/` under the next free n, as the r
 it, and:
 
 - leaves out the proof bytes and scratch the job kept beside the records (`io/`, `verify/`,
-  `commitment/`, `controls-io/`, `logprobs-io/`, `.archive/`), as the earlier imports did;
+  `commitment/`, `controls-io/`, `.archive/`), as the earlier imports did;
 - writes the new id wherever the old one appears in the copied text files (run.json,
   manifest.json, verify-trace/, verifier/, logs/), so the records name the directory they are in;
 - then rewrites the digests the controls and reverify records hold of the files that changed
@@ -30,7 +30,7 @@ from pathlib import Path
 from iproofs.commands import Command
 from iproofs.errors import ErrorKind, IProofsError
 
-LEFT_OUT = ("io", "verify", "commitment", "controls-io", "logprobs-io", ".archive")
+LEFT_OUT = ("io", "verify", "commitment", "controls-io", ".archive")
 JOB_ROOT = "/tmp/iproofs/out/dev-results/"
 TEXT = (".json", ".jsonl", ".txt", ".log", ".stderr", ".stdout")
 

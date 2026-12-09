@@ -91,7 +91,6 @@
           "commitment_id": false,
           "kernels": false,
           "log_files": false,
-          "logprobs_files": false,
           "mutated": false,
           "perturbation": false,
           "policy": false,
@@ -131,7 +130,6 @@
           "contract_versions": false,
           "image_inputs": false,
           "kernels": false,
-          "logprobs_files": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -170,7 +168,6 @@
           "contract_versions": false,
           "image_inputs": false,
           "log_files": false,
-          "logprobs_files": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -209,7 +206,6 @@
           "contract_versions": false,
           "image_inputs": false,
           "log_files": false,
-          "logprobs_files": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -249,7 +245,6 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
-          "logprobs_files": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -276,48 +271,6 @@
       "if": {
         "properties": {
           "subcommand": {
-            "const": "logprobs"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "adapter_commit": false,
-          "adapter_dirty": false,
-          "binding_report": false,
-          "commitment_id": false,
-          "contract_versions": false,
-          "image_inputs": false,
-          "kernels": false,
-          "log_files": false,
-          "mutated": false,
-          "optional_subcommands": false,
-          "perturbation": false,
-          "policy": false,
-          "profile": false,
-          "proofs": false,
-          "prover_files": false,
-          "raw_exit_code": false,
-          "raw_last_line": false,
-          "ready": false,
-          "scores": false,
-          "seconds": false,
-          "sizes": false,
-          "system": false,
-          "upstream_commit": false,
-          "verdict": false,
-          "verifier_files": false,
-          "workloads": false
-        },
-        "required": [
-          "logprobs_files"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "subcommand": {
             "const": "perturb"
           }
         }
@@ -332,7 +285,6 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
-          "logprobs_files": false,
           "mutated": false,
           "optional_subcommands": false,
           "policy": false,
@@ -374,7 +326,6 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
-          "logprobs_files": false,
           "optional_subcommands": false,
           "perturbation": false,
           "policy": false,
@@ -416,7 +367,6 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
-          "logprobs_files": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -626,14 +576,6 @@
       },
       "type": "array"
     },
-    "logprobs_files": {
-      "$comment": "logprobs (RFC-0018 AD-2): per text, in order, a file of float32 little-endian log-probabilities of each next token",
-      "items": {
-        "pattern": "^/io/logprobs/[^\\x00]+$",
-        "type": "string"
-      },
-      "type": "array"
-    },
     "mutated": {
       "$comment": "mutate_reply (RFC-0018 AD-6): what the adapter changed; the mutated proof is in out_dir",
       "additionalProperties": false,
@@ -661,7 +603,6 @@
       "$comment": "info (RFC-0018 AD-2): the optional subcommands this adapter implements; one not listed is unsupported and never called",
       "items": {
         "enum": [
-          "logprobs",
           "perturb",
           "mutate_reply",
           "score"
@@ -836,7 +777,6 @@
         "commit",
         "prove",
         "verify",
-        "logprobs",
         "perturb",
         "mutate_reply",
         "score"

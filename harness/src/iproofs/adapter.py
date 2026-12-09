@@ -116,7 +116,6 @@ def read_out(dirs: IoDirs, registry: SchemaRegistry, step: str) -> AdapterOut:
         *(out.prover_files or ()),
         *(out.log_files or ()),
         *((out.binding_report,) if out.binding_report else ()),
-        *(out.logprobs_files or ()),
     ):
         dirs.host(container_path, step)
     return out
@@ -209,14 +208,14 @@ IMAGE_RE = re.compile(r"^[^@\s]+@sha256:[0-9a-f]{64}$")
 LOCAL_IMAGE_PREFIX = "local/"  # repository of an image built here and never pushed
 ADAPTER_UID = "10001"
 VERIFY_MEMORY = "32g"
-GPU_STEPS = frozenset({"info", "setup", "commit", "prove", "logprobs", "score"})
+GPU_STEPS = frozenset({"info", "setup", "commit", "prove", "score"})
 STDERR_TAIL = 50
 # §6.2: subcommands an adapter may implement; `info` lists those it does
 # (`optional_subcommands`), and one it does not list is unsupported and never called.
-OPTIONAL_SUBCOMMANDS = ("logprobs", "perturb", "mutate_reply", "score")
+OPTIONAL_SUBCOMMANDS = ("perturb", "mutate_reply", "score")
 # §6.4: the trace around a level run's verify process, written to TRACE_FILE in the
 # call's trace directory (mounted at /trace in a container).
-# -y prints the path behind each descriptor, so a relative open resolves (CH-4).
+# -y prints the path behind each descriptor, so a relative open resolves (§6.4).
 STRACE_ARGS = ("-f", "-y", "--seccomp-bpf", "-e", "trace=open,openat,openat2", "-o")
 TRACE_FILE = "strace.txt"
 TRACE_MOUNT = "/trace"

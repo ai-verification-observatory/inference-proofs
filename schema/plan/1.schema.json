@@ -836,17 +836,6 @@
               }
             ]
           },
-          "logprobs": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "mutate_reply": {
             "anyOf": [
               {

@@ -1,7 +1,6 @@
 """STANDARD.md on the runner side: level sessions (§5.1), level control suites (§6.2), traced
-verify calls (§6.4), the 512-token reply rule (§3.1), the optional `logprobs` subcommand (§6.2)
-and the serving baseline's ladder run (§4.5). The fake systems run in process; every value is a
-fixture value, not a result."""
+verify calls (§6.4), the 512-token reply rule (§3.1) and the serving baseline's ladder run
+(§4.5). The fake systems run in process; every value is a fixture value, not a result."""
 
 import dataclasses
 import json
@@ -23,7 +22,6 @@ from iproofs.adapter import (
     TRACE_SH,
     DockerRunner,
     InProcessRunner,
-    StepResult,
     check_requests,
     docker_create_argv,
 )
@@ -40,8 +38,7 @@ from iproofs.controls import (
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.level import CONSTANT_GROUPS
 from iproofs.measure import NullCgroupReader, Sampler, parse_strace, reduce_strace
-from iproofs.model import AdapterOut, ProofEntry, System, load
-from iproofs.plan import load_plan
+from iproofs.model import AdapterOut, ProofEntry
 from iproofs.runner import CpuOnlyEnvironment, Job, JobSpec, LevelRun, Runner
 from iproofs.schema import SchemaRegistry
 from iproofs.workloads import load_workload, materialise_prompts, model_dir
@@ -403,62 +400,6 @@ def test_docker_verify_traced_inside_the_container(tmp_path: Path) -> None:
     assert docker.entrypoint(IMAGE) == ("python3", "/opt/adapter/entrypoint")
     assert docker.entrypoint(IMAGE) == ("python3", "/opt/adapter/entrypoint")
     assert len(seen) == 1  # once per image
-
-
-# ---------------------------------------------------------------- logprobs (§6.2)
-
-
-class LogprobsAdapter:
-    """A container runner whose adapter answers `logprobs` with given files."""
-
-    def __init__(self, sizes: list[int]) -> None:
-        self.sizes = sizes
-
-    def run(self, image: str, subcommand: str, io_dir: Path, **kw: Any) -> StepResult:
-        job = json.loads((io_dir / "job.json").read_text())
-        assert (job["subcommand"], job["texts_file"]) == ("logprobs", "/io/texts.jsonl")
-        (io_dir / "logprobs").mkdir()
-        names = []
-        for i, n in enumerate(self.sizes):
-            (io_dir / "logprobs" / f"{i}.f16").write_bytes(bytes(n))
-            names.append(f"/io/logprobs/{i}.f16")
-        blank: dict[str, Any] = {f.name: None for f in dataclasses.fields(AdapterOut)}
-        out = AdapterOut(**(blank | {"schema": "adapter-out/1", "contract": "adapter/1",
-                                     "subcommand": "logprobs", "phases": (), "warnings": (),
-                                     "logprobs_files": tuple(names)}))  # fmt: skip
-        return StepResult(subcommand, 0, 1, 0, out, ())
-
-
-def logprobs_job(tmp_path: Path, supported: bool) -> Job:
-    system = load(ROOT / "systems/fake/system.yaml", REGISTRY)
-    assert isinstance(system, System)
-    wl = load_workload("fake-tiny-ci", root=ROOT, registry=REGISTRY)
-    blank: dict[str, Any] = {f.name: None for f in dataclasses.fields(AdapterOut)}
-    commit = AdapterOut(**(blank | {"subcommand": "commit", "commitment_id": "c",
-                                    "prover_files": ()}))  # fmt: skip
-    (tmp_path / "logs").mkdir(parents=True)
-    return Job(spec(tmp_path), "r", tmp_path, system=system, workload=wl, commit=commit,
-               plan=load_plan(ROOT, "fake", REGISTRY),
-               commitment_record={"commitment_id": "c", "verifier_files": [],
-                                  "prover_files": []}, image=IMAGE,
-               optional_subcommands=("logprobs",) if supported else ())  # fmt: skip
-
-
-def test_logprobs_checks_full_distribution_sizes_or_answers_unsupported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """§6.2: per text, (len - len//2 - 1) scored rows of `vocab` float16 values."""
-    monkeypatch.setattr("iproofs.runner.Sampler", lambda gpu, readers: Sampler(None, readers))
-    runner = Runner(LogprobsAdapter([2 * 1 * 3, 0]), root=ROOT, registry=REGISTRY, image=IMAGE,
-                    env=CpuOnlyEnvironment())  # fmt: skip
-    runner.readers = NullCgroupReader()
-    paths = runner.logprobs(logprobs_job(tmp_path / "a", True), [[1, 2, 3, 4], [5]], vocab=3)
-    assert paths is not None
-    assert [p.stat().st_size for p in paths] == [6, 0]
-    assert runner.logprobs(logprobs_job(tmp_path / "b", False), [[1, 2]], vocab=3) is None
-    short = Runner(LogprobsAdapter([4]), root=ROOT, registry=REGISTRY, image=IMAGE)
-    with pytest.raises(IProofsError, match="not 2 x 1 x 3"):
-        short.logprobs(logprobs_job(tmp_path / "c", True), [[1, 2, 3, 4]], vocab=3)
 
 
 # ---------------------------------------------------------------- ladder (§4.5)
