@@ -1532,9 +1532,11 @@ class Runner:
         return [i for i in range(visible) if i not in bound]
 
     def _machine(self, job: Job) -> None:
-        prover = set(_cpu_list(self.env.cpus("prover")[0]))
-        verifier = set(_cpu_list(self.env.cpus("verifier")[0]))
-        if prover & verifier:  # §4.6: verification is never disturbed by the prover
+        # §4.6: verification is never disturbed by the prover; a host that binds one role only
+        # (a GPU host the prover, a verifier host the verifier, §6.4) has nothing to overlap
+        bound = bound_cpus(self.env)
+        prover, verifier = set(bound.get("prover", [])), set(bound.get("verifier", []))
+        if prover & verifier:
             raise IProofsError(
                 ErrorKind.ENVIRONMENT,
                 f"verifier CPUs {sorted(verifier)} overlap prover CPUs {sorted(prover)}",
