@@ -164,9 +164,8 @@ def _amortised(h: int) -> Callable[[list[float], int], float]:
 
 
 def _cost(x: list[float], gpus: int) -> float:
-    """D-COST-1K-S: inputs (D-SPT-S, price, gpu_count); a run with no GPU count (a CPU profile,
-    or a run stored before run.json carried `inputs.gpu_count`) names two inputs, and `gpus` is
-    its held units: the profile's GPUs, or 1, the instance, for a price per instance-hour."""
+    """D-COST-1K-S: inputs (D-SPT-S, price, gpu_count); a run stored before run.json carried
+    `inputs.gpu_count` names two inputs, and its GPU count is the profile's (`gpus`)."""
     return x[0] * 1000 * (x[2] if len(x) > 2 else gpus) * x[1] / 3600
 
 
@@ -362,8 +361,7 @@ PROVER_ONLY = frozenset({"D-TPP", "D-SPAB-S", "D-BPAB", "D-VSPAB"})
 FORMULAS = {
     "D-RATE-S": "T(S) / sec(S)",
     "D-SPT-S": "sec(S) / T(S)",
-    "D-COST-1K-S": "D-SPT-S * 1000 * gpus * price / 3600 (gpus: inputs.gpu_count; 1, the "
-    "instance, for a price per instance-hour, §4.6)",
+    "D-COST-1K-S": "D-SPT-S * 1000 * gpus * price / 3600 (gpus: inputs.gpu_count)",
     "D-GSPT-S": "D-SPT-S * gpus (gpus: inputs.gpu_count, the profile's gpu.count)",
     "D-COMMIT-AMORT-H1": "commit_seconds / (tokens_covered_total / requests_count * 1)",
     "D-COMMIT-AMORT-H1000": "commit_seconds / (tokens_covered_total / requests_count * 1000)",
@@ -394,8 +392,7 @@ FORMULAS = {
     "D-L1-FURTHER-PROVING": "§4.2 #3: D-L1-FURTHER - D-L1-FURTHER-GENERATION, pooled the same way",
     "D-L1-FURTHER-PROVING-ADAPTER": "§4.2 #3: D-L1-FURTHER - D-L1-FURTHER-GENERATION-ADAPTER, "
     "pooled the same way",
-    "D-L1-USD": "§4.6: held seconds * the price per held unit-hour (GPU-hour or instance-hour) "
-    "/ 3600",
+    "D-L1-USD": "§4.6: held GPU-seconds * the price per bound GPU-hour / 3600",
     "D-L1-MULTIPLE": "§4.2 #4: USD per reply / the baseline's USD per reply",
     "D-L1-PROVING-MULTIPLE": "§4.2 #5: the proving part's USD per reply / the baseline's USD "
     "per reply",
@@ -631,7 +628,7 @@ def pooled_per_reply(sessions: Sequence[tuple[float, int]]) -> Pooled:
 
 def held_seconds(prove_start_ns: int, times_ns: Sequence[int], units: int) -> float:
     """§4.2 #1: the held-hardware seconds of a session from the start of `prove` to the release
-    of its last reply, `units` the GPUs (or the instance) it held; generation included wherever
+    of its last reply, `units` the GPUs it held; generation included wherever
     it happens. Not yet divided by the session's replies: `pooled_per_reply` does."""
     if not times_ns or max(times_ns) < prove_start_ns:
         raise IProofsError(ErrorKind.INTERNAL, "§4.2 over a session with no reply released "
@@ -640,8 +637,7 @@ def held_seconds(prove_start_ns: int, times_ns: Sequence[int], units: int) -> fl
 
 
 def usd(seconds: float, rate: float) -> float:
-    """§4.6: held seconds priced at `rate` USD per held unit-hour (GPU-hour or
-    instance-hour)."""
+    """§4.6: held GPU-seconds priced at `rate` USD per bound GPU-hour."""
     return seconds * rate / 3600
 
 

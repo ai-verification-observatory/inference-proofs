@@ -60,12 +60,12 @@ const Session = z.object({
   one_time_usd: z.nullable(z.number()),
 });
 
-/* the rate a profile's held hardware is priced at (STANDARD.md §4.6): per GPU-hour, or per instance-hour on a profile
-   without a GPU; rate null with the cause where the reference file holds none */
+/* the rate a profile's held hardware is priced at (STANDARD.md §4.6): per bound GPU-hour; rate null with the cause
+   where the reference file holds none */
 export const Price = z.object({
   profile: z.string(),
   rate: z.nullable(z.number()),
-  unit: z.enum(['USD/gpu_hour', 'USD/instance_hour']),
+  unit: z.literal('USD/gpu_hour'),
   basis: z.nullable(z.string()),
   date: z.nullable(z.string()),
   source: z.string(),

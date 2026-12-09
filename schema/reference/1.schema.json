@@ -1,34 +1,8 @@
 {
   "$defs": {
     "cost": {
-      "$comment": "STANDARD.md §4.6: one price basis, per bound GPU-hour (GPU profiles) or per instance-hour (CPU profiles), never both; `cost` is the release's default basis, and a profile priced apart names a basis of `costs`",
+      "$comment": "STANDARD.md §4.6: one price basis; `cost` is the release's default basis, and a prover profile whose GPU model is priced apart names a basis of `costs`",
       "additionalProperties": false,
-      "else": {
-        "properties": {
-          "readings": {
-            "items": {
-              "$ref": "#/$defs/gpu_reading"
-            }
-          }
-        }
-      },
-      "if": {
-        "required": [
-          "price_per_instance_hour_usd"
-        ]
-      },
-      "oneOf": [
-        {
-          "required": [
-            "price_per_gpu_hour_usd"
-          ]
-        },
-        {
-          "required": [
-            "price_per_instance_hour_usd"
-          ]
-        }
-      ],
       "properties": {
         "basis": {
           "minLength": 1,
@@ -73,28 +47,6 @@
             }
           }
         },
-        "price_per_instance_hour_usd": {
-          "allOf": [
-            {
-              "$ref": "../quantity/1.schema.json#/$defs/quantity"
-            }
-          ],
-          "properties": {
-            "grade": {
-              "const": "asserted"
-            },
-            "scope": {
-              "type": "null"
-            },
-            "unit": {
-              "const": "USD/instance_hour"
-            },
-            "value": {
-              "$comment": "never below zero; 0 is the placeholder of a basis not yet priced, which prices nothing on the board (§4.6)",
-              "minimum": 0
-            }
-          }
-        },
         "priced": {
           "items": {
             "enum": [
@@ -118,25 +70,50 @@
         },
         "readings": {
           "$comment": "§4.6: the archived price readings; the validator recomputes the median (COST-1, §13)",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "gpus": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "list_price_usd_per_hour": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "offer": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "provider": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "url": {
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "url",
+              "offer",
+              "list_price_usd_per_hour",
+              "gpus"
+            ],
+            "type": "object"
+          },
           "type": "array"
         }
       },
       "required": [
+        "price_per_gpu_hour_usd",
         "basis",
         "providers",
         "date",
         "priced",
         "not_priced"
       ],
-      "then": {
-        "properties": {
-          "readings": {
-            "items": {
-              "$ref": "#/$defs/instance_reading"
-            }
-          }
-        }
-      },
       "type": "object"
     },
     "gpu": {
@@ -168,98 +145,8 @@
       ],
       "type": "object"
     },
-    "gpu_reading": {
-      "$comment": "§4.6: an offer for `gpus` GPUs counts as its price / `gpus`",
-      "additionalProperties": false,
-      "properties": {
-        "gpus": {
-          "minimum": 1,
-          "type": "integer"
-        },
-        "list_price_usd_per_hour": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "offer": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "provider": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "url": {
-          "format": "uri",
-          "type": "string"
-        }
-      },
-      "required": [
-        "provider",
-        "url",
-        "offer",
-        "list_price_usd_per_hour",
-        "gpus"
-      ],
-      "type": "object"
-    },
-    "instance_reading": {
-      "$comment": "§4.6: an on-demand instance of the CPU profile's vCPU count and at least its memory",
-      "additionalProperties": false,
-      "properties": {
-        "list_price_usd_per_hour": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "memory_gib": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "offer": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "provider": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "url": {
-          "format": "uri",
-          "type": "string"
-        },
-        "vcpus": {
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "provider",
-        "url",
-        "offer",
-        "list_price_usd_per_hour",
-        "vcpus",
-        "memory_gib"
-      ],
-      "type": "object"
-    },
     "prover": {
-      "$comment": "§4.6: a profile with `gpu: null` is a CPU profile. It holds the instance (`cpu.logical_cpus_total_min` vCPUs, `host_memory_gib_min` GiB), names no CPUs on a GPU's NUMA node, and is priced per instance-hour by the basis of `costs` its `cost` names (COST-3)",
       "additionalProperties": false,
-      "else": {
-        "properties": {
-          "cpu": {
-            "required": [
-              "logical_cpus_on_gpu_numa_node"
-            ]
-          }
-        }
-      },
-      "if": {
-        "properties": {
-          "gpu": {
-            "type": "null"
-          }
-        }
-      },
       "properties": {
         "container_runtime": {
           "$comment": "§4.6: docker on the host (anyOf/0), or a hosted container the provider starts from the adapter image, with the harness inside it (anyOf/1)",
@@ -308,7 +195,7 @@
           ]
         },
         "cost": {
-          "$comment": "§4.6: the basis in `costs` that prices this profile; absent, a GPU profile uses `cost`",
+          "$comment": "§4.6: the basis in `costs` that prices this profile's GPU; absent, the profile uses `cost`",
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "type": "string"
         },
@@ -325,6 +212,7 @@
             }
           },
           "required": [
+            "logical_cpus_on_gpu_numa_node",
             "logical_cpus_total_min"
           ],
           "type": "object"
@@ -412,20 +300,6 @@
         "driver",
         "container_runtime"
       ],
-      "then": {
-        "properties": {
-          "cpu": {
-            "not": {
-              "required": [
-                "logical_cpus_on_gpu_numa_node"
-              ]
-            }
-          }
-        },
-        "required": [
-          "cost"
-        ]
-      },
       "type": "object"
     },
     "serving": {

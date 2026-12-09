@@ -299,7 +299,7 @@ The adapter image is built from [`Dockerfile.adapter`](Dockerfile.adapter): the 
 [`plan.yaml`](plan.yaml) is this system's plan (STANDARD.md §10): for each of the 20 figures of §4.2 and each of the six checks, the upstream command at the pin, the record field it fills and the evidence (a test or a stored run); the time limit of every call per profile (§10.2); and the campaign's jobs. `uv run iproofs plan check systems/sash/plan.yaml` prints each limit beside the slowest stored call it guards, each job's cost and the campaign's total, and names every entry still empty. No paid job launches while an entry it rests on is empty (§13).
 
 - Sessions run on `prover-h200-hosted`; every timed verify runs on `verifier-cpu-hosted` from the kept proofs (§6.4).
-- Upstream documents its figures on one H100 with the CUDA backend. The stored sessions' mean GPU use over `prove` (`hardware.probe_gpu_util_mean`, 12.16 %) is below the 25 % of §4.6, so the profile is chosen by the probe of §10.4 on each candidate; whether a CPU prover build exists (`hardware.cpu_build`) and the profile chosen (`hardware.choice`) are still empty.
+- Upstream documents its figures on one H100 with the CUDA backend. Every prover row runs on one H200 (§4.6); the stored sessions' mean GPU use over `prove`, 12.16 %, prints as device use (§4.2 #12).
 - Generation is the adapter-reported prove phase `ids` (§Level 1, The generation phase); proving is the rest of the call.
 - One setup job builds the kernels and the commitment plan; each session restores it. Whether two setups of one build agree is not shown yet (`setup_deterministic`).
 - Each counted session keeps its proofs and commits W′ in the same job for P1; a re-verify job per session verifies them on the CPU verifier.

@@ -25,7 +25,6 @@ PLAN_SCHEMA = "plan/1"
 RUNG_PLAN_SCHEMA = "rung-plan/1"
 PLAN_FILE = "plan.yaml"
 GUARD = 3  # §10.2: a limit is at least 3 times the slowest measured call on its machine class
-LOW_GPU_USE = 25  # %: below it the probe runs on a CPU profile too (§4.6)
 VERIFIER_PROFILE = "verifier-cpu-hosted"  # §6.4: where every verify of a stored proof runs
 IMAGE_PULL_S = 600  # the job's billed time before hf-job.sh starts (the image pull)
 SECTION = "STANDARD.md §10.2"
@@ -100,9 +99,8 @@ class JobCost:
     job: str
     profile: str
     seconds: float | None
-    units: int | None  # held units: the profile's GPUs, or 1, a CPU profile's instance (§2)
-    rate: float | None
-    rate_unit: str | None  # USD/gpu_hour or USD/instance_hour (§4.6)
+    gpus: int | None
+    usd_per_gpu_hour: float | None
     usd: float | None
     reason: str | None
 
@@ -371,7 +369,7 @@ def job_problems(plan: Plan, root: Path, registry: SchemaRegistry, job_id: str) 
     found += [p.replace("$", f"job {job_id}") for p in _empty(_job_fields(plan, job), "$")]
     found += _empty(plan.campaign, "campaign")
     if not plan.rung and plan.tree["kind"] == "prover" and not job["probe"]:
-        found += _whole_plan(plan, ctx) + _hardware(plan, ctx)
+        found += _whole_plan(plan, ctx)
     found += _job_system(job, system, plan)
     found += _image(job, system, ctx)
     found += _job_limits(plan, job, system, ctx)
@@ -413,33 +411,6 @@ def _whole_plan(plan: Plan, ctx: _Context) -> list[str]:
                 found.append(f"{group}.{key}: no test {evidence['test']}")
             if "run" in evidence and evidence["run"] not in runs:
                 found.append(f"{group}.{key}: no stored run {evidence['run']}")
-    return found
-
-
-def _hardware(plan: Plan, ctx: _Context) -> list[str]:
-    """§4.6: where the publisher documents a CPU build, or below 25 % GPU use in the probe, the
-    probe runs on a CPU profile too, unless the publisher documents no CPU build (E19)."""
-    hardware = plan.tree["hardware"]
-    found = _empty(hardware, "hardware")
-    use = hardware["probe_gpu_util_mean"]
-    cpu_build = hardware["cpu_build"]
-    documented = cpu_build["state"] == "documented"
-    if not documented and (use is None or use >= LOW_GPU_USE):
-        return found
-    if cpu_build["state"] == "none" and cpu_build["source"]:
-        return found
-    release = plan.release
-    reference = _reference(ctx, release) if release else None
-    probes = plan.tree["profiles"]["probe"] or []
-    cpu = [p for p in probes if reference and p in reference.profiles
-           and getattr(reference.profiles[p], "gpu", None) is None]  # fmt: skip
-    if not cpu and documented:
-        found.append("the publisher documents a CPU build: profiles.probe names no CPU profile "
-                     "(§4.6)")  # fmt: skip
-    elif not cpu:
-        found.append(f"the probe used {use:g} % of the GPU: profiles.probe names no CPU "
-                     "profile, and hardware.cpu_build is not `none` with a source "
-                     "(§4.6)")  # fmt: skip
     return found
 
 
@@ -554,11 +525,8 @@ def _counted(job: Mapping[str, Any]) -> list[str]:
 
 
 def plan_cost(plan: Plan, root: Path, registry: SchemaRegistry) -> list[JobCost]:
-    """§10.2: each job's estimate times its profile's held units (its GPUs, or the instance of a
-    CPU profile) and their price per hour from `reference/<release>.yaml` (§4.6); computed, never
-    stored."""
-    from iproofs.model import ProverProfile  # noqa: PLC0415
-
+    """§10.2: each job's estimate times its profile's bound GPUs and price per GPU-hour from
+    `reference/<release>.yaml`; computed, never stored."""
     ctx = _Context(root, registry, {})
     release = plan.release
     reference = _reference(ctx, release) if release else None
@@ -566,29 +534,28 @@ def plan_cost(plan: Plan, root: Path, registry: SchemaRegistry) -> list[JobCost]
     for job in plan.jobs():
         name, seconds = job["profile"], job["estimate_s"]
         profile = reference.profiles.get(name) if reference else None
-        units, rate, rate_unit, reason = None, None, None, None
+        gpu = getattr(profile, "gpu", None)
+        reason = None
+        rate = None
         if release is None:
             reason = "the plan names no release"
         elif reference is None:
             reason = f"no reference/{release}.yaml"
         elif profile is None:
             reason = f"reference/{release}.yaml has no profile {name}"
-        elif not isinstance(profile, ProverProfile):
-            reason = f"reference/{release}.yaml prices no {profile.kind} profile"
+        elif gpu is None:
+            reason = f"reference/{release}.yaml prices {name} by no GPU-hour (§4.6)"
         else:
-            units = profile.gpu.count if profile.gpu is not None else 1
-            try:
-                price = reference.basis(name)[1].price
-                rate, rate_unit = price.value, str(price.unit)
-            except IProofsError as e:
-                reason = e.message
-            else:
-                reason = None if rate else f"reference/{release}.yaml has no price for {name}"
+            basis = getattr(profile, "cost", None)
+            cost = (reference.costs or {}).get(basis) if basis else reference.cost
+            rate = cost.price_per_gpu_hour_usd.value if cost else None
+            reason = None if rate is not None else f"reference/{release}.yaml has no price"
         if reason is None and seconds is None:
             reason = "estimate_s is empty"
-        usd = (None if reason is not None or seconds is None or rate is None or units is None
-               else seconds / 3600 * units * rate)  # fmt: skip
-        found.append(JobCost(job["id"], name, seconds, units, rate, rate_unit, usd, reason))
+        gpus = gpu.count if gpu is not None else None
+        usd = (None if reason is not None or seconds is None or rate is None or gpus is None
+               else seconds / 3600 * gpus * rate)  # fmt: skip
+        found.append(JobCost(job["id"], name, seconds, gpus, rate, usd, reason))
     return found
 
 

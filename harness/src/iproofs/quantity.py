@@ -25,7 +25,6 @@ class Unit(StrEnum):
     USD = "USD"
     USD_PER_1K_TOKEN = "USD/1k_token"
     USD_PER_GPU_HOUR = "USD/gpu_hour"
-    USD_PER_INSTANCE_HOUR = "USD/instance_hour"  # a CPU profile's price (§4.6)
     PERCENT = "%"
     PARAM_TOKEN_PER_S = "param_token/s"
     S_PER_BIT_TOKEN = "s/bit_token"
@@ -45,10 +44,7 @@ class Unit(StrEnum):
     TOKEN_PER_GPU_S = "token/gpu_s"
     # a setup run's GPU time: its bound GPUs times its wall seconds (iproofs.setups)
     GPU_S = "gpu_s"
-    # held hardware on a CPU profile, priced per instance-hour (§4.6), and device use (§4.2 #12)
-    INSTANCE_S = "instance_s"
-    INSTANCE_S_PER_REQUEST = "instance_s/request"
-    TOKEN_PER_INSTANCE_S = "token/instance_s"
+    # device use (§4.2 #12)
     CPU_S_PER_REQUEST = "cpu_s/request"
     GIB = "GiB"
 
@@ -99,8 +95,7 @@ TIME_UNITS = frozenset({
     Unit.S, Unit.NS, Unit.TOKEN_PER_S, Unit.S_PER_TOKEN,
     Unit.USD, Unit.USD_PER_1K_TOKEN, Unit.PARAM_TOKEN_PER_S, Unit.S_PER_BIT_TOKEN,
     Unit.GPU_S_PER_TOKEN, Unit.GPU_S_PER_REQUEST, Unit.USD_PER_REQUEST, Unit.S_PER_REQUEST,
-    Unit.REQUEST_PER_GPU_S, Unit.TOKEN_PER_GPU_S, Unit.GPU_S, Unit.INSTANCE_S,
-    Unit.INSTANCE_S_PER_REQUEST, Unit.TOKEN_PER_INSTANCE_S, Unit.CPU_S_PER_REQUEST,
+    Unit.REQUEST_PER_GPU_S, Unit.TOKEN_PER_GPU_S, Unit.GPU_S, Unit.CPU_S_PER_REQUEST,
 })  # fmt: skip
 
 

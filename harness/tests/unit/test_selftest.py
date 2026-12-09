@@ -17,7 +17,6 @@ from iproofs.measure import (
     st_oom,
     st_sampler,
     st_watch,
-    summarize,
 )
 from iproofs.runner import JobSpec, Runner
 from iproofs.schema import SchemaRegistry
@@ -73,41 +72,11 @@ def test_each_check(check: object, good: list[object], bad: list[object]) -> Non
     assert check(*bad).passed is False
 
 
-def test_a_gpu_profile_with_no_gpu_fails_and_says_why(tmp_path: Path) -> None:
-    checks = selftest.run_selftest(gpu_profile=True, gpu_index=None, probe_image=None,
-                                   work=tmp_path)  # fmt: skip
+def test_missing_prerequisites_fail_and_say_why(tmp_path: Path) -> None:
+    checks = selftest.run_selftest(gpu_index=None, probe_image=None, work=tmp_path)
     assert [c.name for c in checks] == list(selftest.CHECKS)
     assert [c.name for c in checks if c.passed] == ["ST-CLOCK"]
     assert all("no " in c.detail or "unavailable" in c.detail for c in checks[1:])
-
-
-def test_a_cpu_profile_samples_its_cgroup_and_has_no_nvml(tmp_path: Path) -> None:
-    """§4.6, §5.2: a hosted CPU profile's sampler reads the container's cgroup alone; there is
-    no GPU, so no ST-NVML, and ST-SAMPLER times the cgroup reads (their pass and fail cases are
-    `test_each_check`'s and `test_cadence_of_a_gpu_less_sampler`'s)."""
-    cg = tmp_path / "cgroup"
-    cg.mkdir()
-    (cg / "memory.stat").write_text("anon 1000\n")
-    (cg / "cpu.stat").write_text("usage_usec 10\n")
-    checks = selftest.run_selftest(
-        gpu_profile=False, gpu_index=None, probe_image=None, work=tmp_path / "work",
-        sampler_s=1.0, hosted_probe=ROOT / "systems/fake/entrypoint", cgroup_root=cg,
-    )  # fmt: skip
-    assert [c.name for c in checks] == [
-        c for c in selftest.CHECKS if c not in ("ST-NVML", "ST-OOM")
-    ]
-    sampler = next(c for c in checks if c.name == "ST-SAMPLER")
-    assert float(sampler.detail.split()[0]) > 0, sampler.detail  # the cgroup was read
-
-
-def test_cadence_of_a_gpu_less_sampler() -> None:
-    """S-1, S-5 on a CPU profile: the cadence is the cgroup reads'. Reads every 50 ms over 1 s
-    but none from 400 to 600 ms: 16 reads, 16 Hz, one gap of 200 ms."""
-    reads = [t * 50 * MS for t in range(21) if not 400 < t * 50 < 600 and 0 < t * 50 < 1000]
-    s = summarize([], 0, 1000 * MS, target_hz=20.0, baseline_mib=None, reads_ns=reads)
-    assert (s.samples, s.gaps_over_150ms, s.max_gap_ms) == (16, 1, 200.0)
-    assert s.achieved_hz == pytest.approx(16.0)
-    assert not st_sampler(s).passed
 
 
 def test_saved_result_goes_into_every_manifest(tmp_path: Path) -> None:
@@ -138,9 +107,7 @@ def test_a_failed_self_test_is_a_conformance_failure(tmp_path: Path) -> None:
 def test_cli_exits_3_and_names_the_checks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    argv = ["machine-record", "--selftest", "--profile", "prover-h200-hosted", "--release",
-            "v1.0", "--results", str(tmp_path)]  # fmt: skip
-    assert cli.main(argv) == 3
+    assert cli.main(["machine-record", "--selftest", "--results", str(tmp_path)]) == 3
     out = capsys.readouterr()
     assert json.loads(out.out)["self_test"]["passed"] is False
     assert "ST-NVML" in out.err
@@ -158,8 +125,7 @@ def test_hosted_selftest_runs_the_probe_as_a_process(tmp_path: Path) -> None:
     (cg / "memory.stat").write_text("anon 1000\n")
     (cg / "cpu.stat").write_text("usage_usec 10\n")
     checks = selftest.run_selftest(
-        gpu_profile=True, gpu_index=0, probe_image=None, work=tmp_path / "work",
-        backend=lambda i: FakeGpu(0),
+        gpu_index=0, probe_image=None, work=tmp_path / "work", backend=lambda i: FakeGpu(0),
         sampler_s=0.3, hosted_probe=ROOT / "systems/fake/entrypoint", cgroup_root=cg,
     )  # fmt: skip
     names = [c.name for c in checks]

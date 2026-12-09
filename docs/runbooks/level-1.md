@@ -14,7 +14,7 @@ Each step names what it needs before it starts. Nothing is skipped: a figure fou
 
 ## 2. Probe (a few dollars)
 
-One request on the cheapest host that fits, launched like any other job. It keeps its proof, its command log and upstream's raw output, and records device use, where the publisher measures, throughput per position, a CPU-only verify of its proof, and the input checks of every counted prompt (§10.4). Where mean GPU use over `prove` is below 25 %, or the publisher documents both CPU and GPU, the probe runs on each candidate profile and the owner picks the profile before any session (§4.6). The probe's figures set the time limits and expected bytes in the plan (§10.2).
+One request on the cheapest host that fits, launched like any other job. It keeps its proof, its command log and upstream's raw output, and records device use, throughput per position, a CPU-only verify of its proof, and the input checks of every counted prompt (§10.4). It runs on `prover-h200-hosted`, as every prover row does (§4.6). The probe's figures set the time limits and expected bytes in the plan (§10.2).
 
 ## 3. Setup
 

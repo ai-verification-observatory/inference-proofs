@@ -17,11 +17,6 @@ voids:
   image: "a new base digest voids the setup and every session; an image rebuilt over the same base keeps both (§11.1)"
   adapter: "a change to the commit or prove arguments voids the setup and the sessions keyed on them; a change to mutate_reply voids C1 only"
   harness: "nothing stored: the harness commit is recorded, never keyed"
-hardware:
-  publisher_measures: {device: "gpu", source: "https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec/REPRODUCE.md (single H100, CUDA backend)"}
-  probe_gpu_util_mean: 12.16  # mean NVML use over prove, 2026-11-27 sessions
-  cpu_build: {state: null, source: null}  # upstream documents its SIMD backend for kernel emission only
-  choice: null
 profiles: {run: "prover-h200-hosted", verify: "verifier-cpu-hosted", probe: ["prover-h200-hosted"]}
 generation: {how: "phase", phase: "ids", upstream_line: null}
 figures:

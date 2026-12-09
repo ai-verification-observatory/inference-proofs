@@ -67,7 +67,7 @@ from iproofs.glyph import (
     statement_petals,
 )
 from iproofs.level import constant_digests, constants_match, level_digest, level_file
-from iproofs.model import GPU_PRICE, INSTANCE_PRICE, card_path
+from iproofs.model import card_path
 from iproofs.proof_build import record_path
 from iproofs.provenance import file_digest
 from iproofs.quantity import TIME_UNITS, Grade, NullReason, Scope, SourceKind, Unit
@@ -222,51 +222,45 @@ def _map(q: QuantityTree, f: Callable[[float], float], unit: Unit, formula: str,
 
 @dataclass(frozen=True, slots=True)
 class Price:
-    """§4.6: the rate a profile's held hardware is priced at, from `reference/<release>.yaml`:
-    per bound GPU-hour on a GPU profile, per instance-hour on a CPU profile. `rate` is None with
-    `cause` when the file holds no price for the profile."""
+    """§4.6: the rate a profile's held hardware is priced at, per bound GPU-hour, from
+    `reference/<release>.yaml`. `rate` is None with `cause` when the file holds no price for the
+    profile."""
 
     profile: str
-    gpu: bool
     rate: float | None
     basis: str | None
     date: str | None
     ref: str
     cause: str | None = None
 
-    @property
-    def unit(self) -> str:
-        return str(Unit.USD_PER_GPU_HOUR if self.gpu else Unit.USD_PER_INSTANCE_HOUR)
-
     def block(self) -> dict[str, object]:
-        return {"profile": self.profile, "rate": self.rate, "unit": self.unit,
+        return {"profile": self.profile, "rate": self.rate, "unit": str(Unit.USD_PER_GPU_HOUR),
                 "basis": self.basis, "date": self.date, "source": self.ref,
                 "cause": self.cause}  # fmt: skip
 
 
 def price_of(root: Path, release: str, profile: str) -> Price:
     """§4.6: the price of `profile`: `profiles.<profile>.cost` names a basis of `costs`, else the
-    file's `cost`; a profile with no GPU is a CPU profile, priced per instance-hour, a GPU
-    profile per bound GPU-hour."""
+    file's `cost`. Every prover row runs on a GPU profile; a profile with no GPU has no price."""
     rel_path = f"reference/{release}.yaml"
     path = root / rel_path
     tree = load_yaml(path) if path.is_file() else {}
     found = (tree.get("profiles") or {}).get(profile)  # type: ignore[attr-defined]
     at = f"{rel_path}#/profiles/{profile}"
     if not isinstance(found, Mapping):
-        return Price(profile, True, None, None, None, at, f"{rel_path} has no profile {profile}")
-    gpu = found.get("gpu") is not None
-    field, held = (GPU_PRICE, "GPU-hour") if gpu else (INSTANCE_PRICE, "instance-hour")
+        return Price(profile, None, None, None, at, f"{rel_path} has no profile {profile}")
+    if found.get("gpu") is None:
+        return Price(profile, None, None, None, at, f"{profile} holds no GPU to price")
     basis = found.get("cost")
     entry = (tree.get("costs") or {}).get(basis) if basis else tree.get("cost")  # type: ignore[attr-defined]
     ref = f"{rel_path}#/costs/{basis}" if basis else f"{rel_path}#/cost"
-    q = entry.get(field) if isinstance(entry, Mapping) else None
+    q = entry.get("price_per_gpu_hour_usd") if isinstance(entry, Mapping) else None
     rate = q.get("value") if isinstance(q, Mapping) else None
     if not isinstance(rate, int | float) or isinstance(rate, bool) or rate <= 0:
-        return Price(profile, gpu, None, None, None, ref, f"{ref} holds no price per {held}")
+        return Price(profile, None, None, None, ref, f"{ref} holds no price per GPU-hour")
     date = entry.get("date") if isinstance(entry, Mapping) else None
-    return Price(profile, gpu, float(rate), str(basis or "cost"),
-                 None if date is None else str(date), f"{ref}/{field}")  # fmt: skip
+    return Price(profile, float(rate), str(basis or "cost"),
+                 None if date is None else str(date), f"{ref}/price_per_gpu_hour_usd")  # fmt: skip
 
 
 class Prices:
@@ -394,8 +388,8 @@ def _adapter_split(run: RunView, phase: str) -> tuple[float | None, str | None,
 
 @dataclass(frozen=True, slots=True)
 class SessionFigures:
-    """§4.2 for one counted session of N = `replies`, on `units` held units (bound GPUs on a
-    GPU profile, one instance on a CPU profile). Held seconds are summed over the units. A None
+    """§4.2 for one counted session of N = `replies`, on `units` bound GPUs. Held seconds are
+    summed over the GPUs. A None
     says the record cannot give the figure; the matching cause says why."""
 
     session: Session
@@ -904,11 +898,6 @@ class _RowTree:
         self.captured: list[capture.Found] = []
         self.not_recorded = f"{NOT_RECORDED} {standard}"
         self.price = prices(row.profile) if row.profile else None
-        gpu = self.price is None or self.price.gpu
-        self.per_reply = Unit.GPU_S_PER_REQUEST if gpu else Unit.INSTANCE_S_PER_REQUEST
-        self.once = Unit.GPU_S if gpu else Unit.INSTANCE_S
-        self.rate_unit = Unit.TOKEN_PER_GPU_S if gpu else Unit.TOKEN_PER_INSTANCE_S
-        self.gpu = gpu
 
     def _at(self, name: str) -> str:
         return f"{self.index}/{name}"
@@ -940,7 +929,7 @@ class _RowTree:
         causes = sorted({f"slot {f.session.slot}: {f.cause}" for f in figs if f.cause})
         why = "; ".join(causes) or "no counted session"
         times = [*self._runs("run.json#/events"), *self._runs("run.json#/proofs")]
-        held = _pooled([(f.held, f.replies) for f in figs], self.per_reply, "D-L1-FURTHER",
+        held = _pooled([(f.held, f.replies) for f in figs], Unit.GPU_S_PER_REQUEST, "D-L1-FURTHER",
                        times, why)  # fmt: skip
         splits = {f.split for f in figs}
         source = splits.pop() if len(splits) == 1 and None not in splits else None
@@ -949,10 +938,11 @@ class _RowTree:
         parts = self._runs("run.json#/marks" if source == MARKS else "run.json#/adapter_phases")
         mixed = None if source or not figs or causes else "sessions split their generation apart"
         generation = _pooled([(f.generation if source else None, f.replies) for f in figs],
-                             self.per_reply, formula, [*times, *parts], mixed or why)  # fmt: skip
+                             Unit.GPU_S_PER_REQUEST, formula, [*times, *parts],
+                             mixed or why)  # fmt: skip
         proving = _pooled([(None if f.held is None or f.generation is None or not source
                             else f.held - f.generation, f.replies) for f in figs],
-                          self.per_reply, formula.replace("GENERATION", "PROVING"),
+                          Unit.GPU_S_PER_REQUEST, formula.replace("GENERATION", "PROVING"),
                           [*times, *parts], mixed or why)  # fmt: skip
         if source == ADAPTER and self.row.phase is not None:
             self.captured += capture.split([f.session.run for f in figs], self.row.phase,
@@ -974,7 +964,7 @@ class _RowTree:
             "proving_multiple": self._over_baseline(proving_usd, "proving_usd_per_reply",
                                                     "D-L1-PROVING-MULTIPLE"),
             "proved_tokens_per_second": _map(
-                held, lambda v: served_rate(self.tokens, v), self.rate_unit,
+                held, lambda v: served_rate(self.tokens, v), Unit.TOKEN_PER_GPU_S,
                 "D-L1-FURTHER-TOKENS", [self._at("held_seconds_per_reply"), self.tokens_ref],
                 None if self.tokens else "no request tokens", decreasing=True),
         }  # fmt: skip
@@ -989,7 +979,7 @@ class _RowTree:
         events = self._runs("run.json#/events")
         setups = {f.setup.id: f.setup for f in figs if f.setup is not None}
         refs = [*events, *(s.record for s in setups.values())]
-        seconds = _mean([f.one_time_seconds for f in figs], self.once, Scope.COMMIT,
+        seconds = _mean([f.one_time_seconds for f in figs], Unit.GPU_S, Scope.COMMIT,
                         "D-L1-ONE-TIME-SECONDS", refs, why)  # fmt: skip
         priced = [f.one_time_usd(self.prices, profile) if profile else None for f in figs]
         unpriced = self._price_cause() or next(
@@ -1040,13 +1030,8 @@ class _RowTree:
             ("gpu_util_mean", "prove_gpu_util_mean", Unit.PERCENT),
             ("gpu_memory_peak", "prove_gpu_memory_peak", Unit.MIB),
         ):
-            if self.gpu:
-                out[key] = self._metric_mean([_metric(f, metric) for f in figs], unit, "D-STAT",
-                                             f"run.json#/metrics/{metric}")  # fmt: skip
-            else:
-                out[key] = _quantity(None, unit, None, "D-STAT", self._runs("manifest.json"),
-                                     "a CPU profile holds no GPU",
-                                     NullReason.NOT_APPLICABLE)  # fmt: skip
+            out[key] = self._metric_mean([_metric(f, metric) for f in figs], unit, "D-STAT",
+                                         f"run.json#/metrics/{metric}")  # fmt: skip
         out["cpu_seconds_per_reply"] = self._metric_mean(
             [None if c is None else c / f.replies for c, f in zip(cpu, figs, strict=True)],
             Unit.CPU_S_PER_REQUEST,
@@ -1295,9 +1280,8 @@ def _rows(root: Path, release: str, level: object, rung: object, n: int,
         named = _system_yaml(root, system, "generation_phase")
         phase = named if isinstance(named, str) else None
         line = _key(root / "systems" / system / "plan.yaml", "generation", "upstream_line")
-        gpu = profile is None or prices(profile).gpu
-        figures = [session_figures(s, n, units=bound_gpus(s.run) if gpu else 1, phase=phase,
-                                   root=root) for s in counted]  # fmt: skip
+        figures = [session_figures(s, n, units=bound_gpus(s.run), phase=phase, root=root)
+                   for s in counted]  # fmt: skip
         rows.append(_Row(system, workload, configuration, commit, sessions, profile, phase,
                          bool(line), figures,
                          {name: states[name].tree() for name in CHECKS},

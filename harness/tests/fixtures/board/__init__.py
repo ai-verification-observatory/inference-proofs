@@ -54,8 +54,6 @@ SHAPE = {"prompt_tokens": 512, "output_tokens": OUTPUT, "batch_size": 1,
 PROFILE = "prover-h200-hosted"  # every session's prover profile
 RATE = 3.6  # USD per GPU-hour of the h200 basis: a GPU-second costs 0.001 USD
 SETUP_PROFILE, SETUP_RATE = "prover-h100-hosted", 1.8  # a second basis, for a setup
-CPU_PROFILE = "prover-cpu-hosted"  # a profile with no GPU (§4.6)
-CPU_RATE = 7.2  # USD per instance-hour of its basis: an instance-second costs 0.002 USD
 SECURITY = "at most 2^-128 per reply"  # the claim cards' stated security level
 # a valid manifest/1 under a level, the base of every session's manifest
 MANIFEST = json.loads((ROOT / "schema/manifest/examples/valid/level-session.json").read_text())
@@ -73,9 +71,9 @@ class Tree:
         (root / "reference").mkdir()
         gpu = {"model": "NVIDIA H200", "form_factor": "SXM", "count": 1}
 
-        def cost(basis: str, rate: float, held: str = "gpu") -> dict[str, object]:
-            return {f"price_per_{held}_hour_usd": {
-                "value": rate, "unit": f"USD/{held}_hour", "scope": None, "grade": "asserted",
+        def cost(basis: str, rate: float) -> dict[str, object]:
+            return {"price_per_gpu_hour_usd": {
+                "value": rate, "unit": "USD/gpu_hour", "scope": None, "grade": "asserted",
                 "null_reason": None,
                 "source": {"kind": "reference_file", "ref": f"reference/v1.0.yaml#/costs/{basis}"}},
                 "date": "2026-11-08"}  # fmt: skip
@@ -84,10 +82,8 @@ class Tree:
             "profiles": {PROFILE: {"gpu": dict(gpu), "cost": "h200"},
                          "serving-h200x1-hosted": {"gpu": dict(gpu), "cost": "h200"},
                          SETUP_PROFILE: {"gpu": {**gpu, "model": "NVIDIA H100"}, "cost": "h100"},
-                         CPU_PROFILE: {"gpu": None, "cost": "cpu"},
                          "verifier-cpu-hosted": {"gpu": None, "cpu": {"logical_cpus": 16}}},
-            "costs": {"h200": cost("h200", RATE), "h100": cost("h100", SETUP_RATE),
-                      "cpu": cost("cpu", CPU_RATE, "instance")}}))  # fmt: skip
+            "costs": {"h200": cost("h200", RATE), "h100": cost("h100", SETUP_RATE)}}))  # fmt: skip
         for system in ("sash", "flashprove", "other"):
             path = root / "systems" / system / "system.yaml"
             path.parent.mkdir(parents=True)

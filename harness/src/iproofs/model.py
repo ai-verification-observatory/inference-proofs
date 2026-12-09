@@ -651,9 +651,8 @@ class GpuSpec(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ProverCpu(Document):
+    logical_cpus_on_gpu_numa_node: int
     logical_cpus_total_min: int
-    # a GPU profile's prover CPUs on the GPU's node; a CPU profile holds the instance (§4.6)
-    logical_cpus_on_gpu_numa_node: int | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -733,9 +732,7 @@ class VerifierProfile(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class GpuReading(Document):
-    """One provider's on-demand list price for `gpus` GPUs (§4.6)."""
-
+class PriceReading(Document):
     provider: str
     url: str
     offer: str
@@ -744,49 +741,14 @@ class GpuReading(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class InstanceReading(Document):
-    """One provider's on-demand list price for an instance of `vcpus` vCPUs and `memory_gib`
-    GiB (§4.6)."""
-
-    provider: str
-    url: str
-    offer: str
-    list_price_usd_per_hour: float
-    vcpus: int
-    memory_gib: float
-
-
-GPU_PRICE, INSTANCE_PRICE = "price_per_gpu_hour_usd", "price_per_instance_hour_usd"
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Cost(Document):
-    """A price basis (§4.6): per bound GPU-hour or per instance-hour, exactly one (the schema
-    holds it)."""
-
+    price_per_gpu_hour_usd: Quantity
     basis: str
     providers: tuple[str, ...]
     date: str
     priced: tuple[str, ...]
     not_priced: tuple[str, ...]
-    price_per_gpu_hour_usd: Quantity | None = None
-    price_per_instance_hour_usd: Quantity | None = None
-    readings: tuple[GpuReading | InstanceReading, ...] | None = None
-
-    @property
-    def per_instance(self) -> bool:
-        return self.price_per_instance_hour_usd is not None
-
-    @property
-    def field(self) -> str:
-        """The key of the basis's price."""
-        return INSTANCE_PRICE if self.per_instance else GPU_PRICE
-
-    @property
-    def price(self) -> Quantity:
-        found = self.price_per_instance_hour_usd or self.price_per_gpu_hour_usd
-        assert found is not None  # the schema requires one
-        return found
+    readings: tuple[PriceReading, ...] | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -795,32 +757,19 @@ class ReferenceFile(Document):
     release: str
     profiles: Mapping[str, ProverProfile | ServingProfile | VerifierProfile]
     cost: Cost
-    costs: Mapping[str, Cost] | None = None  # §4.6: bases priced apart (a GPU model, a CPU profile)
-
-    def basis(self, profile: str) -> tuple[str, Cost]:
-        """The JSON pointer and the basis that price `profile` (§4.6): the basis of `costs` the
-        profile names, else the release's `cost`. A CPU profile (`gpu: null`) is priced per
-        instance-hour and a GPU profile per GPU-hour; any other pairing is `config`."""
-        found = self.profiles.get(profile)
-        name = found.cost if isinstance(found, ProverProfile) else None
-        if name is None:
-            pointer, cost = "/cost", self.cost
-        elif name in (self.costs or {}):
-            pointer, cost = f"/costs/{name}", (self.costs or {})[name]
-        else:
-            raise IProofsError(
-                ErrorKind.CONFIG, f"profile {profile} names cost basis {name!r}, not in `costs`"
-            )
-        if isinstance(found, ProverProfile) and (found.gpu is None) != cost.per_instance:
-            held = "an instance-hour" if found.gpu is None else "a GPU-hour"
-            raise IProofsError(ErrorKind.CONFIG, f"profile {profile} is priced per {held}, but "
-                               f"{pointer} prices another unit (§4.6)")  # fmt: skip
-        return pointer, cost
+    costs: Mapping[str, Cost] | None = None  # §4.6: bases of GPU models priced apart
 
     def price_pointer(self, profile: str) -> str:
         """The JSON pointer of the price that costs a row on `profile` (§4.6)."""
-        pointer, cost = self.basis(profile)
-        return f"{pointer}/{cost.field}"
+        found = self.profiles.get(profile)
+        basis = found.cost if isinstance(found, ProverProfile) else None
+        if basis is None:
+            return "/cost/price_per_gpu_hour_usd"
+        if basis not in (self.costs or {}):
+            raise IProofsError(
+                ErrorKind.CONFIG, f"profile {profile} names cost basis {basis!r}, not in `costs`"
+            )
+        return f"/costs/{basis}/price_per_gpu_hour_usd"
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -1136,8 +1085,7 @@ MODELS: dict[tuple[str, str], type[Any]] = {
     ("reference/1", "#/$defs/verifier/properties/cpu"): VerifierCpu,
     ("reference/1", "#/$defs/verifier/properties/emulation"): Emulation,
     ("reference/1", "#/$defs/cost"): Cost,
-    ("reference/1", "#/$defs/gpu_reading"): GpuReading,
-    ("reference/1", "#/$defs/instance_reading"): InstanceReading,
+    ("reference/1", "#/$defs/cost/properties/readings/items"): PriceReading,
     ("perturbed-commitment/1", "#"): PerturbedCommitmentRecord,
     ("site-facts/1", "#"): SiteFacts,
     ("site-facts/1", "#/properties/site"): SiteInfo,

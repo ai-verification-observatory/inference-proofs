@@ -4,7 +4,7 @@
 
 import { val } from '../../card/model';
 import type { Price } from '../../data/ip';
-import { fmt, heldUnit } from '../../lib/format';
+import { fmt } from '../../lib/format';
 import type { Ctx } from './ctx';
 import { count, plain, plural, short, sig, span, vfig, vunit } from './figures';
 import { runName } from './names';
@@ -42,7 +42,7 @@ function proving(c: Ctx): { before: string; after: string } | null {
   const per =
     held == null
       ? ''
-      : ` · ${fmt.held(held, s.total_s?.unit)} held a reply (${span(s.total_s, 'gpus', { unit: `${heldUnit(s.total_s?.unit)}-s` })})`;
+      : ` · ${fmt.gpus(held)} held a reply (${span(s.total_s, 'gpus')})`;
   return {
     before: `${gpus}, ${m.sessions} `,
     after: ` of ${count(vr?.requests_per_session ?? 0)} replies${per}`,

@@ -148,7 +148,7 @@ The benchmark software (the Python package `iproofs`), which launches each syste
 
 ### Held hardware
 
-The hardware a job binds, and what it is priced on: its GPUs for a GPU row, the whole instance for a CPU row. Held seconds count every second the hardware is held, busy or not, so two GPUs held for one second are two held seconds. Extra GPUs on a rented host are listed, never priced ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
+The hardware a job binds, and what it is priced on: its GPUs. Every prover row holds one H200, whatever its publisher measures on. Held seconds count every second the hardware is held, busy or not, so two GPUs held for one second are two held seconds. Extra GPUs on a rented host are listed, never priced ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
 
 ### Incomplete
 
@@ -404,7 +404,7 @@ The basic unit of text a language model processes, typically a word or subword r
 
 ### Tokens per second
 
-The request's 512 reply tokens divided by the held seconds one reply takes, reported per GPU (`tokens/s per GPU`, with the GPU model named) or per instance for a CPU row. A row's proved rate over [[further reply|further replies]] and its model's served rate from the [[serving baseline]] at full load are each taken on the hardware they hold. On the same GPU at the same price, dividing the served rate by the proved rate gives [[cost vs serving|Cost vs serving]]. Because raw rates depend on the hardware, they are never used to rank systems.
+The request's 512 reply tokens divided by the held seconds one reply takes, reported per GPU (`tokens/s per GPU`, with the GPU model named). A row's proved rate over [[further reply|further replies]] and its model's served rate from the [[serving baseline]] at full load are each taken on the hardware they hold. On the same GPU at the same price, dividing the served rate by the proved rate gives [[cost vs serving|Cost vs serving]]. Because raw rates depend on the hardware, they are never used to rank systems.
 
 ### Trust assumptions
 

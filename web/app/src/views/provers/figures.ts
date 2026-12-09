@@ -30,7 +30,7 @@ export function figures(B: Board, r: Rung): Figures {
   const serving: Serving =
     u == null
       ? { kind: 'none', cause: sv.cause || 'not measured' }
-      : { kind: 'one', usd: fmt.usd(u), held: held == null ? null : fmt.held(held, sv.seconds?.unit) };
+      : { kind: 'one', usd: fmt.usd(u), held: held == null ? null : fmt.gpus(held) };
   const rates = sv.ladder.flatMap((l) => (l.replies_per_gpu_s == null ? [] : [l.replies_per_gpu_s]));
   const mx = rates.length ? Math.max(...rates) : 1;
   const cps = copies(r);

@@ -294,7 +294,6 @@
           "identity",
           "setup_deterministic",
           "voids",
-          "hardware",
           "profiles",
           "generation",
           "figures",
@@ -556,114 +555,6 @@
         "how",
         "phase",
         "upstream_line"
-      ],
-      "type": "object"
-    },
-    "hardware": {
-      "$comment": "STANDARD.md §4.6, §10.4",
-      "additionalProperties": false,
-      "properties": {
-        "choice": {
-          "$comment": "the profile the owner picked and why",
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "cpu_build": {
-          "additionalProperties": false,
-          "properties": {
-            "source": {
-              "anyOf": [
-                {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "state": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "documented",
-                    "none"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "source",
-            "state"
-          ],
-          "type": "object"
-        },
-        "probe_gpu_util_mean": {
-          "$comment": "mean NVML utilisation over the probe's prove call, in %",
-          "anyOf": [
-            {
-              "maximum": 100,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "publisher_measures": {
-          "additionalProperties": false,
-          "properties": {
-            "device": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "cpu",
-                    "gpu",
-                    "both",
-                    "not stated"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "source": {
-              "anyOf": [
-                {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "device",
-            "source"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "choice",
-        "cpu_build",
-        "probe_gpu_util_mean",
-        "publisher_measures"
       ],
       "type": "object"
     },

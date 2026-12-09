@@ -4,10 +4,7 @@
 # rate of its profile's `cost` basis, per bound GPU-hour (§4.6). `cost` is required by
 # reference/1; it holds the same H200 basis. Drivers unpinned.
 #
-# No CPU prover profile: §4.6 prices a CPU profile per instance-hour at the median list price of
-# at least 3 named providers for an instance of its vCPU count and memory, and no such reading
-# has been taken. A CPU probe (zkvm-inference documents a CPU build, systems/zkvm-inference/plan.yaml
-# hardware.cpu_build) needs that reading and a profile here first.
+# Every prover row runs on `prover-h200-hosted`, whatever its publisher measured on (§4.6).
 schema: "reference/1"
 release: "v1.1"
 profiles:

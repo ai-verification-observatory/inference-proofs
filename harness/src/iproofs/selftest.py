@@ -1,11 +1,9 @@
-"""STANDARD.md §5.2 self-test: `iproofs machine-record --selftest --profile NAME`.
+"""STANDARD.md §5.2 self-test: `iproofs machine-record --selftest`.
 
-On a GPU profile: ST-CLOCK, ST-NVML, ST-SAMPLER and ST-JITTER on the bound GPU. On a CPU profile
-(§4.6): ST-CLOCK, and ST-SAMPLER and ST-JITTER on the cgroup alone, the reader its jobs use; there
-is no GPU, so no ST-NVML. Then ST-CGROUP, ST-WATCH and ST-OOM with the `probe` subcommand of the
-pinned `systems/fake` image under a harness slice. A check whose prerequisite is missing (no GPU
-on a GPU profile, no probe image, no systemd) fails and says why; the self-test is the
-calibration a real host needs before any number from it is trusted.
+Runs ST-CLOCK, ST-NVML, ST-SAMPLER and ST-JITTER on the bound GPU, and ST-CGROUP, ST-WATCH and
+ST-OOM with the `probe` subcommand of the pinned `systems/fake` image under a harness slice.
+A check whose prerequisite is missing (no GPU, no probe image, no systemd) fails and says why;
+the self-test is the calibration a real host needs before any number from it is trusted.
 """
 
 import contextlib
@@ -47,7 +45,6 @@ SAVED = ".selftest.json"  # under the results root; the runner copies it into ma
 
 def run_selftest(
     *,
-    gpu_profile: bool,
     gpu_index: int | None,
     probe_image: str | None,
     work: Path,
@@ -56,21 +53,30 @@ def run_selftest(
     hosted_probe: Path | None = None,
     cgroup_root: Path = Path("/sys/fs/cgroup"),
 ) -> list[SelfTestCheck]:
-    """`gpu_profile` is the job profile's kind: a profile with a GPU needs one bound and NVML
-    on it, a CPU profile samples its cgroup alone. `hosted_probe` (the fake system's entrypoint)
-    selects hosted execution (§4.6): the sampler reads the container's cgroup, as a hosted job
-    does; the probe runs as a process in this container, and ST-OOM is not run, since the
-    container can set no memory limit to exceed."""
+    """`hosted_probe` (the fake system's entrypoint) selects hosted execution (§4.6): the
+    probe runs as a process in this container, and ST-OOM is not run, since the container
+    can set no memory limit to exceed."""
     reads = [time.monotonic_ns() for _ in range(100_000)]
     checks = [st_clock(reads)]
-    reader: CgroupReader = (
-        ContainerCgroupReader(cgroup_root) if hosted_probe is not None else NullCgroupReader()
-    )
-    if gpu_profile:
-        checks += _gpu_sampler(gpu_index, backend, reader, sampler_s)
+    gpu: GpuBackend | None = None
+    try:
+        if gpu_index is None:
+            raise IProofsError(ErrorKind.ENVIRONMENT, "no GPU bound (--gpu)")
+        gpu = backend(gpu_index)
+        checks.append(st_nvml(gpu))
+    except Exception as e:
+        checks.append(SelfTestCheck("ST-NVML", False, f"NVML unavailable: {e}"))
+    if gpu is not None:
+        sampler = Sampler(gpu_index, NullCgroupReader(), backend=gpu)
+        start = time.monotonic_ns()
+        sampler.start()
+        time.sleep(sampler_s)
+        end = time.monotonic_ns()
+        checks += [st_sampler(sampler.stop(start, end)), st_jitter(sampler.lateness_ns)]
     else:
-        checks += _sample(Sampler(None, reader), sampler_s)
+        checks += [SelfTestCheck(c, False, "no GPU sampler") for c in ("ST-SAMPLER", "ST-JITTER")]
     if hosted_probe is not None:
+        reader = ContainerCgroupReader(cgroup_root)
         checks.append(_hosted_cgroup(hosted_probe, work / "st-cgroup", reader))
         checks.append(_hosted_watch(hosted_probe, work / "st-watch"))
         return sorted(checks, key=lambda c: CHECKS.index(c.name))
@@ -82,30 +88,6 @@ def run_selftest(
         except IProofsError as e:
             checks.append(SelfTestCheck(name, False, e.message))
     return sorted(checks, key=lambda c: CHECKS.index(c.name))
-
-
-def _gpu_sampler(gpu_index: int | None, backend: Callable[[int], GpuBackend],
-                 reader: CgroupReader, sampler_s: float) -> list[SelfTestCheck]:  # fmt: skip
-    """ST-NVML on the bound GPU, then ST-SAMPLER and ST-JITTER sampling it."""
-    try:
-        if gpu_index is None:
-            raise IProofsError(ErrorKind.ENVIRONMENT, "no GPU bound (--gpu)")
-        gpu = backend(gpu_index)
-        nvml = st_nvml(gpu)
-    except Exception as e:
-        failed = [SelfTestCheck("ST-NVML", False, f"NVML unavailable: {e}")]
-        return failed + [SelfTestCheck(c, False, "no GPU sampler")
-                         for c in ("ST-SAMPLER", "ST-JITTER")]  # fmt: skip
-    return [nvml, *_sample(Sampler(gpu_index, reader, backend=gpu), sampler_s)]
-
-
-def _sample(sampler: Sampler, sampler_s: float) -> list[SelfTestCheck]:
-    """ST-SAMPLER and ST-JITTER over `sampler_s` seconds of the job's 20 Hz sampler."""
-    start = time.monotonic_ns()
-    sampler.start()
-    time.sleep(sampler_s)
-    end = time.monotonic_ns()
-    return [st_sampler(sampler.stop(start, end)), st_jitter(sampler.lateness_ns)]
 
 
 def probe(image: str, io: Path, mode: str, *, memory: str | None = None,

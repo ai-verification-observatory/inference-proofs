@@ -528,12 +528,9 @@ def ladder_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     ci = repo / "reference/ci.yaml"
     doc = yaml.safe_load(ci.read_text())
     gpu = {"model": "CI fake GPU", "form_factor": "none", "memory_mib_min": 1, "count": 2}
-    # GPU profiles priced by the release's `cost`, their prover CPUs on the GPU's node (§4.6)
-    host = {k: v for k, v in doc["profiles"]["ci-cpu"].items() if k != "cost"}
-    host["cpu"] = {"logical_cpus_on_gpu_numa_node": 1, "logical_cpus_total_min": 2}
-    doc["profiles"]["ci-gpu"] = {**host, "gpu": {**gpu, "count": 1}}
-    doc["profiles"]["ci-serving-x2"] = {**host, "kind": "serving", "gpu": gpu,
-                                        "pairs_with": ["ci-gpu"]}  # fmt: skip
+    doc["profiles"]["ci-gpu"] = {**doc["profiles"]["ci-cpu"], "gpu": {**gpu, "count": 1}}
+    doc["profiles"]["ci-serving-x2"] = {**doc["profiles"]["ci-cpu"], "kind": "serving",
+                                        "gpu": gpu, "pairs_with": ["ci-gpu"]}  # fmt: skip
     ci.write_text(json.dumps(doc))
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run([*git, "init", "-q"], check=True)

@@ -16,20 +16,13 @@ voids:
   image: "a new base digest voids every session"
   adapter: "a change to the prove arguments voids the sessions"
   harness: "nothing stored: the harness commit is recorded, never keyed"
-hardware:
-  publisher_measures: {device: "gpu", source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md (L40S)"}
-  probe_gpu_util_mean: 63.0  # mean NVML use over prove, 2026-12-04 sessions
-  # upstream documents `--prover cpu|cuda|mock`, the CPU prover its default (crates/README.md L361-L364,
-  # L383): §4.6 asks for a CPU probe beside the GPU one before the owner picks the profile
-  cpu_build: {state: "documented", source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L361-L384"}
-  choice: null
 # §4.7: each choice the adapter makes where upstream's documents offer one (systems/zkvm-inference/AUDIT.md
 # §Choices, audited 2026-12-03)
 configuration:
   - choice: "prover"
     offered: "cpu (default), cuda, mock"
     taken: "cuda"
-    why: "the run profile is one H200 and upstream's GPU figures use it; the CPU build is probed beside it before the owner picks (hardware.cpu_build)"
+    why: "every prover row runs on one H200 (STANDARD.md §4.6), and upstream's own figures use the GPU (L40S)"
     source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L383-L384"
   - choice: "proof kind"
     offered: "compressed (default), core"

@@ -38,9 +38,7 @@ def test_cpuset_on_gpu_numa_node() -> None:
     host = host_of(p)
     node = host.gpu(GPU)["numa_node"]
     topology = usable_topology(host)
-    n_prover = p.cpu.logical_cpus_on_gpu_numa_node
-    assert n_prover is not None  # a GPU profile names its prover CPUs
-    binding = select_cpus(topology, int(node), n_prover)  # type: ignore[call-overload]
+    binding = select_cpus(topology, int(node), p.cpu.logical_cpus_on_gpu_numa_node)  # type: ignore[call-overload]
     cpus = {c.id: c for c in topology.cpus}
     assert len(binding.prover) == p.cpu.logical_cpus_on_gpu_numa_node
     assert all(cpus[i].node == node for i in binding.prover)
@@ -54,9 +52,7 @@ def test_machine_record_validates(tmp_path: Path) -> None:
     p = profile()
     host = host_of(p)
     node = int(host.gpu(GPU)["numa_node"])  # type: ignore[call-overload]
-    n_prover = p.cpu.logical_cpus_on_gpu_numa_node
-    assert n_prover is not None  # a GPU profile names its prover CPUs
-    binding = select_cpus(usable_topology(host), node, n_prover)
+    binding = select_cpus(usable_topology(host), node, p.cpu.logical_cpus_on_gpu_numa_node)
     record = machine_record(host, results=tmp_path, gpu_index=GPU, cpus={"prover": binding.prover},
                             mems=binding.mems, provider="undeclared",
                             redact=Redactor.from_host())  # fmt: skip

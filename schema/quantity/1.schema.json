@@ -126,9 +126,6 @@
                   "request/gpu_s",
                   "token/gpu_s",
                   "gpu_s",
-                  "instance_s",
-                  "instance_s/request",
-                  "token/instance_s",
                   "cpu_s/request"
                 ]
               }
@@ -343,7 +340,6 @@
             "USD",
             "USD/1k_token",
             "USD/gpu_hour",
-            "USD/instance_hour",
             "%",
             "param_token/s",
             "s/bit_token",
@@ -359,9 +355,6 @@
             "nat/token",
             "token/gpu_s",
             "gpu_s",
-            "instance_s",
-            "instance_s/request",
-            "token/instance_s",
             "cpu_s/request",
             "GiB"
           ]

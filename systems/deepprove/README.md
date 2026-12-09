@@ -170,8 +170,7 @@ Upstream gives no CPU-binding guidance for `deep-prove-worker`. While `bench-llm
 ## Machine
 
 - Upstream's published benchmarks run on CPU: "24-core / 504 GB CPU machine (AMD EPYC 9254, 2.9 GHz), HyperKZG PCS, default quantization". For GPT-2 at "sequence 512" (510 + 2), upstream reports 7.64 min proving time, 1.33 s verification time, and a 10.71 MiB proof ([`zkml/README.md` L244-L253][U-zr244]). No timings are published for 1,024 positions or 512 generated tokens, and peak RAM is unpublished (though `bench-llm` measures it at L315-L328 and notes "Large LLMs at long context windows require substantial RAM" at L324).
-- Proposed profile `prover-cpu-hosted` (not yet added to `reference/`): no GPU, at least 24 physical cores, at least 504 GB host RAM (matching upstream's machine until a probe measures peak RAM at 1,024 tokens), and 50 GB disk (proofs are ~11 MiB, temporary tensor-store size unmeasured). Verification uses the standard `verifier-cpu-hosted` profile, as upstream verifies in ~1.3 s at 512 positions.
-- Because Level 1 currently prices GPU-seconds only (`reference/v1.0.yaml`, `priced: [gpu]`), running a CPU row requires either adding a CPU price basis or running on a priced H200 host with its GPU idle; the integrator decides which approach to take.
+- Every prover row runs on `prover-h200-hosted` (STANDARD.md §4.6): the CPU prover runs there and holds the H200. Whether its host (at least 23 CPUs, 200 GiB) holds a 1,024-token proof is for the probe to measure; upstream's machine has 504 GB. Verification uses the standard `verifier-cpu-hosted` profile, as upstream verifies in ~1.3 s at 512 positions.
 
 [U-zr244]: https://github.com/Lagrange-Labs/deep-prove/blob/9d1a53e2ef49ffa2c902b8689cd3c58057a4e662/zkml/README.md#L244-L253
 

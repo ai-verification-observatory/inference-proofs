@@ -34,7 +34,7 @@ FlashProve generates replies through its [integer-model package](https://github.
 :::measured baselines
 :::
 
-The serving engine runs with its default settings and three flags, rather than custom tuning. It also serves the publisher's original release precision while provers run quantized copies, so the cost multiple reflects that difference too. Cost is the rental price of the hardware a job holds, for as long as it holds it, never weighted by how busy it was. A GPU is priced per bound GPU-hour, a price that includes the host's share of CPU and memory, and a CPU machine per instance-hour, each at the median on-demand list price of at least three named providers ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
+The serving engine runs with its default settings and three flags, rather than custom tuning. It also serves the publisher's original release precision while provers run quantized copies, so the cost multiple reflects that difference too. Cost is the rental price of the hardware a job holds, for as long as it holds it, never weighted by how busy it was. Every prover runs on one H200, whatever hardware its publisher measures on. A GPU is priced per bound GPU-hour, a price that includes the host's share of CPU and memory, at the median on-demand list price of at least three named providers ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
 
 ## Order and the glyph
 

@@ -1,7 +1,6 @@
 /* Sessions: one row a counted session (its slot, its run and the run's files, its one-time work and its cost a reply in
    USD, its multiple, then its held seconds a reply, STANDARD.md §4.6, §5.1), and the sessions not counted: incomplete,
    or at another prover identity (archived). */
-import { heldUnit } from '../../lib/format';
 import type { Ctx } from './ctx';
 import { count, num, sig } from './figures';
 import { runName } from './names';
@@ -38,7 +37,7 @@ export function sessionsView(c: Ctx): SessionsView {
   const list = s.sessions;
   if (!list.length) return { kind: 'none' };
   type X = (typeof list)[number];
-  const held = `${heldUnit(s.total_s?.unit)}-s/reply`;
+  const held = 'GPU-s/reply';
   const n = (v: number | null, f: (v: number) => string): string | null => (v == null ? null : f(v));
   const cols: (Col & { get: (x: X) => string | null })[] = [
     { name: 'One-time work', term: 'one-time work', unit: 'USD', get: (x) => n(x.one_time_usd, (v) => num(v, 'usd')) },

@@ -166,7 +166,7 @@ def test_cost_hand_case(tree: Path) -> None:
     2 h x 1 x 5.345 = 10.69 USD."""
     (tree / "systems/fake/plan.yaml").write_text(json.dumps(complete()))
     (cost,) = plan_cost(load_plan(tree, "fake", REGISTRY), tree, REGISTRY)
-    assert (cost.units, cost.rate, cost.rate_unit, cost.reason) == (1, 5.345, "USD/gpu_hour", None)
+    assert (cost.gpus, cost.usd_per_gpu_hour, cost.reason) == (1, 5.345, None)
     assert cost.usd == pytest.approx(10.69)
 
 

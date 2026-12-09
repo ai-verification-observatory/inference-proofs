@@ -418,26 +418,20 @@ def summarize(
     baseline_mib: float | None,
     energy: tuple[int | None, int | None] = (None, None),
     anon: Sequence[int] = (),
-    reads_ns: Sequence[int] | None = None,
 ) -> SamplerSummary:
-    """S-1 window, S-4 peak, baseline and time-weighted mean, p95 by nearest rank, S-5 gaps.
-    The cadence (samples, rate, gaps) is the GPU samples'; with no GPU, `reads_ns` gives it: the
-    times the cgroup was read (§4.2 #12, a CPU profile's sampler)."""
+    """S-1 window, S-4 peak, baseline and time-weighted mean, p95 by nearest rank, S-5 gaps."""
     inside = sorted(
         (s for s in samples if start_ns <= s.mono_ns <= end_ns), key=lambda s: s.mono_ns
     )
     duration = max(end_ns - start_ns, 1)
     stamps = [start_ns, *(s.mono_ns for s in inside), end_ns]
-    if reads_ns is not None:
-        stamps = [start_ns, *sorted(t for t in reads_ns if start_ns <= t <= end_ns), end_ns]
     gaps = [b - a for a, b in itertools.pairwise(stamps) if b - a > GAP_NS]
     fraction = sum(gaps) / duration
     peak = max((s.memory_used_mib for s in inside), default=None)
     utils = [s.util_gpu_pct for s in inside]
     mean = p95 = None
     if inside:
-        at = [*(s.mono_ns for s in inside), end_ns]
-        weights = [b - a for a, b in itertools.pairwise(at)]  # each sample to the next
+        weights = [b - a for a, b in itertools.pairwise(stamps[1:])]  # each sample to the next
         if not sum(weights):  # every sample at the call's end: no time to weight them by
             weights = [1] * len(utils)
         mean = sum(u * w for u, w in zip(utils, weights, strict=True)) / sum(weights)
@@ -445,9 +439,9 @@ def summarize(
         p95 = float(ranked[math.ceil(0.95 * len(ranked)) - 1])
     e0, e1 = energy
     return SamplerSummary(
-        samples=len(stamps) - 2,
+        samples=len(inside),
         target_hz=target_hz,
-        achieved_hz=(len(stamps) - 2) / (duration / 1e9),
+        achieved_hz=len(inside) / (duration / 1e9),
         gaps_over_150ms=len(gaps),
         gap_fraction=fraction,
         max_gap_ms=max(gaps, default=0) / 1e6,
@@ -481,7 +475,6 @@ class Sampler:
         self.clock = clock
         self.samples: list[GpuSample] = []
         self.anon: list[int] = []
-        self.anon_ns: list[int] = []  # when each `anon` was read
         self.lateness_ns: list[int] = []  # sample time minus its deadline (ST-JITTER)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -526,7 +519,6 @@ class Sampler:
             self.samples.append(GpuSample(now, self.gpu.memory_used_mib(), self.gpu.util_pct()))
         if (anon := self.cgroup.memory_anon()) is not None:
             self.anon.append(anon)
-            self.anon_ns.append(now)
 
     def stop(self, start_ns: int, end_ns: int) -> SamplerSummary:
         """The summary over the call window [start_ns, end_ns] (S-1). The sampler stopped by
@@ -538,7 +530,6 @@ class Sampler:
         summary = summarize(
             self.samples, start_ns, end_ns, target_hz=self.target_hz,
             baseline_mib=self._baseline, energy=(self._energy_start, end_energy), anon=self.anon,
-            reads_ns=self.anon_ns if self.gpu is None else None,
         )  # fmt: skip
         return replace(summary, degraded=True) if self.failed else summary
 
@@ -643,8 +634,7 @@ def st_clock(reads: Sequence[int]) -> SelfTestCheck:
 
 
 def st_sampler(summary: SamplerSummary) -> SelfTestCheck:
-    """5 s at 20 Hz, on the bound GPU or, on a CPU profile, the cgroup alone: at least 10 Hz
-    achieved, no gap above 150 ms."""
+    """5 s at 20 Hz on the bound GPU: at least 10 Hz achieved, no gap above 150 ms."""
     ok = summary.achieved_hz >= 10 and summary.gaps_over_150ms == 0
     return SelfTestCheck(
         "ST-SAMPLER",

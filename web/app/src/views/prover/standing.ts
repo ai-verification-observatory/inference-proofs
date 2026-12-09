@@ -5,7 +5,7 @@
 import type { BoardSystem } from '../../app/board';
 import { val } from '../../card/model';
 import type { Figure, Missing, Rung } from '../../data/ip';
-import { heldUnit, params as paramsWords } from '../../lib/format';
+import { params as paramsWords } from '../../lib/format';
 import type { Ctx } from './ctx';
 import { num, plural, short, sig, span } from './figures';
 
@@ -83,7 +83,6 @@ export function headView(c: Ctx): HeadView {
   const gen = val(s.generation_usd);
   const prov = val(s.proving_usd);
   const tps = val(s.tokens_per_s);
-  const on = heldUnit(s.tokens_per_s?.unit?.replace('token/', '')) === 'GPU' ? gpu : 'instance';
   const parts =
     gen != null && prov != null && served != null
       ? `${num(gen, 'usd')} USD generation + ${num(prov, 'usd')} USD proving, vs. ${num(served, 'usd')} USD serving`
@@ -98,7 +97,7 @@ export function headView(c: Ctx): HeadView {
     cause: served == null ? r.serving.cause : null,
     per: `${plural(s.replies_per_proof ?? 0, 'reply', 'replies')} per proof`,
     sum: val(s.total_x) == null ? null : parts,
-    rate: tps == null ? null : `${sig(tps)} proved tokens/s per ${on}`,
+    rate: tps == null ? null : `${sig(tps)} proved tokens/s per ${gpu}`,
   };
 }
 

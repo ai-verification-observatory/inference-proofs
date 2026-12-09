@@ -3,7 +3,6 @@
    place is a share of the drawing's width (0 to 1). */
 
 import { val } from '../../card/model';
-import { heldUnit } from '../../lib/format';
 import type { Ctx } from './ctx';
 import { count, nilWord, num, sig } from './figures';
 import { logScale, logTicks, type Tick } from './scale';
@@ -107,10 +106,7 @@ export function tokensView(c: Ctx): TokensView {
     { key: 'proved', v: p },
     { key: 'served', v: q },
   ].flatMap((x) => (x.v == null ? [] : [{ key: x.key, w: sig(x.v).split('.')[0] ?? '' }]));
-  /* one axis only where both rates are per the same held unit (§4.6) */
-  const same = s.tokens_per_s?.unit === r.serving.tokens_per_s?.unit;
-  const on = heldUnit(s.tokens_per_s?.unit?.replace('token/', '')) === 'GPU' ? gpu : 'instance';
-  const sc = p != null && q != null && same ? logScale(Math.min(p, q), Math.max(p, q)) : null;
+  const sc = p != null && q != null ? logScale(Math.min(p, q), Math.max(p, q)) : null;
   const row = (key: RateRow['key'], v: number | null, solid: boolean): RateRow => {
     if (v == null) return { key, solid, fig: null, plot: null };
     const [whole = '', frac] = sig(v).split('.');
@@ -120,7 +116,7 @@ export function tokensView(c: Ctx): TokensView {
       fig: { whole, frac: frac ? `.${frac}` : null, room },
       plot:
         sc && p != null && q != null
-          ? { at: sc.at(v), gap: [sc.at(p), sc.at(q)], label: `${key}: ${sig(v)} tokens per second per ${on}` }
+          ? { at: sc.at(v), gap: [sc.at(p), sc.at(q)], label: `${key}: ${sig(v)} tokens per second per ${gpu}` }
           : null,
     };
   };
@@ -129,8 +125,8 @@ export function tokensView(c: Ctx): TokensView {
   return {
     scale: sc ? { ticks: logTicks(sc) } : null,
     rows: [row('proved', p, true), row('served', q, false)],
-    on,
-    unit: `tokens/s per ${on}`,
+    on: gpu,
+    unit: `tokens/s per ${gpu}`,
     foot: cause ?? note,
   };
 }

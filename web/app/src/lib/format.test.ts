@@ -74,12 +74,6 @@ describe('fmt, the units a card prints', () => {
     expect(fmt.usd(7.351088167966649)).toBe('7.351 USD');
     expect(fmt.usd(0)).toBe('0 USD');
   });
-  it('held: seconds of the unit the figure names', () => {
-    expect(fmt.held(237.81202586415833, 'gpu_s/request')).toBe('237.8 GPU-s');
-    expect(fmt.held(12.5, 'instance_s/request')).toBe('12.50 instance-s');
-    expect(fmt.heldh(1780.0325803516666, 'gpu_s')).toBe('0.4945 GPU-h');
-    expect(fmt.heldh(7200, 'instance_s')).toBe('2.000 instance-h');
-  });
   it('pct, one decimal', () => {
     expect(fmt.pct(86.40407986111111)).toBe('86.4 %');
     expect(fmt.pct(100)).toBe('100.0 %');

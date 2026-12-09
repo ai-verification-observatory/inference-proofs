@@ -45,7 +45,7 @@ Why: `systems/fake` (a keyed hash over the loaded weights) passes all six checks
 - **Request.** 512 prompt tokens, then a 512-token greedy reply. End-of-sequence tokens do not stop generation (`ignore_eos`). Every reply token is checked by the verifier.
 - **Session.** One cold-start job: fresh container, weights fetched and checked against their digest, `setup` (or a stored setup restored), `commit`, then one `prove` call given all `N` requests at once.
 - **Slot.** Each rung has 3 slots. Slot `k` proves prompts `[(k−1)·N, k·N)` of the rung's prompt stream.
-- **Held hardware.** The units a job binds: GPUs for a GPU profile, the instance for a CPU profile (§4.6). Extra GPUs on a rented host are listed, never priced.
+- **Held hardware.** The GPUs a job binds (§4.6). Extra GPUs on a rented host are listed, never priced.
 - **Prover identity.** What decides the proof (§11.1).
 - **Release (of a model).** The trainer's published weights, or a public copy of them pinned by revision with every file's sha256 recorded, where the trainer's repository is gated. The copy is named on the rung page.
 - **Reference.** The release run greedily in the reference engine (§7.1).
@@ -91,7 +91,7 @@ All timing comes from the harness monotonic clock. A proof is released when the 
 
 | # | Figure | Definition | Unit, scope | Why |
 |---|---|---|---|---|
-| 1 | Cost of a further reply `c` | Held-hardware seconds from the start of `prove` to the release of the session's last reply, over its `N` replies. Pooled over sessions: Σ held seconds ÷ Σ replies. Generation included wherever it happens (§4.3). Fixed work inside `prove` (weight or key load) is charged to `c`, so `N` prints with `c`; where the adapter marks it, it moves to `F`. | `gpu_s/request` or `instance_s/request`, and USD/reply; scope `prove.session`; range, `n` | What a provider pays per reply once the one-time work exists |
+| 1 | Cost of a further reply `c` | Held-hardware seconds from the start of `prove` to the release of the session's last reply, over its `N` replies. Pooled over sessions: Σ held seconds ÷ Σ replies. Generation included wherever it happens (§4.3). Fixed work inside `prove` (weight or key load) is charged to `c`, so `N` prints with `c`; where the adapter marks it, it moves to `F`. | `gpu_s/request`, and USD/reply; scope `prove.session`; range, `n` | What a provider pays per reply once the one-time work exists |
 | 2 | Generation part | Held seconds spent writing the reply's tokens, per reply (§4.3). | same as 1 | Separates serving from proving |
 | 3 | Proving part | `c` less generation | same as 1 | What proving adds once the tokens exist |
 | 4 | Total multiple | `c_USD / b_USD` (§4.5) | ratio; range over the same `b` | Cost of a proved reply, generation included, relative to serving; printed beside the ranking figure, it orders nothing |
@@ -100,9 +100,9 @@ All timing comes from the harness monotonic clock. A proof is released when the 
 | 7 | One-time work `F` | Held seconds from the start of `commit` to the start of `prove` (the commit call and the harness taking its files). With a stored setup: add the setup job's held seconds priced at its own profile's rate, and the restore time × held units. `info` and `setup` calls of the session are outside. Never divided by `N`. | `gpu_s`, scope `commit`; USD; mean, range, `n` | Work done once per pin and model, reused by every reply |
 | 8 | One-time mark | Fewest replies at which `F` is at most `one_time_share` (0.05) of the total: `ceil((1 − s)/s × F / c)`, `F` the mean over sessions and `c` pooled, both in USD | count | When `F` stops mattering |
 | 9 | Baseline `b` | §4.5 | `gpu_s/request`, USD/reply; one run, no range | The denominator |
-| 10 | Proved rate | `512 / c` (pooled), range from the extreme sessions | `token/gpu_s` (or per instance-second) | Throughput in the prover's own unit |
-| 11 | Served rate | `512 / b` | `token/gpu_s`, one run | Served ÷ proved equals the total multiple on GPU rows |
-| 12 | Device use | During `prove`: mean GPU utilisation (NVML `utilization.gpu`, the share of each sample period with any kernel running, an upper bound on use; 20 Hz, time-weighted), peak GPU memory (NVML), CPU-seconds per reply (the job cgroup's `cpu.stat usage_usec` over the call), mean CPUs busy (CPU-seconds ÷ call seconds), peak host memory (the job cgroup's anonymous memory sampled at 20 Hz during the call), CPU model | %, MiB, `cpu_s/request`, count, GiB; mean, min, max, `n` | Shows what hardware does the work, so the price basis can be judged (§4.6) |
+| 10 | Proved rate | `512 / c` (pooled), range from the extreme sessions | `token/gpu_s` | Throughput in the prover's own unit |
+| 11 | Served rate | `512 / b` | `token/gpu_s`, one run | Served ÷ proved equals the total multiple |
+| 12 | Device use | During `prove`: mean GPU utilisation (NVML `utilization.gpu`, the share of each sample period with any kernel running, an upper bound on use; 20 Hz, time-weighted), peak GPU memory (NVML), CPU-seconds per reply (the job cgroup's `cpu.stat usage_usec` over the call), mean CPUs busy (CPU-seconds ÷ call seconds), peak host memory (the job cgroup's anonymous memory sampled at 20 Hz during the call), CPU model | %, MiB, `cpu_s/request`, count, GiB; mean, min, max, `n` | Shows how much of the held H200 and its host the prover uses (§4.6) |
 | 13 | Verify time per reply | `verify_seconds_total / requests_count` from verdicts reached on `verifier-cpu-hosted` (§4.6, §6.4), mean over sessions. One verifier is timed: the one in the row's configuration (§4.7); other verifiers the publisher ships are listed untimed | `s/request`, scope `verify` | What checking a reply costs the relying party |
 | 14 | Proof size per reply | Summed `st_size` of regular files in the proof directory, uncompressed, ÷ the requests it covers. Verifier inputs given once per model (verifying key, model roots) are listed with their bytes, outside this figure | `B/request` | What a reply carries |
 | 15 | Matched leading tokens | §7.2; mean over the row's `3·N` proved replies | tokens (0 to 512), `n = 3·N` | Gates the Fidelity check |
@@ -135,21 +135,18 @@ Figures 18 to 20 and the claim card are copied from the publisher's documents at
 
 ### 4.6 Price and the hardware a row runs on
 
-- **Price.** Cost is the rental price of the held hardware for as long as it is held, never weighted by utilisation. A GPU profile is priced per bound GPU-hour at the median on-demand list price of at least 3 named providers for that GPU and form factor; that price includes the host's share of CPU and memory, which are not priced again. A CPU profile is priced per instance-hour the same way for an instance of its vCPU count and memory. An offer for `g` GPUs counts as its price ÷ `g`; the median of an even count is the mean of the two middle readings. The price basis and its read date live in `reference/<release>.yaml`. A new price reading reruns nothing: USD figures are recomputed.
+- **Price.** Cost is the rental price of the held hardware for as long as it is held, never weighted by utilisation. A GPU profile is priced per bound GPU-hour at the median on-demand list price of at least 3 named providers for that GPU and form factor; that price includes the host's share of CPU and memory, which are not priced again. An offer for `g` GPUs counts as its price ÷ `g`; the median of an even count is the mean of the two middle readings. The price basis and its read date live in `reference/<release>.yaml`. A new price reading reruns nothing: USD figures are recomputed.
 - **Multiples are taken in USD.** Prover and baseline on the same GPU at the same price give the same multiple as the GPU-seconds ratio. Cost parts print in one unit for every row on a rung: USD per reply, with held seconds and the hardware named one step down.
-- **Which hardware.** A row runs on the hardware its publisher documents its own figures on. If the publisher documents both CPU and GPU, or if the probe (§10.4) shows mean NVML utilisation over the prove call below 25 %, the probe runs on each candidate (the CPU build on the CPU profile, the GPU build on the GPU profile) and the owner picks the profile before any session, from both probes' figures. The choice and its reason go in the plan. Where the publisher documents no CPU build, the plan says so and the GPU probe stands alone.
+- **One machine.** Every prover row runs on `prover-h200-hosted`, one H200, whatever hardware its publisher measures on. A prover that works on the CPUs still holds the H200 and is priced for it; device use (§4.2 #12) shows how much of the hardware it used. Why: the machine is fixed for every row, as it already is within a class (zkvm-inference's publisher measures on an L40S); a machine chosen per prover would tune each prover, and fairness would then require searching every prover's best hardware.
 - **Profiles** (`reference/<release>.yaml`):
 
 | Profile | Hardware | Use |
 |---|---|---|
-| `prover-h200-hosted` | 1 H200 SXM bound; ≥ 15 CPUs on its NUMA node, ≥ 23 in all; ≥ 200 GiB host memory; ≥ 500 GiB disk | GPU prover rows |
+| `prover-h200-hosted` | 1 H200 SXM bound; ≥ 15 CPUs on its NUMA node, ≥ 23 in all; ≥ 200 GiB host memory; ≥ 500 GiB disk | every prover row |
 | `serving-h200x<g>-hosted` | the fewest H200 that hold the release, host minimums scaled per GPU | baseline |
 | `fidelity-h200x8-hosted` | 8 H200 | Maverick reference and controls in vLLM |
 | `fidelity-h200x1-hosted` | 1 H200, host minimums of `prover-h200-hosted` | `llama.cpp` reference passes that fit one GPU (the 8B top-token scoring) |
 | `verifier-cpu-hosted` | 16 vCPU, 115 GiB, no GPU | every timed verify |
-| CPU prover | the smallest on-demand instance with at least the publisher's documented core count and at least 1.1 × the probe's peak host memory; it and its price exist before the plan is complete | CPU rows |
-
-- Why: a prover whose work runs on CPUs, priced in GPU-seconds of an idle GPU, measures our profile choice, not the prover.
 
 ### 4.7 Configuration
 
@@ -350,7 +347,6 @@ The plan lists the prover identity (§11.1) the campaign runs at and states:
 One request on the cheapest host that fits, before any session. It keeps its proof, its command log and upstream's raw output. It records:
 
 - device use: GPU utilisation, CPUs busy, peak host memory against the profile (a margin under 10 % stops the plan), peak GPU memory;
-- where the publisher measures (CPU or GPU) against the build we run and the price basis (§4.6);
 - throughput per position against the estimate;
 - the probe's proof verifies on the CPU-only verifier with no GPU;
 - a second process re-derives the same model and accepts the same setup;
@@ -410,7 +406,7 @@ Each stored output keys on the calls that made it: a setup on its own calls; ses
 | Arguments, environment or keyed inputs of a call | every output keyed on that call (§11.1) |
 | Model files | everything for the row |
 | Prompts, request shape | everything on the rung |
-| Held hardware profile | sessions; RUN, VERIFY WITHOUT WEIGHTS and FIDELITY are recomputed from them; controls and statements stay |
+| The prover profile's hardware | sessions; RUN, VERIFY WITHOUT WEIGHTS and FIDELITY are recomputed from them; controls and statements stay |
 | Verifier build only | re-verify and C1 to C3; timing of `c` and `F` stays |
 | Baseline engine pin or ladder | the baseline only |
 | Fidelity engine pin or controls | the rung's fidelity runs only |

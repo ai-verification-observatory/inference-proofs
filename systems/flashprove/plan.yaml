@@ -16,11 +16,8 @@ voids:
   image: "a new base digest voids the setup and every session"
   adapter: "a change to the integer-model fit or the prove arguments voids the setup and the sessions"
   harness: "nothing stored: the harness commit is recorded, never keyed"
-hardware:
-  publisher_measures: {device: null, source: null}
-  probe_gpu_util_mean: 64.97  # mean NVML use over prove, 2026-11-12 session
-  cpu_build: {state: null, source: null}
-  choice: "prover-h200-hosted on the h200x2 flavor, one GPU bound: commit needs more than 256 GB of host memory (systems/flashprove/README.md)"
+# prover-h200-hosted on the h200x2 flavor, one GPU bound: commit needs more than 256 GB of host
+# memory (systems/flashprove/README.md)
 profiles: {run: "prover-h200-hosted", verify: "verifier-cpu-hosted", probe: ["prover-h200-hosted"]}
 generation: {how: "marks", phase: null, upstream_line: null}
 figures:

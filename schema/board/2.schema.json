@@ -127,10 +127,7 @@
           "type": "string"
         },
         "unit": {
-          "enum": [
-            "USD/gpu_hour",
-            "USD/instance_hour"
-          ]
+          "const": "USD/gpu_hour"
         }
       },
       "required": [

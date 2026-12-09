@@ -13,11 +13,6 @@ voids:
   image: "a new base digest voids every session"
   adapter: "a change to the prove arguments voids the sessions"
   harness: "nothing stored: the harness commit is recorded, never keyed"
-hardware:
-  publisher_measures: {device: "gpu", source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md (L40S)"}
-  probe_gpu_util_mean: 63.0  # mean NVML use over prove, 2026-12-04 sessions
-  cpu_build: {state: null, source: null}
-  choice: null
 profiles: {run: "prover-h200-hosted", verify: "verifier-cpu-hosted", probe: ["prover-h200-hosted"]}
 generation: {how: "marks", phase: null, upstream_line: null}
 figures:

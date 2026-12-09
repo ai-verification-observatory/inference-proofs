@@ -43,17 +43,9 @@ class FakeGpus(CpuOnlyEnvironment):
         return self._gpus
 
 
-def gpu_host() -> dict[str, Any]:
-    """ci-cpu's host as a GPU profile's: priced by the release's `cost`, its prover CPUs on the
-    GPU's node (§4.6)."""
-    ci = yaml.safe_load((ROOT / "reference/ci.yaml").read_text())["profiles"]["ci-cpu"]
-    host = {k: v for k, v in ci.items() if k != "cost"}
-    return {**host, "cpu": {"logical_cpus_on_gpu_numa_node": 1, "logical_cpus_total_min": 2}}
-
-
 def serving_profile(count: int) -> dict[str, Any]:
-    return {**gpu_host(), "kind": "serving", "gpu": {**GPU, "count": count},
-            "pairs_with": ["ci-gpu"]}  # fmt: skip
+    ci = yaml.safe_load((ROOT / "reference/ci.yaml").read_text())["profiles"]["ci-cpu"]
+    return {**ci, "kind": "serving", "gpu": {**GPU, "count": count}, "pairs_with": ["ci-gpu"]}
 
 
 @pytest.fixture
@@ -87,7 +79,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_plan(repo, "fake", "test", profiles)
     ci = repo / "reference/ci.yaml"
     doc = yaml.safe_load(ci.read_text())
-    doc["profiles"]["ci-gpu"] = {**gpu_host(), "gpu": {**GPU, "count": 1}}
+    doc["profiles"]["ci-gpu"] = {**doc["profiles"]["ci-cpu"], "gpu": {**GPU, "count": 1}}
     doc["profiles"]["ci-serving-x2"] = serving_profile(2)
     doc["profiles"]["ci-serving-x4"] = serving_profile(4)
     ci.write_text(json.dumps(doc))
