@@ -31,18 +31,21 @@ const ID = /^[a-z0-9][a-z0-9.-]*$/;
 export const FOLDER = 'og/p';
 
 /* What the picture shows, in the card's words: the sentence the card's control reads (card/model label), then the
-   line under the numeral, the three figures, the criteria with their grades and the stamp. X reads 420 characters
-   of it at most (share.test.ts). */
+   line under the numeral, the three figures, the criteria with their grades and the stamp. A figure the record
+   lacks is said once: not again when the sentence already names it missing (an incomplete row). X reads 420
+   characters of it at most (share.test.ts). */
 export function alt(w: World, s: Sys): string {
   const f = proverFront(w, s, 'hand');
+  const said = label(w, { kind: 'prover', data: s }, 'front');
   const note = f.total.at === 'figure' && f.total.note ? ` ${f.total.note}.` : '';
-  const figs = f.figs.items.map((x) => {
+  const figs = f.figs.items.flatMap((x) => {
     const v = x.value;
-    return `${x.label}: ${v.at === 'figure' ? [v.numeral, v.unit].filter(Boolean).join(' ') : v.words}.`;
+    if (v.at === 'figure') return [`${x.label}: ${[v.numeral, v.unit].filter(Boolean).join(' ')}.`];
+    return said.toLowerCase().includes(`${x.label.toLowerCase()} `) ? [] : [`${x.label}: ${v.words}.`];
   });
   const criteria = f.criteria.rows.map((c) => `${c.name}: ${c.grade}${c.reading ? ' (our reading)' : ''}.`);
   const stamp = `${edition(w)}, data through ${w.ip.release.date}.`;
-  return [`${label(w, { kind: 'prover', data: s }, 'front')}${note}`, ...figs, ...criteria, stamp].join(' ');
+  return [`${said}${note}`, ...figs, ...criteria, stamp].join(' ');
 }
 
 export function picture(w: World, s: Sys): Picture {

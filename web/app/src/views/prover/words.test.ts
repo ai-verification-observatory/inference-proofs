@@ -126,7 +126,7 @@ describe('the board read for a page', () => {
   const sash = b.system('sash');
   if (!s || !sash) throw new Error('the board holds both provers');
   it('one prover on its model: no place printed, and the arrows stay', () => {
-    expect(rankOf(s)).toBeNull();
+    expect(rankOf(s)).toEqual({ kind: 'none', words: 'Incomplete, not ranked' });
     expect(stepTo(b, s, 1).id).toBe('flashprove');
   });
   it('a place among the ranked rows; a passed row without a required figure is incomplete, not ranked', () => {

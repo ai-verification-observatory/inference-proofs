@@ -547,30 +547,41 @@ def _record_counts(s: Session, doc: Mapping[str, object], record: Mapping[str, o
 def control_trials(
     sessions: RowSessions, output: int, refusals: P1Refusals | None = None, w: str | None = None
 ) -> tuple[list[Trial], list[str], str | None]:
-    """Every trial of C1, C2, C3 and P1 in the `controls.json` of the complete sessions at the
-    row's identity, counted or not (§6.2), whose record counts for the row (`_record_counts`;
-    `w` is the W' digest), with the ids of the controls present and the note of a perturbed
-    commitment equal to the honest one. C4 to C8 set no check (§6.3). A P1 `prover_failed` trial
-    that is not a declared refusal counts as `error` (§6.2)."""
+    """Every trial of C1, C2, C3 and P1 in the `controls.json` of the stored runs at the row's
+    identity whose record counts for the row (`_record_counts`; `w` is the W' digest), with the
+    ids of the controls present and the note of a perturbed commitment equal to the honest one.
+    C1 and C2 come from complete sessions, counted or not (§6.2). C3 and P1 are keyed on the
+    identity and the W' digest (§11.1) and count for every counted session of it whichever job
+    ran them (§11.2), so they come from any run at the identity, complete session or not; their
+    honest twin is the same run's (`_p1_refused`, and a `void` trial). C4 to C8 set no check
+    (§6.3). A P1 `prover_failed` trial that is not a declared refusal counts as `error`
+    (§6.2)."""
     declared = refusals or P1Refusals()
     trials: list[Trial] = []
     present: list[str] = []
     same_commitment = None
-    for s in (s for s in sessions.all if s.complete):
+    for s in sessions.all:
         doc = s.run.controls
         if not isinstance(doc, dict):
             continue
         path = f"{s.path}/controls.json"
+        counted = [
+            (i, c)
+            for i, c in enumerate(_list(doc.get("controls")))
+            if isinstance(c, dict)
+            and c.get("id") in (LEVEL_SUITE if s.complete else W_PRIME_CONTROLS)
+            and _record_counts(s, doc, c, w)
+        ]
         perturbed = doc.get("perturbed_commitment")
         honest = s.run.get("manifest", "commitment", "commitment_id")
-        if isinstance(perturbed, dict) and perturbed.get("commitment_id") == honest:
+        if (
+            any(c["id"] in W_PRIME_CONTROLS for _, c in counted)
+            and isinstance(perturbed, dict)
+            and perturbed.get("commitment_id") == honest
+        ):
             same_commitment = "the weight change left the commitment unchanged (§6.2)"
         seed = doc.get("control_seed")
-        for i, c in enumerate(_list(doc.get("controls"))):
-            if not isinstance(c, dict) or c.get("id") not in LEVEL_SUITE:
-                continue
-            if not _record_counts(s, doc, c, w):
-                continue
+        for i, c in counted:
             cid = str(c["id"])
             present.append(cid)
             for t in _list(c.get("trials")):

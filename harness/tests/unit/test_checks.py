@@ -547,6 +547,31 @@ def test_p1_failed_answer_on_a_system_that_does_not_declare_it_decides_nothing(
     assert model.note == "P1: no counted trial stored"
 
 
+def test_p1_of_a_run_that_is_no_complete_session_counts_at_the_w_prime_digest(
+    tree: Tree,
+) -> None:
+    """§11.1, §11.2: P1 is keyed on the identity and the W' digest, so the trials of a run at
+    the row's identity that is no complete session (1 of 5 requests proved) count for the row,
+    with the honest twin of that run; at another W' digest they count for nothing. C1 and C2
+    come from complete sessions only (§6.2)."""
+    for w, model in ((W_PRIME, ("held", None)),
+                     ("sha256:" + "ee" * 32, ("undecided", "not run"))):  # fmt: skip
+        at = Tree(tree.root / w[7:9])
+        declare(at, DECLARES_FAILED_ANSWER)
+        three_sessions(at, control_doc=controls(omit=("P1",)))
+        doc = controls(p1=("prover_failed",) * 3, c2=("accepted",) * 3,
+                       made_at={"session": IDENTITY, "verifier": BASE, "w_prime": w})  # fmt: skip
+        for c in doc["controls"]:  # type: ignore[attr-defined]
+            for t in c["trials"] if c["id"] == "P1" else ():
+                t["raw_last_line"] = FAILED_ANSWER
+        session(at, 1, 4, groups=((100, 1),), control_doc=doc)
+        assert row_sessions(at.root, RELEASE, at.level, RUNG, SYSTEM).incomplete[0].cause == (
+            "1 of 5 requests have accepted proofs"
+        )
+        found = states(at)
+        assert (found["model"], found["prompt"]) == (model, ("held", None)), w
+
+
 def test_what_ran_counts_distinct_inputs(tree: Tree) -> None:
     """§6.2: the first and last C1 positions, C3 and P1 repeat one changed input three times;
     the seeded interior positions send three; a void trial is not counted. (The fixture's C2
