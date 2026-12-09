@@ -129,6 +129,17 @@ quality_gap:
   - metric: "cosine similarity versus the floating-point baseline at 12-bit quantization (GPT-2), in the higher-fidelity mode `--accuracy` of `bench-llm`, which `deep-prove-worker` does not offer"
     value: "above 99.6%"
     source: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/README.md#L345"
+# STANDARD.md §4.2 #20, as the README states it. Scope all: the sentence names "weights and
+# activations". The code default agrees (zkml/src/quantization/mod.rs L28-L33, `unwrap_or(12)`);
+# the adapter leaves ZKML_BIT_LEN unset and weight_change.py refuses to run when it is set.
+precision:
+  scope: "all"
+  bits: 12
+  quote: >-
+    The framework quantizes weights and activations into a fixed zero-centered range. The default
+    range is `[-2^11, 2^11-1]` (12-bit symmetric quantization); the bit width can be set via the
+    `ZKML_BIT_LEN` environment variable (typical values: 8, 10, 12, 16).
+  source: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/README.md#L11"
 availability: "available"
 sources:
   relation: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/README.md#L21"
