@@ -151,7 +151,7 @@ jobs:
     env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "vllm", IPROOFS_TOP_TOKEN_LIMIT: "1"}
     flavor: null
     profile: "fidelity-h200x8-hosted"
-    image: null
+    image: "ghcr.io/ai-verification-observatory/ref-fidelity-vllm@sha256:eb047b0c425db65bdbaed4593ba38ab02d65f769ea90a47ddb6a8017c821dad2"
     call_limit_s: null
     timeout_s: null
     estimate_s: null
@@ -170,7 +170,7 @@ jobs:
     env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "vllm"}
     flavor: null
     profile: "fidelity-h200x8-hosted"
-    image: null
+    image: "ghcr.io/ai-verification-observatory/ref-fidelity-vllm@sha256:eb047b0c425db65bdbaed4593ba38ab02d65f769ea90a47ddb6a8017c821dad2"
     call_limit_s: null
     timeout_s: null
     estimate_s: null

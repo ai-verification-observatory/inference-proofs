@@ -18,10 +18,13 @@ engine:
 # fb54cdd6e6b555238d2e4833cbf2b4fe36238295 (adapter_dirty false), with the teacher-forced pass
 # (STANDARD.md §7.4, §7.5). The Llama 4 Maverick fidelity run of 2026-11-12 ran the previous
 # build, sha256:ec5a43a4..., from c3b65ba2, whose entrypoint differs only by that pass.
+# The image below adds the entrypoint and system.yaml of 8280a6c1 over that build
+# (Dockerfile.adapter, images workflow run 48305555790; adapter_dirty false): the top-token pass
+# of §7.4.
 image:
   repository: "ghcr.io/ai-verification-observatory/ref-fidelity-vllm"
-  digest: "sha256:cff50bee049bbe1388213a5f7469f9621bcec720986d1bdd59919d4d9cb77194"
-# §11.1: the image Dockerfile.adapter builds over (the pinned build above).
+  digest: "sha256:eb047b0c425db65bdbaed4593ba38ab02d65f769ea90a47ddb6a8017c821dad2"
+# §11.1: the image Dockerfile.adapter builds over (the run 43453880303 build above).
 base:
   repository: "ghcr.io/ai-verification-observatory/ref-fidelity-vllm"
   digest: "sha256:cff50bee049bbe1388213a5f7469f9621bcec720986d1bdd59919d4d9cb77194"
