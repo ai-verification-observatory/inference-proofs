@@ -23,6 +23,10 @@
     "run_manifest_digest": {
       "$ref": "../quantity/1.schema.json#/$defs/digest"
     },
+    "profile": {
+      "$comment": "the verifier profile the proofs were verified on (STANDARD.md §4.6, §6.4); absent on a record made before STANDARD.md",
+      "const": "verifier-cpu-hosted"
+    },
     "image": {
       "type": "object",
       "additionalProperties": false,

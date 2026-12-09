@@ -40,7 +40,18 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.level import CONSTANT_GROUPS
 from iproofs.measure import NullCgroupReader, Sampler, parse_strace, reduce_strace
 from iproofs.model import AdapterOut, ProofEntry
-from iproofs.runner import CpuOnlyEnvironment, Job, JobSpec, LevelRun, Runner
+from iproofs.provenance import Host
+from iproofs.runner import (
+    CpuOnlyEnvironment,
+    Job,
+    JobSpec,
+    LevelRun,
+    Runner,
+    VerifierEnvironment,
+    controls_for_run,
+    p1_prove_for_run,
+    reverify_run,
+)
 from iproofs.schema import SchemaRegistry
 from iproofs.workloads import load_workload, materialise_prompts, model_dir
 
@@ -250,15 +261,34 @@ os.execv(command[0], command)
 
 
 def level_runner(path: str, system: str = "fake", level: LevelRun = LEVEL) -> Runner:
+    """A counted session of the fake, which keeps its proofs (§5.1)."""
     entry = ROOT / "systems" / system / "entrypoint"
     env = {**ENV, "PATH": path}
     if system == "fake-broken":
         env["IPROOFS_FAKE_UPSTREAM"] = "f7cf1d696bd15cf1601f48ea4c51ae20e57c9d82"
     return Runner(InProcessRunner(entry, REGISTRY, env=env), root=ROOT, registry=REGISTRY,
-                  image=IMAGE, level=level, replay_seed=7)  # fmt: skip
+                  image=IMAGE, level=level, replay_seed=7, keep_io=True)  # fmt: skip
 
 
-def spec(results: Path, system: str = "fake", controls: bool = True) -> JobSpec:
+def on_verifier_host(runner: Runner) -> Runner:
+    """`runner` on verifier-cpu-hosted: the fixture host's CPUs, no GPU, no prover (§6.4)."""
+    host = Host(ROOT / "harness/tests/fixtures/host", run=lambda _: None, hosted=True)
+    runner.env = VerifierEnvironment(host, 3)
+    return runner
+
+
+def verified(runner: Runner, run_dir: Path) -> Path:
+    """The session's verify (§6.4): `reverify_run` on verifier-cpu-hosted."""
+    reverify_run(on_verifier_host(runner), run_dir)
+    return run_dir
+
+
+def suite(runner: Runner, run_dir: Path) -> dict[str, Any]:
+    """The verified session's control suite with SEED, on verifier-cpu-hosted (§6.2)."""
+    return read(run_dir, controls_for_run(on_verifier_host(runner), run_dir, seed=SEED).name)
+
+
+def spec(results: Path, system: str = "fake", controls: bool = False) -> JobSpec:
     return JobSpec(system, "fake-tiny-ci", 1, "ci-cpu", 1, controls, str(results), "v0.1")
 
 
@@ -272,8 +302,11 @@ def at_root(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(ROOT)
 
 
-def test_level_session_records_level_slot_traces_and_level_controls(tmp_path: Path) -> None:
+def test_level_session_records_level_slot_traces_and_level_controls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     path = f"{fake_strace(tmp_path / 'bin')}{os.pathsep}{os.environ['PATH']}"
+    seen = spy_calls(monkeypatch)
     run_dir = level_runner(path).run(spec(tmp_path / "results"))
     run, manifest = read(run_dir, "run.json"), read(run_dir, "manifest.json")
     assert run["status"] == "completed", run["failure"]
@@ -290,17 +323,22 @@ def test_level_session_records_level_slot_traces_and_level_controls(tmp_path: Pa
     assert sorted(claimed) == list(range(6))
     prompts = materialise_prompts(ROOT, wl, model_dir(ROOT, wl), 7, slot=2)
     assert prompts == stream[6:12]
-    # one verify-trace per counted verdict
-    traces = sorted((run_dir / "verify-trace").glob("*.json"))
+    # §6.4: the session verifies nothing in its own job
+    assert [sub for sub, _ in seen if sub == "verify"] == []
+    assert {p["verdict"] for p in run["proofs"]} == {None}
+    assert not (run_dir / "verify-trace").exists()
+    # its verify: one trace per proof, on verifier-cpu-hosted
+    verified(level_runner(path), run_dir)
+    traces = sorted((run_dir / "reverify/verify-trace").glob("*.json"))
     assert [t.stem for t in traces] == sorted(p["proof_id"] for p in run["proofs"])
     trace = read(traces[0].parent, traces[0].name)
     assert REGISTRY.errors("verify-trace/1", trace) == []
     assert (trace["tool"], trace["mode"], trace["gpu_visible"]) == ("strace", "in-process", False)
     assert trace["model_files_opened"] == [{"path": "/models/weights.bin", "ok": False}]
     assert trace["opened"][0]["path"] == "/etc/ld.so.cache"
-    assert trace["model_files_present"] is True  # in process, the repository's toy model
+    assert trace["model_files_present"] is False  # never fetched on the verifier host
     # controls: C1 at the first and last of a 1-token reply, 3 trials each; C2 seeds 0 to 2
-    controls = read(run_dir, "controls.json")
+    controls = suite(level_runner(path), run_dir)
     assert REGISTRY.errors("controls/1", controls) == []
     by_id = {c["id"]: c for c in controls["controls"]}
     c1 = by_id["C1"]
@@ -315,12 +353,42 @@ def test_level_session_records_level_slot_traces_and_level_controls(tmp_path: Pa
     assert all(c["identity"] == made_at for c in controls["controls"])
 
 
+def test_a_session_or_a_gpu_job_runs_no_verify(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§6.4: a counted session keeps its proofs and runs no verify or control suite in its job,
+    on any profile; nor does any job that holds a GPU."""
+    lost = level_runner(os.environ["PATH"])
+    lost.keep_io = False
+    with pytest.raises(IProofsError, match="keeps its proofs"):
+        lost.run(spec(tmp_path / "r"))
+    with pytest.raises(IProofsError, match="runs no control suite"):
+        level_runner(os.environ["PATH"]).run(spec(tmp_path / "r", controls=True))
+    assert not (tmp_path / "r").exists()
+    monkeypatch.setattr("iproofs.runner.Sampler", lambda gpu, readers: Sampler(None, readers))
+    seen = spy_calls(monkeypatch)
+    plain = Runner(InProcessRunner(ROOT / "systems/fake/entrypoint", REGISTRY, env=ENV),
+                   root=ROOT, registry=REGISTRY, image=IMAGE, env=TwoGpus())  # fmt: skip
+    with pytest.raises(IProofsError, match="runs no control suite"):
+        plain.run(spec(tmp_path / "g", controls=True))
+    run_dir = plain.run(spec(tmp_path / "g"))
+    assert read(run_dir, "run.json")["status"] == "completed"
+    session = level_runner(os.environ["PATH"])
+    session.env = TwoGpus()
+    run = read(session.run(spec(tmp_path / "s")), "run.json")
+    assert run["status"] == "completed", run["failure"]
+    assert [sub for sub, _ in seen].count("prove") == 2
+    assert "verify" not in [sub for sub, _ in seen]
+
+
 def test_level_session_without_strace_records_no_tool(tmp_path: Path) -> None:
     empty = tmp_path / "no-strace"
     empty.mkdir()
-    run_dir = level_runner(str(empty)).run(spec(tmp_path / "results", controls=False))
+    run_dir = level_runner(str(empty)).run(spec(tmp_path / "results"))
     assert read(run_dir, "run.json")["status"] == "completed"
-    for path in (run_dir / "verify-trace").glob("*.json"):
+    traces = list((verified(level_runner(str(empty)), run_dir) / "reverify/verify-trace").glob("*"))
+    assert traces
+    for path in traces:
         trace = read(path.parent, path.name)
         assert (trace["tool"], trace["trace"], trace["opened"]) == (None, None, [])
         assert REGISTRY.errors("verify-trace/1", trace) == []
@@ -330,17 +398,15 @@ def raw_runner(**env: str) -> Runner:
     """The fake at level L1 with `env` added to its stand-in upstream calls' environment."""
     containers = InProcessRunner(ROOT / "systems/fake/entrypoint", REGISTRY, env={**ENV, **env})
     return Runner(containers, root=ROOT, registry=REGISTRY, image=IMAGE, level=LEVEL,
-                  replay_seed=7)  # fmt: skip
+                  replay_seed=7, keep_io=True)  # fmt: skip
 
 
 def test_upstream_raw_output_is_kept_whole_with_its_digest(tmp_path: Path) -> None:
     """§4.3, §5.2: 3 MiB of stand-in upstream stdout, not UTF-8, is kept byte for byte, never
     cut, with the size and digest of the bytes written in the manifest and digests.txt; every
-    prove and verify call keeps its two streams."""
+    prove call keeps its two streams."""
     size = 3 << 20
-    run_dir = raw_runner(IPROOFS_FAKE_RAW_BYTES=str(size)).run(
-        spec(tmp_path / "results", controls=False)
-    )
+    run_dir = raw_runner(IPROOFS_FAKE_RAW_BYTES=str(size)).run(spec(tmp_path / "results"))
     assert read(run_dir, "run.json")["status"] == "completed"
     manifest = read(run_dir, "manifest.json")
     assert REGISTRY.errors("manifest/1", manifest) == []
@@ -353,10 +419,8 @@ def test_upstream_raw_output_is_kept_whole_with_its_digest(tmp_path: Path) -> No
     assert (run_dir / first["path"]).read_bytes() == want
     assert f"{first['path']}\t{first['digest']}\n" in (run_dir / "digests.txt").read_text()
     kept = {r["path"] for r in manifest["raw"]}
-    proofs = [f"req-{i}" for i in range(6)]
-    assert {f"raw/io/prove-{i:03d}-fake-prover{s}" for i in range(6) for s in (".out", ".err")} \
-        | {f"raw/verify/{p}/verify-000-fake-verifier{s}" for p in proofs
-           for s in (".out", ".err")} <= kept  # fmt: skip
+    assert {f"raw/io/prove-{i:03d}-fake-prover{s}" for i in range(6)
+            for s in (".out", ".err")} <= kept  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -371,7 +435,7 @@ def test_raw_output_a_line_does_not_name_is_refused(
 ) -> None:
     """§4.3: a call that exits 0 names each raw file in its command-log line, and leaves each it
     names; the files it did leave are kept as evidence of the refusal."""
-    run_dir = raw_runner(IPROOFS_FAKE_FAULT=fault).run(spec(tmp_path / "results", controls=False))
+    run_dir = raw_runner(IPROOFS_FAKE_FAULT=fault).run(spec(tmp_path / "results"))
     run, manifest = read(run_dir, "run.json"), read(run_dir, "manifest.json")
     assert (run["status"], run["failure"]["kind"], run["failure"]["step"]) == (
         "failed", "adapter", "prove")  # fmt: skip
@@ -382,8 +446,9 @@ def test_raw_output_a_line_does_not_name_is_refused(
 def test_level_suite_of_a_broken_verifier_accepts_c1(tmp_path: Path) -> None:
     empty = tmp_path / "no-strace"
     empty.mkdir()
-    run_dir = level_runner(str(empty), "fake-broken").run(spec(tmp_path / "r", "fake-broken"))
-    controls = read(run_dir, "controls.json")
+    broken = level_runner(str(empty), "fake-broken")
+    run_dir = broken.run(spec(tmp_path / "r", "fake-broken"))
+    controls = suite(broken, verified(level_runner(str(empty), "fake-broken"), run_dir))
     c1 = next(c for c in controls["controls"] if c["id"] == "C1")
     assert (c1["outcome"], c1["passed"]) == ("accepted", False)
     assert controls["disclosure_pending"] is True
@@ -407,29 +472,7 @@ def test_level_run_takes_no_repetitions(tmp_path: Path) -> None:
     assert not (tmp_path / "r").exists()
 
 
-# ---------------------------------------------------------------- weights away, docker trace
-
-
-def test_hosted_level_run_removes_cached_weights_before_verify(tmp_path: Path) -> None:
-    wl = load_workload("fake-tiny-ci", root=ROOT, registry=REGISTRY)
-    source = dataclasses.replace(wl.model.source, hub="huggingface", path=None)
-    wl = dataclasses.replace(wl, model=dataclasses.replace(wl.model, source=source))
-    cache = tmp_path / "cache/models/x"
-    shutil.copytree(model_dir(ROOT, load_workload("fake-tiny-ci", root=ROOT,
-                                                  registry=REGISTRY)), cache)  # fmt: skip
-    for p in [*cache.rglob("*"), cache]:
-        p.chmod(stat.S_IMODE(p.stat().st_mode) & ~0o222)  # read-only, as ensure_model leaves it
-    runner = Runner(InProcessRunner(ROOT / "systems/fake/entrypoint", REGISTRY), root=ROOT,
-                    registry=REGISTRY, image=IMAGE, hosted=True, level=LEVEL)  # fmt: skip
-    job = Job(spec(tmp_path), "r", tmp_path, workload=wl, models=cache)
-    runner._weights_away(job)
-    assert job.models_removed
-    assert not cache.exists()
-    paths = job.model_paths
-    assert paths is not None
-    assert str(cache / "weights.bin") in paths.files
-    assert "/models/weights.bin" in paths.files
-    assert not any(p.exists() for p in paths.host_files)
+# ---------------------------------------------------------------- docker trace
 
 
 def test_docker_verify_traced_inside_the_container(tmp_path: Path) -> None:
@@ -528,17 +571,18 @@ def test_ladder_run_serves_the_ladder_prompts_in_one_batch(ladder_repo: Path) ->
 
 
 def test_controls_of_a_stored_level_run_are_the_level_suite(tmp_path: Path) -> None:
-    """`iproofs controls RUN_DIR` on a kept level session reads `level` from its manifest."""
-    from iproofs.runner import controls_for_run  # noqa: PLC0415
-
+    """`iproofs controls RUN_DIR` on a kept level session reads `level` from its manifest and
+    runs on its verdicts, which only its verify gives (§6.4)."""
     empty = tmp_path / "no-strace"
     empty.mkdir()
-    runner = level_runner(str(empty))
-    runner.keep_io = True
-    run_dir = runner.run(spec(tmp_path / "r", controls=False))
+    run_dir = level_runner(str(empty)).run(spec(tmp_path / "r"))
     plain = Runner(InProcessRunner(ROOT / "systems/fake/entrypoint", REGISTRY, env=ENV),
                    root=ROOT, registry=REGISTRY, image=IMAGE)  # fmt: skip
-    doc = read(run_dir, controls_for_run(plain, run_dir, seed=SEED).name)
+    with pytest.raises(IProofsError, match="proves P1's trials only"):
+        controls_for_run(plain, run_dir, seed=SEED)
+    with pytest.raises(IProofsError, match="verify it first"):
+        controls_for_run(on_verifier_host(plain), run_dir, seed=SEED)
+    doc = suite(plain, verified(level_runner(str(empty)), run_dir))
     c2 = next(c for c in doc["controls"] if c["id"] == "C2")
     assert [t["seed_index"] for t in c2["trials"]] == [0, 1, 2]
     assert REGISTRY.errors("controls/1", doc) == []
@@ -570,7 +614,7 @@ def spy_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
 def test_generation_marks_are_timed_and_recorded(tmp_path: Path) -> None:
     empty = tmp_path / "no-strace"
     empty.mkdir()
-    run_dir = l1_runner(str(empty)).run(spec(tmp_path / "r", controls=False))
+    run_dir = l1_runner(str(empty)).run(spec(tmp_path / "r"))
     run = read(run_dir, "run.json")
     assert run["status"] == "completed", run["failure"]
     assert REGISTRY.errors("run/1", run) == []
@@ -579,7 +623,7 @@ def test_generation_marks_are_timed_and_recorded(tmp_path: Path) -> None:
     events = {e["event"]: e["mono_ns"] for e in run["events"]}
     assert events["prove.start"] <= marks["generation.start"] <= marks["generation.end"]
     assert marks["generation.end"] <= events["prove.end"] + 50_000_000  # one observation lag
-    plain = level_runner(str(empty)).run(spec(tmp_path / "p", controls=False))
+    plain = level_runner(str(empty)).run(spec(tmp_path / "p"))
     assert "marks" not in read(plain, "run.json")  # an adapter that writes none
 
 
@@ -603,14 +647,24 @@ def test_model_controls_use_the_adapters_perturb_and_name_the_control(
     assert made[0] == ("perturb", True)
     assert made[1:] == [(s, {"id": "C3", "perturbation": record["perturbation"]})
                         for s in ("setup", "commit")]  # fmt: skip
+    run_dir = verified(l1_runner(str(empty)), l1_runner(str(empty)).run(spec(results)))
+    # §6.2, §6.4: P1's trials prove on the session's host, with no verify ...
     seen.clear()
-    run_dir = l1_runner(str(empty)).run(spec(results))
-    by_id = {c["id"]: c for c in read(run_dir, "controls.json")["controls"]}
+    kept = p1_prove_for_run(l1_runner(str(empty)), run_dir)
+    p1 = [c for sub, c in seen if sub == "prove" and c is not True and c is not False]
+    assert p1 == [{"id": "P1", "perturbation": record["perturbation"]}] * 3
+    assert "verify" not in [sub for sub, _ in seen]
+    trial = read(kept, "trial-0/prove.json")
+    assert (trial["w_prime"], trial["failure"]) == (record["model_digest"], None)
+    kept_proofs = sorted(d.name for d in (kept / "trial-0/proofs").iterdir())
+    assert [p["proof_id"] for p in trial["proofs"]] == kept_proofs != []
+    # ... and are verified on verifier-cpu-hosted, which proves nothing
+    seen.clear()
+    by_id = {c["id"]: c for c in suite(l1_runner(str(empty)), run_dir)["controls"]}
+    assert "prove" not in [sub for sub, _ in seen]
     for cid in ("C3", "P1"):
         assert [t["outcome"] for t in by_id[cid]["trials"]] == ["rejected"] * 3, by_id[cid]
         assert by_id[cid]["passed"] is True
-    p1 = [c for sub, c in seen if sub == "prove" and c is not True and c is not False]
-    assert p1 == [{"id": "P1", "perturbation": record["perturbation"]}] * 3
 
 
 def test_model_controls_without_perturb_are_not_applicable(tmp_path: Path) -> None:
@@ -618,7 +672,8 @@ def test_model_controls_without_perturb_are_not_applicable(tmp_path: Path) -> No
     empty = tmp_path / "no-strace"
     empty.mkdir()
     run_dir = level_runner(str(empty)).run(spec(tmp_path / "r"))
-    by_id = {c["id"]: c for c in read(run_dir, "controls.json")["controls"]}
+    verified(level_runner(str(empty)), run_dir)
+    by_id = {c["id"]: c for c in suite(level_runner(str(empty)), run_dir)["controls"]}
     for cid in ("C3", "P1"):
         assert by_id[cid]["outcome"] == "not_applicable"
         assert "lists no perturb subcommand" in by_id[cid]["note"]
@@ -631,18 +686,19 @@ def test_c1_through_mutate_reply_verifies_the_honest_reply(
     empty.mkdir()
     seen = spy_calls(monkeypatch)
     run_dir = l1_runner(str(empty)).run(spec(tmp_path / "r"))
-    # the session calls mutate_reply (below): it must complete and its manifest must validate,
-    # i.e. the command-step enum has to list mutate_reply (manifest/1).
     run = read(run_dir, "run.json")
     assert run["status"] == "completed", run["failure"]
     assert REGISTRY.errors("manifest/1", read(run_dir, "manifest.json")) == []
-    c1 = next(c for c in read(run_dir, "controls.json")["controls"] if c["id"] == "C1")
+    verified(l1_runner(str(empty)), run_dir)
+    c1 = next(c for c in suite(l1_runner(str(empty)), run_dir)["controls"] if c["id"] == "C1")
     assert [t["outcome"] for t in c1["trials"]] == ["rejected"] * 6  # first and last
     assert c1["trials"][0]["mutation"]["mutated"] == {"parts": ["body.bin"],
                                                       "fields": ["reply[0]"]}  # fmt: skip
     assert sum(sub == "mutate_reply" for sub, _ in seen) == 6
     broken = l1_runner(str(empty), "fake-broken").run(spec(tmp_path / "b", "fake-broken"))
-    c1 = next(c for c in read(broken, "controls.json")["controls"] if c["id"] == "C1")
+    verified(l1_runner(str(empty), "fake-broken"), broken)
+    c1 = next(c for c in suite(l1_runner(str(empty), "fake-broken"), broken)["controls"]
+              if c["id"] == "C1")  # fmt: skip
     assert (c1["outcome"], c1["passed"]) == ("accepted", False)
 
 
@@ -657,7 +713,7 @@ def test_job_file_does_not_disclose_a_control_verify(
     empty.mkdir()
     monkeypatch.setenv("IPROOFS_FAKE_ACCEPT_WHEN_COUNTED", "1")
     run_dir = l1_runner(str(empty)).run(spec(tmp_path / "r"))
-    controls = read(run_dir, "controls.json")
+    controls = suite(l1_runner(str(empty)), verified(l1_runner(str(empty)), run_dir))
     # The verifier accepts a control trial only because its job.json reads `control: false`, the
     # same as a counted call; so a verifier-side control is accepted and the suite flags it.
     caught = [
@@ -693,18 +749,13 @@ def test_c1_part_on_a_verifier_host_mutates_on_the_verifier_cpus(
 ) -> None:
     """§6.2: `mutate_reply` takes neither weights nor a GPU, so a verifier host (no prover
     CPUs) runs C1's split part; it once failed every trial with "binds no prover CPUs"."""
-    from iproofs.provenance import Host  # noqa: PLC0415
-    from iproofs.runner import VerifierEnvironment, controls_for_run, draw_seed  # noqa: PLC0415
+    from iproofs.runner import draw_seed  # noqa: PLC0415
 
     empty = tmp_path / "no-strace"
     empty.mkdir()
-    kept = l1_runner(str(empty))
-    kept.keep_io = True
-    run_dir = kept.run(spec(tmp_path / "r", controls=False))
+    run_dir = verified(l1_runner(str(empty)), l1_runner(str(empty)).run(spec(tmp_path / "r")))
     draw_seed(REGISTRY, run_dir, control_seed=SEED)
-    host = Host(ROOT / "harness/tests/fixtures/host", run=lambda _: None, hosted=True)
-    verifier_host = l1_runner(str(empty))
-    verifier_host.env = VerifierEnvironment(host, 3)
+    verifier_host = on_verifier_host(l1_runner(str(empty)))
     seen = spy_calls(monkeypatch)
     part = read(run_dir, controls_for_run(verifier_host, run_dir, only=["C1"]).name)
     c1 = part["controls"][0]
@@ -734,24 +785,17 @@ def test_control_prove_state_is_what_commit_left(tmp_path: Path) -> None:
 
 
 def test_reverify_of_a_kept_session_on_a_verifier_host(tmp_path: Path) -> None:
-    """§6.4: `iproofs reverify` verifies every proof of a kept level session again on
-    a verifier host, under the trace, into reverify/ (the session's own traces untouched), once;
-    a GPU host is refused."""
-    from iproofs.provenance import Host  # noqa: PLC0415
-    from iproofs.runner import VerifierEnvironment, reverify_run  # noqa: PLC0415
-
+    """§6.4: `iproofs reverify` verifies every proof of a kept level session on
+    verifier-cpu-hosted, under the trace, into reverify/, once; a host with prover CPUs is
+    refused."""
     path = f"{fake_strace(tmp_path / 'bin')}{os.pathsep}{os.environ['PATH']}"
-    kept = level_runner(path)
-    kept.keep_io = True
-    run_dir = kept.run(spec(tmp_path / "r", controls=False))
-    own = sorted(p.name for p in (run_dir / "verify-trace").iterdir())
+    run_dir = level_runner(path).run(spec(tmp_path / "r"))
     with pytest.raises(IProofsError, match="verifier host"):
         reverify_run(level_runner(path), run_dir)
-    host = Host(ROOT / "harness/tests/fixtures/host", run=lambda _: None, hosted=True)
-    verifier_host = level_runner(path)
-    verifier_host.env = VerifierEnvironment(host, 3)
+    verifier_host = on_verifier_host(level_runner(path))
     record = read(run_dir, str(reverify_run(verifier_host, run_dir).relative_to(run_dir)))
     assert REGISTRY.errors("reverify/1", record) == []
+    assert record["profile"] == "verifier-cpu-hosted"
     proofs = read(run_dir, "run.json")["proofs"]
     assert [p["proof_id"] for p in record["proofs"]] == [p["proof_id"] for p in proofs]
     assert {p["verdict"] for p in record["proofs"]} == {"accept"}
@@ -760,7 +804,7 @@ def test_reverify_of_a_kept_session_on_a_verifier_host(tmp_path: Path) -> None:
         assert trace["tool"] == "strace"
         assert trace["gpu_visible"] is False
         assert trace["model_files_present"] is False
-    assert sorted(p.name for p in (run_dir / "verify-trace").iterdir()) == own
+    assert not (run_dir / "verify-trace").exists()  # the session verified nothing itself
     with pytest.raises(IProofsError, match="re-verified once"):
         reverify_run(verifier_host, run_dir)
 
@@ -812,17 +856,12 @@ def test_reverify_split_by_proof_merges_into_one_record(tmp_path: Path) -> None:
     """§6.4, one job per proof: parts verify disjoint proofs; the merge writes the record a
     whole re-verify writes (every proof once, its sha256 from the manifest, its trace and the
     host that verified it), and refuses parts that miss a proof or name another run."""
-    from iproofs.provenance import Host  # noqa: PLC0415
-    from iproofs.runner import VerifierEnvironment, merge_reverify, reverify_run  # noqa: PLC0415
+    from iproofs.runner import merge_reverify  # noqa: PLC0415
 
     path = f"{fake_strace(tmp_path / 'bin')}{os.pathsep}{os.environ['PATH']}"
-    kept = level_runner(path)
-    kept.keep_io = True
-    run_dir = kept.run(spec(tmp_path / "r", controls=False))
+    run_dir = level_runner(path).run(spec(tmp_path / "r"))
     ids = [p["proof_id"] for p in read(run_dir, "run.json")["proofs"]]
-    host = Host(ROOT / "harness/tests/fixtures/host", run=lambda _: None, hosted=True)
-    verifier_host = level_runner(path)
-    verifier_host.env = VerifierEnvironment(host, 3)
+    verifier_host = on_verifier_host(level_runner(path))
     parts = [reverify_run(verifier_host, run_dir, [pid]).parent for pid in ids]
     with pytest.raises(IProofsError, match="not the run's proofs"):
         merge_reverify(REGISTRY, run_dir, parts[1:])

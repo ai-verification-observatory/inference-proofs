@@ -154,7 +154,7 @@ def reply_sets(
     for system in sorted(rung.workloads):
         sessions = row_sessions(root, release, level, rung.id, system)
         by_slot = {slot: replies for slot, s in sessions.counted.items()
-                   if (replies := session_replies(s.run.run)) is not None}  # fmt: skip
+                   if (replies := session_replies(s.run.verified_run())) is not None}  # fmt: skip
         row = row_replies(by_slot, level.sessions.slots, rung.requests_per_session)
         if row is None:
             causes[system] = NO_ROW

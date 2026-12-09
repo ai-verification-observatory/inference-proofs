@@ -32,6 +32,7 @@ from iproofs.runner import (
     controls_for_run,
     draw_seed,
     merge_controls,
+    p1_prove_for_run,
     prepare_perturbed,
 )
 from iproofs.schema import SchemaRegistry
@@ -250,8 +251,10 @@ def test_prover_side_refused_where_no_prove_can_run(kept: tuple[Path, Path]) -> 
     r, run_dir = kept
     stored = seeded(run_dir, "stored")
     on_gpu = seeded(run_dir, "gpu-profile")
-    with pytest.raises(IProofsError, match="P1 proves on a host of ci-cpu"):
+    with pytest.raises(IProofsError, match="P1's trials were not proved on the session's"):
         controls_for_run(runner(r, env=OneCpuVerifier()), stored, only=["C1,P1"])
+    with pytest.raises(IProofsError, match="a verifier host proves nothing"):
+        p1_prove_for_run(runner(r, env=OneCpuVerifier()), stored)
     part = controls_for_run(runner(r, env=OneCpuVerifier()), stored, only=["C1"])
     doc = json.loads(part.read_text())
     machine = doc["host"]["machine"]
@@ -259,12 +262,14 @@ def test_prover_side_refused_where_no_prove_can_run(kept: tuple[Path, Path]) -> 
     assert (machine["cpu"]["bound_prover"], machine["cpu"]["bound_verifier"]) == ([], [0])
     assert doc["host"]["nonconforming"] == [
         line for line in doc["host"]["nonconforming"] if line.startswith("PC-MEM")
-    ]  # a verifier host is checked against verifier-cpu's memory only
+    ]  # a verifier host is checked against its profile's memory only
     run = json.loads((on_gpu / "run.json").read_text())
     (on_gpu / "run.json").write_text(json.dumps(run | {"profile": "prover-h200-hosted"}))
-    with pytest.raises(IProofsError, match="give --gpu"):
+    with pytest.raises(IProofsError, match="P1 proves on a host of prover-h200-hosted"):
         controls_for_run(runner(r), on_gpu, only=["P1"])
-    assert not list(on_gpu.glob("controls-part-*"))
+    with pytest.raises(IProofsError, match="P1 proves on a host of prover-h200-hosted"):
+        p1_prove_for_run(runner(r), on_gpu)
+    assert not list(on_gpu.glob("controls-part-*")) + list(on_gpu.glob("controls-p1"))
 
 
 def gpu_host(model: str) -> Host:
@@ -274,33 +279,29 @@ def gpu_host(model: str) -> Host:
 
 
 def test_prover_part_records_its_host_and_refuses_another_gpu(kept: tuple[Path, Path]) -> None:
-    """§10.5: a part that runs P1 proves on the run's GPU model; the profile checks this host
-    does not meet are recorded in the part, not refused."""
+    """§6.2, §10.5: P1 proves on the run's GPU model; a host holding a GPU runs nothing else
+    (§6.4). The profile checks this host does not meet are recorded, not refused."""
     r, run_dir = kept
     other = twin_of(run_dir, "h200-run")
     manifest = json.loads((other / "manifest.json").read_text())
     manifest["machine"]["gpu"] = {"model": "NVIDIA H200", "count_visible": 1}
     (other / "manifest.json").write_text(json.dumps(manifest))
     draw_seed(REGISTRY, other, control_seed=SEED)
-    on_h100 = GpuEnvironment(0, gpu_host("NVIDIA H100 80GB HBM3"), n_prover=1, n_verifier=1)
+    on_h100 = GpuEnvironment(0, gpu_host("NVIDIA H100 80GB HBM3"), n_prover=1)
     with pytest.raises(IProofsError, match="the run proved on 'NVIDIA H200'"):
-        controls_for_run(runner(r, env=on_h100), other, only=["P1"])
-    on_h200 = GpuEnvironment(0, gpu_host("NVIDIA H200"), n_prover=1, n_verifier=1)
-    part = controls_for_run(runner(r, env=on_h200), other, only=["C1"])
-    doc = json.loads(part.read_text())
-    assert doc["host"]["machine"]["gpu"]["model"] == "NVIDIA H200"
-    assert doc["host"]["machine"]["cpu"]["bound_prover"] == [0]
-    assert doc["host"]["nonconforming"]  # the fixture host meets few of ci-cpu's checks
+        p1_prove_for_run(runner(r, env=on_h100), other)
+    on_h200 = GpuEnvironment(0, gpu_host("NVIDIA H200"), n_prover=1)
+    with pytest.raises(IProofsError, match="this host proves P1's trials only"):
+        controls_for_run(runner(r, env=on_h200), other, only=["C1"])
     job = Job(JobSpec("fake", "fake-tiny-ci", 1, "ci-cpu", 1, True, str(r / "results"), "v0.1"),
               "run", other)  # fmt: skip
     runner_ = runner(r, env=on_h200)
     runner_._resolve_inputs(job, models=False)
     host = _part_host(runner_, job, manifest["machine"], prover_side=True)  # the run's GPU
     assert host["machine"]["gpu"]["model"] == "NVIDIA H200"  # type: ignore[index]
-    verifier_side = controls_for_run(runner(r, env=on_h100), other, only=["C2"])
-    assert json.loads(verifier_side.read_text())["host"]["machine"]["gpu"]["model"] == (
-        "NVIDIA H100 80GB HBM3"
-    )  # only proves are tied to the run's GPU
+    assert host["machine"]["cpu"]["bound_prover"] == [0]  # type: ignore[index]
+    assert host["nonconforming"]  # the fixture host meets few of ci-cpu's checks
+    assert not list(other.glob("controls-part-*")) + list(other.glob("controls-p1"))
 
 
 def test_each_control_call_logs_its_span(kept: tuple[Path, Path]) -> None:
@@ -329,7 +330,6 @@ def test_verifier_environment_binds_the_profile_cpus() -> None:
     host = Host(FIXTURE_HOST, run=lambda _: None, hosted=True)
     env = VerifierEnvironment(host, 3)
     assert env.cpus("verifier") == ("0,1,2", "0,1")
-    assert env.cpus("verifier_1") == ("0", "0,1")
     assert (env.gpu(), env.host()) == (None, host)
     with pytest.raises(IProofsError, match="binds no prover"):
         env.cpus("prover")
@@ -367,6 +367,13 @@ def test_cli_split_and_merge(
     assert [c["id"] for c in doc["controls"]] == EVERY
     assert doc["control_seed"] == seed
     assert cli.main([*base, "--only", "C1", "--seed", "0xzz"]) == 2
+    assert cli.main([*base, "--prove"]) == 2  # P1's prove step: --only P1
+    assert cli.main([*base, "--only", "C1", "--prove"]) == 2
+    assert cli.main([*base, "--only", "C1", "--gpu", "0"]) == 2  # a GPU host proves P1 only
+    assert cli.main(["--quiet", *base, "--only", "P1", "--prove"]) == 0
+    trial = json.loads((run_dir / "controls-p1/trial-0/prove.json").read_text())
+    assert trial["failure"] is None
+    assert cli.main([*base, "--only", "P1", "--prove"]) == 2  # proved once
     assert cli.main(["controls", "--prepare-perturbed", "fake-tiny-ci", "--system", "fake",
                      "--profile", "ci-cpu", "--only", "C1"]) == 2  # fmt: skip
     assert cli.main(["controls", "--prepare-perturbed", "fake-tiny-ci", "--system", "fake",
@@ -391,9 +398,8 @@ def test_cli_hosted_needs_the_pinned_base(
     cli._check_hosted_image(system, REGISTRY, json.loads((run_dir / "manifest.json").read_text()))
 
 
-def test_cli_hosted_verifier_host_and_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without --gpu a hosted controls job binds the release's verifier-cpu CPUs; with --gpu
-    the run's prover profile, as `iproofs run --gpu` does."""
+def test_cli_hosted_verifier_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without --gpu a hosted controls job binds the release's verifier-cpu-hosted CPUs."""
     from iproofs import runner as runner_mod  # noqa: PLC0415
 
     made: list[tuple[Host, int]] = []
@@ -404,14 +410,11 @@ def test_cli_hosted_verifier_host_and_gpu(monkeypatch: pytest.MonkeyPatch) -> No
             super().__init__()
 
     monkeypatch.setattr(runner_mod, "VerifierEnvironment", Spy)
-    assert isinstance(cli._verifier_host(ROOT, "v0.1", REGISTRY), Spy)
+    assert isinstance(cli._verifier_host(ROOT, "v1.0", REGISTRY), Spy)
     ((host, n),) = made
-    assert (host.hosted, n) == (True, 8)
-    with pytest.raises(IProofsError, match="no verifier-cpu"):
+    assert (host.hosted, n) == (True, 16)
+    with pytest.raises(IProofsError, match="no verifier-cpu-hosted"):
         cli._verifier_host(ROOT, "ci", REGISTRY)
-    assert cli._verifier_cpus(ROOT, "v0.1", REGISTRY) == 8  # verifier-cpu's logical_cpus
-    assert cli._verifier_cpus(ROOT, "ci", REGISTRY) == 8  # no verifier-cpu: the default
-    assert cli._verifier_cpus(ROOT, "v9.9", REGISTRY) == 8  # no reference file
 
 
 class OneCopyAtATime(InProcessRunner):

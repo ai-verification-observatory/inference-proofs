@@ -39,8 +39,10 @@ from iproofs.adapter import (
 )
 from iproofs.controls import (
     CONTROL_IDS,
+    CONTROLS_P1,
     LEVEL_SUITE,
     LEVEL_TRIALS,
+    P1_RECORD,
     SEED_RECORD,
     SEED_SCHEMA,
     HonestProof,
@@ -58,6 +60,7 @@ from iproofs.controls import (
     part_document,
     part_name,
     parts_read,
+    prove_failure,
     run_shared_controls,
     seed_document,
 )
@@ -133,6 +136,7 @@ from iproofs.quantity import (
     check_closed_division,
 )
 from iproofs.replies import read_replies, split_replies
+from iproofs.runview import RunView
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import write_json, write_jsonl, write_text
 from iproofs.serving import (
@@ -304,12 +308,15 @@ def model_paths(wl: Workload, models: Path | None) -> ModelPaths:
     return ModelPaths(frozenset(files), frozenset(dirs), tuple(host))
 
 
+Role = Literal["prover", "verifier"]
+
+
 class Environment(Protocol):
     """The host side of a job: machine record, GPU and CPU binding (§4.6)."""
 
     def host(self) -> Host: ...
     def gpu(self) -> int | None: ...
-    def cpus(self, role: Literal["prover", "verifier", "verifier_1"]) -> tuple[str, str]: ...
+    def cpus(self, role: Role) -> tuple[str, str]: ...
 
 
 # calls that run on the verifier's CPUs with no GPU and no weights: `verify`, and the
@@ -346,20 +353,18 @@ class RunnerIdentity:
 
 
 class GpuEnvironment:
-    """A GPU host (§4.6): the bound GPU by NVML index, the
-    prover's CPUs on its NUMA node and the verifier's elsewhere, a pure function of the
-    topology. `n_prover` is the profile's `cpu.logical_cpus_on_gpu_numa_node` and `n_verifier`
-    verifier-cpu's `cpu.logical_cpus`; a hosted host binds only CPUs of its own scheduler
-    affinity (`usable_topology`)."""
+    """A GPU host (§4.6): the bound GPU by NVML index and the prover's CPUs on its NUMA node, a
+    pure function of the topology. `n_prover` is the profile's
+    `cpu.logical_cpus_on_gpu_numa_node`; a hosted host binds only CPUs of its own scheduler
+    affinity (`usable_topology`). It binds no verifier: no job that holds a GPU verifies
+    (§6.4)."""
 
-    def __init__(self, gpu_index: int, host: Host, n_prover: int, n_verifier: int = 8) -> None:
+    def __init__(self, gpu_index: int, host: Host, n_prover: int) -> None:
         self._host, self._gpu = host, gpu_index
         node = host.gpu(gpu_index).get("numa_node")
         if not isinstance(node, int) or node < 0:
             raise IProofsError(ErrorKind.ENVIRONMENT, f"no NUMA node for GPU {gpu_index} (NVML)")
-        self.binding = select_cpus(
-            usable_topology(host), node, n_prover=n_prover, n_verifier=n_verifier
-        )
+        self.binding = select_cpus(usable_topology(host), node, n_prover=n_prover)
 
     def host(self) -> Host:
         return self._host
@@ -367,24 +372,24 @@ class GpuEnvironment:
     def gpu(self) -> int | None:
         return self._gpu
 
-    def cpus(self, role: Literal["prover", "verifier", "verifier_1"]) -> tuple[str, str]:
-        cpus = self.binding.roles()[role]
-        return ",".join(map(str, cpus)), ",".join(map(str, self.binding.mems))
+    def cpus(self, role: Role) -> tuple[str, str]:
+        if role != "prover":
+            raise IProofsError(ErrorKind.CONFIG, "a host holding a GPU runs no verify (§6.4)")
+        return ",".join(map(str, self.binding.prover)), ",".join(map(str, self.binding.mems))
 
 
 class ServingEnvironment(GpuEnvironment):
-    """A hosted serving host (§4.6): `gpu.count` GPUs bound by index (`--gpus`). No
-    verifier runs (a reference runs no `verify`), so the server and its tensor-parallel workers
-    get every CPU the container may use, over every NUMA node; the first GPU's node must still
-    hold `n_prover` of them (PC-CPU-NUMA)."""
+    """A hosted serving host (§4.6): `gpu.count` GPUs bound by index (`--gpus`). The server
+    and its tensor-parallel workers get every CPU the container may use, over every NUMA node;
+    the first GPU's node must still hold `n_prover` of them (PC-CPU-NUMA)."""
 
     def __init__(self, gpu_indices: Sequence[int], host: Host, n_prover: int) -> None:
         if not gpu_indices or len(set(gpu_indices)) != len(gpu_indices):
             raise IProofsError(ErrorKind.CONFIG, f"--gpus {list(gpu_indices)}: distinct indices")
-        super().__init__(gpu_indices[0], host, n_prover, n_verifier=0)  # no verifier
+        super().__init__(gpu_indices[0], host, n_prover)
         cpus = usable_topology(host).cpus
         every, nodes = tuple(sorted(c.id for c in cpus)), tuple(sorted({c.node for c in cpus}))
-        self.binding = CpuBinding(prover=every, verifier=(), verifier_1=(), mems=nodes)
+        self.binding = CpuBinding(prover=every, mems=nodes)
         self._gpus = tuple(gpu_indices)
 
     def gpus(self) -> tuple[int, ...]:
@@ -400,7 +405,7 @@ class CpuOnlyEnvironment:
     def gpu(self) -> int | None:
         return None
 
-    def cpus(self, role: Literal["prover", "verifier", "verifier_1"]) -> tuple[str, str]:
+    def cpus(self, role: Role) -> tuple[str, str]:
         """Prover on CPU 0, verifier on CPU 1 (§4.6: the two never overlap); a one-CPU
         host has nowhere else to put the verifier and is refused by the overlap check."""
         verifier = "1" if (os.cpu_count() or 1) > 1 else "0"
@@ -408,9 +413,10 @@ class CpuOnlyEnvironment:
 
 
 class VerifierEnvironment:
-    """A host without a GPU that runs only the verifier-side controls of a stored run
-    (§10.5): the verifier profile's `n_verifier` CPUs from those this process
-    may use (`usable_topology`); it binds no prover, so no prove step runs on it."""
+    """`verifier-cpu-hosted` (§4.6, §6.4): a host without a GPU that verifies the kept proofs of
+    a stored session and runs the verifier side of its controls, on `n_verifier` CPUs from those
+    this process may use (`usable_topology`); it binds no prover, so no prove step runs on
+    it."""
 
     def __init__(self, host: Host, n_verifier: int) -> None:
         topology = usable_topology(host)
@@ -425,11 +431,23 @@ class VerifierEnvironment:
     def gpu(self) -> int | None:
         return None
 
-    def cpus(self, role: Literal["prover", "verifier", "verifier_1"]) -> tuple[str, str]:
+    def cpus(self, role: Role) -> tuple[str, str]:
         if role == "prover":
             raise IProofsError(ErrorKind.CONFIG, "a verifier host binds no prover CPUs")
-        cpus = self._cpus if role == "verifier" else self._cpus[:1]
-        return ",".join(map(str, cpus)), self._mems
+        return ",".join(map(str, self._cpus)), self._mems
+
+
+def bound_roles(env: Environment) -> tuple[Role, ...]:
+    """The roles a host binds CPUs to (§4.6, §6.4): a verifier host the verifier only, a host
+    holding a GPU the prover only, a CPU host both."""
+    if isinstance(env, VerifierEnvironment):
+        return ("verifier",)
+    return ("prover",) if bound_gpus(env) else ("prover", "verifier")
+
+
+def bound_cpus(env: Environment) -> dict[str, list[int]]:
+    """The machine record's bound CPUs by role (`bound_roles`)."""
+    return {role: _cpu_list(env.cpus(role)[0]) for role in bound_roles(env)}
 
 
 STATE_AFTER_COMMIT = "state-after-commit.json"  # what io held once commit ended
@@ -608,7 +626,6 @@ class Job:
     releases: list[tuple[str, int]] = field(default_factory=list)
     verify_seconds: dict[str, float] = field(default_factory=dict)
     verdicts: dict[str, str] = field(default_factory=dict)
-    single_thread_seconds: float | None = None
     warnings: list[str] = field(default_factory=list)
     commands: list[dict[str, object]] = field(default_factory=list)
     # §5.2: the adapters' /io/commands.jsonl lines, redacted, for
@@ -634,8 +651,7 @@ class Job:
     engine_interface: str | None = None  # from the recorded engine command (§4.5)
     engine_observed: dict[str, object] | None = None  # the engine as the adapter saw it run
     level: Mapping[str, object] | None = None  # manifest `level` of a level session (§5.1)
-    model_paths: ModelPaths | None = None  # §6.4, taken before the first verify
-    models_removed: bool = False  # hosted level run: the weights left the cache before verify
+    model_paths: ModelPaths | None = None  # §6.4, what a traced verify matches its trace to
     optional_subcommands: tuple[str, ...] = ()  # from info (§6.2)
     mutate_reply_digest: str | None = None  # from info: the module C1 keys on (§11.1)
     ladder: dict[str, object] | None = None  # prove job.json of a ladder run (§4.5)
@@ -718,6 +734,7 @@ class Runner:
 
     def run(self, spec: JobSpec, *, below_minimum: bool = False, seed: int | None = None) -> Path:
         """Drive one job from `pending` to `written`; returns the run directory."""
+        self._verify_placement(spec)
         date = datetime.now(UTC).date().isoformat()
         results = Path(spec.results_root)
         run_id, staging = allocate_run_id(results, spec, date)
@@ -1436,12 +1453,35 @@ class Runner:
             failures.append(ConformanceFailure("ST", "the host's last self-test failed"))
         self.nonconforming = failures
 
+    def _verify_placement(self, spec: JobSpec) -> None:
+        """§6.4, before any step: a counted session never verifies in its own job, so it keeps
+        its proofs for the verify on verifier-cpu-hosted (§5.1) and runs no control suite; nor
+        does any job that holds a GPU."""
+        if self.level is not None and self.level.slot is not None and not self.keep_io:
+            raise IProofsError(
+                ErrorKind.CONFIG,
+                "a counted session keeps its proofs for the "
+                "verify on verifier-cpu-hosted: give --keep-io (§5.1, §6.4)",
+            )
+        if spec.control_suite and (self._no_verify() or self.level is not None):
+            raise IProofsError(ErrorKind.CONFIG, "a session, or a job that holds a GPU, runs no "
+                               "control suite: run `iproofs controls RUN_DIR` on its kept "
+                               "proofs (§6.4)")  # fmt: skip
+
+    def _no_verify(self) -> bool:
+        """§6.4: a counted session, or any job that holds a GPU, runs no verify."""
+        return (self.level is not None and self.level.slot is not None) or bool(
+            bound_gpus(self.env)
+        )
+
     def _skip(self, job: Job, state: str, log: JsonlLogger) -> bool:
-        """Controls run once per configuration, on the first successful repetition (§6.2);
-        a reference system skips commit, verify and controls (§4.5)."""
+        """Controls run once per configuration, on the first successful repetition (§6.2); a
+        counted session and a job that holds a GPU skip verify (§6.4); a reference system skips
+        commit, verify and controls (§4.5)."""
         if state == "controls" and not (job.spec.control_suite and not self.controls_done):
             return True
-        if _reference(job) and state in ("commit", "verify", "controls"):
+        skipped = ("commit", "verify", "controls") if _reference(job) else ()
+        if state in skipped or (state == "verify" and self._no_verify()):
             log.log(Event.JOB_STATE, job=job.run_id, step=state, skipped=True,
                     **{"from": job.state, "to": state})  # fmt: skip
             return True
@@ -1452,13 +1492,12 @@ class Runner:
 
     def _record_for(self, spec: JobSpec) -> dict[str, object]:
         """§4.6 from the environment's allowlisted probes."""
-        roles = ("prover", "verifier", "verifier_1")
         return machine_record(
             self.env.host(),
             results=Path(spec.results_root),
             gpu_index=self.env.gpu(),
-            cpus={role: _cpu_list(self.env.cpus(role)[0]) for role in roles},  # type: ignore[arg-type]
-            mems=_cpu_list(self.env.cpus("prover")[1]),
+            cpus=bound_cpus(self.env),
+            mems=_cpu_list(self.env.cpus(bound_roles(self.env)[0])[1]),
             provider=self.provider,
             redact=self.redact,
             gpu_indices=bound_gpus(self.env),
@@ -1550,13 +1589,8 @@ class Runner:
                 **extra,
             },
         )
-        role: Literal["prover", "verifier", "verifier_1"] = (
-            "prover" if sub not in NO_GPU_CALLS
-            else ("verifier_1" if extra.get("_single") else "verifier")
-        )  # fmt: skip
+        role: Role = "prover" if sub not in NO_GPU_CALLS else "verifier"
         job_json = json.loads((io / "job.json").read_text())
-        job_json.pop("_single", None)
-        write_json(io / "job.json", job_json)
         job.job_inputs[sub] = job_json  # the exact input, kept by a setup record (setup/1)
         cpuset, mems = self.env.cpus(role)
         started_at = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
@@ -1592,7 +1626,7 @@ class Runner:
                           gap_fraction=summary.gap_fraction, degraded=degraded,
                           read_errors_stopped=sampler.failed)  # fmt: skip
         if not control:
-            resources: StepResources | None = StepResources(
+            resources = StepResources(
                 gpu_memory_peak_mib=summary.memory_peak_mib,
                 gpu_util_mean_pct=summary.util_mean_pct,
                 gpu_util_p95_pct=summary.util_p95_pct,
@@ -1602,12 +1636,9 @@ class Runner:
                 cpu_seconds=None if cpu0 is None or cpu1 is None else (cpu1 - cpu0) / 1e6,
                 degraded=degraded,
             )
-            if sub == "verify":  # the peak over the verifier-profile calls, never the 1-CPU one
-                before = job.resources.get("verify")
-                assert resources is not None
-                resources = None if extra.get("_single") else _max_anon(before, resources)
-            if resources is not None:
-                job.resources[sub] = resources
+            if sub == "verify":  # the peak over every verify call of the job
+                resources = _max_anon(job.resources.get("verify"), resources)
+            job.resources[sub] = resources
         if oom0 is not None and oom1 is not None and oom1 > oom0:  # G-6, whatever the exit code
             raise IProofsError(ErrorKind.RESOURCE, f"{oom1 - oom0} OOM kill(s) in {sub}", step=sub)
         gpu = self._gpu_arg(sub)
@@ -2053,15 +2084,14 @@ class Runner:
                 log.log(Event.POLICY_WARNING, job=job.run_id, step="prove", detail=warning)
 
     def _verify(self, job: Job, log: JsonlLogger | None = None) -> None:
-        """Every proof on the verifier profile, then the first on one CPU (§5.1)."""
+        """Every proof on the job's verifier CPUs: a run outside a level, on a host that holds no
+        GPU (§6.4; a counted session's verdicts come from `reverify_run`)."""
         assert job.proofs is not None
         assert job.commit is not None
         entries = {p.proof_id: p for p in job.proofs.proofs or ()}
         (job.staging / "verifier").mkdir()
-        if job.level is not None:
-            self._weights_away(job)
         for i, (proof_id, _) in enumerate(job.releases):
-            seconds, verdict = self._verify_one(job, proof_id, entries[proof_id], single=False)
+            seconds, verdict = self._verify_one(job, proof_id, entries[proof_id], traced=False)
             job.verify_seconds[proof_id], job.verdicts[proof_id] = seconds, verdict
             if log is not None:
                 record = json.loads((job.staging / "verifier" / f"{proof_id}.json").read_text())
@@ -2076,14 +2106,6 @@ class Runner:
                     index=i + 1,
                     of=len(job.releases),
                 )
-            if i == 0:
-                job.single_thread_seconds, single = self._verify_one(
-                    job, proof_id, entries[proof_id], single=True
-                )
-                if single != "accept":  # the 1-CPU call verifies the same honest proof
-                    raise IProofsError(ErrorKind.ADAPTER, f"INV-TOK-2: honest proof {proof_id} "
-                                       f"not accepted on one CPU: {single}",
-                                       step="verify")  # fmt: skip
         failure = honest_verdict_failure(job.verdicts)
         if failure is not None:
             raise failure
@@ -2092,22 +2114,6 @@ class Runner:
         if isinstance(self.containers, DockerRunner):
             return DockerRunner.MODE
         return "hosted" if self.hosted else "in-process"
-
-    def _weights_away(self, job: Job) -> None:
-        """§6.4 (b), after the last prove and before the first verify: the model
-        paths a trace is matched against, taken while the files exist; then, in a hosted
-        container, the workload's weights removed from the cache. Docker never mounts them
-        into a verify container; repository test data (the fake systems) is never removed."""
-        assert job.workload is not None
-        job.model_paths = model_paths(job.workload, job.models)
-        cached = job.workload.model.source.hub != "repository" and job.serving_record is None
-        if self._mode() != "hosted" or job.models is None or not cached:
-            return
-        for p in [job.models, *job.models.rglob("*")]:  # the cache entry is read-only
-            if p.is_dir() and not p.is_symlink():
-                p.chmod(0o700)
-        shutil.rmtree(job.models)
-        job.models_removed = True
 
     def _verify_trace(
         self, job: Job, proof_id: str, trace_dir: Path, result: StepResult, io: Path
@@ -2163,7 +2169,6 @@ class Runner:
             "gpu_devices_opened": list(reduced.gpu_devices),
             "gpu_visible": given_gpu or bool(reduced.gpu_devices),
             "model_files_present": present,
-            "model_files_removed": job.models_removed,
         }
         errors = self.registry.errors("verify-trace/1", doc)
         if errors:
@@ -2181,17 +2186,17 @@ class Runner:
             )
 
     def _verify_one(
-        self, job: Job, proof_id: str, entry: ProofEntry, *, single: bool
+        self, job: Job, proof_id: str, entry: ProofEntry, *, traced: bool
     ) -> tuple[float, str]:
         """A fresh verify io dir: the proof, the verifier files from the commit record, and the
-        commitment from the harness record, never from the proof (AGENTS.md rule 6)."""
+        commitment from the harness record, never from the proof (AGENTS.md rule 6). `traced`:
+        under the file-open trace of §6.4 (the verify of a counted session)."""
         assert job.commit is not None
-        io = job.staging / "verify" / (proof_id + ("-1cpu" if single else ""))
+        io = job.staging / "verify" / proof_id
         self._check_proof(job, proof_id, "verify")
         shutil.copytree(job.staging / "io/proofs" / proof_id, io / "proof")
         files = self._verifier_files(job, io)
         request_index = entry.request_index
-        traced = job.level is not None and not single
         trace_dir = job.staging / "verify" / f"{proof_id}-trace" if traced else None
         if trace_dir is not None:
             trace_dir.mkdir(parents=True)
@@ -2204,7 +2209,6 @@ class Runner:
                 "request": job.prompts[request_index],
                 "claimed_output": list(entry.claimed_output),
                 "proof_dir": "/io/proof",
-                "_single": single,
             },
             io=io,
             ro_mounts=[(io / "verifier", "/io/verifier")] if files else [],
@@ -2212,7 +2216,7 @@ class Runner:
         )
         if trace_dir is not None:
             self._verify_trace(job, proof_id, trace_dir, result, io)
-        result_path = job.staging / "verifier" / f"{proof_id}{'-1cpu' if single else ''}.json"
+        result_path = job.staging / "verifier" / f"{proof_id}.json"
         write_json(
             result_path,
             {
@@ -2261,9 +2265,6 @@ class Runner:
         io.mkdir(parents=True)
         write_jsonl(io / "prompts.jsonl", job.prompts)  # the harness's, not io's: prove writes io
         copies = copy_state_after_commit(job.staging / "io", io)
-        if models is None and job.models_removed:  # hosted level run: fetched again (§6.4)
-            job.models = self._models(job.workload, log)
-            job.models_removed = False
         honest_models = job.models
         job.models = models or honest_models
         try:
@@ -2410,14 +2411,19 @@ class Runner:
         only: Collection[str] | None = None,
         log: JsonlLogger | None = None,
     ) -> list[dict[str, object]]:
-        """P1 (§6.2): one batch a trial on W', each trial after its own honest twin."""
+        """P1 (§6.2): one batch a trial on W', each trial after its own honest twin. A run that
+        verified in its own job proves and verifies here; a session's trials were proved on its
+        hardware and kept under controls-p1/ (`p1_prove`), and are verified here (§6.4)."""
         if only is not None and "P1" not in only:
             return []
         twin = self._honest_twin(job)
+        kept = job.staging / CONTROLS_P1 if "prover" not in bound_roles(self.env) else None
 
         def p1(k: int = 0) -> list[VerifyCall]:
             if isinstance(perturbed, str):
                 raise NotApplicable(perturbed)
+            if kept is not None:
+                return self._kept_p1(job, kept, k, perturbed)
             weights = perturbed_weights(perturbed)
             if weights is None:
                 raise NotApplicable("the perturbed weights are not on this host")
@@ -2425,8 +2431,95 @@ class Runner:
             return self._control_prove(job, "P1", work, models=weights, batches=1, log=log,
                                        trial=k, control=control)[0]  # fmt: skip
 
+        if kept is not None and not isinstance(perturbed, str):  # the trials' raw output (§4.3)
+            records = [kept / f"trial-{k}" / P1_RECORD for k in range(LEVEL_TRIALS)]
+            job.raw += [r for path in records if path.is_file() for r in _json_file(path)["raw"]]
         return [level_control_record("P1", [Series({}, p1)], lambda: [twin], verify,
                                      side="prover", trials=LEVEL_TRIALS)]  # fmt: skip
+
+    def _kept_p1(
+        self, job: Job, kept: Path, k: int, perturbed: PerturbedCommitmentRecord
+    ) -> list[VerifyCall]:
+        """P1 trial k as `p1_prove` kept it (§6.2, §6.4): its prove's failure raised again, so
+        the trial is classified as one proved here would be, or a verify call per kept proof,
+        each against the session's commitment (AGENTS.md rule 6), its bytes those proved."""
+        path = kept / f"trial-{k}" / P1_RECORD
+        if not path.is_file():
+            raise IProofsError(ErrorKind.CONFIG, f"P1 trial {k} was not proved on the session's "
+                               "hardware (iproofs controls RUN_DIR --only P1 --prove)",
+                               step="controls")  # fmt: skip
+        record = _json_file(path)
+        if record["w_prime"] != perturbed.model_digest:
+            raise IProofsError(ErrorKind.CONFIG, f"P1 trial {k} proved with W' "
+                               f"{record['w_prime']}, not {perturbed.model_digest}",
+                               step="controls")  # fmt: skip
+        failure = record["failure"]
+        if failure is not None:
+            raise IProofsError(ErrorKind(failure["kind"]), failure["message"], step="prove",
+                               exit_code=failure["exit_code"],
+                               last_lines=tuple(failure["last_lines"]))  # fmt: skip
+        calls = []
+        for i, p in enumerate(record["proofs"]):
+            pid = str(p["proof_id"])
+            proof = path.parent / "proofs" / pid
+            if Path(pid).name != pid or pid in {".", ".."} or proof_digest(proof) != p["digest"]:
+                raise IProofsError(ErrorKind.INTEGRITY, f"P1 trial {k}: proof {p['proof_id']} "
+                                   "changed after its prove", step="controls")  # fmt: skip
+            calls.append(VerifyCall("P1", i, self._commitment_id(job), tuple(p["request"]),
+                                    tuple(p["claimed_output"]), proof, tuple(p["parts"]),
+                                    {}))  # fmt: skip
+        return calls
+
+    def p1_prove(
+        self,
+        job: Job,
+        perturbed: PerturbedCommitmentRecord,
+        weights: Path,
+        out: Path,
+        host: Mapping[str, object],
+        log: JsonlLogger,
+    ) -> None:
+        """P1's prove trials on the session's hardware (§6.2), with no verify (§6.4): trial k
+        proves one batch on W' and keeps `out/trial-<k>/{prove.json, proofs/}`: the prove's
+        failure, or each released proof with its request, claimed reply, parts and digest, and
+        the raw output of its calls (§4.3). The trials stop after `LEVEL_TRIALS`, or at a trial
+        that decided nothing (`prove_failure`), as a series does (§6.2)."""
+        job.raw_dir = job.staging / CONTROLS_RAW
+        control = {"id": "P1", "perturbation": dict(perturbed.perturbation)}
+        work = job.staging / "controls-io"
+        for k in range(LEVEL_TRIALS):
+            first = len(job.raw)
+            trial = out / f"trial-{k}"
+            trial.mkdir(parents=True)
+            failure: dict[str, object] | None = None
+            proofs: list[dict[str, object]] = []
+            try:
+                calls, _ = self._control_prove(job, "P1", work, models=weights, batches=1,
+                                               log=log, trial=k, control=control)  # fmt: skip
+            except IProofsError as e:
+                if e.kind is ErrorKind.INTEGRITY:  # a proof changed on disk fails the step
+                    raise
+                failure = {"kind": str(e.kind), "message": e.message, "exit_code": e.exit_code,
+                           "last_lines": list(e.last_lines)}  # fmt: skip
+                outcome = prove_failure(e)[0]
+            else:
+                for c in calls:
+                    kept = trial / "proofs" / c.proof_dir.name
+                    shutil.move(c.proof_dir, kept)
+                    proofs.append({"proof_id": kept.name, "request": list(c.request),
+                                   "claimed_output": list(c.claimed_output),
+                                   "parts": list(c.parts),
+                                   "digest": proof_digest(kept)})  # fmt: skip
+                outcome = "proved"
+            write_json(trial / P1_RECORD, {
+                "run_id": job.run_id, "trial": k, "control": control,
+                "w_prime": perturbed.model_digest, "host": dict(host), "failure": failure,
+                "proofs": proofs, "raw": by_path(job.raw[first:])})  # fmt: skip
+            log.log(Event.CONTROL_TRIAL, job=job.run_id, step="controls", control="P1",
+                    trial=k, outcome=outcome)  # fmt: skip
+            if outcome == "error":
+                break
+        job.raw_dir = None
 
     @staticmethod
     def _log_call(
@@ -3127,7 +3220,8 @@ class Runner:
             if job.agreement:  # §7.1, per position over every request
                 m[name] = count(sum(int(a[key] or 0) for a in job.agreement.values()))
         m["proofs_count"] = count(len(job.releases))
-        m["verdicts_accept_count"] = count(sum(v == "accept" for v in job.verdicts.values()))
+        if job.verdicts:  # a job that verified (§6.4)
+            m["verdicts_accept_count"] = count(sum(v == "accept" for v in job.verdicts.values()))
         bref = f"{run_json}#/proofs"
         m |= self._untimed_commit(job, run_json)
         if not _reference(job):
@@ -3155,10 +3249,6 @@ class Runner:
         if walls:
             m["verify_seconds"] = _statistic(walls, Unit.S, Scope.VERIFY, vref)
             m["verify_seconds_total"] = measured(sum(walls), Unit.S, Scope.VERIFY, vref, None)
-        if job.single_thread_seconds is not None:
-            m["verify_single_thread_seconds"] = _statistic(
-                [job.single_thread_seconds], Unit.S, Scope.VERIFY_SINGLE_THREAD, vref
-            )
         gpu_q = self._gpu_count(job)  # INV-DERIVE-8, the input of D-GSPT-S
         gpus = int(str(gpu_q["value"])) if gpu_q is not None else 0
         pointer = job.reference.price_pointer(job.spec.profile)  # §4.6
@@ -3339,14 +3429,12 @@ def _part_host(
     proves would be another configuration's."""
     env = runner.env
     verifier_only = isinstance(env, VerifierEnvironment)
-    roles = ("verifier", "verifier_1") if verifier_only else ("prover", "verifier", "verifier_1")
-    cpus = {role: _cpu_list(env.cpus(role)[0]) for role in roles}  # type: ignore[arg-type]
     record = machine_record(
         env.host(),
         results=job.staging,
         gpu_index=env.gpu(),
-        cpus=cpus,
-        mems=_cpu_list(env.cpus(roles[0])[1]),  # type: ignore[arg-type]
+        cpus=bound_cpus(env),
+        mems=_cpu_list(env.cpus(bound_roles(env)[0])[1]),
         provider=runner.provider,
         verifier_host="separate" if verifier_only else "same_as_prover",
         redact=runner.redact,
@@ -3379,7 +3467,30 @@ def _part_host(
     return {"machine": record, "nonconforming": lines}
 
 
-def controls_for_run(  # noqa: PLR0915 (one check per refusal)
+def _stored_job(runner: Runner, run_dir: Path, doc: Mapping[str, Any], *, models: bool) -> Job:
+    """A kept session as the job its controls run in (§6.2): its resolved inputs (the weights
+    only when `models`), its manifest's records and its kept io (`_kept_io`)."""
+    spec = JobSpec(doc["system"], doc["workload"]["id"], doc["workload"]["version"],
+                   doc["profile"], doc["repetition"], True, str(run_dir.parent.parent.parent),
+                   doc["release"])  # fmt: skip
+    job = Job(spec, doc["run_id"], run_dir, log_prefix="controls-")
+    runner._resolve_inputs(job, models=models)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    job.image = manifest["system"]["image"]["ref"]
+    job.session_identity = identity.of_run(manifest)
+    job.level = manifest.get("level")
+    job.optional_subcommands = tuple(manifest["system"].get("optional_subcommands", ()))
+    job.mutate_reply_digest = manifest["system"].get("mutate_reply_digest")
+    job.commitment_record = manifest["commitment"]  # digests rechecked before every verify
+    job.proof_records = manifest["proofs"]  # proof digests rechecked before every control
+    if not (run_dir / COMMITMENT_STORE).is_dir():
+        raise IProofsError(ErrorKind.CONFIG, f"{run_dir} kept no commitment store")
+    _kept_io(runner, job, run_dir / "io", manifest)
+    job.releases = [(p["proof_id"], p["release_mono_ns"]) for p in doc["proofs"]]
+    return job
+
+
+def controls_for_run(
     runner: Runner,
     run_dir: Path,
     *,
@@ -3387,18 +3498,32 @@ def controls_for_run(  # noqa: PLR0915 (one check per refusal)
     only: Sequence[str] | None = None,
 ) -> Path:
     """`iproofs controls RUN_DIR`: the control suite against a completed run whose proof bytes
-    were kept (`--keep-io`); adds `controls.json` to the run directory (append-only), once per
-    run, whole or from parts. With `only` it runs those controls with the seed of the run's
-    controls-seed.json (`seed`, if given, must be that one) and writes a part for `--merge`
-    (§10.5); the whole suite (C1, C2, C3, P1) runs with `seed` (tests) or a fresh one, and is
-    refused once a seed record exists. The weights are resolved only when P1 runs, and P1 on a
-    GPU profile needs the runner's GPU."""
+    were kept (`--keep-io`), on the verdicts that count for it (§6.4: a session's come from its
+    re-verify). On a verifier host it adds `controls.json` to the run directory (append-only),
+    once per run, whole or from parts. With `only` it runs those controls with the seed of the
+    run's controls-seed.json (`seed`, if given, must be that one) and writes a part for
+    `--merge` (§10.5); the whole suite (C1, C2, C3, P1) runs with `seed` (tests) or a fresh
+    one, and is refused once a seed record exists. On a verifier host, P1 verifies the trials
+    `p1_prove_for_run` proved on the session's hardware (§6.2); a CPU host proves and verifies
+    them in place, for a run outside a level only. A host holding a GPU runs P1's prove trials
+    and nothing else (§6.4)."""
+    roles = bound_roles(runner.env)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    session = (manifest.get("session") or {}).get("slot") is not None
+    if "verifier" not in roles or (session and "prover" in roles):
+        raise IProofsError(ErrorKind.CONFIG, "this host proves P1's trials only (iproofs controls "
+                           "RUN_DIR --only P1 --prove); a session's controls and P1's verify run "
+                           "on verifier-cpu-hosted (§6.4)")  # fmt: skip
     if (run_dir / "controls.json").exists():  # once per run
         raise IProofsError(ErrorKind.CONFIG, f"{run_dir} already has controls.json")
     io = run_dir / "io"
     if not (io / "proofs").is_dir() or not (io / "prove.out.json").is_file():
         raise IProofsError(ErrorKind.CONFIG, f"{run_dir} kept no proofs; rerun with --keep-io")
     doc = _completed_run(run_dir)
+    verdicts = RunView.read(run_dir).verdicts()
+    if not verdicts:
+        raise IProofsError(ErrorKind.CONFIG, f"{run_dir} has no verdicts: verify it first with "
+                           "iproofs reverify RUN_DIR (§6.4)")  # fmt: skip
     ids = parse_only(only, CONTROL_IDS) if only is not None else None
     part: dict[str, object] | None = None
     if ids is not None:
@@ -3417,53 +3542,14 @@ def controls_for_run(  # noqa: PLR0915 (one check per refusal)
             ErrorKind.CONFIG,
             f"{run_dir} has {SEED_RECORD}: its suite runs in parts (--only) and --merge",
         )
-    prover = [cid for cid in ids or LEVEL_SUITE if cid == "P1"]
-    spec = JobSpec(
-        doc["system"],
-        doc["workload"]["id"],
-        doc["workload"]["version"],
-        doc["profile"],
-        doc["repetition"],
-        True,
-        str(run_dir.parent.parent.parent),
-        doc["release"],
-    )
-    job = Job(spec, doc["run_id"], run_dir, log_prefix="controls-")
-    runner._resolve_inputs(job, models=bool(prover))
-    assert job.reference is not None
-    profile = job.reference.profiles[spec.profile]
-    gpu_profile = isinstance(profile, ProverProfile) and profile.gpu is not None
-    no_gpu = gpu_profile and runner.env.gpu() is None  # GPU index 0 is a GPU
-    no_prover = isinstance(runner.env, VerifierEnvironment) or no_gpu
-    if prover and no_prover:  # a prove that cannot run here must not read as prover_failed
-        raise IProofsError(
-            ErrorKind.CONFIG,
-            f"P1 proves on a host of {spec.profile}: give --gpu on such a host, or --only "
-            "verifier-side controls",
-        )
-    manifest = json.loads((run_dir / "manifest.json").read_text())
-    job.image = manifest["system"]["image"]["ref"]
-    job.session_identity = identity.of_run(manifest)
-    job.level = manifest.get("level")
-    job.optional_subcommands = tuple(manifest["system"].get("optional_subcommands", ()))
-    job.mutate_reply_digest = manifest["system"].get("mutate_reply_digest")
-    job.commitment_record = manifest["commitment"]  # digests rechecked before every verify
-    job.proof_records = manifest["proofs"]  # proof digests rechecked before every control
-    if not (run_dir / COMMITMENT_STORE).is_dir():
-        raise IProofsError(ErrorKind.CONFIG, f"{run_dir} kept no commitment store")
+    p1 = "P1" in (LEVEL_SUITE if ids is None else ids)
+    in_place = p1 and "prover" in roles  # a CPU host proves P1's trials itself
+    job = _stored_job(runner, run_dir, doc, models=in_place)
+    _p1_ready(runner, job, prove=in_place, kept=None if in_place or not p1 else run_dir)
     if ids is not None:
-        perturbed = runner._perturbed(job)
-        if "P1" in ids and not isinstance(perturbed, str) and perturbed_weights(perturbed) is None:
-            raise IProofsError(  # a single run on the host that made them would run P1
-                ErrorKind.CONFIG,
-                f"P1: the perturbed weights of {perturbed.model_digest} are not in this host's "
-                "cache; run P1's part where they are (§10.5)",
-            )
-        host = _part_host(runner, job, manifest.get("machine") or {}, bool(prover))
+        host = _part_host(runner, job, manifest.get("machine") or {}, in_place)
         part = {"seed_record_digest": seed_digest, "host": host}
-    _kept_io(runner, job, io, manifest)
-    job.releases = [(p["proof_id"], p["release_mono_ns"]) for p in doc["proofs"]]
-    job.verdicts = {p["proof_id"]: p["verdict"] for p in doc["proofs"]}
+    job.verdicts = verdicts
     progress = None if runner.progress is None else Progress(runner.progress, 1, 1, runner.redact)
     try:
         with (run_dir / "logs/harness.jsonl").open("a") as stream:
@@ -3471,6 +3557,70 @@ def controls_for_run(  # noqa: PLR0915 (one check per refusal)
             return runner._controls(job, log, seed=seed, only=ids, part=part)
     finally:
         shutil.rmtree(run_dir / "controls-io", ignore_errors=True)
+
+
+def _p1_ready(runner: Runner, job: Job, *, prove: bool, kept: Path | None) -> None:
+    """Refuses, before any call, a P1 that cannot run here, so it never reads as `prover_failed`
+    or `not_applicable` (§6.2, §10.5): a prove here (`prove`) of a GPU profile on a host
+    without a GPU, or without W' in this host's cache; a verify of trials never proved (`kept`:
+    the run's directory)."""
+    if not (prove or kept):
+        return
+    assert job.reference is not None
+    profile = job.reference.profiles[job.spec.profile]
+    gpu_profile = isinstance(profile, ProverProfile) and profile.gpu is not None
+    if prove and gpu_profile and not bound_gpus(runner.env):
+        raise IProofsError(ErrorKind.CONFIG, f"P1 proves on a host of {job.spec.profile}: "
+                           "give --only P1 --prove --gpu on such a host")  # fmt: skip
+    perturbed = runner._no_perturb(job) or runner._perturbed(job)
+    if isinstance(perturbed, str):
+        return  # P1 does not apply; the suite records why
+    if prove and perturbed_weights(perturbed) is None:
+        raise IProofsError(ErrorKind.CONFIG, f"P1: the perturbed weights of "
+                           f"{perturbed.model_digest} are not in this host's cache; prove P1 "
+                           "where they are (§10.5)")  # fmt: skip
+    if kept is not None and not (kept / CONTROLS_P1).is_dir():
+        raise IProofsError(ErrorKind.CONFIG, f"P1's trials were not proved on the session's "
+                           f"hardware: run iproofs controls {kept.name} --only P1 --prove there "
+                           "first (§6.2, §6.4)")  # fmt: skip
+
+
+def p1_prove_for_run(runner: Runner, run_dir: Path) -> Path:
+    """`iproofs controls RUN_DIR --only P1 --prove`: P1's prove trials on the session's
+    hardware, from its kept commit state, with W' from this host's cache (§6.2), and no verify
+    (§6.4). Writes RUN_DIR/controls-p1/ once; `controls_for_run` on a verifier host verifies
+    its trials. Refused before any call: a GPU profile without a GPU here, a GPU other than the
+    session's, no W' or no W' in this host's cache."""
+    if "prover" not in bound_roles(runner.env):
+        raise IProofsError(ErrorKind.CONFIG, "a verifier host proves nothing: P1's trials prove "
+                           "on a host of the session's profile (§6.2)")  # fmt: skip
+    target = run_dir / CONTROLS_P1
+    if target.exists():
+        raise IProofsError(ErrorKind.CONFIG, f"{target} exists; P1's trials are proved once")
+    io = run_dir / "io"
+    if not (io / "proofs").is_dir() or not (io / "prove.out.json").is_file():
+        raise IProofsError(ErrorKind.CONFIG, f"{run_dir} kept no proofs; rerun with --keep-io")
+    doc = _completed_run(run_dir)
+    job = _stored_job(runner, run_dir, doc, models=True)
+    perturbed = runner._no_perturb(job) or runner._perturbed(job)
+    if isinstance(perturbed, str):
+        raise IProofsError(ErrorKind.CONFIG, f"P1: {perturbed}")
+    _p1_ready(runner, job, prove=True, kept=None)
+    weights = perturbed_weights(perturbed)
+    assert weights is not None  # _p1_ready
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    host = _part_host(runner, job, manifest.get("machine") or {}, True)
+    staging = run_dir / f".{CONTROLS_P1}-staging"
+    shutil.rmtree(staging, ignore_errors=True)
+    progress = None if runner.progress is None else Progress(runner.progress, 1, 1, runner.redact)
+    try:
+        with (run_dir / "logs/harness.jsonl").open("a") as stream:
+            log = JsonlLogger(stream, redactor=runner.redact, mono=runner.clock, on_record=progress)
+            runner.p1_prove(job, perturbed, weights, staging, host, log)
+        staging.rename(target)
+    finally:
+        shutil.rmtree(run_dir / "controls-io", ignore_errors=True)
+    return target
 
 
 def _kept_io(runner: Runner, job: Job, io: Path, manifest: Mapping[str, Any]) -> None:
@@ -3520,7 +3670,6 @@ def _reverify_job(
     # they would have, and their absence is recorded
     job.models = default_cache() / "models" / job.workload.model.digest.removeprefix("sha256:")
     job.model_paths = model_paths(job.workload, job.models)
-    job.models_removed = False
     return job
 
 
@@ -3531,13 +3680,15 @@ def reverify_part_name(ids: Sequence[str]) -> str:
 def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
     runner: Runner, run_dir: Path, only: Sequence[str] | None = None
 ) -> Path:
-    """`iproofs reverify RUN_DIR` (§6.4): every proof of a completed run whose proof bytes were
-    kept, verified again on a verifier host with no GPU, each call under the file-open trace,
-    the weights never fetched on this host. Writes `reverify/` once: the traces
-    (`reverify/verify-trace/`), the verdicts (`reverify/verifier/`) and `reverify.json`, which
-    names the run by id and manifest digest, its identity (§11.1), the image and this host's
-    machine record (each proof row names it too). With `only`, those proofs alone, into
-    `reverify-part-<ids>/` laid out the same way, for `merge_reverify` (one job per proof)."""
+    """`iproofs reverify RUN_DIR` (§6.4): the verify of a counted session, which never verifies
+    in its own job. Every proof of a completed run whose proof bytes were kept, verified on
+    verifier-cpu-hosted (no GPU), each call under the file-open trace, the weights never fetched
+    on this host. Writes `reverify/` once: the traces (`reverify/verify-trace/`), the verdicts
+    (`reverify/verifier/`) and `reverify.json`, which names the run by id and manifest digest,
+    the profile, its identity (§11.1), the image and this host's machine record (each proof row
+    names it too). Its verdicts are the session's (`RunView.verdicts`). With `only`, those
+    proofs alone, into `reverify-part-<ids>/` laid out the same way, for `merge_reverify` (one
+    job per proof)."""
     target = run_dir / (REVERIFY_DIR if only is None else reverify_part_name(only))
     if target.exists():
         raise IProofsError(ErrorKind.CONFIG, f"{target} exists; a run is re-verified once")
@@ -3580,7 +3731,7 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
                 continue
             if runner.progress is not None:  # one line per call: a stopped job says how far
                 print(f"reverify {pid}: verify started", file=runner.progress, flush=True)
-            seconds, verdict = runner._verify_one(job, pid, entries[pid], single=False)
+            seconds, verdict = runner._verify_one(job, pid, entries[pid], traced=True)
             if runner.progress is not None:
                 print(f"reverify {pid}: {verdict} in {seconds:.0f} s", file=runner.progress,
                       flush=True)  # fmt: skip
@@ -3591,6 +3742,7 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
         commit, dirty = git_state(runner.root)
         record = {"schema": "reverify/1", "run_id": doc["run_id"],
                   "run_manifest_digest": file_digest(run_dir / "manifest.json"),
+                  "profile": VERIFIER_PROFILE,
                   "image": manifest["system"]["image"], "harness": {"git_commit": commit,
                   "git_dirty": dirty}, "host": host, "proofs": rows,
                   "identity": {"session": identity.of_run(manifest),
@@ -3868,6 +4020,11 @@ def _json_object(line: str) -> dict[str, object] | None:
     except ValueError:
         return None
     return doc if isinstance(doc, dict) else None
+
+
+def _json_file(path: Path) -> dict[str, Any]:
+    doc: dict[str, Any] = json.loads(path.read_text())
+    return doc
 
 
 def by_path(raw: Sequence[Mapping[str, object]]) -> list[Mapping[str, object]]:

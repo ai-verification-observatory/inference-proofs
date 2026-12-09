@@ -17,6 +17,7 @@ rung's top-token scoring (§4.2 #16).
 """
 
 import copy
+import hashlib
 import json
 import shutil
 from collections.abc import Callable, Mapping, Sequence
@@ -316,6 +317,8 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
                                   "model_digest": manifest["workload"]["model"]["digest"],
                                   "shape": SHAPE, "calls": {}, "digest": identity},
                      })  # fmt: skip
+    manifest["proofs"] = [{**MANIFEST["proofs"][0], "proof_id": p["proof_id"],
+                           "digest": proof_sha(str(p["proof_id"]))} for p in proofs]  # fmt: skip
     manifest["system"] = {**manifest["system"], "name": system, "adapter_dirty": False,
                           "claim_digest": tree.claim_card(system),
                           "upstream": {"repo": "example/prover", "commit": "a" * 40}}  # fmt: skip
@@ -337,10 +340,24 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
                    "verifier_host": "separate" if hosted else "same_as_prover"}  # fmt: skip
         (path / "reverify").mkdir()
         (path / "reverify" / "reverify.json").write_text(json.dumps({
-            "run_id": run_id, "host": {"machine": machine},
-            "proofs": [{"proof_id": p["proof_id"], "verdict": "accept", "seconds": 2.0}
+            "run_id": run_id, "host": {"machine": machine}, "profile": "verifier-cpu-hosted",
+            "identity": {"session": identity, "verifier": BASE},
+            "proofs": [{"proof_id": p["proof_id"], "verdict": "accept", "seconds": 2.0,
+                        "proof_digest": proof_sha(str(p["proof_id"])),
+                        "trace": f"reverify/verify-trace/{p['proof_id']}.json"}
                        for p in proofs]}))  # fmt: skip
+        (path / "reverify" / "verify-trace").mkdir()
+        for p in proofs:
+            doc = trace() if traces is None else traces
+            (path / "reverify" / "verify-trace" / f"{p['proof_id']}.json").write_text(
+                json.dumps(doc)
+            )
     return path
+
+
+def proof_sha(proof_id: str) -> str:
+    """The sha256 a session's manifest records for a proof, and its re-verify verified."""
+    return "sha256:" + hashlib.sha256(proof_id.encode()).hexdigest()
 
 
 def three_sessions(tree: Tree, **kw: object) -> list[Path]:

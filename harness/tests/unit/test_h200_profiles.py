@@ -180,15 +180,11 @@ def test_flashprove_floor_is_not_the_hosted_minimum() -> None:
 
 
 def test_select_cpus_on_23_cpus() -> None:
-    """TC-CPU-HOSTED: one node of 23 CPUs (no SMT) gives 15 prover CPUs and the other 8 to the
-    verifier; 24 prover CPUs do not fit."""
+    """TC-CPU-HOSTED: one node of 23 CPUs (no SMT) gives the prover the 15 it asks for, or the
+    23 it has; the host binds no verifier (§6.4)."""
     topology = Topology(tuple(Cpu(i, 0, i, 0) for i in range(23)))
-    binding = select_cpus(topology, 0, n_prover=15)
-    assert binding.prover == tuple(range(15))
-    assert binding.verifier == tuple(range(15, 23))
-    assert binding.verifier_1 == (15,)
-    with pytest.raises(IProofsError, match="not enough CPUs for verifier emulation"):
-        select_cpus(topology, 0, n_prover=16)
+    assert select_cpus(topology, 0, n_prover=15).prover == tuple(range(15))
+    assert select_cpus(topology, 0, n_prover=24).prover == tuple(range(23))
 
 
 def test_hosted_topology_is_the_affinity(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -45,7 +45,6 @@ def test_cpuset_on_gpu_numa_node() -> None:
     on_node = {(c.package, c.core) for c in topology.cpus if c.node == node}
     cores = {(cpus[i].package, cpus[i].core) for i in binding.prover}
     assert len(cores) == min(len(binding.prover), len(on_node))  # SMT siblings only when short
-    assert not set(binding.prover) & (set(binding.verifier) | set(binding.verifier_1))
 
 
 def test_machine_record_validates(tmp_path: Path) -> None:
@@ -54,7 +53,7 @@ def test_machine_record_validates(tmp_path: Path) -> None:
     host = host_of(p)
     node = int(host.gpu(GPU)["numa_node"])  # type: ignore[call-overload]
     binding = select_cpus(usable_topology(host), node, p.cpu.logical_cpus_on_gpu_numa_node)
-    record = machine_record(host, results=tmp_path, gpu_index=GPU, cpus=binding.roles(),
+    record = machine_record(host, results=tmp_path, gpu_index=GPU, cpus={"prover": binding.prover},
                             mems=binding.mems, provider="undeclared",
                             redact=Redactor.from_host())  # fmt: skip
     registry = SchemaRegistry.from_tree(ROOT / "schema")

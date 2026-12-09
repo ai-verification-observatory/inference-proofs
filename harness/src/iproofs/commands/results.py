@@ -7,7 +7,8 @@ run directory into `results/<release>/<system>/` under the next free n, as the r
 it, and:
 
 - leaves out the proof bytes and scratch the job kept beside the records (`io/`, `verify/`,
-  `commitment/`, `controls-io/`, `.archive/`), as the earlier imports did, and every raw output
+  `commitment/`, `controls-io/`, `.archive/`, the proofs of P1's trials under `controls-p1/`),
+  as the earlier imports did, and every raw output
   file over 1 MiB (STANDARD.md §4.3, §12): it stays with the job's copy in the bucket, and the
   record that lists it keeps its digest;
 - writes the new id wherever the old one appears in the copied text files (run.json,
@@ -30,6 +31,7 @@ import shutil
 from pathlib import Path
 
 from iproofs.commands import Command
+from iproofs.controls import CONTROLS_P1
 from iproofs.errors import ErrorKind, IProofsError
 
 LEFT_OUT = ("io", "verify", "commitment", "controls-io", ".archive")
@@ -150,6 +152,17 @@ def large_raw(source: Path, path: Path) -> bool:
     )
 
 
+def left_out(source: Path, path: Path) -> bool:
+    """What an import leaves with the job's copy in the bucket: proof bytes and scratch
+    (LEFT_OUT, the proofs of P1's trials under controls-p1/, §6.2) and large raw output."""
+    rel = path.relative_to(source).parts
+    return (
+        (len(rel) == 1 and rel[0] in LEFT_OUT)
+        or (len(rel) == 3 and rel[0] == CONTROLS_P1 and rel[2] == "proofs")
+        or large_raw(source, path)
+    )
+
+
 def import_run(source: Path, results: Path, release: str) -> Path:
     """Copy `source` into results/<release>/<system>/ under the next free id; returns it."""
     run = json.loads((source / "run.json").read_text())
@@ -158,8 +171,7 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     new = next_run_id(parent, old)
     target = parent / new
     shutil.copytree(source, target, ignore=lambda d, names: [
-        n for n in names
-        if (Path(d) == source and n in LEFT_OUT) or large_raw(source, Path(d) / n)])  # fmt: skip
+        n for n in names if left_out(source, Path(d) / n)])  # fmt: skip
     files = sorted(p for p in target.rglob("*") if p.is_file())
     rewrite_id(files, old, new)
     resync_digests(source, target, files)
@@ -172,7 +184,8 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     return target
 
 
-ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "controls-raw", "reverify")
+ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "controls-raw",
+               CONTROLS_P1, "reverify")  # fmt: skip
 
 
 def add_records(source: Path, target: Path) -> list[Path]:
@@ -191,7 +204,7 @@ def add_records(source: Path, target: Path) -> list[Path]:
             raise IProofsError(ErrorKind.CONFIG, f"{dst} exists; it is added once")
         if src.is_dir():
             shutil.copytree(src, dst, ignore=lambda d, names: [
-                n for n in names if large_raw(source, Path(d) / n)])  # fmt: skip
+                n for n in names if left_out(source, Path(d) / n)])  # fmt: skip
         else:
             shutil.copyfile(src, dst)
         added.append(dst)

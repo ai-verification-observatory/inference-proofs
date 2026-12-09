@@ -18,7 +18,6 @@ from iproofs import __version__
 from iproofs.checks import (
     CHECKS,
     HELD,
-    REVERIFY_RECORD,
     RowSessions,
     Session,
     checks_from,
@@ -68,7 +67,7 @@ from iproofs.model import card_path
 from iproofs.proof_build import record_path
 from iproofs.provenance import file_digest
 from iproofs.quantity import TIME_UNITS, Grade, NullReason, Scope, SourceKind, Unit
-from iproofs.runview import RunView
+from iproofs.runview import REVERIFY_RECORD, RunView
 from iproofs.serialize import load_yaml
 from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
 
@@ -615,7 +614,7 @@ def _proved_replies(sessions: RowSessions, level: object, n: int) -> list[list[i
     the level's slots has a session of n accepted replies."""
     by_slot = {}
     for slot, session in sessions.counted.items():
-        found = session_replies(session.run.run)
+        found = session_replies(session.run.verified_run())
         if found is not None:
             by_slot[slot] = found
     return row_replies(by_slot, int_of(field_of(level, "sessions"), "slots", 0), n)
@@ -1033,18 +1032,16 @@ class _RowTree:
 def _reverify_seconds(s: Session) -> tuple[float | None, str | None]:
     """§4.2 #13 for one session: its re-verify's summed seconds over the requests its proofs
     cover, or why there is none."""
-    path = s.run.path / REVERIFY_RECORD
-    if not path.is_file():
+    doc = s.run.reverify
+    if doc is None:
         return None, NOT_ON_VERIFIER_HOST
-    doc = json.loads(path.read_text())
-    machine = (doc.get("host") or {}).get("machine") or {}
+    machine = (doc.get("host") or {}).get("machine") or {}  # type: ignore[attr-defined]
     if doc.get("run_id") != s.run_id:
         return None, "the re-verify names another run"
     if ((machine.get("container") or {}).get("execution") != "hosted" or machine.get("gpu")
             or machine.get("verifier_host") != "separate"):  # fmt: skip
         return None, NOT_ON_VERIFIER_HOST
-    timed = {str(p.get("proof_id")): p.get("seconds") for p in doc.get("proofs") or ()
-             if isinstance(p, dict)}  # fmt: skip
+    timed = {str(p.get("proof_id")): p.get("seconds") for p in s.run.reverified()}
     proofs = [p for p in s.run.run.get("proofs") or () if isinstance(p, dict)]  # type: ignore[attr-defined]
     seconds = [timed.get(str(p.get("proof_id"))) for p in proofs]
     if not proofs or any(not isinstance(x, int | float) for x in seconds):

@@ -1,22 +1,28 @@
-"""One stored run directory and its eligibility for a release (STANDARD.md §5.1, §13)."""
+"""One stored run directory, the verdicts that count for it and its eligibility for a release
+(STANDARD.md §5.1, §6.4, §13)."""
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.identity import base_of
+from iproofs.identity import base_of, of_run
 from iproofs.schema import SchemaRegistry
+
+REVERIFY_RECORD = "reverify/reverify.json"  # §6.4, beside the session's run.json
 
 
 @dataclass(frozen=True, slots=True)
 class RunView:
-    """One stored run directory: run.json, manifest.json and controls.json if present."""
+    """One stored run directory: run.json, manifest.json, and controls.json and the re-verify
+    record (§6.4) if present."""
 
     path: Path
     run: dict[str, object]
     manifest: dict[str, object]
     controls: dict[str, object] | None
+    reverify: dict[str, object] | None = None
 
     @classmethod
     def read(cls, path: Path) -> "RunView":
@@ -25,9 +31,9 @@ class RunView:
             manifest = json.loads((path / "manifest.json").read_text())
         except FileNotFoundError as e:
             raise IProofsError(ErrorKind.CONFIG, f"{path} is not a run directory") from e
-        controls_file = path / "controls.json"
-        controls = json.loads(controls_file.read_text()) if controls_file.is_file() else None
-        return cls(path, run, manifest, controls)
+        found = {name: json.loads((path / name).read_text()) if (path / name).is_file() else None
+                 for name in ("controls.json", REVERIFY_RECORD)}  # fmt: skip
+        return cls(path, run, manifest, found["controls.json"], found[REVERIFY_RECORD])
 
     def get(self, doc: str, *keys: str) -> object:
         node: object = self.run if doc == "run" else self.manifest
@@ -42,6 +48,59 @@ class RunView:
     @property
     def ok(self) -> bool:
         return self.run.get("status") == "completed"
+
+    def reverified(self) -> list[dict[str, object]]:
+        """§6.4, §11.2: the rows of this run's re-verify that count for it, each proof once: the
+        re-verify names this run and its identity, under the verifier build of its base (made
+        before STANDARD.md: in the session's own image, §11.4), and verified the bytes whose
+        sha256 the manifest records for that proof. None counts without a re-verify."""
+        doc = self.reverify
+        if doc is None or doc.get("run_id") != self.run_id:
+            return []
+        made = doc.get("identity")
+        if isinstance(made, dict):
+            same = (made.get("session"), made.get("verifier")) == (
+                of_run(self.manifest), base_of(self.manifest))  # fmt: skip
+        else:
+            image = doc.get("image")
+            same = (image.get("ref") if isinstance(image, dict) else None) == self.get(
+                "manifest", "system", "image", "ref")  # fmt: skip
+        if not same:
+            return []
+        digests = {str(p.get("proof_id")): p.get("digest") for p in _rows(self.manifest, "proofs")}
+        return [p for p in _rows(doc, "proofs")
+                if p.get("proof_digest") is not None
+                and p.get("proof_digest") == digests.get(str(p.get("proof_id")))]  # fmt: skip
+
+    def verdicts(self) -> dict[str, str]:
+        """Proof id -> the verdict that counts for the run (§6.4): its re-verify's, when it has
+        one. Without one, the verdicts its own job reached, except for a counted session made
+        under STANDARD.md, which never verifies in its own job: it has none until its re-verify
+        is stored. A session made before STANDARD.md verified in its job (§11.4)."""
+        if self.reverify is not None:
+            rows = self.reverified()
+        elif (
+            isinstance(self.manifest.get("identity"), dict)
+            and self.get("manifest", "session", "slot") is not None
+        ):
+            rows = []
+        else:
+            rows = _rows(self.run, "proofs")
+        return {str(p["proof_id"]): str(p["verdict"]) for p in rows
+                if p.get("proof_id") is not None and p.get("verdict") is not None}  # fmt: skip
+
+    def verified_run(self) -> dict[str, object]:
+        """run.json with each proof's verdict the one that counts for it (`verdicts`), for
+        readers of accepted replies (§5.1, §7.2)."""
+        verdicts = self.verdicts()
+        proofs = [{**p, "verdict": verdicts.get(str(p.get("proof_id")))}
+                  for p in _rows(self.run, "proofs")]  # fmt: skip
+        return {**self.run, "proofs": proofs}
+
+
+def _rows(doc: Mapping[str, object], key: str) -> list[dict[str, object]]:
+    found = doc.get(key)
+    return [r for r in found if isinstance(r, dict)] if isinstance(found, list) else []
 
 
 # ---------------------------------------------------------------- eligibility (§5.1)

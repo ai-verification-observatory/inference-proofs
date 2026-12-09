@@ -31,7 +31,7 @@ from iproofs.measure import (
 )
 from iproofs.model import PerturbedCommitmentRecord
 from iproofs.provenance import dockerfile_problems, model_digest
-from iproofs.runner import Job, JobSpec, Runner, _max_anon, perturbed_weights
+from iproofs.runner import JobSpec, Runner, _max_anon, perturbed_weights
 from iproofs.schema import SchemaRegistry
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -406,20 +406,6 @@ def test_cut_job_lock_is_a_named_failure(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------- single-thread verdict (L-5)
-
-
-def test_single_thread_reject_fails_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    original = Runner._verify_one
-
-    def one_cpu_rejects(self: Runner, job: Job, pid: str, entry: Any, *, single: bool) -> Any:
-        seconds, verdict = original(self, job, pid, entry, single=single)
-        return seconds, "reject" if single else verdict
-
-    monkeypatch.setattr(Runner, "_verify_one", one_cpu_rejects)
-    doc = json.loads((fake_runner().run(spec(tmp_path)) / "run.json").read_text())
-    assert doc["status"] == "failed"
-    assert doc["failure"]["step"] == "verify"
-    assert "one CPU" in doc["failure"]["message"]
 
 
 # ---------------------------------------------------------------- Dockerfile rules (M-15)

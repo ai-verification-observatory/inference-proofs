@@ -71,7 +71,7 @@ def test_machine_record_fields() -> None:
         "cpu": {
             "model": "AMD EPYC 9654 96-Core Processor", "sockets": 2, "physical_cores": 4,
             "logical_cpus": 4, "smt_active": True, "bound_prover": [0, 1],
-            "bound_verifier": [2, 3], "bound_verifier_single": [2],
+            "bound_verifier": [2, 3],
         },
         "numa": {"bound_mems": [0], "nodes": 2},
         "memory": {"total_bytes": 1584538180 * 1024, "available_bytes_at_start": 1550793824 * 1024},

@@ -364,7 +364,6 @@ def machine_record(  # noqa: PLR0913 (one keyword per record input)
     cpu = host.cpu() | {
         "bound_prover": list(cpus.get("prover", ())),
         "bound_verifier": list(cpus.get("verifier", ())),
-        "bound_verifier_single": list(cpus.get("verifier_1", ())),
     }
     nodes = host.root / "sys/devices/system/node"
     numa: dict[str, object] = {"bound_mems": list(mems)}
@@ -503,18 +502,11 @@ class Topology:
 
 @dataclass(frozen=True, slots=True)
 class CpuBinding:
-    prover: tuple[int, ...]
-    verifier: tuple[int, ...]
-    verifier_1: tuple[int, ...]
-    mems: tuple[int, ...]
+    """A host holding a GPU: the prover's CPUs and memory nodes. It binds no verifier, since no
+    job that holds a GPU verifies (STANDARD.md §6.4)."""
 
-    def roles(self) -> dict[str, list[int]]:
-        """The machine record's `cpu.bound_*` lists, keyed by role."""
-        return {
-            "prover": list(self.prover),
-            "verifier": list(self.verifier),
-            "verifier_1": list(self.verifier_1),
-        }
+    prover: tuple[int, ...]
+    mems: tuple[int, ...]
 
 
 def _ranges(text: str) -> list[int]:
@@ -563,36 +555,20 @@ def _ordered(cpus: Iterable[Cpu]) -> list[int]:
     return [g[0] for g in cores] + [cpu for g in cores for cpu in g[1:]]
 
 
-def select_cpus(
-    topology: Topology, gpu_numa_node: int, n_prover: int, n_verifier: int = 8
-) -> CpuBinding:
+def select_cpus(topology: Topology, gpu_numa_node: int, n_prover: int) -> CpuBinding:
     """§4.6: CPU and memory selection, a pure function of the topology. `n_prover` is the
     profile's `cpu.logical_cpus_on_gpu_numa_node` and has no default, so no caller binds 24 on a
     profile that asks for fewer. A node with fewer CPUs gives the prover what it has: PC-CPU-NUMA
-    records the shortfall and refuses nothing. The verifier's count stays exact, since the
-    verify figures are labelled with it (verifier-cpu, §4.6)."""
-    on_node = [c for c in topology.cpus if c.node == gpu_numa_node]
-    ordered = _ordered(on_node)
+    records the shortfall and refuses nothing."""
+    ordered = _ordered(c for c in topology.cpus if c.node == gpu_numa_node)
     if n_prover and not ordered:
         raise IProofsError(ErrorKind.ENVIRONMENT, f"no CPU on GPU NUMA node {gpu_numa_node}")
-    prover = ordered[:n_prover]
-    taken = set(prover)
-    rest = [c for c in topology.cpus if c.id not in taken]
-    nodes = sorted({c.node for c in rest}, key=lambda n: (n != gpu_numa_node, n))
-    others = [cpu for n in nodes for cpu in _ordered(c for c in rest if c.node == n)]
-    if len(others) < n_verifier:
-        raise IProofsError(
-            ErrorKind.ENVIRONMENT,
-            f"not enough CPUs for verifier emulation: {len(others)} < {n_verifier}",
-        )
-    verifier = others[:n_verifier]
-    return CpuBinding(tuple(prover), tuple(verifier), tuple(verifier[:1]), (gpu_numa_node,))
+    return CpuBinding(tuple(ordered[:n_prover]), (gpu_numa_node,))
 
 
 def select_verifier_cpus(topology: Topology, n_verifier: int) -> tuple[int, ...]:
-    """A host that only verifies, with no GPU and no prover (§10.5):
-    `n_verifier` CPUs taken as `select_cpus` takes the verifier's, NUMA nodes in order and one
-    logical CPU per physical core before SMT siblings."""
+    """A host that only verifies, with no GPU and no prover (§6.4): `n_verifier` CPUs, NUMA
+    nodes in order and one logical CPU per physical core before SMT siblings."""
     nodes = sorted({c.node for c in topology.cpus})
     ordered = [cpu for n in nodes for cpu in _ordered(c for c in topology.cpus if c.node == n)]
     if len(ordered) < n_verifier:

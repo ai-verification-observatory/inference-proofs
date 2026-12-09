@@ -94,7 +94,7 @@ def _sessions_pin(root: Path, args: argparse.Namespace, level: "Level", rung: "R
     # §7.4: the system's own proved reply to prompt 0 (slot 1's first request), which the
     # scoring path must reproduce token for token before any reference reply is scored
     first = sessions.counted.get(1)
-    own = session_replies(first.run.run) if first is not None else None
+    own = session_replies(first.run.verified_run()) if first is not None else None
     return {"sessions": runs, "prover_files": {k: sorted(v) for k, v in sorted(files.items())},
             "own_reply": None if not own else {"run": first.run_id if first else None,
                                                "reply": own[0]}}  # fmt: skip

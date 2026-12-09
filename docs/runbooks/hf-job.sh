@@ -24,14 +24,20 @@
 #                                            beside its setup record, uploaded with its archive
 #   hf-job.sh seed SYSTEM RUN_PATH           the harness only, then the seed record of a stored
 #                                            run's split control suite, written once
+#   hf-job.sh reverify SYSTEM RUN_PATH [PROOF_ID]
+#                                            on verifier-cpu-hosted (no GPU): the verify of a
+#                                            kept run, one job per counted session (§6.4)
 #   hf-job.sh controls SYSTEM RUN_PATH ID[,ID...]
 #                                            probe and install, then one part of that suite
 #   hf-job.sh merge SYSTEM RUN_PATH          the harness only, then controls.json from the parts
 #   hf-job.sh fidelity RUNG                  Level 1: the rung's reference, controls and KL in the
 #                                            ref-fidelity image (STANDARD.md §7.1, docs/runbooks/level-1.md)
 #
-# A STEP is WORKLOAD:REPETITIONS with options after further colons: `controls` (the control
-# suite, in this job), `keep-io` (the run directory keeps io/, with its proofs, and its
+# A STEP is WORKLOAD:REPETITIONS with options after further colons: `controls` (P1's prove
+# trials, on this host from the first completed run's kept state, after the run and with no
+# verify: `iproofs controls RUN --only P1 --prove`, STANDARD.md §6.2, §6.4; it needs keep-io or
+# keep-proofs, and the rest of the suite runs in `controls` jobs on verifier-cpu-hosted),
+# `keep-io` (the run directory keeps io/, with its proofs, and its
 # commitment store, and both are uploaded, so that `controls` jobs can run from the bucket;
 # the proof archive under .archive/ is then left out, since io/proofs holds the same proof),
 # `keep-proofs` (as keep-io, but the upload keeps of io/ only the proofs, the prompts and the
@@ -44,10 +50,12 @@
 # docs/runbooks/level-1.md) adds `level=L1` (the run is one session of the level; REPETITIONS
 # must be 1), `session=K` (its slot, 1 to 3) and `ladder` (a production-serving ladder run), for
 # example `l1-l31-8b-p512-o512:1:level=L1:session=1:keep-proofs` or
-# `l1-l31-8b-p512-o512:1:level=L1:ladder`;
+# `l1-l31-8b-p512-o512:1:level=L1:ladder`. A session step (`session=K`) needs keep-io or
+# keep-proofs: a counted session verifies nothing in its job, its verify is a `reverify` job
+# on verifier-cpu-hosted (§5.1, §6.4).
 # `perturbed` first commits the level's changed weights
-# on this host for the Model check (C3, P1), so a full session with its controls is
-# `l1-maverick-p512-o512:1:level=L1:session=1:perturbed:controls`. `setup=PATH` reuses a setup
+# on this host for the Model check (C3, P1), so a session with P1's prove trials is
+# `l1-maverick-p512-o512:1:level=L1:session=1:perturbed:controls:keep-proofs`. `setup=PATH` reuses a setup
 # a `setup` job uploaded, PATH = runs/<folder>/dev-results/<release>/SYSTEM/_setups/<setup id>
 # in the mounted bucket: it is copied onto this disk before the step's weights, and the run
 # checks its archive, restores it and commits nothing again (iproofs run --setup), for example
@@ -68,9 +76,12 @@
 # `iproofs controls --draw-seed` and writes controls-seed.json into the stored run, once.
 # `controls` copies the stored run (from IPROOFS_STORED_DIR, a read-only mount of it, if set),
 # runs `iproofs controls --hosted --only ID[,ID...]` against the copy with the recorded seed,
-# and uploads the part and the logs under controls/. With a GPU the job binds it and fetches
-# the weights (prover-side ids); without one it is a verifier host, which runs verifier-side
-# ids only. `merge` merges every part of that seed found under runs/*/controls/ and writes
+# and uploads the part and the logs under controls/. Without a GPU it is verifier-cpu-hosted,
+# which runs every id, P1 included: it verifies the trials P1's prove step kept under
+# controls-p1/ (§6.2, §6.4). With a GPU the job runs that prove step only (ID = P1): it binds
+# the GPU, fetches the weights and W', proves P1's trials from the run's kept state with no
+# verify, and writes controls-p1/ and their raw output into the stored run, once.
+# `merge` merges every part of that seed found under runs/*/controls/ and writes
 # controls.json, and the parts under controls-parts/, into the stored run, once.
 #
 # Environment (set with `hf jobs run -e`):
@@ -522,7 +533,14 @@ fi
 if [ "$MODE" = run ] && [ $# -ge 1 ]; then
   for step in "${@:2}"; do
     IFS=: read -r _ _ opts <<< "$step"
-    has_opt "${opts:-}" keep-io || has_opt "${opts:-}" keep-proofs || continue
+    if ! has_opt "${opts:-}" keep-io && ! has_opt "${opts:-}" keep-proofs; then
+      case ":${opts:-}:" in
+        *:session=*|*:controls:*)  # STANDARD.md §5.1, §6.2, §6.4
+          log "$step: a session's verify and P1's prove trials read its kept proofs and state; add keep-proofs"
+          exit 2 ;;
+      esac
+      continue
+    fi
     if has_opt "${opts:-}" keep-io && [ "$1" = flashprove ]; then
       log "keep-io is refused for flashprove: io/ holds a weights copy, commitment/ the prover's key; use keep-proofs"
       exit 2
@@ -859,7 +877,7 @@ if [ "$MODE" = reverify ] && [ "$NGPU" -gt 0 ]; then
   exit 2
 fi
 if { [ "$MODE" = controls ] || [ "$MODE" = reverify ]; } && [ "$NGPU" -eq 0 ]; then
-  log "a verifier host: no binding check and no self-test; verifier-side ids only"
+  log "a verifier host: no binding check and no self-test"
 else  # a GPU host: the binding check and the self-test, as for run and probe
   log "binding check: the CPUs iproofs run ${GPU_ARGS[*]} binds on $PROFILE"
   "$PY" - "${GPUS:-$GPU}" "$PROFILE" "$RELEASE" <<'EOF'
@@ -879,7 +897,7 @@ serving = found.kind == "serving"
 env = ServingEnvironment(gpus, host, n) if serving else GpuEnvironment(gpus[0], host, n)
 binding = env.binding
 print(f"binding: GPUs {gpus}, {len(binding.prover)} prover CPUs on NUMA node "
-      f"{binding.mems[0]}, {len(binding.verifier)} verifier CPUs")
+      f"{binding.mems[0]}; no verifier CPUs: a GPU host verifies nothing (§6.4)")
 EOF
   BOUND=$?
   log "binding check exit $BOUND (not 0: every iproofs run on this GPU refuses to start)"
@@ -899,26 +917,23 @@ fi
 if [ "$MODE" = controls ]; then
   # STANDARD.md §10.5: one part of the suite, against a copy of the stored run on this disk
   SEED=$(record_seed "$READ_FROM/controls-seed.json")
-  # a prover-side id where no prove can run is refused here, before the copy and the weights
-  if ! "$PY" - "$CSYSTEM" "$IDS" "$NGPU" <<'EOF'
-import sys
-from pathlib import Path
-
-from iproofs.runner import control_suite
-from iproofs.schema import SchemaRegistry
-
-system, ids, ngpu = sys.argv[1], sys.argv[2].split(","), int(sys.argv[3])
-root = Path.cwd()
-sides = dict(control_suite(root, SchemaRegistry.from_tree(root / "schema"), system))
-prover = [cid for cid in ids if sides.get(cid) == "prover"]
-if prover and ngpu == 0:
-    print(f"prover-side ids {', '.join(prover)} need a GPU flavor; this host has none")
-    sys.exit(2)
-EOF
-  then
-    log "refused before the copy"
+  # STANDARD.md §6.4: a GPU host runs P1's prove step only; verifier-cpu-hosted runs every id,
+  # P1's verify of the kept trials included. Refused here, before the copy and the weights.
+  if [ "$NGPU" -gt 0 ] && [ "$IDS" != P1 ]; then
+    log "a GPU host proves P1's trials only (ID = P1); $IDS runs on a verifier host (§6.4)"
     exit 2
   fi
+  if [ "$NGPU" -gt 0 ] && [ -e "$READ_FROM/controls-p1" ]; then
+    log "$RUN_PATH already has controls-p1/: P1's trials are proved once"
+    exit 2
+  fi
+  case ",$IDS," in
+    *,P1,*)
+      if [ "$NGPU" -eq 0 ] && [ ! -d "$READ_FROM/controls-p1" ]; then
+        log "$RUN_PATH has no controls-p1/: prove P1's trials first (hf-job.sh controls $CSYSTEM $RUN_PATH P1 on a GPU host)"
+        exit 2
+      fi ;;
+  esac
   if [ "$NGPU" -gt 0 ] && [ "$BOUND" -ne 0 ]; then
     log "the binding check failed; stopping before the copy and the weights"
     exit 3
@@ -939,7 +954,7 @@ EOF
       log "fetch-model $workload failed or reached the deadline; stopping"
       exit 3
     fi
-    extra=(--gpu "$GPU")
+    extra=(--gpu "$GPU" --prove)
     case ",$IDS," in
       *,P1,*)  # P1 proves with W', which must be in this host's cache: the adapter's perturb
         # makes it again (prepare-perturbed into a scratch root, its record not used); P1 is
@@ -953,16 +968,30 @@ EOF
     esac
   fi
   log "controls $IDS, seed $SEED (from controls-seed.json), ${extra[*]:-no GPU}, at most $(left) s"
+  seed_args=(--seed "$SEED")
+  [ "$NGPU" -gt 0 ] && seed_args=()  # the prove step draws nothing
   # a progress line per control call that returns (control.call): what a rerun's timeout is
   # sized from if this job stops at its deadline (§10.5)
-  budgeted env -u HF_TOKEN "$IP" controls "$RUN" --hosted "${extra[@]}" \
-    --provider "$PROVIDER" --only "$IDS" --seed "$SEED"
+  budgeted env -u HF_TOKEN "$IP" controls "$RUN" --hosted ${extra[@]+"${extra[@]}"} \
+    --provider "$PROVIDER" --only "$IDS" ${seed_args[@]+"${seed_args[@]}"}
   rc=$?
-  # 0 the part is written; 2 refused (a prover-side id on a verifier host, a GPU other than the
-  # run's, a part that exists); 124 or 137 stopped at the deadline: no part (§10.5).
+  # 0 the part (or P1's trials) is written; 2 refused (P1's trials not proved yet, a GPU other
+  # than the run's, a part that exists); 124 or 137 stopped at the deadline: nothing (§10.5).
   log "controls exit $rc"
   mkdir -p "$OUT/controls"
-  cp "$RUN"/controls-part-*.json "$OUT/controls/" 2>/dev/null || log "no part written"
+  if [ "$NGPU" -gt 0 ] && [ "$rc" -eq 0 ]; then  # P1's trials into the stored run, once
+    cp -R "$RUN/controls-p1" "$OUT/controls/"
+    if [ -e "$STORED/controls-p1" ]; then
+      log "$RUN_PATH has controls-p1/ now; these trials are discarded"
+      exit 2
+    fi
+    mkdir -p "$STORED/controls-raw"
+    cp -R "$RUN/controls-raw/." "$STORED/controls-raw/" 2>/dev/null || true
+    cp -R "$RUN/controls-p1" "$STORED/controls-p1"
+    log "P1's trials written to $RUN_PATH/controls-p1/"
+  else
+    cp "$RUN"/controls-part-*.json "$OUT/controls/" 2>/dev/null || log "no part written"
+  fi
   cp -R "$RUN/logs" "$OUT/controls/logs"
   exit "$rc"
 fi
@@ -1151,7 +1180,7 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
   exit "$rc"
 fi
 if { [ "$MODE" != run ] && [ "$MODE" != setup ]; } || [ $# -lt 2 ]; then
-  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:setup=PATH]..."
+  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io|:keep-proofs][:high][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:setup=PATH]..."
   log "       hf-job.sh setup SYSTEM WORKLOAD[:level=ID]"
   log "       hf-job.sh seed|merge SYSTEM RUN_PATH | hf-job.sh controls SYSTEM RUN_PATH ID[,ID...]"
   exit 2
@@ -1219,11 +1248,12 @@ for step in "$@"; do
   fi
   extra=()
   level_step=0
+  p1_step=0
   setup_from=""
   IFS=: read -r -a flags <<< "${opts:-}"
   for flag in ${flags[@]+"${flags[@]}"}; do
     case "$flag" in
-      controls) extra+=(--control-suite) ;;
+      controls) p1_step=1 ;;  # P1's prove trials after the run (STANDARD.md §6.2, §6.4)
       keep-io|keep-proofs) extra+=(--keep-io) ;;  # keep-proofs: pruned after the run
       high) extra+=(--load high) ;;
       from=*) extra+=(--prompts-from "${IPROOFS_UPLOAD_DIR:-/upload}/${flag#from=}") ;;
@@ -1348,6 +1378,7 @@ if reference_role(root, sys.argv[1]) == "serve":
     UPLOADER=$!
     log "keep-io: each released proof goes up to $UPLOAD_FOLDER as it is seen"
   fi
+  before=$(ls -d "$DEV/$RELEASE/$SYSTEM"/*/ 2>/dev/null || true)  # the runs of earlier steps
   log "run $SYSTEM $workload x${reps:-1} ${extra[*]:-} ${image_args[*]:-}, at most $remaining s"
   env -u HF_TOKEN timeout --kill-after=60 "$remaining" "$IP" run --system "$SYSTEM" \
     --workload "$workload" --profile "$PROFILE" --hosted "${GPU_ARGS[@]}" --provider "$PROVIDER" \
@@ -1361,6 +1392,22 @@ if reference_role(root, sys.argv[1]) == "serve":
   if [ -n "$UPLOADER" ]; then  # one last pass over the released proofs, then the final upload
     touch "$WORK/proof-uploader.stop"
     wait "$UPLOADER" 2>/dev/null || true
+  fi
+  if [ "$p1_step" -eq 1 ]; then  # STANDARD.md §6.2: P1's trials on the session's hardware, from
+    # its kept state (before keep-proofs prunes it), with no verify (§6.4); once per configuration
+    for made in "$DEV/$RELEASE/$SYSTEM"/*/; do
+      case "$before" in *"$made"*) continue ;; esac
+      status=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["status"])' \
+        "$made/run.json" 2>/dev/null)
+      [ "$status" = completed ] || continue
+      log "controls ${made#"$DEV"/} --only P1 --prove on GPU $GPU, at most $(left) s"
+      if ! budgeted env -u HF_TOKEN "$IP" controls "$made" --only P1 --prove --hosted --gpu "$GPU" \
+        --provider "$PROVIDER"; then
+        log "P1's prove step failed: hf-job.sh controls $SYSTEM RUN_PATH P1 on a GPU host runs it again"
+        failed=1
+      fi
+      break
+    done
   fi
   has_opt "${opts:-}" keep-proofs && keep_proofs_only
   if has_opt "${opts:-}" keep-io || has_opt "${opts:-}" keep-proofs; then  # what the upload copies

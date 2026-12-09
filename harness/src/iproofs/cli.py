@@ -238,8 +238,13 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         help="this container is the run's pinned image; run each call in it as a process",
     )
     p.add_argument(
-        "--gpu", type=int, metavar="INDEX", help="the bound GPU, for prover-side controls"
+        "--prove",
+        action="store_true",
+        help="with --only P1: prove P1's trials on the session's hardware into "
+        "RUN_DIR/controls-p1/, with no verify; a session's other controls, and P1's verify, run "
+        "with --hosted on verifier-cpu-hosted (§6.2, §6.4)",
     )
+    p.add_argument("--gpu", type=int, metavar="INDEX", help="with --prove: the bound GPU")
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
 
     p = command("identity", "print the prover identity digest of a stored session or setup (§11.1)")
@@ -495,7 +500,6 @@ def run(args: argparse.Namespace) -> int:
             _prover_cpus(root, args.profile, registry, _release(root, args.level))
             if args.gpu is not None or args.gpus
             else 24,
-            _verifier_cpus(root, _release(root, args.level), registry),
             args.gpus,
         ),
         hosted=args.hosted,
@@ -584,7 +588,6 @@ def _make_setup(root: Path, args: argparse.Namespace) -> int:
             _prover_cpus(root, args.profile, registry, _release(root, args.level))
             if args.gpu is not None or args.gpus
             else 24,
-            _verifier_cpus(root, _release(root, args.level), registry),
             args.gpus,
         ),
         hosted=args.hosted,
@@ -619,14 +622,10 @@ def _operator(root: Path, args: argparse.Namespace) -> "RunnerIdentity":
 
 
 def _environment(
-    gpu: int | None,
-    hosted: bool,
-    n_prover: int,
-    n_verifier: int = 8,
-    gpus: list[int] | None = None,
+    gpu: int | None, hosted: bool, n_prover: int, gpus: list[int] | None = None
 ) -> "Environment | None":
-    """The GPU host for `--gpu`, binding `n_prover` prover CPUs and `n_verifier` verifier
-    CPUs, or a serving host for `--gpus` (§4.6); without either, the CPU-only host."""
+    """The GPU host for `--gpu`, binding `n_prover` prover CPUs and no verifier (§6.4), or a
+    serving host for `--gpus` (§4.6); without either, the CPU-only host."""
     from iproofs.provenance import Host  # noqa: PLC0415
     from iproofs.runner import GpuEnvironment, ServingEnvironment  # noqa: PLC0415
 
@@ -634,19 +633,7 @@ def _environment(
         return ServingEnvironment(gpus, Host(hosted=hosted), n_prover)
     if gpu is None:
         return None
-    return GpuEnvironment(gpu, Host(hosted=hosted), n_prover, n_verifier)
-
-
-def _verifier_cpus(root: Path, release: str, registry: "SchemaRegistry") -> int:
-    """The verifier CPUs every host binds: verifier-cpu's `cpu.logical_cpus` in the release's
-    reference file, so a GPU host and a verifier-only host bind the same count
-    (§10.5); 8, the default of `select_cpus`, for a release without that profile."""
-    from iproofs.model import VerifierProfile, load_reference  # noqa: PLC0415
-
-    if not (root / "reference" / f"{release}.yaml").is_file():
-        return 8
-    profile = load_reference(release, root, registry).profiles.get("verifier-cpu")
-    return profile.cpu.logical_cpus if isinstance(profile, VerifierProfile) else 8
+    return GpuEnvironment(gpu, Host(hosted=hosted), n_prover)
 
 
 def at_least_one(text: str) -> int:
@@ -763,11 +750,18 @@ def _containers(
 
 
 def controls(args: argparse.Namespace) -> int:
-    """`iproofs controls RUN_DIR`: add controls.json to a completed run kept with --keep-io;
-    with --draw-seed, the split suite's seed record; with --only, one part of the suite, with
-    that seed; and with --merge, controls.json from the parts (§10.5)."""
+    """`iproofs controls RUN_DIR`: add controls.json to a completed run kept with --keep-io, on
+    verifier-cpu-hosted; with --draw-seed, the split suite's seed record; with --only, one part
+    of the suite, with that seed; with --merge, controls.json from the parts (§10.5); with
+    --only P1 --prove, P1's prove trials on the session's hardware (§6.2, §6.4)."""
     from iproofs.controls import parse_control_seed  # noqa: PLC0415
-    from iproofs.runner import Runner, controls_for_run, draw_seed, merge_controls  # noqa: PLC0415
+    from iproofs.runner import (  # noqa: PLC0415
+        Runner,
+        controls_for_run,
+        draw_seed,
+        merge_controls,
+        p1_prove_for_run,
+    )
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
 
@@ -776,7 +770,7 @@ def controls(args: argparse.Namespace) -> int:
     if args.run_dir is None:
         raise IProofsError(ErrorKind.CONFIG, "give a RUN_DIR")
     root = repo_root(Path.cwd())
-    alone = args.only or args.seed or args.hosted or args.gpu is not None
+    alone = args.only or args.seed or args.hosted or args.gpu is not None or args.prove
     if args.merge or args.draw_seed:
         flag = "--merge" if args.merge else "--draw-seed"
         if alone or (args.merge and args.draw_seed):
@@ -788,8 +782,7 @@ def controls(args: argparse.Namespace) -> int:
         else:
             print(merge_controls(registry_, args.run_dir, args.merge))
         return 0
-    if args.seed is not None and not args.only:  # a whole suite draws its own (§6.2)
-        raise IProofsError(ErrorKind.CONFIG, "--seed goes with --only; a whole suite draws one")
+    _check_controls_flags(args)
     seed = parse_control_seed(args.seed) if args.seed is not None else None
     run = json.loads((args.run_dir / "run.json").read_text())
     manifest = json.loads((args.run_dir / "manifest.json").read_text())
@@ -802,9 +795,8 @@ def controls(args: argparse.Namespace) -> int:
     env: Environment | None = None  # without --gpu or --hosted: the CPU-only host
     if args.gpu is not None:
         n_prover = _prover_cpus(root, run["profile"], registry, run["release"])
-        n_verifier = _verifier_cpus(root, run["release"], registry)
-        env = _environment(args.gpu, args.hosted, n_prover, n_verifier)
-    elif args.hosted:
+        env = _environment(args.gpu, args.hosted, n_prover)
+    elif args.hosted and not args.prove:
         env = _verifier_host(root, run["release"], registry)
     runner = Runner(
         containers,
@@ -815,8 +807,23 @@ def controls(args: argparse.Namespace) -> int:
         provider=args.provider or "undeclared",
         progress=None if args.quiet else sys.stderr,
     )
-    print(controls_for_run(runner, args.run_dir, seed=seed, only=args.only))
+    if args.prove:
+        print(p1_prove_for_run(runner, args.run_dir))
+    else:
+        print(controls_for_run(runner, args.run_dir, seed=seed, only=args.only))
     return 0
+
+
+def _check_controls_flags(args: argparse.Namespace) -> None:
+    """`iproofs controls` flags that go together: --seed with --only (a whole suite draws its
+    own, §6.2), --prove with --only P1, --gpu with --prove (§6.4)."""
+    if args.seed is not None and not args.only:
+        raise IProofsError(ErrorKind.CONFIG, "--seed goes with --only; a whole suite draws one")
+    if args.prove and args.only != ["P1"]:
+        raise IProofsError(ErrorKind.CONFIG, "--prove proves P1's trials: give --only P1")
+    if args.gpu is not None and not args.prove:
+        raise IProofsError(ErrorKind.CONFIG, "--gpu goes with --prove: every other control runs "
+                           "on verifier-cpu-hosted (§6.4)")  # fmt: skip
 
 
 def reverify(args: argparse.Namespace) -> int:
@@ -874,15 +881,16 @@ def _check_hosted_image(
 
 
 def _verifier_host(root: Path, release: str, registry: "SchemaRegistry") -> "Environment":
-    """`controls --hosted` without `--gpu`: a CPU host that binds the release's verifier-cpu
-    CPUs to every verify call and runs no prove (§10.5)."""
+    """`--hosted` without `--gpu`: verifier-cpu-hosted (§4.6, §6.4), a hosted CPU host that
+    binds the profile's CPUs to every verify call and runs no prove."""
     from iproofs.model import VerifierProfile, load_reference  # noqa: PLC0415
+    from iproofs.plan import VERIFIER_PROFILE  # noqa: PLC0415
     from iproofs.provenance import Host  # noqa: PLC0415
     from iproofs.runner import VerifierEnvironment  # noqa: PLC0415
 
-    profile = load_reference(release, root, registry).profiles.get("verifier-cpu")
+    profile = load_reference(release, root, registry).profiles.get(VERIFIER_PROFILE)
     if not isinstance(profile, VerifierProfile):
-        raise IProofsError(ErrorKind.CONFIG, f"reference/{release}.yaml has no verifier-cpu")
+        raise IProofsError(ErrorKind.CONFIG, f"reference/{release}.yaml has no {VERIFIER_PROFILE}")
     return VerifierEnvironment(Host(hosted=True), profile.cpu.logical_cpus)
 
 
@@ -914,8 +922,7 @@ def _prepare_perturbed(args: argparse.Namespace) -> int:
     env = None
     if args.gpu is not None:
         env = _environment(args.gpu, args.hosted,
-                           _prover_cpus(root, args.profile, registry, release),
-                           _verifier_cpus(root, release, registry), None)  # fmt: skip
+                           _prover_cpus(root, args.profile, registry, release))  # fmt: skip
     runner = Runner(containers, root=root, registry=registry, image=image, hosted=args.hosted,
                     progress=None if args.quiet else sys.stderr, env=env)  # fmt: skip
     spec = JobSpec(args.system, wl.id, wl.version, args.profile, 1, False, str(args.results),

@@ -95,6 +95,8 @@ LEVEL_SUITE = (*LEVEL_VERIFIER_CONTROLS, "P1")
 OPTIONAL_CONTROLS = ("C4", "C5", "C6", "C7", "C8")
 CONTROL_IDS = (*LEVEL_VERIFIER_CONTROLS, *OPTIONAL_CONTROLS, "P1")  # the order a run writes
 C6_TRIALS = 5
+CONTROLS_P1 = "controls-p1"  # §6.2: P1's prove trials, kept for the verify on verifier-cpu-hosted
+P1_RECORD = "prove.json"  # controls-p1/trial-<k>/prove.json
 PART_CONTROLS = ("C5", "C6", "C8")  # choose a part among those the verify step reads
 
 

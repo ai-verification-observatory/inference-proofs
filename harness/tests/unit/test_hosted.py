@@ -219,27 +219,22 @@ def test_select_readers_hosted(tmp_path: Path) -> None:
 
 
 def test_gpu_environment() -> None:
-    """The fixture host has four CPUs: one prover and one verifier CPU stand in for 24 and 8."""
+    """The fixture host has four CPUs: one prover CPU stands in for 24. A host holding a GPU
+    binds no verifier CPU, since no job that holds one verifies (§6.4)."""
     host = Host(FIXTURE, run=lambda _: None, nvml=lambda i: {"pci_bus_id": "00000000:17:00.0"})
-    env = GpuEnvironment(0, host, n_prover=1, n_verifier=1)
-    assert len(GpuEnvironment(0, host, n_prover=1, n_verifier=3).binding.verifier) == 3
-    with pytest.raises(IProofsError, match="CPUs"):
-        GpuEnvironment(0, host, n_prover=1)  # the default of 8 verifier CPUs: 4 on the fixture
-    prover, mems = env.cpus("prover")
-    assert prover == "0"
-    assert mems == "0"
-    assert env.gpu() == 0
-    assert env.host() is host
-    assert set(prover.split(",")).isdisjoint(env.cpus("verifier")[0].split(","))
+    env = GpuEnvironment(0, host, n_prover=1)
+    assert env.cpus("prover") == ("0", "0")
+    assert (env.gpu(), env.host()) == (0, host)
+    with pytest.raises(IProofsError, match="runs no verify"):
+        env.cpus("verifier")
     lost = Host(FIXTURE, run=lambda _: None, nvml=lambda i: {"pci_bus_id": "00000000:99:00.0"})
     with pytest.raises(IProofsError, match="no NUMA node"):
-        GpuEnvironment(0, lost, n_prover=1, n_verifier=1)
+        GpuEnvironment(0, lost, n_prover=1)
 
 
 def test_serving_environment() -> None:
     """§4.6: a serving host binds every listed GPU and gives the server every CPU the
-    container may use (the fixture host's four), with no verifier CPUs: it needs none beside
-    the first GPU's node's `n_prover`."""
+    container may use (the fixture host's four); it verifies nothing (§6.4)."""
     from iproofs import provenance, runner  # noqa: PLC0415
 
     host = Host(FIXTURE, run=lambda _: None, nvml=lambda i: {"pci_bus_id": "00000000:17:00.0"})
@@ -247,7 +242,8 @@ def test_serving_environment() -> None:
     assert (env.gpu(), env.gpus(), runner.bound_gpus(env)) == (0, (0, 1, 2, 3), (0, 1, 2, 3))
     prover, _ = env.cpus("prover")
     assert prover == ",".join(str(c.id) for c in provenance.read_topology(FIXTURE).cpus)
-    assert env.cpus("verifier")[0] == ""
+    with pytest.raises(IProofsError, match="runs no verify"):
+        env.cpus("verifier")
     with pytest.raises(IProofsError, match="distinct indices"):
         runner.ServingEnvironment([0, 0], host, n_prover=1)
 

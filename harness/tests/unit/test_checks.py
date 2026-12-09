@@ -228,7 +228,7 @@ def test_trace_conditions_unmet(tree: Tree, doc: dict[str, object], cause: str) 
 
 def test_missing_trace_is_not_run(tree: Tree) -> None:
     paths = three_sessions(tree)
-    (paths[1] / "verify-trace" / "req-3.json").unlink()
+    (paths[1] / "reverify" / "verify-trace" / "req-3.json").unlink()
     assert states(tree)["no_weight_file"] == ("undecided", "not run")
 
 
@@ -324,40 +324,37 @@ def test_p1_failed_prove_counts_only_a_declared_refusal(tree: Tree) -> None:
         assert model.note == "P1: no counted trial stored", line
 
 
-def reverify(run_dir: Path, *, digest: str = "sha256:" + "ab" * 32) -> None:
-    """A reverify/ of every proof of `run_dir`, accepted, traced with no GPU (§6.4); the
-    session's manifest records each proof's sha256 as `sha256:abab...`."""
-    run = json.loads((run_dir / "run.json").read_text())
-    manifest = json.loads((run_dir / "manifest.json").read_text())
-    shape = manifest["proofs"][0]
-    manifest["proofs"] = [{**shape, "proof_id": p["proof_id"], "digest": "sha256:" + "ab" * 32}
-                          for p in run["proofs"]]  # fmt: skip
-    (run_dir / "manifest.json").write_text(json.dumps(manifest))
-    (run_dir / "reverify" / "verify-trace").mkdir(parents=True)
-    rows = []
-    for p in run["proofs"]:
-        name = f"reverify/verify-trace/{p['proof_id']}.json"
-        (run_dir / name).write_text(json.dumps(trace()))
-        rows.append({"proof_id": p["proof_id"], "verdict": "accept", "trace": name,
-                     "proof_digest": digest})  # fmt: skip
-    doc = {"schema": "reverify/1", "run_id": run["run_id"],
-           "image": {"ref": manifest["system"]["image"]["ref"]}, "proofs": rows}  # fmt: skip
-    (run_dir / "reverify" / "reverify.json").write_text(json.dumps(doc))
+def test_a_traced_gpu_in_the_reverify_leaves_verify_without_weights_open(tree: Tree) -> None:
+    """§6.4: each verdict meets the check through the trace of the re-verify that reached it."""
+    three_sessions(tree, traces=trace(gpu=True))
+    assert states(tree)["no_weight_file"] == ("undecided", "not resolved")
 
 
-def test_a_reverify_on_a_gpu_less_host_stands_for_the_sessions_verdicts(tree: Tree) -> None:
-    """§6.4: every verdict traced with a GPU visible holds once a re-verify of the same run
-    (same proof bytes by sha256) traced each proof with none; one of other bytes counts not."""
-    runs = three_sessions(tree, traces=trace(gpu=True))
-    assert states(tree)["no_weight_file"] == ("undecided", "not resolved")
-    for run_dir in runs[:2]:
-        reverify(run_dir)
-    reverify(runs[2], digest="sha256:" + "0" * 64)
-    assert states(tree)["no_weight_file"] == ("undecided", "not resolved")
-    other = Tree(tree.root / "second")
-    for run_dir in three_sessions(other, traces=trace(gpu=True)):
-        reverify(run_dir)
-    assert states(other)["no_weight_file"] == ("held", None)
+def edit_reverify(run_dir: Path, edit: str) -> None:
+    path = run_dir / "reverify" / "reverify.json"
+    doc = json.loads(path.read_text())
+    if edit == "bytes":
+        doc["proofs"][0]["proof_digest"] = "sha256:" + "0" * 64
+    else:
+        doc["identity"]["verifier"] = "ghcr.io/other/prover@sha256:" + "0" * 64
+    path.write_text(json.dumps(doc))
+
+
+def test_a_session_has_the_verdicts_of_its_reverify_only(tree: Tree) -> None:
+    """§5.1, §6.4: a counted session never verifies in its job, so with no re-verify stored it
+    is not complete, whatever its run.json says; a re-verify counts for the proof bytes the
+    manifest records, under the verifier build of the session's base (§11.2)."""
+    runs = [session(tree, 1, k, day=k) for k in (1, 2, 3, 4)]
+    shutil.rmtree(runs[0] / "reverify")
+    edit_reverify(runs[1], "bytes")
+    edit_reverify(runs[2], "base")
+    rows = row_sessions(tree.root, RELEASE, tree.level, RUNG, SYSTEM)
+    assert [s.cause for s in rows.incomplete] == [
+        "not verified on verifier-cpu-hosted yet",
+        "4 of 5 requests have accepted proofs",
+        "not verified on verifier-cpu-hosted yet",
+    ]
+    assert rows.counted[1].path.endswith(runs[3].name)
 
 
 # ---------------------------------------------------------------- eligibility and identity (§5.1)

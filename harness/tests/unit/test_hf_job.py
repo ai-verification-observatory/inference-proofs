@@ -531,11 +531,14 @@ def test_keep_proofs_uploads_proofs_and_nothing_of_state(tmp_path: Path) -> None
 
 def test_the_controls_step_runs_one_part_in_this_container() -> None:
     text = SCRIPT.read_text()
-    assert '"$IP" controls "$RUN" --hosted "${extra[@]}"' in text
-    assert '--provider "$PROVIDER" --only "$IDS" --seed "$SEED"' in text
+    assert '"$IP" controls "$RUN" --hosted ${extra[@]+"${extra[@]}"}' in text
+    assert '--provider "$PROVIDER" --only "$IDS" ${seed_args[@]+"${seed_args[@]}"}' in text
     assert 'SEED=$(record_seed "$READ_FROM/controls-seed.json")' in text  # never typed
-    assert 'extra=(--gpu "$GPU")' in text  # prover-side ids bind the GPU; none: a verifier host
+    # a GPU host proves P1's trials only; without one, verifier-cpu-hosted runs every id (§6.4)
+    assert 'extra=(--gpu "$GPU" --prove)' in text
+    assert '--only P1 --prove --hosted --gpu "$GPU"' in text  # a session step's `controls`
     assert "keep-io|keep-proofs) extra+=(--keep-io) ;;" in text
+    assert "--control-suite" not in text  # a GPU job verifies nothing
     assert '"$IP" controls "$LOCAL" --draw-seed' in text
     assert '"$IP" controls "$LOCAL" --merge "${parts[@]}"' in text
 
@@ -663,11 +666,25 @@ def test_a_run_step_naming_a_setup_refuses_before_the_probe(
     bucket.mkdir()
     stored_setup(bucket, done=store.get("done", True), files=store.get("files", True))
     env = {"IPROOFS_UPLOAD_DIR": str(bucket)} if mounted else {}
-    done = job(repo, "run", "sash", f"l1-l31-8b-p512-o512:1:level=L1:session=1:setup={path}",
-               IPROOFS_COMMIT=head, **env)  # fmt: skip
+    step = f"l1-l31-8b-p512-o512:1:level=L1:session=1:keep-proofs:setup={path}"
+    done = job(repo, "run", "sash", step, IPROOFS_COMMIT=head, **env)
     assert done.returncode == 2
     log = log_of(repo, "upload:")
     assert message in log
+    assert "probe exit" not in log
+
+
+@pytest.mark.parametrize("opts", ["level=L1:session=1", "level=L1:session=1:controls", "controls"])
+def test_a_step_that_needs_its_kept_proofs_is_refused_without_them(
+    tmp_path: Path, opts: str
+) -> None:
+    """§5.1, §6.4: a session verifies on verifier-cpu-hosted, and P1's trials prove from the
+    run's kept state, so neither runs on a run that keeps nothing."""
+    repo, head = checkout(tmp_path)
+    done = job(repo, "run", "sash", f"l1-l31-8b-p512-o512:1:{opts}", IPROOFS_COMMIT=head)
+    assert done.returncode == 2
+    log = log_of(repo, "upload:")
+    assert "add keep-proofs" in log
     assert "probe exit" not in log
 
 

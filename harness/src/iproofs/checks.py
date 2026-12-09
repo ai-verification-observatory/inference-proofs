@@ -20,7 +20,7 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.fidelity import row_fidelity, rung_bar
 from iproofs.identity import base_of, of_run
 from iproofs.level import constants_match
-from iproofs.runview import RunView, ineligible
+from iproofs.runview import REVERIFY_RECORD, RunView, ineligible
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import load_yaml
 
@@ -233,18 +233,26 @@ def _requests(run: RunView) -> dict[int, list[dict[str, object]]]:
     return out
 
 
+NOT_VERIFIED = "not verified on verifier-cpu-hosted yet"  # §5.1, §6.4
+
+
+def _accepted(run: RunView, proofs: Sequence[Mapping[str, object]]) -> bool:
+    """Every one of a request's proofs has the verdict `accept` that counts for it (§6.4)."""
+    verdicts = run.verdicts()
+    return bool(proofs) and all(verdicts.get(str(p.get("proof_id"))) == "accept" for p in proofs)
+
+
 def _incomplete_cause(run: RunView, n: int) -> str | None:
-    """§5.1: complete when `prove` exited 0 and every one of the N requests has accepted
-    proofs; None when complete, else the cause."""
+    """§5.1: complete when `prove` exited 0 and every one of the N requests has proofs the
+    verify of §6.4 accepted; None when complete, else the cause."""
     if not run.ok:
         failure = run.run.get("failure")
         message = failure.get("message") if isinstance(failure, dict) else None
         return str(message) if message else "the session did not complete"
+    if not run.verdicts():
+        return NOT_VERIFIED
     requests = _requests(run)
-    accepted = sum(
-        1 for i in range(n)
-        if requests.get(i) and all(p.get("verdict") == "accept" for p in requests[i])
-    )  # fmt: skip
+    accepted = sum(1 for i in range(n) if _accepted(run, requests.get(i, ())))
     if accepted != n:
         return f"{accepted} of {n} requests have accepted proofs"
     return None
@@ -359,9 +367,7 @@ def _p1_refused(line: str, declared: P1Refusals, run: RunView) -> bool:
         return False
     indices = [int(i) for i in re.findall(r"\d+", found.groupdict().get("requests") or "")]
     honest = _requests(run)
-    return bool(indices) and all(
-        honest.get(i) and all(p.get("verdict") == "accept" for p in honest[i]) for i in indices
-    )
+    return bool(indices) and all(_accepted(run, honest.get(i, ())) for i in indices)
 
 
 def _forbidden_flags(root: Path, system: str) -> list[str]:
@@ -699,7 +705,6 @@ def coverage_state(sessions: RowSessions, output: int) -> CheckState:
 # ---------------------------------------------------------------- VERIFY WITHOUT WEIGHTS (§6.4)
 
 
-REVERIFY_RECORD = "reverify/reverify.json"  # §6.4, beside the session's run.json
 GPU_SEEN = "a GPU was visible"
 
 
@@ -722,35 +727,6 @@ def _trace_gap(trace: Mapping[str, object]) -> str | None:
     return None
 
 
-def _reverified(s: Session) -> dict[str, str]:
-    """§6.4: proof id -> repository path of its re-verify trace, for the proofs a re-verify of
-    this run (its run id and identity) accepted with the same proof bytes: the sha256 the
-    re-verify recorded is the one the session's manifest records for that proof."""
-    path = s.run.path / REVERIFY_RECORD
-    if not path.is_file():
-        return {}
-    doc = json.loads(path.read_text())
-    made = doc.get("identity")
-    if isinstance(made, dict):  # §11.1: this session, under the verifier build of its base
-        same = (made.get("session"), made.get("verifier")) == (
-            of_run(s.run.manifest),
-            base_of(s.run.manifest),
-        )
-    else:  # made before STANDARD.md: in the session's own image (§11.4)
-        same = (doc.get("image") or {}).get("ref") == s.run.get(
-            "manifest", "system", "image", "ref"
-        )
-    if doc.get("run_id") != s.run_id or not same:
-        return {}
-    digests = {str(p.get("proof_id")): p.get("digest")
-               for p in _list(s.run.get("manifest", "proofs")) if isinstance(p, dict)}  # fmt: skip
-    return {str(p["proof_id"]): str(p["trace"]) for p in _list(doc.get("proofs"))
-            if isinstance(p, dict) and p.get("verdict") == "accept" and p.get("trace")
-            and _inside_reverify(s, str(p["trace"]))
-            and p.get("proof_digest") is not None
-            and p.get("proof_digest") == digests.get(str(p["proof_id"]))}  # fmt: skip
-
-
 def _inside_reverify(s: Session, trace: str) -> bool:
     """A re-verify trace is a file of this run's own reverify/verify-trace/, never a path
     that leads to another run's trace."""
@@ -758,37 +734,35 @@ def _inside_reverify(s: Session, trace: str) -> bool:
     return (s.run.path / trace).resolve().is_relative_to(folder)
 
 
+def _traces(s: Session) -> dict[str, str | None]:
+    """Proof id -> the repository path, inside the run, of the trace of the verify call whose
+    verdict counts (`RunView.verdicts`): the re-verify's when the run has one, else the run's
+    own `verify-trace/` (a run made before STANDARD.md, §11.4); None when that call left none."""
+    if s.run.reverify is not None:
+        return {str(p["proof_id"]): str(p["trace"]) if p.get("trace")
+                and _inside_reverify(s, str(p["trace"])) else None
+                for p in s.run.reverified() if p.get("verdict") is not None}  # fmt: skip
+    return {pid: f"verify-trace/{pid}.json" for pid in s.run.verdicts()}
+
+
 def _session_traces(s: Session) -> tuple[list[str], list[str], list[str]]:
     """(traces that name an opened model file, gaps, evidence) of one session's verdicts: each
-    verdict meets §6.4 through its own trace or, where that one does not, a re-verify of the
-    same proof."""
+    verdict meets §6.4 through the trace of the verify call that reached it."""
     opened: list[str] = []
     gaps: list[str] = []
-    evidence = [f"{s.path}/verify-trace/"]
-    again = _reverified(s)
-    if again:
-        evidence.append(f"{s.path}/{REVERIFY_RECORD}")
-    for p in _list(s.run.run.get("proofs")):
-        if not isinstance(p, dict) or p.get("verdict") is None:
-            continue
-        pid = str(p.get("proof_id"))
-        path = s.run.path / "verify-trace" / f"{pid}.json"
-        if not path.is_file():
+    where = ["verify-trace/"]
+    if s.run.reverify is not None:  # the record that holds the verdicts, then their traces
+        where = [REVERIFY_RECORD, "reverify/verify-trace/"]
+    for pid, trace in _traces(s).items():
+        if trace is None or not (s.run.path / trace).is_file():
             gaps.append(f"{s.run_id}/{pid}: no trace")
             continue
-        gap = _trace_gap(json.loads(path.read_text()))
+        gap = _trace_gap(json.loads((s.run.path / trace).read_text()))
         if gap == "opened":
-            opened.append(f"{s.path}/verify-trace/{pid}.json")
-            continue
-        if gap is not None and pid in again and (s.run.path / again[pid]).is_file():
-            other = _trace_gap(json.loads((s.run.path / again[pid]).read_text()))
-            if other == "opened":
-                opened.append(f"{s.path}/{again[pid]}")
-                continue
-            gap = None if other is None else gap
-        if gap is not None:
+            opened.append(f"{s.path}/{trace}")
+        elif gap is not None:
             gaps.append(f"{s.run_id}/{pid}: {gap}")
-    return opened, gaps, evidence
+    return opened, gaps, [f"{s.path}/{w}" for w in where]
 
 
 def gaps_note(gaps: Sequence[str]) -> str:
@@ -849,7 +823,8 @@ def fidelity_state(
     stored = rung_bar(root, release, level, rung)
     if stored.fidelity is None:
         return _undecided(NOT_RUN, stored.evidence, stored.cause)
-    found = row_fidelity(stored, system, {k: s.run.run for k, s in sessions.counted.items()})
+    counted = {k: s.run.verified_run() for k, s in sessions.counted.items()}
+    found = row_fidelity(stored, system, counted)
     if not found.scores:
         return _undecided(NOT_RUN, stored.evidence, "no accepted reply of a counted session in "
                           "every slot")  # fmt: skip

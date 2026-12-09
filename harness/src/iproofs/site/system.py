@@ -14,8 +14,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from iproofs.checks import REVERIFY_RECORD
 from iproofs.model import card_path
+from iproofs.runview import REVERIFY_RECORD
 from iproofs.schema import parse_tree
 from iproofs.site import inputs
 from iproofs.trials import summary
