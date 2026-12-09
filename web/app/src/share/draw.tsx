@@ -35,7 +35,7 @@ export const FOLDER = 'og/p';
    of it at most (share.test.ts). */
 export function alt(w: World, s: Sys): string {
   const f = proverFront(w, s, 'hand');
-  const note = f.proving.at === 'figure' && f.proving.note ? ` ${f.proving.note}.` : '';
+  const note = f.total.at === 'figure' && f.total.note ? ` ${f.total.note}.` : '';
   const figs = f.figs.items.map((x) => {
     const v = x.value;
     return `${x.label}: ${v.at === 'figure' ? [v.numeral, v.unit].filter(Boolean).join(' ') : v.words}.`;

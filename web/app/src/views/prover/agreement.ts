@@ -29,7 +29,7 @@ export type FidelityView = {
     proved: string;
     proofs: { lead: string; sub: string; note: string | null } | null;
     check: { word: string; ink: string; me: string | null; bar: string | null };
-    kl: { n: string; unit: string; count: number | null | undefined } | null;
+    kl: { n: string; unit: string; count: number | null | undefined; note: string | null } | null;
   };
   summary: string;
 };
@@ -73,8 +73,8 @@ export function fidelityView(c: Ctx): FidelityView {
   const bar = barId ? ((vr?.fidelity?.controls ?? []).find((x) => x.id === barId)?.mean_prefix ?? null) : null;
   const nf = pr?.number_format;
   const cover = pr?.bits_covers === 'part' ? ', for part of the weights' : '';
-  const kl = row?.fidelity ? row.fidelity.kl : null;
-  const klv = kl != null ? vfig(typeof kl === 'object' ? kl : { value: kl, unit: 'nat/token' }) : null;
+  /* §7.5: the KL the system's own code gives, where it gives one */
+  const klv = vfig(row?.kl);
   const iv = f.interval;
   return {
     plot: plotOf(c),
@@ -98,7 +98,7 @@ export function fidelityView(c: Ctx): FidelityView {
         me: f.matched_leading_tokens == null ? null : sig(f.matched_leading_tokens),
         bar: bar == null ? null : sig(bar),
       },
-      kl: klv ? { n: klv.num, unit: klv.unit, count: klv.n } : null,
+      kl: klv ? { n: klv.num, unit: klv.unit, count: klv.n, note: row?.kl?.note ?? null } : null,
     },
     summary: d?.fidelity?.summary || 'Reference copies, tests, and sources',
   };

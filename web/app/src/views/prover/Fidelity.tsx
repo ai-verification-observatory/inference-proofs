@@ -152,20 +152,17 @@ export function Fidelity({ c }: { c: Ctx }) {
           </dl>
           <p className="prover-note">matched leading tokens, mean</p>
         </Four>
-        <Four label="KL to the original weights">
-          {kl ? (
-            <>
-              <p className="prover-lead">
-                <span className="prover-nw">
-                  <b className="data">{kl.n}</b> <span className="muted">{kl.unit}</span>
-                </span>
-              </p>
-              {kl.count ? <p className="prover-sub">{T(`n = ${kl.count}`)}</p> : null}
-            </>
-          ) : (
-            <p className="prover-lead">not measured</p>
-          )}
-        </Four>
+        {kl ? (
+          <Four label="KL to the reference">
+            <p className="prover-lead">
+              <span className="prover-nw">
+                <b className="data">{kl.n}</b> <span className="muted">{kl.unit}</span>
+              </span>
+            </p>
+            {kl.count ? <p className="prover-sub">{T(`n = ${kl.count}`)}</p> : null}
+            {kl.note ? <p className="prover-note">{T(kl.note)}</p> : null}
+          </Four>
+        ) : null}
       </div>
       {row && vr ? (
         <Fold at="fidelity/copies" summary={T(v.summary)}>

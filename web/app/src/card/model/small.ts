@@ -20,10 +20,11 @@ function body(w: World, it: Item): { label: string; text: string; body: SmallBod
     case 'prover': {
       const d = it.data;
       const st = standing(w, d);
-      const px = val(d.proving_x);
-      const figure = px == null ? null : sig(px);
+      /* the headline: generating and proving one reply against serving it (STANDARD.md §4.2 #4) */
+      const tx = val(d.total_x);
+      const figure = tx == null ? null : sig(tx);
       const wide = figure == null ? w.miniWide : Math.max(w.miniWide, miniNeed(figure));
-      const cost = px == null ? '' : `, proving costs ${times(px)} plain serving`;
+      const cost = tx == null ? '' : `, generating and proving costs ${times(tx)} plain serving`;
       return {
         label: `${d.name}, ${st.word}${cost}`,
         text: cardName(it),

@@ -1,6 +1,6 @@
 /* The share picture of a prover's page (og:image): the prover's card cut wide, a ticket of 1200 by 630 on the night
-   ground. The head holds the name and the standing; under it the band of the model's ink holds the cost of proving
-   one reply, and beside the band stand the three figures and the five criteria; the site's mark and the release stand
+   ground. The head holds the name and the standing; under it the band of the model's ink holds the cost of generating
+   and proving one reply against serving it, and beside the band stand the three figures and the five criteria; the site's mark and the release stand
    under the ticket. It prints what the front of the card prints (card/model proverFront), in the card's words, and
    nothing else (web/DEPTH.md, depth 0).
 
@@ -82,7 +82,7 @@ function Figure({ fig }: { fig: Fig }) {
 export function Share({ w, s }: { w: World; s: Sys }) {
   const f = proverFront(w, s, 'hand');
   const st = f.standing;
-  const p = f.proving;
+  const p = f.total;
 
   /* the head: the name takes the room the standing leaves, on one line (the chip and its gap: share.css .shr-chip,
      .shr-st) */

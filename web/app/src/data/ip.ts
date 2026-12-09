@@ -23,39 +23,6 @@ export const Figure = z
 export type Figure = z.infer<typeof Figure>;
 const Fig = z.nullable(Figure);
 
-const SideFigures = z.object({
-  serving_gpu_s: Fig,
-  proving_gpu_s: Fig,
-  proving_x: Fig,
-  generation_gpu_s: Fig,
-  total_gpu_s: Fig,
-  total_x: Fig,
-});
-
-/* a row's prompt-side and reply-side figures (RFC-0018 CO-10), each beside its side's serving */
-export const Sides = z.object({
-  proving_core: z.nullable(z.string()),
-  generation_core: z.nullable(z.string()),
-  cause: z.nullable(z.string()),
-  positions: z.nullable(z.object({ prompt: z.number(), reply: z.number(), source: z.string() })),
-  prompt: SideFigures,
-  reply: SideFigures,
-  sessions: z.nullable(
-    z.array(
-      z.object({
-        slot: z.nullable(z.number()),
-        run_id: z.string(),
-        prompt_generation: z.nullable(z.number()),
-        reply_generation: z.nullable(z.number()),
-        prompt_proving: z.nullable(z.number()),
-        reply_proving: z.nullable(z.number()),
-        cause: z.nullable(z.string()),
-      }),
-    ),
-  ),
-});
-export type Sides = z.infer<typeof Sides>;
-
 export const Check = z.object({
   id: z.string(),
   name: z.string(),
@@ -79,15 +46,36 @@ export const Criterion = z.object({
 });
 export type Criterion = z.infer<typeof Criterion>;
 
+/* a counted session's own figures (§5.1): held units, USD and held seconds a reply, its total multiple, its one-time
+   work */
 const Session = z.object({
   slot: z.nullable(z.number()),
   run_id: z.nullable(z.string()),
-  further_reply_gpu_s: z.nullable(z.number()),
-  generation_gpu_s: z.nullable(z.number()),
-  one_time_gpu_s: z.nullable(z.number()),
-  session_gpu_s_per_reply: z.nullable(z.number()),
-  proof_groups: z.nullable(z.array(z.number())),
+  units: z.nullable(z.number()),
+  usd_per_reply: z.nullable(z.number()),
+  held_s_per_reply: z.nullable(z.number()),
+  generation_s_per_reply: z.nullable(z.number()),
+  total_x: z.nullable(z.number()),
+  one_time_s: z.nullable(z.number()),
+  one_time_usd: z.nullable(z.number()),
 });
+
+/* the rate a profile's held hardware is priced at (STANDARD.md §4.6): per GPU-hour, or per instance-hour on a profile
+   without a GPU; rate null with the cause where the reference file holds none */
+export const Price = z.object({
+  profile: z.string(),
+  rate: z.nullable(z.number()),
+  unit: z.enum(['USD/gpu_hour', 'USD/instance_hour']),
+  basis: z.nullable(z.string()),
+  date: z.nullable(z.string()),
+  source: z.string(),
+  cause: z.nullable(z.string()),
+});
+export type Price = z.infer<typeof Price>;
+
+/* a required figure of §4.2 the row lacks (§4.1): its number, its name and why */
+export const Missing = z.object({ figure: z.number(), name: z.string(), reason: z.string() });
+export type Missing = z.infer<typeof Missing>;
 
 export const System = z.object({
   id: z.string(),
@@ -99,36 +87,63 @@ export const System = z.object({
   passed: z.boolean(),
   position: z.nullable(z.number()),
   standing: z.string(),
+  incomplete: z.array(Missing),
   checks: z.array(Check),
   checks_not_held: z.array(z.string()),
   criteria: z.array(Criterion),
-  proving_x: Fig,
-  total_x: Fig,
-  proving_gpu_s: Fig,
-  generation_gpu_s: Fig,
-  total_gpu_s: Fig,
+  /* §4.2 #1 to #5: USD a reply at the surface, held seconds one step down, the two multiples */
   usd_per_reply: Fig,
-  tokens_per_gpu_s: Fig,
-  replies_per_proof: z.nullable(z.number()),
-  once: z.object({
-    gpu_s: Fig,
-    usd: Fig,
-    mark_replies: Fig,
-    setups: z.array(z.object({ gpu_seconds: z.number(), record: z.string(), setup_id: z.string() })),
-  }),
-  sides: z.nullable(Sides),
+  generation_usd: Fig,
+  proving_usd: Fig,
+  total_s: Fig,
+  generation_s: Fig,
+  proving_s: Fig,
+  total_x: Fig,
+  proving_x: Fig,
+  tokens_per_s: Fig,
   verify_s: Fig,
   proof_bytes: Fig,
-  gpu_util_pct: Fig,
-  gpu_memory_mib: Fig,
+  profile: z.string(),
+  price: z.nullable(Price),
+  replies_per_proof: z.nullable(z.number()),
+  once: z.object({
+    usd: Fig,
+    seconds: Fig,
+    mark_replies: Fig,
+    setups: z.array(
+      z.object({
+        id: z.string(),
+        record: z.string(),
+        profile: z.string(),
+        seconds: z.number(),
+        usd: z.nullable(z.number()),
+      }),
+    ),
+  }),
+  /* §4.2 #12: device use during prove */
+  device: z.object({
+    gpu_util_pct: Fig,
+    gpu_memory_mib: Fig,
+    cpu_s_per_reply: Fig,
+    cpus_busy: Fig,
+    host_memory_gib: Fig,
+    cpu_model: z.nullable(z.string()),
+  }),
   fidelity: z.object({
     percent: z.nullable(z.number()),
     interval: z.nullable(z.array(z.number())),
     n: z.nullable(z.number()),
+    definition: z.nullable(z.string()),
     matched_leading_tokens: z.nullable(z.number()),
   }),
-  proved_copy: z.object({ id: z.nullable(z.string()), words: z.nullable(z.string()), bits: z.nullable(z.number()) }),
-  security_words: z.nullable(z.string()),
+  proved_copy: z.object({
+    id: z.nullable(z.string()),
+    words: z.nullable(z.string()),
+    bits: z.nullable(z.number()),
+    scope: z.nullable(z.string()),
+  }),
+  /* §4.2 #19: the publisher's words on soundness at the pin, with their source */
+  security: z.nullable(z.object({ words: z.string(), source: z.nullable(z.string()) })),
   sessions: z.array(Session),
   /* each a list: one value a distinct machine of the row's sessions */
   machine: z.object({
@@ -148,18 +163,18 @@ export const Rung = z.object({
   parameters_total: z.number(),
   parameters_active: z.number(),
   replies_per_session: z.number(),
+  /* §4.2 #9, #11: serving one reply at full load, in USD at the surface, held seconds and the rate one step down */
   serving: z.object({
-    gpu_s: Fig,
     usd_per_reply: Fig,
-    tokens_per_gpu_s: Fig,
+    seconds: Fig,
+    tokens_per_s: Fig,
+    profile: z.nullable(z.string()),
+    price: z.nullable(Price),
     gpu_model: z.nullable(z.string()),
     gpus: z.nullable(z.number()),
     concurrency: z.nullable(z.number()),
     cause: z.nullable(z.string()),
     ladder: z.array(z.object({ concurrency: z.number(), replies_per_gpu_s: z.number() })),
-    prompt_gpu_s: Fig,
-    reply_gpu_s: Fig,
-    prompt_share: Fig,
   }),
   fidelity_copies: z.array(z.object({ id: z.string(), kind: z.string(), percent: z.nullable(z.number()) })),
   systems: z.array(System),
@@ -170,10 +185,15 @@ export const NotRun = z.object({ id: z.string(), name: z.string(), reason: z.str
 export type NotRun = z.infer<typeof NotRun>;
 
 export const IP = z.object({
-  release: z.object({ id: z.string(), date: z.string(), board: z.string(), level_digest: z.string() }),
+  release: z.object({
+    id: z.string(),
+    date: z.string(),
+    board: z.string(),
+    standard: z.string(),
+    level_digest: z.string(),
+  }),
   request: z.object({ prompt_tokens: z.number(), output_tokens: z.number(), decoding: z.string() }),
   level: z.string(),
-  usd_per_gpu_hour: z.number(),
   check_names: z.record(z.string(), z.string()),
   criteria_names: z.record(z.string(), z.string()),
   criteria_asks: z.record(z.string(), z.string()),

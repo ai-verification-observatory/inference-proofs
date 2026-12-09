@@ -1,6 +1,6 @@
 /* How the site prints a number: the one module every screen formats a figure with, the card's included: four
-   significant figures, one unit a quantity (MB, s, GPU-h, GPU-s, %), a rate of 10,000 or more as an integer, a measured
-   zero as "0". Nothing here rounds a figure the board holds to another value than the site prints. */
+   significant figures, one unit a quantity (USD, MB, s, GPU-h, GPU-s, %), money in USD and never in cents, a rate of
+   10,000 or more as an integer, a measured zero as "0". Nothing here rounds a figure the board holds to another value than the site prints. */
 
 /* x with n significant figures, en-US grouping; '' for a missing value */
 export function sig(x: number | null | undefined, n = 4): string {
@@ -40,8 +40,14 @@ export const trim = (t: string): string => (t.includes('.') ? t.replace(/0+$/, '
 /* a count of parameters: '400B', '8.03B', '124M' */
 export const params = (p: number): string => (p >= 1e9 ? `${trim(sig(p / 1e9, 3))}B` : `${trim(sig(p / 1e6, 3))}M`);
 
+/* the held unit a figure's unit names (STANDARD.md §4.6): a GPU, or one instance on a profile without a GPU */
+export const heldUnit = (unit: string | null | undefined): string =>
+  String(unit ?? '').startsWith('instance_s') ? 'instance' : 'GPU';
+
 /* the units a card prints (Card.fmt), for every view */
 export const fmt = Object.freeze({
+  /* money, in USD on every row (§4.6) */
+  usd: (x: number): string => `${x === 0 ? '0' : sig(x)} USD`,
   /* proof size, bytes in MB */
   mb: (b: number): string => `${sig(b / 1e6)} MB`,
   /* time to check, seconds */
@@ -50,6 +56,11 @@ export const fmt = Object.freeze({
   gpuh: (s: number): string => `${s === 0 ? '0' : sig(s / 3600)} GPU-h`,
   /* GPU time of a reply, GPU-seconds */
   gpus: (s: number): string => `${s === 0 ? '0' : sig(s)} GPU-s`,
+  /* held time, in seconds of the unit the figure's unit names: 'gpu_s/request' in GPU-s, 'instance_s/request' in
+     instance-s */
+  held: (s: number, unit: string | null | undefined): string => `${s === 0 ? '0' : sig(s)} ${heldUnit(unit)}-s`,
+  /* held time of one-time work, in hours of the held unit */
+  heldh: (s: number, unit: string | null | undefined): string => `${s === 0 ? '0' : sig(s / 3600)} ${heldUnit(unit)}-h`,
   /* the share of same tokens, one decimal */
   pct: (p: number): string => `${Number(p).toFixed(1)} %`,
   /* tokens per GPU-second: an integer from 10,000 */
@@ -77,7 +88,7 @@ export function plural(n: number, w: string): string {
    Markup may be passed: what stands inside a tag is left as it is. */
 const glue = (t: string): string =>
   t
-    .replace(/(\d)\s(?=(?:(?:ms|s|GPU-s|GPU-h|MB|bits?|tokens?|replies|nats)\b|%|×))/g, '$1 ')
+    .replace(/(\d)\s(?=(?:(?:ms|s|GPU-s|GPU-h|instance-s|instance-h|USD|MB|bits?|tokens?|replies|nats)\b|%|×))/g, '$1 ')
     .replace(/\s×\s(?=\S)/g, ' × ');
 export function nb(text: string | null | undefined): string {
   const t = String(text ?? '');

@@ -1,17 +1,17 @@
-/* A model's page of figures, read from the board: serving one reply and its two sides to scale, the replies served at
-   once, and the share of same tokens of its standard copies beside the provers run on it. */
+/* A model's page of figures, read from the board: serving one reply in USD with its held seconds (STANDARD.md §4.2 #9,
+   §4.6), the replies served at once, and the share of same tokens of its standard copies beside the provers run on
+   it. */
 import type { Board, BoardSystem } from '../../app/board';
 import { copies } from '../../card';
 import { val } from '../../card/model';
 import type { Rung } from '../../data/ip';
-import { params } from '../../lib/format';
+import { fmt, params } from '../../lib/format';
 
 export type Serving =
   /* no figure: the reason the board gives */
   | { kind: 'none'; cause: string }
-  /* one reply's GPU time; its two sides when the board holds them (each null when missing), and their flex weights when
-     both are there (to scale) */
-  | { kind: 'one'; gpu: number; prompt: number | null; reply: number | null; scale: { a: string; b: string } | null };
+  /* one reply's cost in USD, and its held seconds beside it */
+  | { kind: 'one'; usd: string; held: string | null };
 export type FidRow = { key: string; name: string; pct: number; s: BoardSystem | null };
 export type Tick = { v: number; at: 'start' | 'mid' | 'end'; left: string; text: string };
 export type Figures = {
@@ -25,20 +25,12 @@ export type Figures = {
 
 export function figures(B: Board, r: Rung): Figures {
   const sv = r.serving;
-  const g = val(sv.gpu_s);
-  const pg = val(sv.prompt_gpu_s);
-  const rg = val(sv.reply_gpu_s);
+  const u = val(sv.usd_per_reply);
+  const held = val(sv.seconds);
   const serving: Serving =
-    g == null
+    u == null
       ? { kind: 'none', cause: sv.cause || 'not measured' }
-      : {
-          kind: 'one',
-          gpu: g,
-          prompt: pg,
-          reply: rg,
-          scale:
-            pg != null && rg != null ? { a: `${(pg * 1e4).toFixed(0)} 1 0`, b: `${(rg * 1e4).toFixed(0)} 1 0` } : null,
-        };
+      : { kind: 'one', usd: fmt.usd(u), held: held == null ? null : fmt.held(held, sv.seconds?.unit) };
   const mx = sv.ladder.length ? Math.max(...sv.ladder.map((l) => l.replies_per_gpu_s)) : 1;
   const cps = copies(r);
   const provs = r.systems

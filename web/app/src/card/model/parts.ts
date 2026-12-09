@@ -1,10 +1,9 @@
 /* The parts of a full card's print, by side, in the order of the print. A prover's front: name standing model position
-   proving replies-per-proof proof-size verify-time fidelity criteria criterion:<id> imprint; its back: name model
-   standing total replies-per-proof one-time checks check:<id> pin imprint. A model prints its name, the two sides of
-   serving when the board holds one (ps, rs) and its imprint; a system not run its imprint, and its name on the back. A
-   small card and a pile have no parts. */
+   total proof-size verify-time fidelity criteria criterion:<id> imprint; its back: name model standing proving
+   replies-per-proof one-time checks check:<id> pin imprint. A model prints its name and its imprint; a system not run
+   its imprint, and its name on the back. A small card and a pile have no parts. */
 import { assertNever } from '../../lib/assert';
-import { perProof, pinLine, val } from './read';
+import { pinLine } from './read';
 import { standing } from './standing';
 import {
   type Item,
@@ -21,8 +20,6 @@ import {
 } from './types';
 
 const NONE: Parts = { front: [], back: [] };
-const hasPerProof = (it: Item): boolean =>
-  it.kind === 'prover' && val(it.data.proving_x) != null && !!perProof(it.data);
 
 export function parts(w: World, it: Item, size: Size = 'table'): Parts {
   if (isSmall(size)) return NONE;
@@ -31,20 +28,15 @@ export function parts(w: World, it: Item, size: Size = 'table'): Parts {
       const s = it.data;
       const front: PartName[] = ['name', 'standing', 'model'];
       if (standing(w, s).rank) front.push('position');
-      front.push('proving');
-      if (hasPerProof(it)) front.push('replies-per-proof');
-      front.push('proof-size', 'verify-time', 'fidelity', 'criteria', ...s.criteria.map(criterion), 'imprint');
-      const back: PartName[] = ['name', 'model', 'standing', 'total', 'replies-per-proof', 'one-time', 'checks'];
+      front.push('total', 'proof-size', 'verify-time', 'fidelity', 'criteria', ...s.criteria.map(criterion), 'imprint');
+      const back: PartName[] = ['name', 'model', 'standing', 'proving', 'replies-per-proof', 'one-time', 'checks'];
       back.push(...s.checks.map(check));
       if (pinLine(w, s)) back.push('pin');
       back.push('imprint');
       return { front, back };
     }
-    case 'model': {
-      const sv = it.data.serving;
-      const sides = val(sv.prompt_gpu_s) != null || val(sv.reply_gpu_s) != null;
-      return { front: sides ? ['name', 'ps', 'rs', 'imprint'] : ['name', 'imprint'], back: ['name', 'imprint'] };
-    }
+    case 'model':
+      return { front: ['name', 'imprint'], back: ['name', 'imprint'] };
     case 'notrun':
       return { front: ['imprint'], back: ['name', 'imprint'] };
     case 'pile':
@@ -61,7 +53,6 @@ export function nested(it: Item, part: string): PartName[] {
   if (it.kind !== 'prover') return [];
   if (part === 'criteria') return it.data.criteria.map(criterion);
   if (part === 'checks') return it.data.checks.map(check);
-  if (part === 'proving' && hasPerProof(it)) return ['replies-per-proof'];
   return [];
 }
 /* the side a part is on: the side up when it is printed there, else the other one, else null */

@@ -72,8 +72,8 @@ export const BOARD = readBoard();
 
 /* js/provers.js: the orders of the home (ORDER), the measures of the axes (XS, YS) */
 export const ORDERS = ['size', 'verify'] as const;
-export const XS = ['size', 'proving', 'proof', 'verify', 'fidelity'] as const;
-export const YS = ['proving', 'proof', 'verify', 'fidelity'] as const;
+export const XS = ['size', 'total', 'proving', 'proof', 'verify', 'fidelity'] as const;
+export const YS = ['total', 'proving', 'proof', 'verify', 'fidelity'] as const;
 /* js/prover.js: the sections of a prover's page (SECTIONS) and what opens in each (ITEMS; a criterion by its slug) */
 export const SECTIONS = ['criteria', 'statement', 'checks', 'cost', 'fidelity', 'sessions'] as const;
 export const ITEMS: Record<string, string[]> = {
@@ -88,9 +88,8 @@ export const STEPS = [
   'request',
   'serving',
   'statement',
-  'proving',
-  'two-sides',
   'writing',
+  'proving',
   'one-time-work',
   'proof-size',
   'checking',
@@ -124,7 +123,7 @@ export const RULE_STEPS = [
   'formally-verified',
   'trust-assumptions',
 ] as const;
-const BACK_STEPS = new Set(['writing', 'one-time-work', ...RULE_STEPS.slice(0, 6)]);
+const BACK_STEPS = new Set(['proving', 'one-time-work', ...RULE_STEPS.slice(0, 6)]);
 
 /* ---------------- the list ---------------- */
 
@@ -276,9 +275,9 @@ function rewrites(): Rewrite[] {
     { why: 'the default order', from: '/?order=board', to: '/' },
     { why: 'an unknown model to open', from: '/?open=nope', to: '/' },
     { why: 'an unknown query key', from: `/p/${P}?x=1`, to: `/p/${P}` },
-    { why: 'the axes without measures', from: '/axes', to: '/axes/size/proving' },
-    { why: 'the same measure on both axes', from: '/axes/proving/proving', to: '/axes/size/proving' },
-    { why: 'unknown measures', from: '/axes/nope/nope', to: '/axes/size/proving' },
+    { why: 'the axes without measures', from: '/axes', to: '/axes/size/total' },
+    { why: 'the same measure on both axes', from: '/axes/total/total', to: '/axes/size/total' },
+    { why: 'unknown measures', from: '/axes/nope/nope', to: '/axes/size/total' },
     { why: 'an unknown prover side by side', from: '/side/nobody', to: '/side' },
     { why: 'one prover twice side by side', from: `/side/${P}/${P}`, to: `/side/${P}` },
     { why: 'side by side, back not 1', from: '/side?back=2', to: '/side' },

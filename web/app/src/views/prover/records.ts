@@ -1,11 +1,12 @@
-/* Cost, one fold down: how the figures were taken (the serving run, the proving sessions, the split, the verifier's
-   host, the files of a proof, where it ran, the GPU's price), the two sides as a table, the replies served at once, and
-   each figure's record with RFC-0004's labels. */
+/* Cost, one fold down: how the figures were taken (the serving run, the proving sessions and their held seconds, the
+   split, the verifier's host, the files of a proof, where it ran, the price per held unit), the replies served at
+   once, and each figure's record with its labels (STANDARD.md §4.6, §12). */
 
 import { val } from '../../card/model';
-import type { Figure } from '../../data/ip';
-import { type Ctx, figureOf } from './ctx';
-import { count, type Kind, num, plain, plural, short, sig, span, vfig, vunit } from './figures';
+import type { Price } from '../../data/ip';
+import { fmt, heldUnit } from '../../lib/format';
+import type { Ctx } from './ctx';
+import { count, plain, plural, short, sig, span, vfig, vunit } from './figures';
 import { runName } from './names';
 
 const first = <V>(a: readonly V[] | null | undefined): V | undefined => (a ?? [])[0];
@@ -27,23 +28,31 @@ function serving(c: Ctx): Serving | null {
       : null,
   };
 }
-/* the proving sessions: the GPUs rented and given to the job, and the sessions, on each side of the word of the
-   glossary */
+/* the proving sessions: the GPUs rented and held, the sessions on each side of the word of the glossary, and the held
+   seconds a reply (§4.6: the held hardware is what is priced) */
 function proving(c: Ctx): { before: string; after: string } | null {
-  const { row, vr, gpu } = c;
+  const { row, vr, gpu, s } = c;
   const m = row?.machine ?? {};
   const vis = first(m.gpus_visible);
   const bound = first(m.gpus_bound);
   if (bound == null) return null;
   const gpus =
-    vis != null && vis !== bound ? `${vis} × ${gpu} rented, ${bound} given to the job and priced` : `${bound} × ${gpu}`;
-  return { before: `${gpus}, ${m.sessions} `, after: ` of ${count(vr?.requests_per_session ?? 0)} replies` };
+    vis != null && vis !== bound ? `${vis} × ${gpu} rented, ${bound} held and priced` : `${bound} × ${gpu} held`;
+  const held = val(s.total_s);
+  const per =
+    held == null
+      ? ''
+      : ` · ${fmt.held(held, s.total_s?.unit)} held a reply (${span(s.total_s, 'gpus', { unit: `${heldUnit(s.total_s?.unit)}-s` })})`;
+  return {
+    before: `${gpus}, ${m.sessions} `,
+    after: ` of ${count(vr?.requests_per_session ?? 0)} replies${per}`,
+  };
 }
-/* where generation was split from proving */
+/* where generation was split from proving (§4.3) */
 function split(c: Ctx): string {
-  const sp = c.row?.further_split ?? {};
-  if (sp.source === 'generation_marks') return 'generation from the system’s own generation phase';
-  if (sp.source !== 'adapter_phases') return '';
+  const sp = c.row?.split ?? {};
+  if (sp.source === 'marks') return 'generation from the system’s own generation marks';
+  if (sp.source !== 'adapter') return '';
   const sessions = sp.sessions ?? [];
   const within = sp.tolerance != null ? `, within ${plain(sp.tolerance * 100)} %` : '';
   const sums = sessions.length
@@ -51,6 +60,11 @@ function split(c: Ctx): string {
     : '';
   return `generation as the adapter reports it${sp.phase ? ` (its ${sp.phase} phase)` : ''}${sums}`;
 }
+/* where the verifier ran, against the prover's host */
+const HOST: Readonly<Record<string, string>> = {
+  same_as_prover: ', the prover’s host',
+  separate: ', a host apart from the prover',
+};
 /* the program that verifies, where it ran and how long it took */
 function verifying(c: Ctx): { program: string; words: string } | null {
   const { s, row } = c;
@@ -59,11 +73,12 @@ function verifying(c: Ctx): { program: string; words: string } | null {
   if (!st.program) return null;
   const cpus = first(m.verifier_cpus);
   const untimed = st.untimed ?? [];
+  const host = first(m.verifier_host);
   return {
     program: st.program,
     words: [
-      cpus ? ` on ${cpus} CPUs of an ${first(m.cpu_model)}` : '',
-      first(m.verifier_host) === 'same_as_prover' ? ', the prover’s host' : '',
+      cpus ? ` on ${cpus} CPUs of an ${first(m.verifier_cpu_model) ?? first(m.cpu_model)}` : '',
+      HOST[host ?? ''] ?? '',
       first(m.verify_gpu_visible) === false ? ', no GPU visible' : '',
       val(s.verify_s) != null ? ` · ${span(s.verify_s, 's')}, the sessions’ means` : '',
       untimed.length ? ` · ${untimed.join(', ').replace(/^t/, 'T')}: not timed in the sessions` : '',
@@ -102,76 +117,45 @@ export type Conditions = {
   serving: Serving | null;
   proving: { before: string; after: string } | null;
   split: string;
-  /* writing: the page's words (markup) and the figure per reply token */
-  writing: { html: string | null; fig: { n: string; tail: string } | null } | null;
+  /* writing: the page's words (markup) on what generates */
+  writing: string | null;
   verifying: { program: string; words: string } | null;
   size: { words: string; files: string } | null;
   ran: ReturnType<typeof ran>;
-  price: { n: string; words: string } | null;
+  /* the price per held unit of the row's profile, and of the serving run's where it differs (§4.6) */
+  price: { n: string; words: string }[];
 };
+const PRICE_UNIT: Readonly<Record<Price['unit'], string>> = {
+  'USD/gpu_hour': 'USD/GPU-h',
+  'USD/instance_hour': 'USD/instance-h',
+};
+function priceLine(p: Price, what: string): { n: string; words: string } {
+  if (p.rate == null) return { n: 'none', words: `${what}, ${p.profile}${p.cause ? `: ${p.cause}` : ''}` };
+  return {
+    n: sig(p.rate),
+    words: `${PRICE_UNIT[p.unit]} · ${what}, ${p.profile}${p.date ? ` · as of ${p.date}` : ''}`,
+  };
+}
 export function conditions(c: Ctx): Conditions {
-  const { d, view } = c;
-  const gt = vfig(figureOf(c, 'generation_gpu_seconds_per_reply_token'));
-  const html = d?.cost?.generation || null;
-  const p = view.price?.usd_per_gpu_hour;
+  const { d, s } = c;
+  const prover = s.price;
+  const served = s.rungRef.serving.price;
+  const differs = served && (!prover || served.rate !== prover.rate || served.unit !== prover.unit);
   return {
     serving: serving(c),
     proving: proving(c),
     split: split(c),
-    writing:
-      html || gt
-        ? {
-            html,
-            fig: gt
-              ? { n: gt.num, tail: `${gt.unit}${gt.range ? ` · ${gt.range}` : ''}${gt.n ? ` · n = ${gt.n}` : ''}` }
-              : null,
-          }
-        : null,
+    writing: d?.cost?.generation || null,
     verifying: verifying(c),
     size: size(c),
     ran: ran(c),
-    price: p ? { n: sig(p.value), words: `USD/GPU-h · as of ${view.price?.date}` } : null,
+    price: [
+      ...(prover ? [priceLine(prover, 'proving')] : []),
+      ...(served && differs ? [priceLine(served, 'serving')] : []),
+    ],
   };
 }
 export const commitWords = (x: string): string => short(x, 8);
-
-/* ---------------- the two sides as a table: every figure of each side, one unit a column ---------------- */
-const SIDE_COLS = [
-  ['Served', 'GPU-s', 'serving_gpu_s', 'gpus'],
-  ['Proving', 'GPU-s', 'proving_gpu_s', 'gpus'],
-  ['Proving vs serving', '×', 'proving_x', 'x'],
-  ['Generation', 'GPU-s', 'generation_gpu_s', 'gpus'],
-  ['Further reply', 'GPU-s', 'total_gpu_s', 'gpus'],
-  ['Cost vs serving', '×', 'total_x', 'x'],
-] as const;
-export type SideCell = { l: string; u: string; n: string | null; range: string | null };
-export type SidesTable = {
-  head: string;
-  cols: { name: string; unit: string }[];
-  rows: { name: string; cells: SideCell[] }[];
-  cause: string | null;
-};
-const cell = (o: Figure | null, kind: Kind, l: string, u: string): SideCell => {
-  const v = val(o);
-  if (v == null || !o) return { l, u, n: null, range: null };
-  const lo = o.min != null ? num(o.min, kind) : null;
-  const hi = o.max != null ? num(o.max, kind) : null;
-  return { l, u, n: num(v, kind), range: lo != null && hi != null && lo !== hi ? `${lo} to ${hi}` : null };
-};
-export function sidesTable(c: Ctx): SidesTable | null {
-  const sd = c.s.sides;
-  if (!sd) return null;
-  const sides = [
-    ['Prompt processing', sd.prompt],
-    ['Reply generation', sd.reply],
-  ] as const;
-  return {
-    head: c.d?.cost?.sides_head || 'Prompt and reply breakdown',
-    cols: SIDE_COLS.map(([name, unit]) => ({ name, unit })),
-    rows: sides.map(([name, o]) => ({ name, cells: SIDE_COLS.map(([l, u, k, kind]) => cell(o[k], kind, l, u)) })),
-    cause: sd.cause ? `none: ${sd.cause}` : null,
-  };
-}
 
 /* ---------------- replies served at once, one row a load ---------------- */
 export type Load = { key: number; n: string; full: boolean; rate: string; w: number };
@@ -198,13 +182,11 @@ const nameOf = (k: string): string =>
   k
     .replace(/_/g, ' ')
     .replace(/\bgpu\b/g, 'GPU')
+    .replace(/\bcpu(s?)\b/g, 'CPU$1')
     .replace(/\busd\b/g, 'USD')
-    .replace(/^further reply\b/, 'further reply:')
-    .replace(/:$/, '')
-    .replace(/^((?:further reply: |session )?)multiple$/, '$1cost vs serving')
     .replace(/\bmultiple$/, 'vs serving');
 export type RecordRow = {
-  /* the row's figures, then the sides' (a key may be in both) */
+  /* the row's figures, then its device use (§4.2 #12) */
   key: string;
   name: string;
   n: string | null;
@@ -214,29 +196,30 @@ export type RecordRow = {
   count: string;
   scope: string;
   grade: string;
-  tier: string;
   source: string | null;
 };
 export function records(c: Ctx): RecordRow[] | null {
   const { row, gpu } = c;
   if (!row?.figures) return null;
+  const { cpu_model: _, ...device } = row.device ?? {};
   const list = [
     ...Object.entries(row.figures).map(([k, f]) => ({ at: 'row', k, f })),
-    ...Object.entries(row.sides?.figures ?? {}).map(([k, f]) => ({ at: 'sides', k, f })),
+    ...Object.entries(device).flatMap(([k, f]) => (f ? [{ at: 'device', k, f }] : [])),
   ];
   return list.map(({ at, k, f }) => {
-    const v = vfig(f);
+    /* the CPUs busy during prove are a count of CPUs, not of replies */
+    const g = k === 'cpus_busy_mean' ? { ...f, unit: 'CPUs' } : f;
+    const v = vfig(g);
     return {
       key: `${at}:${k}`,
       name: nameOf(k),
       n: v ? v.num : null,
       nil: (f.null_reason || 'none').replace(/_/g, ' '),
-      unit: f.unit === 'token/gpu_s' ? `tokens/s per ${gpu}` : vunit(f.unit)[0],
+      unit: g.unit === 'token/gpu_s' ? `tokens/s per ${gpu}` : vunit(g.unit)[0],
       range: v?.range ?? '',
       count: f.n == null ? '' : String(f.n),
       scope: f.scope || '',
       grade: f.grade || '',
-      tier: f.tier || '',
       source: f.source || null,
     };
   });

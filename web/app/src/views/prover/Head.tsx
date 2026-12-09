@@ -1,5 +1,6 @@
-/* The head of a prover's page (standing.ts): the standing as the title, the card's own figure restated with what the card
-   does not print, the other multiple one size down, then the facts. */
+/* The head of a prover's page (standing.ts): the standing as the title, the stated security level and the figures an
+   incomplete row lacks beside the position, the card's own figure (the total multiple) restated with what the card does
+   not print, the proving multiple one size down, then the facts. */
 import type { Ref } from 'react';
 import { href, model as modelAddr } from '../../app/addr';
 import { A } from '../../frame/link';
@@ -123,22 +124,35 @@ export function Head({ c, ref }: { c: Ctx; ref?: Ref<HTMLElement> }) {
           <Standing passed={s.passed} standing={s.standing} />
           <span>{T(h.standing)}</span>
         </p>
+        {h.missing.length ? (
+          <ul className="prover-missing">
+            {h.missing.map((m) => (
+              <li key={m} className="prover-sub">
+                {T(m)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="prover-security prover-sub">
+          <Term word="security level">Stated security</Term>
+          {T(`: ${h.security ?? 'not read at the pin'}`)}
+        </p>
       </div>
       <div className="prover-claims">
-        <div className={cx('prover-claim is-lead', lit('proving') && 'is-lit')} data-part="proving">
-          <p className="label">{h.lead.n == null ? 'Proving vs serving' : 'Proving one reply'}</p>
+        <div className={cx('prover-claim is-lead', lit('total') && 'is-lit')} data-part="total">
+          <p className="label">{h.lead.n == null ? 'Cost vs serving' : 'Generating and proving one reply'}</p>
           <ClaimFig claim={h.lead} size="is-l" />
           {h.lead.n == null ? cause : <p className="prover-terms">{T(h.lead.span)}</p>}
+          {h.sum ? <p className="prover-sub">{T(h.sum)}</p> : null}
+          {h.rate ? <p className="prover-sub">{T(h.rate)}</p> : null}
+        </div>
+        <div className={cx('prover-claim is-second', lit('proving') && 'is-lit')} data-part="proving">
+          <p className="label">{h.proving.n == null ? 'Proving vs serving' : 'Proving one reply'}</p>
+          <ClaimFig claim={h.proving} size="is-m" />
+          {h.proving.n == null ? cause : <p className="prover-sub">{T(h.proving.span)}</p>}
           <p className={cx('prover-terms', lit('replies-per-proof') && 'is-lit')} data-part="replies-per-proof">
             {T(h.per)}
           </p>
-        </div>
-        <div className={cx('prover-claim is-total', lit('total') && 'is-lit')} data-part="total">
-          <p className="label">{h.total.n == null ? 'Cost vs serving' : 'Generating and proving one reply'}</p>
-          <ClaimFig claim={h.total} size="is-m" />
-          {h.total.n == null ? cause : <p className="prover-sub">{T(h.total.span)}</p>}
-          {h.sum ? <p className="prover-sub">{T(h.sum)}</p> : null}
-          {h.rate ? <p className="prover-sub">{T(h.rate)}</p> : null}
         </div>
       </div>
       <dl className="prover-facts">

@@ -268,7 +268,7 @@ function missingOn(x: unknown): unknown {
   const o = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, missingOn(v)]));
   if (o['id'] !== 'flashprove') return o;
   const once = o['once'];
-  return { ...o, proof_bytes: NONE, once: once && typeof once === 'object' ? { ...once, gpu_s: NONE } : once };
+  return { ...o, proof_bytes: NONE, once: once && typeof once === 'object' ? { ...once, usd: NONE } : once };
 }
 type RowLook = { cause: { text: string; lines: number; spill: number } | null; cells: number; out: string[] };
 for (const z of SIZES)
@@ -519,7 +519,8 @@ const WORK: { name: string; spec: Spec; acts: Act[]; wait: number }[] = [
   {
     name: 'mark-band',
     spec: { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' },
-    acts: [{ old: 'Card.mark(el, "proving")', new: { mark: 'proving' } }],
+    /* the headline of the front: the old card's proving multiple, the new card's total */
+    acts: [{ old: 'Card.mark(el, "proving")', new: { mark: 'total' } }],
     wait: 400,
   },
   {
@@ -547,10 +548,10 @@ const WORK: { name: string; spec: Spec; acts: Act[]; wait: number }[] = [
     name: 'show',
     spec: { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' },
     acts: [
-      { old: 'Card.show(el, ["name", "proving"])', new: { show: ['name', 'proving'] } },
+      { old: 'Card.show(el, ["name", "proving"])', new: { show: ['name', 'total'] } },
       {
         old: 'Card.show(el, ["name", "proving", "criterion:unforgeable"])',
-        new: { show: ['name', 'proving', 'criterion:unforgeable'] },
+        new: { show: ['name', 'total', 'criterion:unforgeable'] },
       },
     ],
     wait: 700,

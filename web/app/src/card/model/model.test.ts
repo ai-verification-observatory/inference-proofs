@@ -44,7 +44,17 @@ const sys = (id: string): Sys => {
   if (!s) throw new Error(id);
   return s;
 };
-const fp = sys('flashprove');
+const stored = sys('flashprove');
+/* flashprove as a prover that passed, with every figure: its model check is not decided in the stored data, and its
+   verify time is missing */
+const fp: Sys = {
+  ...stored,
+  passed: true,
+  standing: 'Passed',
+  checks: stored.checks.map((c) => ({ ...c, state: 'held', cause: null })),
+  incomplete: [],
+  verify_s: { v: 17.83, unit: 's/request', n: 3, min: 17.66, max: 18.07 },
+};
 const sash = sys('sash');
 /* flashprove with some of its checks in other states, and not passed */
 const fake = (states: Partial<Check>[]): Sys => ({
@@ -88,8 +98,8 @@ describe('a figure missing', () => {
   const why = 'the step that records it failed';
   const noX = { ...fp, proving_x: { ...failed, why }, total_x: { ...failed, why } };
   it("prints the figure's own reason after not measured", () => {
-    expect(proverFront(W, noX, 'hand').proving).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
-    expect(proverBack(W, noX, 'hand').total).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
+    expect(proverFront(W, noX, 'hand').total).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
+    expect(proverBack(W, noX, 'hand').proving).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
     expect(label(W, { kind: 'prover', data: noX }, 'front')).toContain(`vs. serving: not measured, ${why}.`);
   });
   it("prints the model's serving cause where the serving is what is missing", () => {
@@ -98,7 +108,7 @@ describe('a figure missing', () => {
     /* the rung as it was before its baseline ran */
     const missing = {
       v: null,
-      unit: 'gpu_s/request',
+      unit: 'USD/request',
       n: null,
       min: null,
       max: null,
@@ -107,16 +117,19 @@ describe('a figure missing', () => {
     };
     const gpt2 = {
       ...served,
-      serving: { ...served.serving, gpu_s: missing, cause: 'no baseline run stored' },
+      serving: { ...served.serving, usd_per_reply: missing, cause: 'no baseline run stored' },
     };
-    expect(modelFront(gpt2, 'hand').lead).toMatchObject({ at: 'nil', cause: 'no baseline run stored' });
+    expect(modelFront(gpt2).lead).toMatchObject({ at: 'nil', cause: 'no baseline run stored' });
     const r = fp.rungRef;
     if (!r) throw new Error('no model');
-    const unserved = { ...r, serving: { ...r.serving, gpu_s: gpt2.serving.gpu_s, cause: 'no baseline run stored' } };
+    const unserved = {
+      ...r,
+      serving: { ...r.serving, usd_per_reply: gpt2.serving.usd_per_reply, cause: 'no baseline run stored' },
+    };
     const both = { ...noX, rungRef: unserved };
-    expect(proverFront(W, both, 'hand').proving).toMatchObject({ cause: 'no baseline run stored' });
+    expect(proverFront(W, both, 'hand').total).toMatchObject({ cause: 'no baseline run stored' });
     /* no cause of its own: the serving's reason, in the site's words */
-    expect(modelFront({ ...unserved, serving: { ...unserved.serving, cause: null } }, 'hand').lead).toMatchObject({
+    expect(modelFront({ ...unserved, serving: { ...unserved.serving, cause: null } }).lead).toMatchObject({
       cause: 'a number it is calculated from is missing',
     });
   });
@@ -167,27 +180,39 @@ describe('standing', () => {
       short: '1 failed, 2 not run yet',
     });
   });
-  it('a place among the provers that passed, or none', () => {
+  it('a place among the ranked provers, the figure an incomplete one lacks, or none', () => {
     const r = fp.rungRef;
     if (!r) throw new Error('no model');
-    const three = { ...fp, position: 2, rungRef: { ...r, systems: [fp, { ...fp, id: 'x' }, { ...fp, id: 'y' }] } };
-    expect(standing(W, three).rank).toEqual({
+    const ranked = (id: string, position: number): Sys => ({ ...fp, id, position });
+    const rung = {
+      ...r,
+      systems: [ranked('a', 1), ranked('b', 2), ranked('c', 3), { ...fp, id: 'd', position: null }],
+    };
+    expect(standing(W, { ...ranked('b', 2), rungRef: rung }).rank).toEqual({
       at: 'placed',
       n: 2,
       of: 3,
       word: '2nd',
-      long: 'of 3 passed',
+      long: 'of 3 ranked',
       short: 'of 3',
     });
-    expect(standing(W, { ...fp, position: null }).rank).toEqual({ at: 'unranked', of: 1 });
+    /* alone in its rank: no place to print */
+    expect(standing(W, { ...ranked('a', 1), rungRef: { ...r, systems: [ranked('a', 1)] } }).rank).toBeNull();
+    const miss = { figure: 20, name: 'Stated security level', reason: 'not read at the pin' };
+    expect(standing(W, { ...fp, position: null, incomplete: [miss] }).rank).toEqual({
+      at: 'incomplete',
+      figure: 'Stated security level',
+      reason: 'not read at the pin',
+    });
+    expect(standing(W, { ...fp, passed: false, position: null, incomplete: [miss] }).rank).toBeNull();
   });
   it('a place whose tail fits beside its box as the box is printed (at 800), not at 900', () => {
     const r = fp.rungRef;
     if (!r) throw new Error('no model');
-    /* "10TH" at 800 leaves room for "of 128 passed" on the narrowest card on the table; at 900 it would not */
-    const all = Array.from({ length: 128 }, (_, i) => ({ ...fp, id: `p${i}`, passed: true }));
-    const tenth = { ...fp, position: 10, rungRef: { ...r, model: 'Model MMMMi', systems: all } };
-    expect(standing(W, tenth).rank).toMatchObject({ word: '10th', long: 'of 128 passed', short: 'of 128 passed' });
+    /* "10TH" at 800 leaves room for "of 128 ranked" on the narrowest card on the table; at 900 it would not */
+    const all = Array.from({ length: 128 }, (_, i) => ({ ...fp, id: `p${i}`, position: i + 1 }));
+    const tenth = { ...fp, position: 10, rungRef: { ...r, model: 'Model MMWW', systems: all } };
+    expect(standing(W, tenth).rank).toMatchObject({ word: '10th', long: 'of 128 ranked', short: 'of 128 ranked' });
   });
 });
 
@@ -293,8 +318,7 @@ describe('the parts of the print', () => {
       'name',
       'standing',
       'model',
-      'proving',
-      'replies-per-proof',
+      'total',
       'proof-size',
       'verify-time',
       'fidelity',
@@ -305,7 +329,9 @@ describe('the parts of the print', () => {
     expect(parts(W, { kind: 'prover', data: sash }).back).toContain('pin');
     expect(p.back).not.toContain('pin');
     expect(partSide(W, { kind: 'prover', data: fp }, 'one-time', 'front')).toBe('back');
-    expect(partSide(W, { kind: 'prover', data: fp }, 'replies-per-proof', 'front')).toBe('front');
+    expect(partSide(W, { kind: 'prover', data: fp }, 'replies-per-proof', 'front')).toBe('back');
+    expect(partSide(W, { kind: 'prover', data: fp }, 'proving', 'front')).toBe('back');
+    expect(partSide(W, { kind: 'prover', data: fp }, 'total', 'back')).toBe('front');
     expect(parts(W, { kind: 'prover', data: fp }, 'mini')).toEqual({ front: [], back: [] });
   });
   it('a part is printed when it, or a part inside it, is kept', () => {
@@ -313,7 +339,7 @@ describe('the parts of the print', () => {
     const keep = new Set(['criterion:unforgeable']);
     expect(printed(it, 'criteria', keep)).toBe(true);
     expect(printed(it, 'criterion:weights_hidden', keep)).toBe(false);
-    expect(printed(it, 'proving', new Set(['replies-per-proof']))).toBe(true);
+    expect(printed(it, 'checks', new Set(['check:run']))).toBe(true);
     expect(printed(it, 'imprint', null)).toBe(true);
   });
 });

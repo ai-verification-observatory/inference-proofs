@@ -31,21 +31,24 @@ describe('the screen', () => {
     expect(screenOf(S, 'step', 'card')).toMatchObject({ k: 'final', i: S.LAST });
   });
   it('writes the side only where it is not the one the step prints, the first prover only on a step', () => {
-    const sc = screenOf(S, 'step', 'writing');
+    const sc = screenOf(S, 'step', 'proving');
     const H = hrefs(S, sc, first, first);
-    expect(H.same(first.id, 'back', false)).toBe(`/learn/writing?prover=${first.id}`);
-    expect(H.same(first.id, 'front', true)).toBe(`/learn/writing?prover=${first.id}&side=front&open=rule`);
+    expect(H.same(first.id, 'back', false)).toBe(`/learn/proving?prover=${first.id}`);
+    expect(H.same(first.id, 'front', true)).toBe(`/learn/proving?prover=${first.id}&side=front&open=rule`);
     expect(hrefs(S, screenOf(S, 'hub', null), first, first).same(first.id, 'front', false)).toBe('/learn');
   });
   it('passes over a step the prover has no figure for, both ways', () => {
-    const fp = sys('flashprove');
+    /* flashprove with no proving multiple: the step after the headline has no figure */
+    const failed = { v: null, unit: 'ratio', n: null, min: null, max: null, reason: 'step_failed' };
+    const fp = { ...sys('flashprove'), proving_x: failed };
     const c = ctx(fp);
-    const at = S.index('proving');
-    expect(S.isNil(S.index('two-sides'), c)).toBe(true);
-    const sc = screenOf(S, 'step', 'proving');
+    const at = S.index('writing');
+    expect(S.isNil(S.index('proving'), c)).toBe(true);
+    const sc = screenOf(S, 'step', 'writing');
     const N = nav(S, c, sc, hrefs(S, sc, fp, first), 'Learn');
     expect(N?.next).toMatchObject({ k: 'step', title: S.list[S.from(at, 1, c)]?.title });
-    expect(S.list[S.from(at, 1, c)]?.id).toBe('writing');
+    expect(S.list[S.from(at, 1, c)]?.id).toBe('one-time-work');
+    expect(S.list[S.from(S.index('one-time-work'), -1, c)]?.id).toBe('writing');
   });
   it('ends on the prover’s page after the last step', () => {
     const c = ctx(first);
@@ -62,6 +65,7 @@ describe('a figure as Learn prints it', () => {
   it('parts its numeral from the card’s units only', () => {
     expect(figParts('40.85×')).toEqual({ num: '40.85', unit: { k: 'x' } });
     expect(figParts('0.1918 GPU-s')).toEqual({ num: '0.1918', unit: { k: 'unit', t: 'GPU-s' } });
+    expect(figParts('0.0002848 USD')).toEqual({ num: '0.0002848', unit: { k: 'unit', t: 'USD' } });
     expect(figParts('512 + 512')).toEqual({ num: '512 + 512', unit: null });
   });
 });
@@ -103,14 +107,14 @@ describe('a step with no figure for this prover', () => {
     /* the rung as it was before its baseline ran */
     const missing = {
       v: null,
-      unit: 'gpu_s/request',
+      unit: 'USD/request',
       n: null,
       min: null,
       max: null,
       reason: 'missing_input',
       why: 'a number it is calculated from is missing',
     };
-    const gpt2 = { ...served, gpu_s: missing, cause: 'no baseline run stored' };
+    const gpt2 = { ...served, usd_per_reply: missing, cause: 'no baseline run stored' };
     const c = ctx({ ...noX, rungRef: { ...noX.rungRef, serving: gpt2 } });
     expect(whyNot(c, noX.proving_x)).toBe('no baseline run stored');
   });

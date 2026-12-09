@@ -15,6 +15,15 @@ export type MeasureDef = {
   lin: boolean;
 };
 export const MEAS: Record<YMeasure, MeasureDef> = {
+  /* the headline, the multiple a row is ranked by (STANDARD.md §4.2 #4, §9) */
+  total: {
+    name: 'Cost vs serving',
+    cap: 'Generating and proving cost vs. serving',
+    get: (s) => val(s.total_x),
+    fmt: (v) => fmt.x(v),
+    tick: (t) => `${whole(t)}×`,
+    lin: false,
+  },
   proving: {
     name: 'Proving vs serving',
     cap: 'Proving cost vs. serving',

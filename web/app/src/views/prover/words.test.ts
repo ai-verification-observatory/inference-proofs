@@ -126,8 +126,19 @@ describe('the board read for a page', () => {
   const sash = b.system('sash');
   if (!s || !sash) throw new Error('the board holds both provers');
   it('one prover on its model: no place printed, and the arrows stay', () => {
-    expect(rankOf(s, null)).toBeNull();
+    expect(rankOf(s)).toBeNull();
     expect(stepTo(b, s, 1).id).toBe('flashprove');
+  });
+  it('a place among the ranked rows; a passed row without a required figure is incomplete, not ranked', () => {
+    const ranked = (id: string, position: number) => ({ ...s, id, passed: true, position });
+    const rung = { ...s.rungRef, systems: [ranked('a', 1), ranked('b', 2), { ...s, id: 'c', position: null }] };
+    expect(rankOf({ ...ranked('b', 2), rungRef: rung })).toEqual({ kind: 'place', position: 2, of: 'of 2 ranked' });
+    const miss = { figure: 20, name: 'Stated security level', reason: 'not read at the pin' };
+    expect(rankOf({ ...s, passed: true, position: null, incomplete: [miss] })).toEqual({
+      kind: 'none',
+      words: 'Incomplete, not ranked',
+    });
+    expect(rankOf({ ...s, passed: false, position: null, incomplete: [miss] })).toBeNull();
   });
   it('a criterion: its slots, its counts, the sentences written for its record', () => {
     const c = ctxOf(b, view, words, s);

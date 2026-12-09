@@ -60,14 +60,14 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
     serving: (c) => ({
       ...empty,
       call: figure(
-        'Serving one reply takes',
+        'Serving one reply costs',
         serveOf(c),
         '',
-        'Baseline serving time per reply',
-        causeOf(c.sv.gpu_s, c.sv.cause),
+        'Baseline serving cost per reply',
+        causeOf(c.sv.usd_per_reply, c.sv.cause),
       ),
       terms: ['Serving baseline'],
-      mean: [textOf('Every cost multiple below is divided by this baseline time.')],
+      mean: [textOf('Every cost multiple below is divided by this baseline cost.')],
       deep: [{ label: c.model, to: modelAddr(c.r.id) }],
     }),
     statement: (c) => ({
@@ -151,16 +151,16 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
     models: (c) => {
       const others: Other[] = b.rungs
         .filter((r) => r.id !== c.r.id)
-        .map((r) => ({ id: r.id, name: shortModel(r.model), serve: shown(r.serving.gpu_s, fmt.gpus) }));
+        .map((r) => ({ id: r.id, name: shortModel(r.model), serve: shown(r.serving.usd_per_reply, fmt.usd) }));
       const sv = serveOf(c);
       const lead: Line[] =
         sv == null
           ? [
-              ...pre(`${c.name}’s multiples would be divided by the time to serve one reply on ${c.model}`),
+              ...pre(`${c.name}’s multiples would be divided by the cost to serve one reply on ${c.model}`),
               ...nil,
-              ...post(causeOf(c.sv.gpu_s, c.sv.cause)),
+              ...post(causeOf(c.sv.usd_per_reply, c.sv.cause)),
             ]
-          : [...pre(`${c.name}’s multiples are all divided by`), ...hero(sv), ...post(`${c.model}’s serving time`)];
+          : [...pre(`${c.name}’s multiples are all divided by`), ...hero(sv), ...post(`${c.model}’s serving cost`)];
       return {
         ...empty,
         call: [...lead, { k: 'others', models: others }],

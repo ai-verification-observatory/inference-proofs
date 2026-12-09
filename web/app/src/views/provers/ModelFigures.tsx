@@ -1,5 +1,5 @@
-/* A model's page of figures (./figures.ts): serving one reply and its two sides; where the board holds them, the
-   replies served at once and the share of same tokens; the provers run on it. */
+/* A model's page of figures (./figures.ts): serving one reply in USD; where the board holds them, the replies served at
+   once and the share of same tokens; the provers run on it. */
 import { getRouteApi } from '@tanstack/react-router';
 import type { RefObject } from 'react';
 import type { Rung } from '../../data/ip';
@@ -62,7 +62,7 @@ export function ModelFigures({
   );
 }
 
-/* one reply; where the board holds them, its two sides to scale; a side with no record says so */
+/* one reply's serving cost in USD, its held seconds under it; a model with no serving run says why */
 function ServingOne({ s, prompt, reply }: { s: Figures['serving']; prompt: number; reply: number }) {
   if (s.kind === 'none')
     return (
@@ -74,34 +74,14 @@ function ServingOne({ s, prompt, reply }: { s: Figures['serving']; prompt: numbe
         </p>
       </section>
     );
-  const fa = vars({ '--provers-f': s.scale?.a ?? '1 1 0' });
-  const fb = vars({ '--provers-f': s.scale?.b ?? '1 1 0' });
   return (
     <section className="provers-sec">
       <h2 className="h3">Baseline serving</h2>
-      <p className="label">{`GPU time for ${prompt} prompt tokens and ${reply} reply tokens`}</p>
-      {s.scale ? (
-        <div className="provers-two" aria-hidden="true">
-          <i className={fa} />
-          <i className={fb} />
-        </div>
-      ) : (
-        <p className="provers-nilp">
-          <Fig text={fmt.gpus(s.gpu)} />
-        </p>
-      )}
-      {s.prompt == null && s.reply == null ? null : (
-        <dl className="provers-split">
-          <div className={fa}>
-            <dt className="label">Prompt processing</dt>
-            <dd>{s.prompt == null ? <NilFig word="not measured" /> : <Fig text={fmt.gpus(s.prompt)} />}</dd>
-          </div>
-          <div className={fb}>
-            <dt className="label">Reply generation</dt>
-            <dd>{s.reply == null ? <NilFig word="not measured" /> : <Fig text={fmt.gpus(s.reply)} />}</dd>
-          </div>
-        </dl>
-      )}
+      <p className="label">{`Cost for ${prompt} prompt tokens and ${reply} reply tokens`}</p>
+      <p className="provers-nilp">
+        <Fig text={s.usd} />
+        {s.held ? <span className="label">{`${s.held} held`}</span> : null}
+      </p>
     </section>
   );
 }

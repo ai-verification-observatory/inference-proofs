@@ -85,10 +85,10 @@ describe('an address written another way', () => {
     ['/?order=board', '/'],
     ['/?open=nope', '/'],
     ['/?hand=flashprove', '/'],
-    ['/axes', '/axes/size/proving'],
-    ['/axes/proving/proving', '/axes/size/proving'],
-    ['/axes/nope/nope', '/axes/size/proving'],
-    ['/axes/proof', '/axes/proof/proving'],
+    ['/axes', '/axes/size/total'],
+    ['/axes/total/total', '/axes/size/total'],
+    ['/axes/nope/nope', '/axes/size/total'],
+    ['/axes/proof', '/axes/proof/total'],
     ['/side/nobody', '/side'],
     ['/side/flashprove/flashprove', '/side/flashprove'],
     ['/side?back=2', '/side'],
@@ -113,14 +113,7 @@ describe('the way back', () => {
     expect(read('/?order=verify&open=llama-4-maverick')?.up).toBe('/?order=verify');
   });
   it('the axes, side by side, a model, the systems not run: Provers', () => {
-    for (const a of [
-      '/axes/size/proving',
-      '/side',
-      '/side/flashprove/sash?back=1',
-      '/m/gpt-2',
-      '/m/nobody',
-      '/not-run',
-    ])
+    for (const a of ['/axes/size/total', '/side', '/side/flashprove/sash?back=1', '/m/gpt-2', '/m/nobody', '/not-run'])
       expect(read(a)?.up, a).toBe('/');
     expect(read('/not-run/licence')?.up).toBe('/');
   });
@@ -141,8 +134,15 @@ describe('the finder', () => {
   it('holds the three layouts and each measure by model', () => {
     expect(finder({ board: B })).toEqual([
       { label: 'Provers', kind: 'place', href: '/', keys: 'by model ladder' },
-      { label: 'Plot', kind: 'place', href: '/axes/size/proving', sub: 'Compare', keys: 'chart scatter axes' },
+      { label: 'Plot', kind: 'place', href: '/axes/size/total', sub: 'Compare', keys: 'chart scatter axes' },
       { label: 'Versus', kind: 'place', href: '/side', sub: 'Compare', keys: 'compare side by side' },
+      {
+        label: 'Cost vs serving by model',
+        kind: 'place',
+        href: '/axes/size/total',
+        sub: 'Plot',
+        keys: 'Generating and proving cost vs. serving model size',
+      },
       {
         label: 'Proving vs serving by model',
         kind: 'place',

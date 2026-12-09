@@ -12,7 +12,6 @@ import {
   gradeInk,
   noBase,
   onModel,
-  perProof,
   pinLine,
   reading,
   rungOf,
@@ -26,13 +25,14 @@ export type FittedName = { text: string; fit: NameFit };
 export const frontName = (text: string): FittedName => ({ text, fit: nameSize(text, 13.4, 88.8, 6.2) });
 export const backName = (text: string): FittedName => ({ text, fit: nameSize(text, 9.2, 88.8, 4.3) });
 
-/* a place among the provers that passed: the place in a black box (none when unranked), then of how many */
+/* a place among the ranked provers: the place in a black box, then of how many; an incomplete prover names the figure
+   it lacks (STANDARD.md §4.1) */
 export type Place = { word: string | null; long: string; short: string };
 function place(st: Standing): Place | null {
   if (!st.rank) return null;
   return st.rank.at === 'placed'
     ? { word: st.rank.word, long: st.rank.long, short: st.rank.short }
-    : { word: null, long: 'not ranked', short: 'not ranked' };
+    : { word: null, long: `${st.rank.figure} missing`, short: 'not ranked' };
 }
 type CriterionRow = { id: string; name: string; grade: string; reading: boolean; ink: string; ask: string };
 export type ProverFrontView = {
@@ -40,7 +40,7 @@ export type ProverFrontView = {
   standing: Standing;
   on: string;
   place: Place | null;
-  proving: Sentence;
+  total: Sentence;
   figs: FigRow;
   criteria: { head: string; askSize: number; rows: CriterionRow[] };
   commit: string;
@@ -57,14 +57,15 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     standing: st,
     on: onModel(w, s),
     place: place(st),
-    proving: sentence({
-      before: 'Proving one reply',
-      figure: s.proving_x,
+    /* the headline (STANDARD.md §4.2 #4, §9): generating and proving one reply against serving it, in USD over USD */
+    total: sentence({
+      before: 'Generating and proving one reply',
+      figure: s.total_x,
       after: 'vs. plain serving',
       max: 26.5,
-      cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
-      note: perProof(s),
-      noun: 'Proving cost vs. serving',
+      cause: causeOf(s.total_x, noBase(rungOf(w, s))),
+      note: '',
+      noun: 'Total cost vs. serving',
     }),
     /* the share of same tokens holds no cause of its own in the record */
     figs: figRow(
@@ -97,7 +98,7 @@ export type ProverBackView = {
   name: FittedName;
   standing: Standing;
   on: string;
-  total: Sentence;
+  proving: Sentence;
   figs: FigRow;
   checks: { head: string; rows: CheckRow[] };
   pin: string | null;
@@ -106,20 +107,21 @@ export type ProverBackView = {
 };
 export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
   const rp = s.replies_per_proof;
-  const texts = [rp == null ? null : String(rp), formatted(s.once.gpu_s, fmt.gpuh)] as const;
+  const texts = [rp == null ? null : String(rp), formatted(s.once.usd, fmt.usd)] as const;
   const words = checkWords(s);
   return {
     name: backName(s.name),
     standing: standing(w, s),
     on: onModel(w, s),
-    total: sentence({
-      before: 'Generating and proving one reply',
-      figure: s.total_x,
+    /* the proving part alone against serving (§4.2 #5) */
+    proving: sentence({
+      before: 'Proving one reply',
+      figure: s.proving_x,
       after: 'vs. plain serving',
       max: 17,
-      cause: causeOf(s.total_x, noBase(rungOf(w, s))),
+      cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
       note: '',
-      noun: 'Total cost vs. serving',
+      noun: 'Proving cost vs. serving',
     }),
     /* replies per proof missing are "not stated": the words are the cause */
     figs: figRow(
@@ -132,7 +134,7 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
           missing: 'not stated',
           cause: '',
         },
-        { k: 'once', part: 'one-time', label: 'One-time work', text: texts[1], cause: causeOf(s.once.gpu_s, null) },
+        { k: 'once', part: 'one-time', label: 'One-time work', text: texts[1], cause: causeOf(s.once.usd, null) },
       ],
       38,
       size,

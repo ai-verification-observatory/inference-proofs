@@ -83,7 +83,9 @@ function provedOf(c: Ctx): Proved | null {
         ? ''
         : `${pr.proved_words ? ` (${pr.proved_words})` : ''}, ${plain(pr.bits)} bits per weight${pr.bits_covers === 'part' ? ' for part of the weights' : ''}, `,
     source: pr.bits == null ? null : (pr.bits_source ?? null),
-    basis: pr.bits_basis === 'computed' ? 'computed from its files' : 'as the publisher states it',
+    /* a width the publisher states is sourced to the pin; one the format fixes is computed from the workload's files
+       (STANDARD.md §4.2 #20) */
+    basis: pr.bits_source?.startsWith('https://') ? 'as the publisher states it' : 'computed from its files',
     format: nf
       ? {
           words: ` ${cap(nf.weights.value)} weights, ${nf.activations.value.replace(/_/g, '-')} activations, as the publisher states: `,
@@ -93,13 +95,10 @@ function provedOf(c: Ctx): Proved | null {
   };
 }
 
-function meRow(c: Ctx, me: TfRow, six: boolean, pos: number): MeRow {
+function meRow(c: Ctx, me: TfRow, pos: number): MeRow {
   const { s, row, vr, view } = c;
   const TF = vr?.teacher_forced;
   const rf = row?.fidelity ?? {};
-  const kl = rf.kl;
-  const fixed: Kl =
-    kl != null && typeof kl === 'number' ? sig(kl) : klOf(kl != null && typeof kl === 'object' ? kl : null);
   const pi = me.percent_interval;
   const notes: MeRow['notes'] = [];
   if (pi)
@@ -119,13 +118,6 @@ function meRow(c: Ctx, me: TfRow, six: boolean, pos: number): MeRow {
         p: pWords(rf.p_above_bar, (me.tests ?? [])[0], view.constants?.fidelity_resamples),
       },
     });
-  if (kl == null && rf.kl_note)
-    notes.push({
-      key: 'kl',
-      label: six ? 'KL on fixed texts' : 'KL to the original weights',
-      words: ` ${rf.kl_note}`,
-      p: null,
-    });
   return {
     kind: 'me',
     key: 'me',
@@ -133,7 +125,8 @@ function meRow(c: Ctx, me: TfRow, six: boolean, pos: number): MeRow {
     agree: agreeOf(me, pos),
     prefix: rf.mean_prefix != null ? sig(rf.mean_prefix) : null,
     kl: klOf(me.kl),
-    fixed,
+    /* KL on fixed texts is measured on a copy's own file; no row file is scored (§7.5) */
+    fixed: null,
     notes,
     words: `${s.name}’s top-token agreement and KL divergence: ${me.label}. What ran: ${me.computed_by}.`,
     run: me.run ? { path: me.run, name: String(me.run).split('/').pop() ?? '' } : null,
@@ -202,7 +195,7 @@ export function copiesView(c: Ctx): CopiesView | null {
         fixed: fixedOf(x.id),
       },
     }));
-  if (me && TF) rows.push({ v: me.percent, row: meRow(c, me, six, pos) });
+  if (me && TF) rows.push({ v: me.percent, row: meRow(c, me, pos) });
   rows.sort((a, b) => b.v - a.v);
   const o = vr.original;
   const refMean = TF?.reference_pass?.mean;

@@ -116,7 +116,7 @@ const LLMS_HEAD = [
   '## Pages',
   '',
 ];
-const LISTED = /^\/([a-z-]*|axes\/size\/proving|[pm]\/[a-z0-9.-]+|learn\/read\/[a-z0-9-]+)$/;
+const LISTED = /^\/([a-z-]*|axes\/size\/total|[pm]\/[a-z0-9.-]+|learn\/read\/[a-z0-9-]+)$/;
 type ListedPage = { address: string; page: Pick<Page, 'title' | 'description'> };
 export function llms(site: string, pages: readonly ListedPage[]): string {
   const lines = pages
