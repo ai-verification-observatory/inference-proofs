@@ -162,7 +162,7 @@ export type Load = { key: number; n: string; full: boolean; rate: string; w: num
 export function ladder(c: Ctx): { head: string; loads: Load[] } | null {
   const L = c.s.rungRef.serving.ladder;
   if (!L.length) return null;
-  const max = Math.max(...L.map((l) => l.replies_per_gpu_s));
+  const max = Math.max(...L.flatMap((l) => (l.replies_per_gpu_s == null ? [] : [l.replies_per_gpu_s])));
   const full = c.s.rungRef.serving.concurrency;
   return {
     head: `Serving throughput curve (${plural(L.length, 'concurrency level')})`,
@@ -170,8 +170,8 @@ export function ladder(c: Ctx): { head: string; loads: Load[] } | null {
       key: l.concurrency,
       n: `${count(l.concurrency)}${l.concurrency === full ? ' ' : ''}`,
       full: l.concurrency === full,
-      rate: sig(l.replies_per_gpu_s),
-      w: l.replies_per_gpu_s / max,
+      rate: l.replies_per_gpu_s == null ? 'failed' : sig(l.replies_per_gpu_s),
+      w: (l.replies_per_gpu_s ?? 0) / max,
     })),
   };
 }

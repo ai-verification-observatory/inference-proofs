@@ -174,7 +174,8 @@ export const Rung = z.object({
     gpus: z.nullable(z.number()),
     concurrency: z.nullable(z.number()),
     cause: z.nullable(z.string()),
-    ladder: z.array(z.object({ concurrency: z.number(), replies_per_gpu_s: z.number() })),
+    /* null: the step failed (its warning is in the run's record), §4.5 */
+    ladder: z.array(z.object({ concurrency: z.number(), replies_per_gpu_s: z.nullable(z.number()) })),
   }),
   fidelity_copies: z.array(z.object({ id: z.string(), kind: z.string(), percent: z.nullable(z.number()) })),
   systems: z.array(System),

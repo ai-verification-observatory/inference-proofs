@@ -39,7 +39,7 @@ export function ModelFigures({
           <ol className={`provers-lad ${vars({ '--n': fg.ladder.length })}`}>
             {fg.ladder.map((l) => (
               <li key={l.concurrency} className={l.on ? 'is-on' : ''} aria-current={l.on ? 'true' : undefined}>
-                <span className="provers-lv">{sig(l.rps)}</span>
+                <span className="provers-lv">{l.rps == null ? 'failed' : sig(l.rps)}</span>
                 <i className={vars({ '--f': l.f.toFixed(4) })} />
                 <span className="provers-lc">{whole(l.concurrency)}</span>
                 {l.on ? <span className="provers-lf label">full load</span> : null}

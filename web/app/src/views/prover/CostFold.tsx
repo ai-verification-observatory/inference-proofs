@@ -33,7 +33,7 @@ function Ladder({ c }: { c: Ctx }) {
               </td>
               <td className="n data">{l.rate}</td>
               <td>
-                <Svg h={14} label={`${l.rate} replies per GPU-second`}>
+                <Svg h={14} label={l.w ? `${l.rate} replies per GPU-second` : l.rate}>
                   <rect className={cx('prover-grow', l.full && 'is-white')} x="0" y="2" width={pc(l.w)} height="10" />
                 </Svg>
               </td>

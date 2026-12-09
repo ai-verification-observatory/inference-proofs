@@ -17,7 +17,7 @@ export type Tick = { v: number; at: 'start' | 'mid' | 'end'; left: string; text:
 export type Figures = {
   meta: string;
   serving: Serving;
-  ladder: { concurrency: number; rps: number; f: number; on: boolean }[];
+  ladder: { concurrency: number; rps: number | null; f: number; on: boolean }[];
   ladderOn: string;
   /* the share of same tokens: the scale starts at lo % (60 % or lower) */
   fid: { title: string; lo: number; rows: FidRow[]; ticks: Tick[]; none: string | null } | null;
@@ -31,7 +31,8 @@ export function figures(B: Board, r: Rung): Figures {
     u == null
       ? { kind: 'none', cause: sv.cause || 'not measured' }
       : { kind: 'one', usd: fmt.usd(u), held: held == null ? null : fmt.held(held, sv.seconds?.unit) };
-  const mx = sv.ladder.length ? Math.max(...sv.ladder.map((l) => l.replies_per_gpu_s)) : 1;
+  const rates = sv.ladder.flatMap((l) => (l.replies_per_gpu_s == null ? [] : [l.replies_per_gpu_s]));
+  const mx = rates.length ? Math.max(...rates) : 1;
   const cps = copies(r);
   const provs = r.systems
     .map((s) => B.system(s.id))
@@ -54,7 +55,7 @@ export function figures(B: Board, r: Rung): Figures {
     ladder: sv.ladder.map((l) => ({
       concurrency: l.concurrency,
       rps: l.replies_per_gpu_s,
-      f: l.replies_per_gpu_s / mx,
+      f: (l.replies_per_gpu_s ?? 0) / mx,
       on: l.concurrency === sv.concurrency,
     })),
     ladderOn: `Replies per GPU-second${sv.gpus ? ` on ${sv.gpus} × ${sv.gpu_model}` : ''}`,
