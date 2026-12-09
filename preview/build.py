@@ -15,8 +15,8 @@ re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a ru
 job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung's fidelity run
 (the reference's replies, the controls' and the KL logs, §7). `preview/top-token/<rung>/` holds
 the rung's top-token scores (`iproofs top-token run`, GPT-2's on the CPU reference image, the
-8B's in its rung jobs: the reference's top token at each position of each control's and row's
-own replies, §7.4).
+8B's and Maverick's in their rung jobs: the reference's top token at each position of each
+control's and row's own replies, §7.4).
 `preview/teacher-forced/gpt-2/` and `preview/teacher-forced-cpu/gpt-2/` hold the passes of the
 definition §7.4 replaced (the controls' engines on the reference reply, on the CUDA and the CPU
 build), read by nothing here.
