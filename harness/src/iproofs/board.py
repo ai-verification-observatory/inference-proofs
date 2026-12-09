@@ -491,15 +491,24 @@ def _load_level(root: Path, level: object) -> object:
 
 
 def _baseline_ok(root: Path, run: RunView, serving: str) -> bool:
-    """A serving run fit to be a rung's baseline (§4.5): not a control, and the serving weights
-    pinned by `workloads/serving/<serving>.yaml`, by digest."""
+    """A serving run fit to be a rung's baseline (§4.5): not a control, the serving weights
+    pinned by `workloads/serving/<serving>.yaml`, by digest, and served at the release's own
+    dtype (`SERVE_DTYPES` of its precision) where the run records the dtype the engine
+    resolved."""
+    from iproofs.baseline import served_dtype  # noqa: PLC0415
+    from iproofs.validate.precision import SERVE_DTYPES  # noqa: PLC0415
+
     path = root / "workloads" / "serving" / f"{serving}.yaml"
-    model = load_yaml(path).get("model") if path.is_file() else None
+    record = load_yaml(path) if path.is_file() else {}
+    model, precision = record.get("model"), record.get("precision")
     want = model.get("digest") if isinstance(model, dict) else None
+    name = precision.get("name") if isinstance(precision, dict) else None
+    served = served_dtype(run.path)
     return (
         run.run.get("control") is False
         and isinstance(want, str)
         and run.get("manifest", "serving_model", "digest") == want
+        and (served is None or served == SERVE_DTYPES.get(str(name)))
     )
 
 

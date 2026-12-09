@@ -119,3 +119,18 @@ def test_a_control_or_other_weights_serving_run_is_no_baseline() -> None:
     model = dict(published.manifest["serving_model"])  # type: ignore[call-overload]
     other = {**published.manifest, "serving_model": {**model, "digest": "sha256:" + "0" * 64}}
     assert not _baseline_ok(ROOT, RunView(path, published.run, other, None), serving)
+
+
+def test_a_ladder_served_at_another_dtype_than_the_release_is_no_baseline() -> None:
+    """§4.5: GPT-2's release is FP32. The 2026-12-04 ladder set no --dtype and its engine
+    resolved bfloat16; the 2026-12-09 ladder served float32. A run that records no resolved
+    dtype (the 8B's, made before the adapter stored it) is not refused for it."""
+    from iproofs.baseline import served_dtype  # noqa: PLC0415
+
+    runs = {p.name[:10]: RunView.read(p) for p in (ROOT / "preview/ref-serve").glob("*-gpt2-*")}
+    assert {d: served_dtype(r.path) for d, r in runs.items()} == {
+        "2026-12-04": "bfloat16", "2026-12-09": "float32"}  # fmt: skip
+    assert not _baseline_ok(ROOT, runs["2026-12-04"], "gpt2-fp32")
+    assert _baseline_ok(ROOT, runs["2026-12-09"], "gpt2-fp32")
+    path = next((ROOT / "results/v1.0/ref-serve").glob("*-l31-8b-*"))
+    assert served_dtype(path) is None

@@ -127,11 +127,11 @@ def run_ladder(ladder: Sequence[int], top: int) -> tuple[int, ...]:
     return tuple(served)
 
 
-def _top(run_dir: Path, ladder: Sequence[int]) -> int | str:
-    """The `--max-num-seqs` of the last `vllm serve` command in `logs/commands.jsonl`, the
-    list's top when it sets none or no command is stored, or why it is unreadable."""
+def _serve_command(run_dir: Path) -> dict[str, object] | str | None:
+    """The last `vllm serve` command of `logs/commands.jsonl`, the engine that served; None
+    when no command is stored, or why the log is unreadable."""
     path = run_dir / "logs" / "commands.jsonl"
-    argv: list[object] = []
+    found: dict[str, object] | None = None
     if path.is_file():
         for line in path.read_text().splitlines():
             try:
@@ -140,13 +140,37 @@ def _top(run_dir: Path, ladder: Sequence[int]) -> int | str:
                 return f"{_record_path(run_dir, 'logs/commands.jsonl')}: a line is not JSON"
             got = doc.get("argv") if isinstance(doc, dict) else None
             if isinstance(got, list) and got[:2] == ["vllm", "serve"]:
-                argv = got
+                found = doc
+    return found
+
+
+def _top(run_dir: Path, ladder: Sequence[int]) -> int | str:
+    """The `--max-num-seqs` of the last `vllm serve` command in `logs/commands.jsonl`, the
+    list's top when it sets none or no command is stored, or why it is unreadable."""
+    command = _serve_command(run_dir)
+    if isinstance(command, str):
+        return command
+    got = command.get("argv") if command else None
+    argv = got if isinstance(got, list) else []
     if "--max-num-seqs" not in argv:
         return max(ladder)
     value = argv[argv.index("--max-num-seqs") + 1 :][:1]
     if not value or not isinstance(value[0], str) or not value[0].isdigit():
         return f"the engine command sets --max-num-seqs {value}, not a count"
     return int(value[0])
+
+
+_RESOLVED_DTYPE = re.compile(r"(?:^|, )dtype=torch\.([a-z0-9]+)(?:,|$)")
+
+
+def served_dtype(run_dir: Path) -> str | None:
+    """§4.5: the dtype the serving engine resolved (`dtype=torch.<name>` of the last `vllm
+    serve` command's `resolved_config`, as the adapter records it), or None when the run
+    records none (records made before the adapter stored the resolved configuration)."""
+    command = _serve_command(run_dir)
+    config = command.get("resolved_config") if isinstance(command, dict) else None
+    found = _RESOLVED_DTYPE.search(config) if isinstance(config, str) else None
+    return found.group(1) if found else None
 
 
 @dataclass(frozen=True)
