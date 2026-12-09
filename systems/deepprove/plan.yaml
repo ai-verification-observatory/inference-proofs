@@ -77,7 +77,7 @@ jobs:
     args: ["deepprove", "l1-gpt2-p512-o512:level=L1"]
     flavor: "h200"
     profile: "prover-h200-hosted"
-    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:e3463f6354a2cecc385fb0bba939e08cbd5d817a64d0af8d522b222693d9d7f7"
     timeout_s: null
     estimate_s: null
     saves_partial: false
@@ -91,7 +91,7 @@ jobs:
     args: ["deepprove", null]  # l1-gpt2-p512-o512:1:level=L1:session=1:keep-proofs:perturbed:setup=<the stored setup>
     flavor: "h200"
     profile: "prover-h200-hosted"
-    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:e3463f6354a2cecc385fb0bba939e08cbd5d817a64d0af8d522b222693d9d7f7"
     timeout_s: null
     estimate_s: null
     saves_partial: true
@@ -105,7 +105,7 @@ jobs:
     args: ["deepprove", null]  # the stored run path, once session 1 is stored
     flavor: "cpu-xl"
     profile: "verifier-cpu-hosted"
-    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:e3463f6354a2cecc385fb0bba939e08cbd5d817a64d0af8d522b222693d9d7f7"
     timeout_s: null
     estimate_s: null
     saves_partial: true
