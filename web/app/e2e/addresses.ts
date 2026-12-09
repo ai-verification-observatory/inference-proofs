@@ -123,7 +123,7 @@ export const RULE_STEPS = [
   'formally-verified',
   'trust-assumptions',
 ] as const;
-const BACK_STEPS = new Set(['proving', 'one-time-work', ...RULE_STEPS.slice(0, 6)]);
+const BACK_STEPS = new Set(['writing', 'one-time-work', ...RULE_STEPS.slice(0, 6)]);
 
 /* ---------------- the list ---------------- */
 

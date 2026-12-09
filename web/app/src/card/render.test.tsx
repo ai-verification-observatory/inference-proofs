@@ -56,8 +56,8 @@ describe('a card drawn on the server', () => {
   it('prints only the parts shown, and marks one', () => {
     const fp = B.systems[0];
     if (!fp) throw new Error('no prover');
-    const html = draw({ kind: 'prover', data: fp, size: 'hand', side: 'front', show: ['total'], mark: 'total' });
-    expect(html).toMatch(/class="ipc-field[^"]* is-marked" data-part="total"/);
+    const html = draw({ kind: 'prover', data: fp, size: 'hand', side: 'front', show: ['proving'], mark: 'proving' });
+    expect(html).toMatch(/class="ipc-field[^"]* is-marked" data-part="proving"/);
     expect(html).toMatch(/class="ipc-foot is-unprinted" data-part="imprint"/);
     expect(html).toMatch(/class="ipc-key" aria-hidden="true"/);
     expect(html).toMatch(/class="ipc ipc-prover v\w+ has-mark"/);
@@ -75,7 +75,7 @@ describe('a card drawn on the server', () => {
     const hit = html.match(/<button type="button" class="ipc-hit" aria-label="([^"]*)" aria-describedby="([^"]+)"/);
     expect(hit?.[1]).toBe('FlashProve');
     expect(html).toContain(
-      `id="${hit?.[2]}">FlashProve on Llama 4 Maverick. Incomplete, 6 of 6 checks passed, not ranked: verify time per reply, top-token agreement missing. One proved reply costs 1,240× plain serving.</span>`,
+      `id="${hit?.[2]}">FlashProve on Llama 4 Maverick. Incomplete, 6 of 6 checks passed, not ranked: verify time per reply, top-token agreement missing. Proving one reply costs 40.85× plain serving.</span>`,
     );
     /* the print is seen, not read: the sentence says it */
     expect(html).toMatch(/^<span class="ipc [^>]*><span class="ipc-tilt" aria-hidden="true">/);

@@ -34,20 +34,26 @@ export const FOLDER = 'og/p';
 const FIGURE: Partial<Record<string, number>> = { 'verify-time': 13, 'proof-size': 14, fidelity: 16 };
 
 /* What the picture shows, in the card's words: the sentence the card's control reads (card/model label), then the
-   line under the numeral, the three figures, the criteria with their grades and the stamp. A figure the record
+   line under the numeral, the three figures, the criteria by grade and the stamp. A figure the record
    lacks is said once: not again when the sentence already names it missing (an incomplete row). X reads 420
    characters of it at most (share.test.ts). */
 export function alt(w: World, s: Sys): string {
   const f = proverFront(w, s, 'hand');
   const said = label(w, { kind: 'prover', data: s }, 'front');
-  const note = f.total.at === 'figure' && f.total.note ? ` ${f.total.note}.` : '';
+  const note = f.proving.at === 'figure' && f.proving.note ? ` ${f.proving.note}.` : '';
   const figs = f.figs.items.flatMap((x) => {
     const v = x.value;
     if (v.at === 'figure') return [`${x.label}: ${[v.numeral, v.unit].filter(Boolean).join(' ')}.`];
     const name = s.incomplete.find((m) => m.figure === FIGURE[x.part])?.name;
     return name && said.includes(name) ? [] : [`${x.label}: ${v.words}.`];
   });
-  const criteria = f.criteria.rows.map((c) => `${c.name}: ${c.grade}${c.reading ? ' (our reading)' : ''}.`);
+  /* the criteria by grade, in the card's order of first meeting: "Mostly met (our reading): Integrity, Fidelity." */
+  const grades = new Map<string, string[]>();
+  for (const c of f.criteria.rows) {
+    const k = `${c.grade}${c.reading ? ' (our reading)' : ''}`;
+    grades.set(k, [...(grades.get(k) ?? []), c.name]);
+  }
+  const criteria = [...grades].map(([k, names]) => `${k}: ${names.join(', ')}.`);
   const stamp = `${edition(w)}, data through ${w.ip.release.date}.`;
   return [`${said}${note}`, ...figs, ...criteria, stamp].join(' ');
 }

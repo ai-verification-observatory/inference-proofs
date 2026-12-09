@@ -1,5 +1,6 @@
-/* The back of a prover's card: the same sheet, the other figure (proving a reply alone, against serving it), the
-   replies a proof covers and the one-time work in USD, our six checks, the line on a changed pin, the imprint. */
+/* The back of a prover's card: the same sheet, the other figure (generating and proving a reply, against serving it,
+   STANDARD.md §4.2 #4, the figure the order ranks by), the replies a proof covers and the one-time work in USD, our six
+   checks, the line on a changed pin, the imprint. */
 import { check, type Sys } from '../model';
 import { type ProverBackView, proverBack } from '../model/prover';
 import { Chip } from './Chip';
@@ -42,7 +43,7 @@ export function ProverBack({ p, s }: { p: Print; s: Sys }) {
           </Part>
         </span>
       </span>
-      <Field p={p} part="proving" k="proving" back passed={st.passed} sentence={b.proving} />
+      <Field p={p} part="total" k="total" back passed={st.passed} sentence={b.total} />
       <Figs p={p} row={b.figs} two />
       <Checks p={p} list={b.checks} />
       {b.pin ? (

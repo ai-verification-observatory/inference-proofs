@@ -57,8 +57,8 @@ describe('the steps', () => {
   it('print the card part by part, on the side the step prints', () => {
     expect(S.printedAt(0)).toEqual(['name', 'model', 'imprint', 'pin']);
     expect(S.printedAt(S.index('proving'))).toContain('replies-per-proof');
-    expect(S.sideAt(S.index('proving'))).toBe('back');
-    expect(S.sideAt(S.index('writing'))).toBe('front');
+    expect(S.sideAt(S.index('proving'))).toBe('front');
+    expect(S.sideAt(S.index('writing'))).toBe('back');
     expect(S.sideAt(S.index('standing'))).toBe('front');
     expect(S.partStep('one-time')).toBe('one-time-work');
     expect(S.partStep('checks')).toBe('run-check');
@@ -108,7 +108,7 @@ describe('an address written another way', () => {
     ['/learn/nope', '/learn'],
     ['/learn/request?prover=nobody', '/learn/request'],
     ['/learn/request?prover=flashprove&side=front', '/learn/request?prover=flashprove'],
-    ['/learn/proving?prover=flashprove&side=back', '/learn/proving?prover=flashprove'],
+    ['/learn/writing?prover=flashprove&side=back', '/learn/writing?prover=flashprove'],
     ['/learn/request?prover=flashprove&open=rule', '/learn/request?prover=flashprove'],
     ['/learn/model-check?open=rule&prover=sash', '/learn/model-check?prover=sash&open=rule'],
     ['/learn/read/nope', '/learn'],

@@ -28,18 +28,18 @@ function prover(w: World, d: Sys, side: Side): string {
     return `${NIL}${why ? `, ${why}` : ''}`;
   };
   if (side === 'back') {
-    const px = val(d.proving_x);
+    const tx = val(d.total_x);
     const cost =
-      px == null
-        ? `Proving one reply vs. serving: ${miss(d.proving_x)}`
-        : `Proving one reply costs ${times(px)} plain serving`;
+      tx == null
+        ? `Generating and proving one reply vs. serving: ${miss(d.total_x)}`
+        : `Generating and proving one reply costs ${times(tx)} plain serving`;
     return `${d.name} (back). ${cost}. Checks: ${st.detail}.`;
   }
-  const tx = val(d.total_x);
+  const px = val(d.proving_x);
   const cost =
-    tx == null
-      ? `One proved reply vs. serving: ${miss(d.total_x)}`
-      : `One proved reply costs ${times(tx)} plain serving`;
+    px == null
+      ? `Proving one reply vs. serving: ${miss(d.proving_x)}`
+      : `Proving one reply costs ${times(px)} plain serving`;
   return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(
     st.rank,
     d.incomplete.map((m) => m.name),

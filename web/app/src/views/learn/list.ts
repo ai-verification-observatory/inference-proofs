@@ -1,7 +1,7 @@
 /* The 24 steps of Learn in 6 chapters, without their bodies: one request followed until the card is whole. What each
    step lights in the drawing, the part of the card it prints and the side it prints on, and which steps a prover has
    no figure for (nil: its tab stays, Next and Previous pass over it). The cost chapter opens on the headline, the
-   total multiple on the front (STANDARD.md §4.2 #4), then its proving part on the back. Pure. */
+   total multiple (STANDARD.md §4.2 #4, on the card's back), then its proving part (on the front). Pure. */
 import type { IP } from '../../data/ip';
 import { ALLP, CHECK_DRAW, CHECK_STEP, CRIT_DRAW, CRIT_STEP, has, perProof, type Step, whole } from './kinds';
 
@@ -41,7 +41,7 @@ export function stepList(ip: IP): Step[] {
       ch: 1,
       title: 'Generating and proving',
       part: 'total',
-      side: 'front',
+      side: 'back',
       lit: ['prompt', 'model', 'reply', 'proof'],
       brk: [
         ['model', 'reply'],
@@ -56,7 +56,7 @@ export function stepList(ip: IP): Step[] {
       title: 'Proving one reply',
       part: 'proving',
       also: ['replies-per-proof'],
-      side: 'back',
+      side: 'front',
       lit: ['prompt', 'model', 'reply', 'proof'],
       brk: [
         ['prompt', 'reply'],

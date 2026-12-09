@@ -12,6 +12,7 @@ import {
   gradeInk,
   noBase,
   onModel,
+  perProof,
   pinLine,
   reading,
   rungOf,
@@ -40,7 +41,7 @@ export type ProverFrontView = {
   standing: Standing;
   on: string;
   place: Place | null;
-  total: Sentence;
+  proving: Sentence;
   figs: FigRow;
   criteria: { head: string; askSize: number; rows: CriterionRow[] };
   commit: string;
@@ -57,15 +58,15 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     standing: st,
     on: onModel(w, s),
     place: place(st),
-    /* the headline (STANDARD.md §4.2 #4, §9): generating and proving one reply against serving it, in USD over USD */
-    total: sentence({
-      before: 'Generating and proving one reply',
-      figure: s.total_x,
+    /* the lead (STANDARD.md §4.2 #5): the proving part alone against serving, in USD over USD */
+    proving: sentence({
+      before: 'Proving one reply',
+      figure: s.proving_x,
       after: 'vs. plain serving',
       max: 26.5,
-      cause: causeOf(s.total_x, noBase(rungOf(w, s))),
-      note: '',
-      noun: 'Total cost vs. serving',
+      cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
+      note: perProof(s),
+      noun: 'Proving cost vs. serving',
     }),
     /* the share of same tokens holds no cause of its own in the record */
     figs: figRow(
@@ -98,7 +99,7 @@ export type ProverBackView = {
   name: FittedName;
   standing: Standing;
   on: string;
-  proving: Sentence;
+  total: Sentence;
   figs: FigRow;
   checks: { head: string; rows: CheckRow[] };
   pin: string | null;
@@ -113,15 +114,15 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
     name: backName(s.name),
     standing: standing(w, s),
     on: onModel(w, s),
-    /* the proving part alone against serving (§4.2 #5) */
-    proving: sentence({
-      before: 'Proving one reply',
-      figure: s.proving_x,
+    /* generating and proving one reply against serving it (§4.2 #4), the figure the order rule ranks by (§9) */
+    total: sentence({
+      before: 'Generating and proving one reply',
+      figure: s.total_x,
       after: 'vs. plain serving',
       max: 17,
-      cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
+      cause: causeOf(s.total_x, noBase(rungOf(w, s))),
       note: '',
-      noun: 'Proving cost vs. serving',
+      noun: 'Total cost vs. serving',
     }),
     /* replies per proof missing are "not stated": the words are the cause */
     figs: figRow(

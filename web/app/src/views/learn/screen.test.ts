@@ -33,8 +33,8 @@ describe('the screen', () => {
   it('writes the side only where it is not the one the step prints, the first prover only on a step', () => {
     const sc = screenOf(S, 'step', 'proving');
     const H = hrefs(S, sc, first, first);
-    expect(H.same(first.id, 'back', false)).toBe(`/learn/proving?prover=${first.id}`);
-    expect(H.same(first.id, 'front', true)).toBe(`/learn/proving?prover=${first.id}&side=front&open=rule`);
+    expect(H.same(first.id, 'front', false)).toBe(`/learn/proving?prover=${first.id}`);
+    expect(H.same(first.id, 'back', true)).toBe(`/learn/proving?prover=${first.id}&side=back&open=rule`);
     expect(hrefs(S, screenOf(S, 'hub', null), first, first).same(first.id, 'front', false)).toBe('/learn');
   });
   it('passes over a step the prover has no figure for, both ways', () => {

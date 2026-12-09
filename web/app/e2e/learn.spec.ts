@@ -40,19 +40,19 @@ test('a turn replaces the address with the side up; Back and Forward keep it', a
   await visit(page, '/learn/writing?prover=flashprove');
   const n = await historyLength(page);
   const turn = page.locator('#stage .learn-turn');
-  await expect(turn).toHaveAttribute('aria-pressed', 'false');
-  await turn.click();
-  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove&side=back');
   await expect(turn).toHaveAttribute('aria-pressed', 'true');
+  await turn.click();
+  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove&side=front');
+  await expect(turn).toHaveAttribute('aria-pressed', 'false');
   expect(await historyLength(page)).toBe(n);
-  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'back');
+  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'front');
   await page.locator('#stage .learn-next').click();
   await expect.poll(() => at(page)).toBe('/learn/proving?prover=flashprove');
   await settled(page, 600);
   await page.goBack();
-  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove&side=back');
+  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove&side=front');
   await settled(page, 600);
-  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'back');
+  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'front');
   expect(errors).toEqual([]);
 });
 
@@ -99,8 +99,8 @@ test('the card is printed part by part: what a step has not reached is not print
   await page.locator('#stage .learn-next').click();
   await expect.poll(() => at(page)).toBe('/learn/proving?prover=flashprove');
   await settled(page, 700);
-  await expect(card).toHaveAttribute('data-side', 'back');
-  await expect(card.locator('.ipc-back [data-part="proving"]')).not.toHaveClass(/is-unprinted/);
+  await expect(card).toHaveAttribute('data-side', 'front');
+  await expect(card.locator('.ipc-front [data-part="proving"]')).not.toHaveClass(/is-unprinted/);
   await expect(card.locator('.ipc-back [data-part="one-time"]')).toHaveClass(/is-unprinted/);
   expect(errors).toEqual([]);
 });

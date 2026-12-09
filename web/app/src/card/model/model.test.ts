@@ -98,8 +98,8 @@ describe('a figure missing', () => {
   const why = 'the step that records it failed';
   const noX = { ...fp, proving_x: { ...failed, why }, total_x: { ...failed, why } };
   it("prints the figure's own reason after not measured", () => {
-    expect(proverFront(W, noX, 'hand').total).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
-    expect(proverBack(W, noX, 'hand').proving).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
+    expect(proverFront(W, noX, 'hand').proving).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
+    expect(proverBack(W, noX, 'hand').total).toMatchObject({ at: 'nil', words: 'not measured', cause: why });
     expect(label(W, { kind: 'prover', data: noX }, 'front')).toContain(`vs. serving: not measured, ${why}.`);
   });
   it("prints the model's serving cause where the serving is what is missing", () => {
@@ -127,7 +127,7 @@ describe('a figure missing', () => {
       serving: { ...r.serving, usd_per_reply: gpt2.serving.usd_per_reply, cause: 'no baseline run stored' },
     };
     const both = { ...noX, rungRef: unserved };
-    expect(proverFront(W, both, 'hand').total).toMatchObject({ cause: 'no baseline run stored' });
+    expect(proverFront(W, both, 'hand').proving).toMatchObject({ cause: 'no baseline run stored' });
     /* no cause of its own: the serving's reason, in the site's words */
     expect(modelFront({ ...unserved, serving: { ...unserved.serving, cause: null } }).lead).toMatchObject({
       cause: 'a number it is calculated from is missing',
@@ -314,7 +314,8 @@ describe('the parts of the print', () => {
       'name',
       'standing',
       'model',
-      'total',
+      'proving',
+      'replies-per-proof',
       'proof-size',
       'verify-time',
       'fidelity',
@@ -325,9 +326,9 @@ describe('the parts of the print', () => {
     expect(parts(W, { kind: 'prover', data: sash }).back).toContain('pin');
     expect(p.back).not.toContain('pin');
     expect(partSide(W, { kind: 'prover', data: fp }, 'one-time', 'front')).toBe('back');
-    expect(partSide(W, { kind: 'prover', data: fp }, 'replies-per-proof', 'front')).toBe('back');
-    expect(partSide(W, { kind: 'prover', data: fp }, 'proving', 'front')).toBe('back');
-    expect(partSide(W, { kind: 'prover', data: fp }, 'total', 'back')).toBe('front');
+    expect(partSide(W, { kind: 'prover', data: fp }, 'replies-per-proof', 'front')).toBe('front');
+    expect(partSide(W, { kind: 'prover', data: fp }, 'proving', 'back')).toBe('front');
+    expect(partSide(W, { kind: 'prover', data: fp }, 'total', 'front')).toBe('back');
     expect(parts(W, { kind: 'prover', data: fp }, 'mini')).toEqual({ front: [], back: [] });
   });
   it('a part is printed when it, or a part inside it, is kept', () => {
@@ -336,6 +337,7 @@ describe('the parts of the print', () => {
     expect(printed(it, 'criteria', keep)).toBe(true);
     expect(printed(it, 'criterion:weights_hidden', keep)).toBe(false);
     expect(printed(it, 'checks', new Set(['check:run']))).toBe(true);
+    expect(printed(it, 'proving', new Set(['replies-per-proof']))).toBe(true);
     expect(printed(it, 'imprint', null)).toBe(true);
   });
 });

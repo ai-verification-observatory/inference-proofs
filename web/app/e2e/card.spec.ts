@@ -519,8 +519,7 @@ const WORK: { name: string; spec: Spec; acts: Act[]; wait: number }[] = [
   {
     name: 'mark-band',
     spec: { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' },
-    /* the headline of the front: the old card's proving multiple, the new card's total */
-    acts: [{ old: 'Card.mark(el, "proving")', new: { mark: 'total' } }],
+    acts: [{ old: 'Card.mark(el, "proving")', new: { mark: 'proving' } }],
     wait: 400,
   },
   {
@@ -548,10 +547,10 @@ const WORK: { name: string; spec: Spec; acts: Act[]; wait: number }[] = [
     name: 'show',
     spec: { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' },
     acts: [
-      { old: 'Card.show(el, ["name", "proving"])', new: { show: ['name', 'total'] } },
+      { old: 'Card.show(el, ["name", "proving"])', new: { show: ['name', 'proving'] } },
       {
         old: 'Card.show(el, ["name", "proving", "criterion:unforgeable"])',
-        new: { show: ['name', 'total', 'criterion:unforgeable'] },
+        new: { show: ['name', 'proving', 'criterion:unforgeable'] },
       },
     ],
     wait: 700,

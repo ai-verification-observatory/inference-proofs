@@ -1,5 +1,5 @@
-/* The front of a prover's card: its name and standing, the cost of generating and proving one reply against serving it
-   (the headline, STANDARD.md §4.2 #4), three figures, the five criteria with their grades, the imprint. */
+/* The front of a prover's card: its name and standing, the cost of proving one reply against serving it (STANDARD.md
+   §4.2 #5), three figures, the five criteria with their grades, the imprint. */
 
 import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';
@@ -62,7 +62,7 @@ export function ProverFront({ p, s }: { p: Print; s: Sys }) {
           {f.place ? <Rank p={p} place={f.place} /> : null}
         </span>
       </span>
-      <Field p={p} part="total" k="lead" back={false} passed={st.passed} sentence={f.total} />
+      <Field p={p} part="proving" k="lead" back={false} passed={st.passed} sentence={f.proving} />
       <Figs p={p} row={f.figs} two={false} />
       <Criteria p={p} list={f.criteria} />
       <Foot p={p} right="" date />
