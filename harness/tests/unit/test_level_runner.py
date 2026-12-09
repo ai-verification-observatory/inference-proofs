@@ -812,6 +812,31 @@ def test_reverify_of_a_kept_session_on_a_verifier_host(tmp_path: Path) -> None:
         reverify_run(verifier_host, run_dir)
 
 
+def test_a_later_reverify_counts_and_keeps_the_earlier(tmp_path: Path) -> None:
+    """§11.3: a re-verify forced by another verifier environment goes to reverify-2/, beside
+    the first, which stays; the run's verdicts, traces and record are the later one's."""
+    from iproofs.runview import RunView  # noqa: PLC0415
+
+    path = f"{fake_strace(tmp_path / 'bin')}{os.pathsep}{os.environ['PATH']}"
+    run_dir = level_runner(path).run(spec(tmp_path / "r"))
+    verifier_host = on_verifier_host(level_runner(path))
+    with pytest.raises(IProofsError, match="no re-verify to follow"):
+        reverify_run(verifier_host, run_dir, again=True)
+    first = reverify_run(verifier_host, run_dir)
+    later = reverify_run(verifier_host, run_dir, again=True)
+    assert later.relative_to(run_dir).as_posix() == "reverify-2/reverify.json"
+    assert first.is_file()
+    record = read(run_dir, "reverify-2/reverify.json")
+    assert REGISTRY.errors("reverify/1", record) == []
+    assert {p["trace"].split("/")[0] for p in record["proofs"]} == {"reverify-2"}
+    view = RunView.read(run_dir)
+    assert (view.reverify_dir, view.reverify_record) == ("reverify-2", "reverify-2/reverify.json")
+    assert view.reverify == record
+    assert set(view.verdicts().values()) == {"accept"}
+    with pytest.raises(IProofsError, match="every proof"):
+        reverify_run(verifier_host, run_dir, [record["proofs"][0]["proof_id"]], again=True)
+
+
 def test_control_prove_gets_real_copies_of_setups_directories(tmp_path: Path) -> None:
     """FlashProve's P1 writes W' into /io/fit/weights, which setup made outside io/state, and
     cp_prove refuses a weight file with a second name (st_nlink != 1, cp-weights-files): a

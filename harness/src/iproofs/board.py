@@ -72,7 +72,7 @@ from iproofs.model import GPU_PRICE, INSTANCE_PRICE, card_path
 from iproofs.proof_build import record_path
 from iproofs.provenance import file_digest
 from iproofs.quantity import TIME_UNITS, Grade, NullReason, Scope, SourceKind, Unit
-from iproofs.runview import REVERIFY_RECORD, RunView
+from iproofs.runview import RunView
 from iproofs.serialize import load_yaml
 from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
 from iproofs.top_token import NO_ROW, control_sets, rung_block, top_token_dir
@@ -1083,7 +1083,8 @@ class _RowTree:
             if note:
                 self.captured.append(((13,), note, f.session.run_id))
         return _mean(values, Unit.S_PER_REQUEST, Scope.VERIFY, "D-L1-VERIFY-PER-REPLY",
-                     self._runs(REVERIFY_RECORD),
+                     [f"{f.session.path}/{f.session.run.reverify_record}"
+                      for f in self.row.figures],
                      "; ".join(causes) or "no counted session")  # fmt: skip
 
     def sessions(self) -> list[dict[str, object]]:

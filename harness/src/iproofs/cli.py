@@ -185,6 +185,12 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         type=Path,
         help="write RUN_DIR/reverify/ from parts that cover every proof once",
     )
+    p.add_argument(
+        "--again",
+        action="store_true",
+        help="a later re-verify of a run that has one, forced by a §11.3 row (another verifier "
+        "build or environment): into the next RUN_DIR/reverify-<k>/, which then counts",
+    )
     p.add_argument("--hosted", action="store_true", help="this container is the run's image")
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
 
@@ -866,14 +872,15 @@ def _check_controls_flags(args: argparse.Namespace) -> None:
 
 def reverify(args: argparse.Namespace) -> int:
     """`iproofs reverify RUN_DIR --hosted`: every proof of a kept run verified again on this
-    verifier host (no GPU), under the §6.4 trace; adds RUN_DIR/reverify/ once (§6.4)."""
+    verifier host (no GPU), under the §6.4 trace; adds RUN_DIR/reverify/ once (§6.4), and with
+    --again a later one (§11.3)."""
     from iproofs.runner import Runner, merge_reverify, reverify_run  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
 
     root = repo_root(Path.cwd())
     if args.merge:
-        if args.only or args.hosted:
+        if args.only or args.hosted or args.again:
             raise IProofsError(ErrorKind.CONFIG, "--merge takes RUN_DIR and parts only")
         print(merge_reverify(SchemaRegistry.from_tree(root / "schema"), args.run_dir, args.merge))
         return 0
@@ -894,7 +901,7 @@ def reverify(args: argparse.Namespace) -> int:
         progress=None if args.quiet else sys.stderr,
     )
     only = [i for i in (args.only or "").split(",") if i] or None
-    print(reverify_run(runner, args.run_dir, only))
+    print(reverify_run(runner, args.run_dir, only, again=args.again))
     return 0
 
 

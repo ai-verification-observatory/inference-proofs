@@ -2,6 +2,7 @@
 (STANDARD.md §5.1, §6.4, §13)."""
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,19 +11,42 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.identity import base_of, of_run
 from iproofs.schema import SchemaRegistry
 
-REVERIFY_RECORD = "reverify/reverify.json"  # §6.4, beside the session's run.json
+REVERIFY_DIR = "reverify"  # §6.4: the session's re-verify, beside its run.json
+REVERIFY_FILE = "reverify.json"
+# §11.3: a later re-verify of the same proofs, forced by a change of the verifier's build or
+# environment, goes to reverify-2/, reverify-3/, ...; the record of each stays (§12)
+LATER_REVERIFY = re.compile(r"reverify-([2-9]|[1-9][0-9]+)")
+
+
+def reverify_dirs(path: Path) -> list[str]:
+    """The run's re-verify directories in the order they were made: reverify/, then each later
+    one. A directory counts once it holds its record."""
+    later = sorted((int(m.group(1)), d.name) for d in path.glob("reverify-*")
+                   if (m := LATER_REVERIFY.fullmatch(d.name)))  # fmt: skip
+    names = [REVERIFY_DIR, *(name for _, name in later)]
+    return [n for n in names if (path / n / REVERIFY_FILE).is_file()]
+
+
+def next_reverify_dir(path: Path) -> str:
+    """Where a later re-verify of the run goes: reverify-<k>, k one above the last directory
+    of either name (a record or not), at least 2."""
+    taken = [int(m.group(1)) for d in path.glob("reverify-*")
+             if (m := LATER_REVERIFY.fullmatch(d.name))]  # fmt: skip
+    return f"reverify-{max([1, *taken]) + 1}"
 
 
 @dataclass(frozen=True, slots=True)
 class RunView:
     """One stored run directory: run.json, manifest.json, and controls.json and the re-verify
-    record (§6.4) if present."""
+    record (§6.4) if present: the last one made (`reverify_dirs`), which a §11.3 row forced, in
+    `reverify_dir`."""
 
     path: Path
     run: dict[str, object]
     manifest: dict[str, object]
     controls: dict[str, object] | None
     reverify: dict[str, object] | None = None
+    reverify_dir: str | None = None
 
     @classmethod
     def read(cls, path: Path) -> "RunView":
@@ -31,9 +55,13 @@ class RunView:
             manifest = json.loads((path / "manifest.json").read_text())
         except FileNotFoundError as e:
             raise IProofsError(ErrorKind.CONFIG, f"{path} is not a run directory") from e
-        found = {name: json.loads((path / name).read_text()) if (path / name).is_file() else None
-                 for name in ("controls.json", REVERIFY_RECORD)}  # fmt: skip
-        return cls(path, run, manifest, found["controls.json"], found[REVERIFY_RECORD])
+        controls = path / "controls.json"
+        made = reverify_dirs(path)
+        last = made[-1] if made else None
+        return cls(path, run, manifest,
+                   json.loads(controls.read_text()) if controls.is_file() else None,
+                   json.loads((path / last / REVERIFY_FILE).read_text()) if last else None,
+                   last)  # fmt: skip
 
     def get(self, doc: str, *keys: str) -> object:
         node: object = self.run if doc == "run" else self.manifest
@@ -44,6 +72,12 @@ class RunView:
     @property
     def run_id(self) -> str:
         return str(self.run["run_id"])
+
+    @property
+    def reverify_record(self) -> str:
+        """The run-relative path of the re-verify record that counts (`reverify/reverify.json`
+        when the run has none yet)."""
+        return f"{self.reverify_dir or REVERIFY_DIR}/{REVERIFY_FILE}"
 
     @property
     def ok(self) -> bool:

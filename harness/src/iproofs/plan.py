@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from iproofs.errors import ErrorKind, IProofsError
+from iproofs.runview import REVERIFY_FILE, reverify_dirs
 from iproofs.schema import SchemaRegistry, load_document
 
 PLAN_SCHEMA = "plan/1"
@@ -193,10 +194,10 @@ def _run_calls(path: Path, found: dict[str, dict[str, dict[str, Measured]]]) -> 
     for verifier in sorted((path.parent / "verifier").glob("*.json")):
         if isinstance(took := _record(verifier).get("seconds"), int | float):
             _slowest(found, system, profile, "verify", float(took), run)
-    reverify = path.parent / "reverify" / "reverify.json"
-    for proof in _record(reverify).get("proofs") or [] if reverify.is_file() else []:
-        if isinstance(took := proof.get("seconds"), int | float):
-            _slowest(found, system, VERIFIER_PROFILE, "verify", float(took), run)
+    for made in reverify_dirs(path.parent):
+        for proof in _record(path.parent / made / REVERIFY_FILE).get("proofs") or []:
+            if isinstance(took := proof.get("seconds"), int | float):
+                _slowest(found, system, VERIFIER_PROFILE, "verify", float(took), run)
 
 
 def _setup_calls(path: Path, found: dict[str, dict[str, dict[str, Measured]]]) -> None:

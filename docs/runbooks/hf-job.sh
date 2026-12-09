@@ -135,6 +135,9 @@
 #                         first N keys (the probe of the rate, §10). IPROOFS_TOP_TOKEN_TREE=preview
 #                         reads the rows and earlier top-token runs from the copy preview/build.py
 #                         writes (its development sessions placed as rows), built before any weights
+#   IPROOFS_REVERIFY_AGAIN  reverify only: 1 verifies a run that has reverify/ again, when a row of
+#                         STANDARD.md §11.3 forces it (the plan job's `repeats`: another verifier
+#                         build or environment), into the stored run's next reverify-<k>/
 #   IPROOFS_STORED_DIR    controls only: a read-only mount of the stored run (`hf jobs run -v
 #                         hf://buckets/<namespace>/<bucket>/RUN_PATH:/stored:ro`)
 #   IPROOFS_CALL_LIMIT_S  fidelity only (required): each `fidelity run` call's limit, the rung
@@ -696,8 +699,15 @@ case "$MODE" in
       log "no kept run at $RUN_PATH: it needs io/proofs and commitment/ (a run made with keep-io)"
       exit 2
     fi
-    if [ -e "$STORED/reverify" ]; then
-      log "$RUN_PATH already has reverify/: a run is re-verified once"
+    AGAIN=()
+    if [ "${IPROOFS_REVERIFY_AGAIN:-}" = 1 ]; then
+      if [ -n "$PROOF" ] || [ ! -e "$STORED/reverify" ]; then
+        log "IPROOFS_REVERIFY_AGAIN verifies every proof of a run that has reverify/"
+        exit 2
+      fi
+      AGAIN=(--again)
+    elif [ -e "$STORED/reverify" ]; then
+      log "$RUN_PATH already has reverify/: a run is re-verified once, again only when a §11.3 row forces it (IPROOFS_REVERIFY_AGAIN=1)"
       exit 2
     fi
     ;;
@@ -1015,7 +1025,8 @@ fi
 if [ "$MODE" = reverify ]; then  # STANDARD.md §6.4, on a copy of the stored run on this disk
   copy_stored || exit 3
   log "reverify $RUN_PATH on this host (no GPU), at most $(left) s"
-  budgeted env -u HF_TOKEN "$IP" reverify "$RUN" --hosted --provider "$PROVIDER"
+  budgeted env -u HF_TOKEN "$IP" reverify "$RUN" --hosted --provider "$PROVIDER" \
+    ${AGAIN[@]+"${AGAIN[@]}"}
   rc=$?
   log "reverify exit $rc"
   if [ "$rc" -ne 0 ]; then  # what was done, for the next attempt's timeout
@@ -1024,14 +1035,18 @@ if [ "$MODE" = reverify ]; then  # STANDARD.md §6.4, on a copy of the stored ru
       "$OUT/reverify-partial/" 2>/dev/null || log "nothing verified"
     exit "$rc"
   fi
-  if [ -e "$STORED/reverify" ]; then
-    log "$RUN_PATH has reverify/ now; this one is discarded"
+  made=reverify
+  if [ ${#AGAIN[@]} -gt 0 ]; then  # the later re-verify the harness wrote: the highest k
+    made=$(cd "$RUN" && ls -d reverify-[0-9]* | sort -t- -k2 -n | tail -1)
+  fi
+  if [ -e "$STORED/$made" ]; then
+    log "$RUN_PATH has $made/ now; this one is discarded"
     exit 2
   fi
-  mkdir -p "$OUT/reverify" && cp -R "$RUN/reverify/." "$OUT/reverify/"
-  cp -R "$RUN/logs" "$OUT/reverify/logs"
-  cp -R "$RUN/reverify" "$STORED/reverify"
-  log "reverify/ written to $RUN_PATH ($(ls "$STORED/reverify/verify-trace" | wc -l) traces)"
+  mkdir -p "$OUT/$made" && cp -R "$RUN/$made/." "$OUT/$made/"
+  cp -R "$RUN/logs" "$OUT/$made/logs"
+  cp -R "$RUN/$made" "$STORED/$made"
+  log "$made/ written to $RUN_PATH ($(ls "$STORED/$made/verify-trace" | wc -l) traces)"
   exit 0
 fi
 if [ "$MODE" = fidelity ]; then  # STANDARD.md §7.1: hf-job.sh fidelity RUNG, in the ref-fidelity image

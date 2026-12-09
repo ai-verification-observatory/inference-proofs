@@ -13,9 +13,10 @@ filled, STANDARD.md §5.1).
 slot-3, the 2026-12-04 jobs: slot-1 carries the merged control suite, every slot its CPU
 re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a run directory as its
 job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung's fidelity run
-(the reference's replies, the controls' and the KL logs, §7). `preview/top-token/gpt-2/` holds
-the rung's top-token scores (`iproofs top-token run` on the CPU reference image: the reference's
-top token at each position of each control's and row's own replies, §7.4).
+(the reference's replies, the controls' and the KL logs, §7). `preview/top-token/<rung>/` holds
+the rung's top-token scores (`iproofs top-token run`, GPT-2's on the CPU reference image, the
+8B's in its rung jobs: the reference's top token at each position of each control's and row's
+own replies, §7.4).
 `preview/teacher-forced/gpt-2/` and `preview/teacher-forced-cpu/gpt-2/` hold the passes of the
 definition §7.4 replaced (the controls' engines on the reference reply, on the CUDA and the CPU
 build): the old side of §7.4's adoption check, read by nothing here.
@@ -24,8 +25,8 @@ build): the old side of §7.4's adoption check, read by nothing here.
    caches, site build and browser test output, and other Git worktrees nested in the checkout.
 2. There, removes the SASH sessions of results/v1.0/sash and puts the three development sessions
    in their place, one per manifest slot. They share one run id, so each is renamed
-   `<stem>-<slot>` (its directory, and `run_id` in run.json, manifest.json and
-   reverify/reverify.json; nothing else in a record changes). The setup record goes to
+   `<stem>-<slot>` (its directory, and `run_id` in run.json, manifest.json and each
+   reverify*/reverify.json; nothing else in a record changes). The setup record goes to
    results/v1.0/sash/_setups/<setup id>/setup.json, byte for byte, so the digest the sessions
    recorded still matches. The runs of `preview/ref-serve` and `preview/zkvm-inference` go in by
    `iproofs results import`, in the order of their directory names. Each rung directory of
@@ -100,7 +101,8 @@ def place_sessions(tree: Path) -> list[str]:
         # every record of the session that names its run id: the run, its manifest, and the
         # re-verify of its proofs (§6.4 reads a re-verify only under the session's own id)
         old = json.dumps(run["run_id"])
-        for name in ("run.json", "manifest.json", "reverify/reverify.json"):
+        made = [f"{d.name}/reverify.json" for d in sorted(dst.glob("reverify*"))]
+        for name in ("run.json", "manifest.json", *made):
             if not (dst / name).is_file():
                 continue
             text = (dst / name).read_text()

@@ -33,6 +33,7 @@ from pathlib import Path
 from iproofs.commands import Command
 from iproofs.controls import CONTROLS_P1
 from iproofs.errors import ErrorKind, IProofsError
+from iproofs.runview import REVERIFY_DIR, reverify_dirs
 
 LEFT_OUT = ("io", "verify", "commitment", "controls-io", ".archive")
 RAW_DIRS = ("raw", "controls-raw")  # upstream's raw output (STANDARD.md §4.3)
@@ -189,13 +190,15 @@ ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "control
 
 
 def add_records(source: Path, target: Path) -> list[Path]:
-    """The records a merged run may gain once (the controls of §6.2, the re-verify of §6.4),
+    """The records a merged run may gain once (the controls of §6.2, the re-verify of §6.4 and
+    each later one of §11.3),
     copied from the job's copy of the run into the imported one, the job's run id rewritten to
     the imported id as `import_run` does. Refused when the target already has one of them."""
     old = str(json.loads((source / "run.json").read_text())["run_id"])
     new = str(json.loads((target / "run.json").read_text())["run_id"])
     added: list[Path] = []
-    for name in ADDED_LATER:
+    later = [d for d in reverify_dirs(source) if d != REVERIFY_DIR]  # §11.3: each later re-verify
+    for name in (*ADDED_LATER, *later):
         src = source / name
         if not src.exists():
             continue

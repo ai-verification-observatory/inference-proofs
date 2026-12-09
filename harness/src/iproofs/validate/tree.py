@@ -48,6 +48,7 @@ G2_GLOBS = (
     "results/**/fidelity/*/fidelity-run.json",
     "results/**/fidelity/*/fidelity-run-*.json",
     "results/**/reverify/reverify.json",
+    "results/**/reverify-*/reverify.json",  # a later re-verify (§11.3)
     "results/**/controls-seed.json",
     "results/**/controls-parts/**/*.json",
     "results/**/teacher-forced/*/teacher-forced.json",

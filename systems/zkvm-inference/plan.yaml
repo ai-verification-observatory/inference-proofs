@@ -89,13 +89,17 @@ checks:
 time_limits_s:
   prover-h200-hosted: {info: 600, setup: 600, commit: 600, prove: 39600, verify: 600, perturb: null, mutate_reply: null}
   verifier-cpu-hosted: {verify: 600, mutate_reply: null}
+# bucket_quota_bytes: the private storage a PRO account includes (1 TB; storage-limits, read
+# 2026-12-09), beyond which storage is billed, not refused. platform_max_timeout_s: Jobs documents
+# no maximum (jobs-configuration, read 2026-12-09); one day is taken. A job's timeout_s holds the
+# image pull (600 s) and the upload reserve (900 s) besides 3 times its estimate.
 campaign:
   release: "v1.1"
-  in_flight: null
-  bucket_quota_bytes: null
-  platform_max_timeout_s: null
-  round_trip: null
-  anonymous_pull: null
+  in_flight: 3
+  bucket_quota_bytes: 1000000000000
+  platform_max_timeout_s: 86400
+  round_trip: "the 2026-12-04 sessions' proofs went up through the bucket API, and separate cpu-xl jobs found and verified each by its digest (preview/zkvm-inference/slot-*/reverify)"
+  anonymous_pull: "zkvm-inference at the pin below answers an anonymous ghcr.io pull token and a manifest GET with 200, checked 2026-12-09"
 jobs:
   - id: "session-1"
     computes: "one counted session of slot 1; its proofs are kept and W' is committed in the session for P1"
@@ -111,3 +115,48 @@ jobs:
     probe: false
     expected_bytes: 6383815  # 5 proofs of 1,276,763 B
     repeats: null
+  - id: "reverify-16-1"
+    computes: "every kept proof of slot 1's session verified again on verifier-cpu-hosted at its 16 CPUs; the stored re-verify bound 8 (§11.4), so the verifier's environment changed (§11.3) and this one counts"
+    mode: "reverify"
+    args: ["zkvm-inference", "runs/20261204T004924Z-zkvm-l1-s1/dev-results/v1.0/zkvm-inference/2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1"]
+    env: {IPROOFS_REVERIFY_AGAIN: "1"}
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/zkvm-inference@sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c"
+    timeout_s: 1900
+    estimate_s: 120  # the stored re-verifies of these sessions held cpu-xl 48 s to 54 s
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 10000000  # the re-verify record, its verdicts, traces and logs
+    repeats: "arguments, environment or keyed inputs of a call"
+  - id: "reverify-16-2"
+    computes: "every kept proof of slot 2's session verified again on verifier-cpu-hosted at its 16 CPUs; the stored re-verify bound 8 (§11.4), so the verifier's environment changed (§11.3) and this one counts"
+    mode: "reverify"
+    args: ["zkvm-inference", "runs/20261204T094812Z-zkvm-l1-s2/dev-results/v1.0/zkvm-inference/2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1"]
+    env: {IPROOFS_REVERIFY_AGAIN: "1"}
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/zkvm-inference@sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c"
+    timeout_s: 1900
+    estimate_s: 120  # the stored re-verifies of these sessions held cpu-xl 48 s to 54 s
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 10000000  # the re-verify record, its verdicts, traces and logs
+    repeats: "arguments, environment or keyed inputs of a call"
+  - id: "reverify-16-3"
+    computes: "every kept proof of slot 3's session verified again on verifier-cpu-hosted at its 16 CPUs; the stored re-verify bound 8 (§11.4), so the verifier's environment changed (§11.3) and this one counts"
+    mode: "reverify"
+    args: ["zkvm-inference", "runs/20261204T094441Z-zkvm-l1-s3/dev-results/v1.0/zkvm-inference/2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1"]
+    env: {IPROOFS_REVERIFY_AGAIN: "1"}
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/zkvm-inference@sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c"
+    timeout_s: 1900
+    estimate_s: 120  # the stored re-verifies of these sessions held cpu-xl 48 s to 54 s
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 10000000  # the re-verify record, its verdicts, traces and logs
+    repeats: "arguments, environment or keyed inputs of a call"

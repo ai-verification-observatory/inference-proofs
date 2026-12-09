@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from iproofs.model import card_path
-from iproofs.runview import REVERIFY_RECORD
+from iproofs.runview import REVERIFY_FILE, reverify_dirs
 from iproofs.schema import parse_tree
 from iproofs.site import inputs
 from iproofs.trials import summary
@@ -155,11 +155,12 @@ def _bound(gpu: dict[str, Any]) -> int | None:
 
 
 def _verifier(d: Path, manifest: dict[str, Any]) -> tuple[Path | None, dict[str, Any], Path]:
-    """Where a session's verdicts were reached (§6.4): its re-verify record, the machine that
-    record names and its verify traces; or, for a session with none, its own manifest's machine
-    and traces."""
-    record = d / REVERIFY_RECORD
-    if record.is_file():
+    """Where a session's verdicts were reached (§6.4): its re-verify record that counts (the last
+    one made, `RunView`), the machine that record names and its verify traces; or, for a session
+    with none, its own manifest's machine and traces."""
+    made = reverify_dirs(d)
+    if made:
+        record = d / made[-1] / REVERIFY_FILE
         host = _json(record).get("host") or {}
         return record, dict(host.get("machine") or {}), record.parent / "verify-trace"
     return None, dict(manifest.get("machine") or {}), d / "verify-trace"

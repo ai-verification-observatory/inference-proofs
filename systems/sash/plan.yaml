@@ -55,13 +55,17 @@ checks:
 time_limits_s:
   prover-h200-hosted: {info: 600, setup: 600, commit: 19200, prove: 37200, verify: 22800, perturb: null, mutate_reply: null}
   verifier-cpu-hosted: {verify: 6600, mutate_reply: null}
+# bucket_quota_bytes: the private storage a PRO account includes (1 TB; storage-limits, read
+# 2026-12-09), beyond which storage is billed, not refused. platform_max_timeout_s: Jobs documents
+# no maximum (jobs-configuration, read 2026-12-09); one day is taken. A job's timeout_s holds the
+# image pull (600 s) and the upload reserve (900 s) besides 3 times its estimate.
 campaign:
   release: "v1.1"
   in_flight: 3
-  bucket_quota_bytes: null
-  platform_max_timeout_s: null
-  round_trip: null
-  anonymous_pull: null
+  bucket_quota_bytes: 1000000000000
+  platform_max_timeout_s: 86400
+  round_trip: "the 2026-11-27 sessions' proofs (3.9 GB each) went up through the bucket API, and separate cpu-xl jobs found and verified each by its digest (preview/sash/slot-*/reverify)"
+  anonymous_pull: "sash at the pin below answers an anonymous ghcr.io pull token and a manifest GET with 200, checked 2026-12-09"
 jobs:
   - id: "session-1"
     computes: "one counted session of slot 1, loading the stored setup; its proofs are kept and W' is committed in the session for P1"
@@ -91,3 +95,48 @@ jobs:
     probe: false
     expected_bytes: 0
     repeats: null
+  - id: "reverify-16-1"
+    computes: "every kept proof of slot 1's session verified again on verifier-cpu-hosted at its 16 CPUs; the stored re-verify bound 8 (§11.4), so the verifier's environment changed (§11.3) and this one counts"
+    mode: "reverify"
+    args: ["sash", "runs/20261127T120434Z-sash-freeze-s1/dev-results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1"]
+    env: {IPROOFS_REVERIFY_AGAIN: "1"}
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
+    timeout_s: 20500
+    estimate_s: 6300  # the stored re-verifies of these sessions held cpu-xl 1 h 40 min to 1 h 47 min on 8 CPUs
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 10000000  # the re-verify record, its verdicts, traces and logs
+    repeats: "arguments, environment or keyed inputs of a call"
+  - id: "reverify-16-2"
+    computes: "every kept proof of slot 2's session verified again on verifier-cpu-hosted at its 16 CPUs; the stored re-verify bound 8 (§11.4), so the verifier's environment changed (§11.3) and this one counts"
+    mode: "reverify"
+    args: ["sash", "runs/20261127T120432Z-sash-freeze-s2/dev-results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1"]
+    env: {IPROOFS_REVERIFY_AGAIN: "1"}
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
+    timeout_s: 20500
+    estimate_s: 6300  # the stored re-verifies of these sessions held cpu-xl 1 h 40 min to 1 h 47 min on 8 CPUs
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 10000000  # the re-verify record, its verdicts, traces and logs
+    repeats: "arguments, environment or keyed inputs of a call"
+  - id: "reverify-16-3"
+    computes: "every kept proof of slot 3's session verified again on verifier-cpu-hosted at its 16 CPUs; the stored re-verify bound 8 (§11.4), so the verifier's environment changed (§11.3) and this one counts"
+    mode: "reverify"
+    args: ["sash", "runs/20261127T120432Z-sash-freeze-s3/dev-results/v1.0/sash/2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1"]
+    env: {IPROOFS_REVERIFY_AGAIN: "1"}
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/sash@sha256:6aed18aa324f621b15928ffd5a00d633938a0a2a380de1af1d93da8e426b7bf7"
+    timeout_s: 20500
+    estimate_s: 6300  # the stored re-verifies of these sessions held cpu-xl 1 h 40 min to 1 h 47 min on 8 CPUs
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 10000000  # the re-verify record, its verdicts, traces and logs
+    repeats: "arguments, environment or keyed inputs of a call"

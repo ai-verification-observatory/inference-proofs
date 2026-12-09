@@ -20,7 +20,7 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.fidelity import row_fidelity, rung_bar
 from iproofs.identity import base_of, of_run
 from iproofs.level import constants_match
-from iproofs.runview import REVERIFY_RECORD, RunView, ineligible
+from iproofs.runview import REVERIFY_DIR, RunView, ineligible
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import load_yaml
 
@@ -739,9 +739,9 @@ def _trace_gap(trace: Mapping[str, object]) -> str | None:
 
 
 def _inside_reverify(s: Session, trace: str) -> bool:
-    """A re-verify trace is a file of this run's own reverify/verify-trace/, never a path
-    that leads to another run's trace."""
-    folder = (s.run.path / "reverify" / "verify-trace").resolve()
+    """A re-verify trace is a file of the verify-trace/ of this run's own re-verify that counts,
+    never a path that leads to another run's trace or to an earlier re-verify's."""
+    folder = (s.run.path / (s.run.reverify_dir or REVERIFY_DIR) / "verify-trace").resolve()
     return (s.run.path / trace).resolve().is_relative_to(folder)
 
 
@@ -763,7 +763,7 @@ def _session_traces(s: Session) -> tuple[list[str], list[str], list[str]]:
     gaps: list[str] = []
     where = ["verify-trace/"]
     if s.run.reverify is not None:  # the record that holds the verdicts, then their traces
-        where = [REVERIFY_RECORD, "reverify/verify-trace/"]
+        where = [s.run.reverify_record, f"{s.run.reverify_dir}/verify-trace/"]
     for pid, trace in _traces(s).items():
         if trace is None or not (s.run.path / trace).is_file():
             gaps.append(f"{s.run_id}/{pid}: no trace")

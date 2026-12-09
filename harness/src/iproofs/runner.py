@@ -137,7 +137,7 @@ from iproofs.quantity import (
     check_closed_division,
 )
 from iproofs.replies import read_replies, split_replies
-from iproofs.runview import RunView
+from iproofs.runview import REVERIFY_DIR, REVERIFY_FILE, RunView, next_reverify_dir
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import write_json, write_jsonl, write_text
 from iproofs.serving import (
@@ -3682,10 +3682,6 @@ def _kept_io(runner: Runner, job: Job, io: Path, manifest: Mapping[str, Any]) ->
                            f"the manifest records {recorded}")  # fmt: skip
 
 
-REVERIFY_DIR = "reverify"  # §6.4: <run-dir>/reverify/, added once
-REVERIFY_RECORD = "reverify.json"
-
-
 def _reverify_job(
     runner: Runner,
     spec: JobSpec,
@@ -3716,7 +3712,7 @@ def reverify_part_name(ids: Sequence[str]) -> str:
 
 
 def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
-    runner: Runner, run_dir: Path, only: Sequence[str] | None = None
+    runner: Runner, run_dir: Path, only: Sequence[str] | None = None, *, again: bool = False
 ) -> Path:
     """`iproofs reverify RUN_DIR` (§6.4): the verify of a counted session, which never verifies
     in its own job. Every proof of a completed run whose proof bytes were kept, verified on
@@ -3726,10 +3722,19 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
     the profile, its identity (§11.1), the image and this host's machine record (each proof row
     names it too). Its verdicts are the session's (`RunView.verdicts`). With `only`, those
     proofs alone, into `reverify-part-<ids>/` laid out the same way, for `merge_reverify` (one
-    job per proof)."""
-    target = run_dir / (REVERIFY_DIR if only is None else reverify_part_name(only))
+    job per proof). With `again`, a later re-verify of a run that has one, which a §11.3 row
+    forces (another verifier build or environment): into the next `reverify-<k>/`, whose
+    verdicts and times then count for the run (`RunView`); the earlier record stays."""
+    if again and only is not None:
+        raise IProofsError(ErrorKind.CONFIG, "a later re-verify verifies every proof")
+    if again and not (run_dir / REVERIFY_DIR).exists():
+        raise IProofsError(ErrorKind.CONFIG, f"{run_dir} has no re-verify to follow")
+    # where the records end up (a part's are merged into reverify/), and where they are written
+    made = next_reverify_dir(run_dir) if again else REVERIFY_DIR
+    target = run_dir / (made if only is None else reverify_part_name(only))
     if target.exists():
-        raise IProofsError(ErrorKind.CONFIG, f"{target} exists; a run is re-verified once")
+        raise IProofsError(ErrorKind.CONFIG, f"{target} exists; a run is re-verified once, and "
+                           "again only when a §11.3 row forces it (--again)")  # fmt: skip
     if not isinstance(runner.env, VerifierEnvironment):
         raise IProofsError(ErrorKind.CONFIG, "a re-verify runs on a verifier host with no GPU")
     io = run_dir / "io"
@@ -3776,7 +3781,7 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
             proof = next(r for r in manifest["proofs"] if r.get("proof_id") == pid)
             rows.append({"proof_id": pid, "verdict": verdict, "seconds": seconds,
                          "proof_digest": proof.get("digest"), "host": host,
-                         "trace": f"{REVERIFY_DIR}/{VERIFY_TRACE}/{pid}.json"})  # fmt: skip
+                         "trace": f"{made}/{VERIFY_TRACE}/{pid}.json"})  # fmt: skip
         commit, dirty = git_state(runner.root)
         record = {"schema": "reverify/1", "run_id": doc["run_id"],
                   "run_manifest_digest": file_digest(run_dir / "manifest.json"),
@@ -3796,12 +3801,12 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
         shutil.move(str(staging / "verifier"), str(out_dir / "verifier"))
         if job.raw:
             shutil.move(str(staging / RAW_DIR), str(out_dir / RAW_DIR))
-        write_json(out_dir / REVERIFY_RECORD, record)
+        write_json(out_dir / REVERIFY_FILE, record)
         out_dir.rename(target)
     except BaseException:
         raise  # the staging dir stays for the job's logs; a new re-verify starts afresh
     shutil.rmtree(staging, ignore_errors=True)
-    return target / REVERIFY_RECORD
+    return target / REVERIFY_FILE
 
 
 def merge_reverify(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path]) -> Path:
@@ -3821,7 +3826,7 @@ def merge_reverify(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path
     recorded = {str(p["proof_id"]): p.get("digest") for p in manifest["proofs"]}
     docs = []
     for part in parts:
-        doc = json.loads((part / REVERIFY_RECORD).read_text())
+        doc = json.loads((part / REVERIFY_FILE).read_text())
         errors = registry.errors("reverify/1", doc)
         if errors:
             raise IProofsError(ErrorKind.CONFIG, f"{part} fails reverify/1: {errors[0]}")
@@ -3854,9 +3859,9 @@ def merge_reverify(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path
         raise IProofsError(
             ErrorKind.INTERNAL, f"merged reverify.json fails reverify/1: {errors[0]}"
         )
-    write_json(staging / REVERIFY_RECORD, merged)
+    write_json(staging / REVERIFY_FILE, merged)
     staging.rename(target)
-    return target / REVERIFY_RECORD
+    return target / REVERIFY_FILE
 
 
 def _merge_raw(merged: dict[str, Any], docs: Sequence[Mapping[str, Any]], parts: Sequence[Path],
