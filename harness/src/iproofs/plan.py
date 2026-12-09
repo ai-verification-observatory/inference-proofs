@@ -416,14 +416,15 @@ def _whole_plan(plan: Plan, ctx: _Context) -> list[str]:
 
 
 def _hardware(plan: Plan, ctx: _Context) -> list[str]:
-    """§4.6: below 25 % GPU use in the probe, the probe runs on a CPU profile too, unless the
-    publisher documents no CPU build (E19)."""
+    """§4.6: where the publisher documents a CPU build, or below 25 % GPU use in the probe, the
+    probe runs on a CPU profile too, unless the publisher documents no CPU build (E19)."""
     hardware = plan.tree["hardware"]
     found = _empty(hardware, "hardware")
     use = hardware["probe_gpu_util_mean"]
-    if use is None or use >= LOW_GPU_USE:
-        return found
     cpu_build = hardware["cpu_build"]
+    documented = cpu_build["state"] == "documented"
+    if not documented and (use is None or use >= LOW_GPU_USE):
+        return found
     if cpu_build["state"] == "none" and cpu_build["source"]:
         return found
     release = plan.release
@@ -431,7 +432,10 @@ def _hardware(plan: Plan, ctx: _Context) -> list[str]:
     probes = plan.tree["profiles"]["probe"] or []
     cpu = [p for p in probes if reference and p in reference.profiles
            and getattr(reference.profiles[p], "gpu", None) is None]  # fmt: skip
-    if not cpu:
+    if not cpu and documented:
+        found.append("the publisher documents a CPU build: profiles.probe names no CPU profile "
+                     "(§4.6)")  # fmt: skip
+    elif not cpu:
         found.append(f"the probe used {use:g} % of the GPU: profiles.probe names no CPU "
                      "profile, and hardware.cpu_build is not `none` with a source "
                      "(§4.6)")  # fmt: skip

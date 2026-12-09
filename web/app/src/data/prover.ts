@@ -52,6 +52,9 @@ export type ProverWords = z.infer<typeof ProverWords>;
 
 /* ---------------- what a prover's page reads of data/view.json ---------------- */
 const Quote = z.object({ text: str, url: str });
+/* AGENTS.md rule 9, STANDARD.md §4.4: a value read from the publisher's words, not said in one sentence: what we read
+   and the quotes it rests on */
+const ReadAs = z.object({ what: str, quotes: z.array(z.object({ text: str, source: str })) });
 const Stats = z.object({ min: opt(num), max: opt(num) });
 
 /* a figure of the view ({value, unit, n, stats} with its labels and its record, STANDARD.md §12) */
@@ -138,7 +141,7 @@ export const viewRow = {
   incomplete_sessions: opt(z.array(Kept)),
   /* §5.1: sessions at another prover identity, listed and never counted */
   archived_sessions: opt(z.array(Kept)),
-  security: opt(z.object({ words: str, source: opt(str) })),
+  security: opt(z.object({ words: str, source: opt(str), read_as: opt(ReadAs) })),
   statement: opt(
     z.object({
       program: opt(str),
@@ -239,6 +242,10 @@ export const viewRow = {
       bits: opt(num),
       bits_covers: opt(str),
       bits_source: opt(str),
+      /* stated by the publisher, or computed from the format it states or the workload's files (§4.2 #20) */
+      bits_basis: opt(z.enum(['stated', 'computed'])),
+      /* AGENTS.md rule 9: the stated width rests on our reading of these quotes */
+      bits_read_as: opt(ReadAs),
       /* §4.2 #20: the publisher is silent on the proved precision */
       not_stated: opt(z.boolean()),
       number_format: opt(

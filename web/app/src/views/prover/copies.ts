@@ -47,7 +47,13 @@ export type Proved = {
   source: string | null;
   basis: string;
   format: { words: string; quotes: { url: string; text: string }[] } | null;
+  /* the width's scope read from the publisher's words, with its quotes (AGENTS.md rule 9) */
+  readAs: ReadAsView | null;
 };
+export type ReadAsView = { words: string; quotes: { url: string; text: string }[] };
+/* "read as" and what we read, then the publisher's words it rests on */
+export const readAsView = (r: { what: string; quotes: { text: string; source: string }[] } | null | undefined) =>
+  r ? { words: ` Read as ${r.what}, from: `, quotes: r.quotes.map((q) => ({ url: q.source, text: q.text })) } : null;
 
 export type CopiesView = {
   proved: Proved | null;
@@ -59,6 +65,13 @@ export type CopiesView = {
   prompts: string | null;
   record: string | null;
 };
+
+/* how a width was read: stated by the publisher, computed from the format it states (a source at the pin), or computed
+   from the workload's files */
+function basisWords(basis: string | null | undefined, source: string | null | undefined): string {
+  if (basis === 'stated') return 'as the publisher states it';
+  return source?.startsWith('https://') ? 'computed from the format the publisher states' : 'computed from its files';
+}
 
 function provedOf(c: Ctx): Proved | null {
   const pr = c.row?.precision;
@@ -73,15 +86,16 @@ function provedOf(c: Ctx): Proved | null {
         ? ''
         : `${pr.proved_words ? ` (${pr.proved_words})` : ''}, ${plain(pr.bits)} bits per weight${pr.bits_covers === 'all' ? ' and activation' : ''}, `,
     source: pr.bits == null ? null : (pr.bits_source ?? null),
-    /* a width the publisher states is sourced to the pin; one the format fixes is computed from the workload's files
-       (STANDARD.md §4.2 #20) */
-    basis: pr.bits_source?.startsWith('https://') ? 'as the publisher states it' : 'computed from its files',
+    /* a width the publisher states is sourced to the pin; one the format fixes is computed from the format the
+       publisher states, or from the workload's files (STANDARD.md §4.2 #20) */
+    basis: basisWords(pr.bits_basis, pr.bits_source),
     format: nf
       ? {
           words: ` ${cap(nf.weights.value)} weights, ${nf.activations.value.replace(/_/g, '-')} activations, as the publisher states: `,
           quotes: [...new Map(nf.weights.quotes.concat(nf.activations.quotes).map((q) => [q.url, q])).values()],
         }
       : null,
+    readAs: pr.bits == null ? null : readAsView(pr.bits_read_as),
   };
 }
 

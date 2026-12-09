@@ -3,7 +3,7 @@
 import { Fragment } from 'react';
 import { term as termAddr } from '../../app/addr';
 import { A } from '../../frame/link';
-import { Kv, Out, ReadFrom, Rec, T, Term } from './bits';
+import { Kv, Out, ReadAsLine, ReadFrom, Rec, T, Term } from './bits';
 import { type Agree, type CopyRow, copiesView, type Kl, type MeRow, type Proved } from './copies';
 import type { Ctx } from './ctx';
 import type { PWords } from './scale';
@@ -52,6 +52,7 @@ function ProvedCopy({ p }: { p: Proved }) {
         </>
       ) : null}
       {'.'}
+      <ReadAsLine r={p.readAs} />
       {p.format ? (
         <>
           {T(p.format.words)}

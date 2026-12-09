@@ -1139,7 +1139,9 @@
             "value": 1000000.0
           },
           "proved_precision": {
+            "basis": "stated",
             "bits": 16,
+            "read_as": null,
             "scope": "all",
             "source": "https://github.com/example/fake-prover/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/README.md#L2"
           },
@@ -1251,6 +1253,15 @@
             "value": 0.01
           },
           "security": {
+            "read_as": {
+              "quotes": [
+                {
+                  "source": "https://github.com/example/fake-prover/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/README.md#L3",
+                  "text": "each proof is checked on its own"
+                }
+              ],
+              "what": "per proof"
+            },
             "source": "https://github.com/example/fake-prover/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/README.md#L1",
             "words": "at most 2^-128 per reply"
           },

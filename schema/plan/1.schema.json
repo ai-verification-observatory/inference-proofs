@@ -943,6 +943,50 @@
         "image"
       ],
       "type": "object"
+    },
+    "configuration": {
+      "$comment": "STANDARD.md §4.7: each choice the row's configuration makes where the publisher's documents offer one, what it takes and why, with the source at the pin",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "offered": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "taken": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "why": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "choice",
+          "offered",
+          "taken",
+          "why",
+          "source"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     }
   },
   "required": [

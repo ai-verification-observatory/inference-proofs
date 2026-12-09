@@ -460,10 +460,22 @@
                 "source": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "read_as": {
+                  "$ref": "#/$defs/readAs"
+                },
+                "basis": {
+                  "$comment": "stated: the bits the publisher states; computed: from the format the publisher states or the workload's weight files (iproofs.formats, iproofs.workloads)",
+                  "enum": [
+                    "stated",
+                    "computed"
+                  ]
                 }
               },
               "required": [
+                "basis",
                 "bits",
+                "read_as",
                 "scope",
                 "source"
               ],
@@ -523,9 +535,13 @@
                 "words": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "read_as": {
+                  "$ref": "#/$defs/readAs"
                 }
               },
               "required": [
+                "read_as",
                 "source",
                 "words"
               ],
@@ -1314,6 +1330,50 @@
             "mean",
             "percent",
             "percent_interval"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "readAs": {
+      "$comment": "AGENTS.md rule 9, STANDARD.md §4.4: the claim card's reading of the publisher's words this value rests on, with the quotes, printed with it; null where a sentence says it",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "what": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "quotes": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "source": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "quotes",
+            "what"
           ],
           "type": "object"
         }

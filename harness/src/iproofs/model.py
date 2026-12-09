@@ -181,21 +181,58 @@ class SecurityModel(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ReadQuote(Document):
+    text: str
+    source: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ReadAs(Document):
+    """AGENTS.md rule 9, §4.4: a value that rests on our reading of the publisher's words: what
+    we read and the quotes it rests on."""
+
+    what: str
+    quotes: tuple[ReadQuote, ...]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Security(Document):
     notion: SecurityNotion
     level: str
     model: SecurityModel
     setup: str
+    read_as: ReadAs | None = None
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class PrecisionShape(Document):
+    layers: int
+    d_model: int
+    d_mlp: int
+    vocab: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class ComputedPrecision(Document):
+    """§4.2 #20: a weight format the publisher states and the model's shape, from which
+    `iproofs.formats` computes the bits a weight takes."""
+
+    format: str
+    shape: PrecisionShape
+    shape_source: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class StatedPrecision(Document):
-    """§4.2 #20: the proved precision the publisher states at the pin."""
+    """§4.2 #20: the proved precision the publisher states at the pin, its bits typed or
+    computed from its format."""
 
     scope: str  # "all" (weights and activations) or "part" (weights only)
-    bits: float
+    bits: float | None = None
+    computed: ComputedPrecision | None = None
     quote: str
     source: str
+    read_as: ReadAs | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -1042,6 +1079,8 @@ MODELS: dict[tuple[str, str], type[Any]] = {
     ("claim/1", "#/properties/security"): Security,
     ("claim/1", "#/properties/security/properties/notion"): SecurityNotion,
     ("claim/1", "#/properties/security/properties/model"): SecurityModel,
+    ("claim/1", "#/$defs/readAs"): ReadAs,
+    ("claim/1", "#/$defs/readAs/properties/quotes/items"): ReadQuote,
     ("claim/1", "#/properties/zero_knowledge"): ZeroKnowledge,
     ("claim/1", "#/properties/coverage"): Coverage,
     ("claim/1", "#/properties/coverage/properties/policy"): CoveragePolicy,

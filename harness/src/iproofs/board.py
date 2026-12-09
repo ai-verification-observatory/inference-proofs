@@ -16,7 +16,7 @@ from math import fsum
 from pathlib import Path
 from typing import Any
 
-from iproofs import __version__, capture
+from iproofs import __version__, capture, formats
 from iproofs.checks import (
     CHECKS,
     HELD,
@@ -740,7 +740,19 @@ def _security(card: Mapping[str, Any] | None) -> dict[str, object] | None:
     return {
         "words": str(card["security"]["level"]),
         "source": source if isinstance(source, str) else None,
+        "read_as": _read_as(card["security"]),
     }
+
+
+def _read_as(stated: Mapping[str, Any]) -> dict[str, object] | None:
+    """AGENTS.md rule 9, §4.4: what a claim card's value rests on when it is our reading of the
+    publisher's words, with the quotes, printed with it; None where a sentence says it."""
+    found = stated.get("read_as")
+    if not isinstance(found, Mapping):
+        return None
+    return {"what": str(found["what"]),
+            "quotes": [{"text": str(q["text"]), "source": str(q["source"])}
+                       for q in found["quotes"]]}  # fmt: skip
 
 
 def _precision(card: Mapping[str, Any] | None, root: Path,
@@ -752,12 +764,21 @@ def _precision(card: Mapping[str, Any] | None, root: Path,
     if stated == NOT_STATED:
         return NOT_STATED
     if isinstance(stated, Mapping):
-        return {"scope": stated["scope"], "bits": stated["bits"], "source": stated["source"]}
+        computed = stated.get("computed")
+        if isinstance(computed, Mapping):
+            # the format the publisher states fixes the bits a weight takes (iproofs.formats)
+            return {"scope": stated["scope"], "basis": "computed", "source": stated["source"],
+                    "bits": formats.computed_bits(str(computed["format"]),
+                                                  dict(computed["shape"])),
+                    "read_as": _read_as(stated)}  # fmt: skip
+        return {"scope": stated["scope"], "basis": "stated", "bits": stated["bits"],
+                "source": stated["source"], "read_as": _read_as(stated)}  # fmt: skip
     bits = _key(root / "workloads" / f"{workload}.yaml", "precision", "weight_bits")
     if isinstance(bits, Mapping) and bits.get("basis") == "computed":
         # bits computed from weight files cover the weights only
-        return {"scope": "part", "bits": bits.get("bits"),
-                "source": f"workloads/{workload}.yaml#/precision/weight_bits"}  # fmt: skip
+        return {"scope": "part", "basis": "computed", "bits": bits.get("bits"),
+                "source": f"workloads/{workload}.yaml#/precision/weight_bits",
+                "read_as": None}  # fmt: skip
     return None
 
 

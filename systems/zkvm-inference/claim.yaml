@@ -61,13 +61,18 @@ residual:
   - "that the float model you serve would give the same reply"
   - "that the check inside the program is sound: its specification is a draft with a sketch of an argument"
   - "the guest code is unaudited"
-# STANDARD.md §4.2 #20: the int8 matrices of the weights file, one byte per entry, as stated; the
-# per-row multipliers, biases, LayerNorm gains and position table are int32 arrays (SPEC-0003 §5.2)
-# and are not counted in it. Scope part: activations entering a linear layer are bounded by A(n),
-# 2^14 - 1 or 2^12 - 1 for GPT-2 (SPEC-0003 §3), not 8 bits.
+# STANDARD.md §4.2 #20: computed from the format the publisher states (SPEC-0003 §5.2): each weight
+# is an int8 matrix entry, and each matrix row carries one int32 multiplier (ATTN_M, PROJ_M, FC_M,
+# MPROJ_M, HEAD_M, and EMB_M for HEAD_W read as the embedding); iproofs.formats computes the bits
+# a weight takes from GPT-2's shape (config.json at the workload's revision). Biases, LayerNorm
+# gains and the position table are not counted. Scope part: activations entering a linear layer
+# are bounded by A(n), 2^14 - 1 or 2^12 - 1 for GPT-2 (SPEC-0003 §3), not 8 bits.
 precision:
   scope: "part"
-  bits: 8
+  computed:
+    format: "int8-matrices-int32-row-scales"
+    shape: {layers: 12, d_model: 768, d_mlp: 3072, vocab: 50257}
+    shape_source: "https://huggingface.co/openai-community/gpt2/blob/607a30d783dfa663caf39e06633721c8d4cfcd7e/config.json"
   quote: >-
     int8 matrices, directly after the last int32 array, in this order. Each is stored row after row,
     one byte per entry, two's complement

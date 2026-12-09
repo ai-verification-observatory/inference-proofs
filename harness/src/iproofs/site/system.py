@@ -245,6 +245,9 @@ def precision(root: Path, row: dict[str, Any], models: dict[str, Any]) -> dict[s
         "bits": read.get("bits"),
         "bits_covers": read.get("scope"),
         "bits_source": read.get("source"),
+        "bits_basis": read.get("basis"),
+        # the reading of the publisher's words the stated width rests on, with its quotes (§4.4)
+        "bits_read_as": read.get("read_as"),
         "record": f"{row['record']}/proved_precision",
         # the number format the row proves, where its properties file records it (properties/2
         # `number_format`, the publisher's words at the pin); None where it records none
