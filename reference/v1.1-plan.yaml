@@ -79,6 +79,14 @@ jobs:
     probe: false
     expected_bytes: null
     repeats: null
+  # ladder-gpt-2, from the stored ladder (preview/ref-serve/2026-12-04-...-serving-h200x1-hosted-1):
+  # its prove call took 173.3 s up to 1,024 (55.1 s of it the engine start, the four batches at
+  # 1,024 50.96 s). The ladder now reaches 4,096, the power of two at or above GPT-2's KV
+  # capacity (3,624.86 requests): a restart (55 s) and the steps 2,048 and 4,096 at least 2 and 4
+  # times the 1,024 step (102 s, 204 s) give 173 + 55 + 102 + 204 = 534 s, 540 s; the timeout is
+  # 3 times that. call_limit_s stays null: a ladder job's calls take ref-serve's plan limits
+  # (prove 1,800 s on serving-h200x1-hosted, above 3 x 540 s). image stays null until the image
+  # with the --dtype and ladder-top adapter is built and pinned.
   - id: "ladder-gpt-2"
     system: "ref-serve"
     rung: "gpt-2"
@@ -90,8 +98,8 @@ jobs:
     profile: "serving-h200x1-hosted"
     image: null
     call_limit_s: null
-    timeout_s: null
-    estimate_s: null
+    timeout_s: 1650
+    estimate_s: 540
     saves_partial: true
     counted: false
     probe: false
@@ -153,6 +161,15 @@ jobs:
     probe: false
     expected_bytes: null
     repeats: null
+  # The 8B top-token jobs run on one H200 (§4.6 fidelity-h200x1-hosted), from the stored 8B
+  # teacher-forced run (results/v1.0/teacher-forced/llama-3.1-8b/run-llama.cpp.json, one GPU): the
+  # bf16 conversion took 56.3 s and one llama.cpp pass over 15 replies 73.5 s (the slowest
+  # 104.1 s), its reference call 646.2 s for 7 passes, 703 s in all with the smaller model. The
+  # probe converts and scores one reply: at most 56 + 74 = 130 s, 135 s. The full job scores the
+  # 7 controls' and the row's 15 replies each, 8 passes like the stored run: 720 s. A call's
+  # limit is above 3 times the slowest stored fidelity call of the rung (3 x 646.2 s = 1,939 s);
+  # each timeout is at least 3 times its estimate. image stays null until the reference image is
+  # pinned for v1.1.
   - id: "top-token-31-8b-probe"
     system: "ref-fidelity"
     rung: "llama-3.1-8b"
@@ -161,12 +178,12 @@ jobs:
     mode: "fidelity"
     args: ["llama-3.1-8b"]
     env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "llama.cpp", IPROOFS_TOP_TOKEN_LIMIT: "1"}
-    flavor: null
-    profile: "fidelity-h200x8-hosted"
+    flavor: "h200"
+    profile: "fidelity-h200x1-hosted"
     image: null
-    call_limit_s: null
-    timeout_s: null
-    estimate_s: null
+    call_limit_s: 1950
+    timeout_s: 900
+    estimate_s: 135
     saves_partial: true
     counted: false
     probe: true
@@ -180,12 +197,12 @@ jobs:
     mode: "fidelity"
     args: ["llama-3.1-8b"]
     env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "llama.cpp"}
-    flavor: null
-    profile: "fidelity-h200x8-hosted"
+    flavor: "h200"
+    profile: "fidelity-h200x1-hosted"
     image: null
-    call_limit_s: null
-    timeout_s: null
-    estimate_s: null
+    call_limit_s: 1950
+    timeout_s: 2400
+    estimate_s: 720
     saves_partial: true
     counted: false
     probe: false
