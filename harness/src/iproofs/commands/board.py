@@ -17,7 +17,7 @@ from iproofs.commands import Command
 def _release_actions(
     sub: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> "argparse._SubParsersAction[argparse.ArgumentParser]":
-    """The `release` command's own subcommands, so `board` sits beside `freeze` and `plan`."""
+    """The `release` command's own subcommands, where `board` sits."""
     release = sub.choices["release"]
     for action in release._actions:
         if isinstance(action, argparse._SubParsersAction):

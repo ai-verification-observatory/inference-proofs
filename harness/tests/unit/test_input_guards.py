@@ -12,13 +12,12 @@ import pytest
 from iproofs import cli, derive
 from iproofs.board import _baseline_ok
 from iproofs.commands.teacher_forced import _pass_of
-from iproofs.derive import MARKS_OUT_OF_ORDER, generation_seconds, provider_spread
+from iproofs.derive import MARKS_OUT_OF_ORDER, generation_seconds
 from iproofs.errors import IProofsError
 from iproofs.fidelity import KL_BASE_MAGIC, _log_softmax_f16, read_kl_base
 from iproofs.gguf import read_header
 from iproofs.proof_build import axioms_of
-from iproofs.quantity import Scope
-from iproofs.release import RunView
+from iproofs.runview import RunView
 from iproofs.schema import SchemaRegistry
 from iproofs.teacher_forced import position_kl
 
@@ -69,21 +68,6 @@ def test_generation_marks_out_of_order_give_no_seconds() -> None:
         2.0,
         None,
     )
-
-
-def rate(value: float) -> tuple[str, dict[str, object]]:
-    q = {"value": value, "unit": "req/s", "scope": "prove_steady", "grade": "measured",
-         "tier": "reported", "source": {"kind": "harness", "ref": "run.json#/x"},
-         "null_reason": None}  # fmt: skip
-    return "run.json#/metrics/rate", q
-
-
-def test_provider_spread_leaves_out_a_provider_with_no_input() -> None:
-    out = provider_spread({"a": [rate(2.0)], "b": [rate(1.0), rate(1.0)], "c": []},
-                          Scope.PROVE_STEADY, "0")  # fmt: skip
-    assert out["value"] == 2.0
-    alone = provider_spread({"a": [rate(2.0)], "c": []}, Scope.PROVE_STEADY, "0")
-    assert (alone["value"], alone["null_reason"]) == (None, "not_applicable")
 
 
 # ---------------------------------------------------------------- teacher-forced shards

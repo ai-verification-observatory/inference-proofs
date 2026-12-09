@@ -36,7 +36,6 @@ G2_GLOBS = (
     "systems/*/claim.yaml",
     "systems/*/claims/*.yaml",
     "systems/*/system.yaml",
-    "systems/*/external.yaml",
     "systems/*/controls.yaml",
     "systems/*/properties.yaml",
     "workloads/**/*.yaml",
@@ -56,7 +55,6 @@ G2_GLOBS = (
     "results/**/proof-build/*/proof-build.json",
     "results/**/verify-trace/*.json",
     "results/**/refusals/slot-*.json",
-    "targets/**/*.yaml",
     "releases/*/release.yaml",
     "releases/*/index.json",
     "results/**/run.json",
@@ -310,7 +308,7 @@ def g2_glyph(root: Path, files: list[str]) -> list[Finding]:
             ]  # fmt: skip
         elif len(parts) == 3 and parts[0] == "releases" and parts[2] == "board.json":
             if not (root / "releases" / parts[1] / "index.json").is_file():
-                continue  # not frozen: `iproofs release freeze` refuses it there (GL-9)
+                continue  # no index.json: a board with no freeze (GL-9)
             try:
                 board = parse_tree(root / rel)
             except IProofsError:

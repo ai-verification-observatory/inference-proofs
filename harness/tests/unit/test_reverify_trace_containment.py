@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from iproofs.checks import Session, _reverified
-from iproofs.release import RunView
+from iproofs.runview import RunView
 
 IMAGE = "ghcr.io/x/y@sha256:" + "0" * 64
 DIGEST = "sha256:" + "1" * 64

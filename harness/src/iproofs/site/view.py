@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from iproofs.release import REASONS
+from iproofs.runview import REASONS
 from iproofs.schema import SchemaRegistry
 from iproofs.site import inputs, system
 from iproofs.site.inputs import REPOSITORY

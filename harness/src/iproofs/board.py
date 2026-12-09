@@ -72,7 +72,7 @@ from iproofs.model import card_path
 from iproofs.proof_build import record_path
 from iproofs.provenance import file_digest
 from iproofs.quantity import Grade, NullReason, Scope, SourceKind, Tier, Unit
-from iproofs.release import RunView
+from iproofs.runview import RunView
 from iproofs.serialize import load_yaml
 from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
 

@@ -187,7 +187,7 @@ Upstream provides no CPU-binding guidance (not stated). Its recorded scripts set
 
 ## Expected run times
 
-Upstream reported timings for the 4,096 + 512 shape on a single H100 (grade `external`, tier `reported`, from `zk-inference-results` at the pinned commit): proving loop 3,683.298 s and whole wall 5,485.054 s ([`external.yaml`](external.yaml)); witness extraction 771 s ([REPRODUCE.md](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/REPRODUCE.md#L304-L307)); grid verification 170 s wall time, including 119.079 s verifier time across host cores ([REPRODUCE.md](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/REPRODUCE.md#L253-L257)); `model-roots` derivation 6,425 s wall time at prover commit `32e8fae` ([REPRODUCE.md](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/REPRODUCE.md#L1454-L1464)). Kernel emission/rebuild time and timings for the 1,024 + 64 shape are not stated.
+Upstream reported timings for the 4,096 + 512 shape on a single H100 (copied from `zk-inference-results` at the pinned commit, not measured by us): proving loop 3,683.298 s and whole wall 5,485.054 s ([constants.json](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/constants.json#L191-L212)); witness extraction 771 s ([REPRODUCE.md](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/REPRODUCE.md#L304-L307)); grid verification 170 s wall time, including 119.079 s verifier time across host cores ([REPRODUCE.md](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/REPRODUCE.md#L253-L257)); `model-roots` derivation 6,425 s wall time at prover commit `32e8fae` ([REPRODUCE.md](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/REPRODUCE.md#L1454-L1464)). Kernel emission/rebuild time and timings for the 1,024 + 64 shape are not stated.
 
 ## Registered controls
 
@@ -203,10 +203,6 @@ Upstream reported timings for the 4,096 + 512 shape on a single H100 (grade `ext
 | `sash-unsound-argmax-lax` | `--unsound-argmax-lax` | 16 (weakened: upstream marks it unbound when active) | [prover/README.md#L94-L102](https://github.com/sg-ai-safety-hub/zk-inference-prover/blob/eb95bfa887299d1637550228d42086c27cbb2b3b/prover/README.md#L94-L102) |
 
 Edges 4 and 12 have no corresponding skip switch ([statement.md](https://github.com/sg-ai-safety-hub/zk-inference-prover/blob/eb95bfa887299d1637550228d42086c27cbb2b3b/docs/statement.md#L112-L116)). None of these controls has been executed on a GPU yet.
-
-## Upstream figures
-
-Published SASH figures for the 4,096 + 512 shape (`loop` and `whole wall` scopes) are recorded in [`external.yaml`](external.yaml) from `constants.json` in `zk-inference-results` at `11decec3c0b62c707618aab5deb82750b355d202`, tagged grade `external` and mapped to benchmark scopes (RFC-0004 §Mapping from upstream scopes). These provide context only and never enter measured calculations (INV-MAP-1).
 
 ## Values for `system.yaml`
 

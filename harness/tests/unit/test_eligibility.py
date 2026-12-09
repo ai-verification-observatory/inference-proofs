@@ -1,4 +1,4 @@
-"""RFC-0014 §Eligibility: which stored runs may enter a release, with stable reasons."""
+"""STANDARD.md §13: which stored runs may enter a release, with stable reasons."""
 
 import json
 import shutil
@@ -12,8 +12,8 @@ import yaml
 
 from iproofs.adapter import InProcessRunner
 from iproofs.model import Release
-from iproofs.release import REASONS, eligibility
 from iproofs.runner import JobSpec, Runner
+from iproofs.runview import REASONS, eligibility
 from iproofs.schema import SchemaRegistry
 
 ROOT = Path(__file__).resolve().parents[3]

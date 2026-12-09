@@ -1,6 +1,6 @@
 # FlashProve
 
-Adapter for [`anthropics/FlashProve`](https://github.com/anthropics/FlashProve) pinned at commit `9e2bdd8ff5bf9c62f18263d7dac189b0400b260c` (v0.16.0, RFC-0005). This README covers the subcommand mapping (RFC-0005 §Adapter README requirements 1 to 4, 6, and 7) and the container image build (requirement 5). Every technical detail links to upstream at that commit, and any silent area is noted explicitly (AGENTS.md rule 9). All numbers cited on this page are grade `external`, tier `reported`, copied from upstream documentation at the pinned commit rather than measured by us; upstream figures for result tables live in [`external.yaml`](external.yaml).
+Adapter for [`anthropics/FlashProve`](https://github.com/anthropics/FlashProve) pinned at commit `9e2bdd8ff5bf9c62f18263d7dac189b0400b260c` (v0.16.0). This README covers the subcommand mapping and the container image build. Every technical detail links to upstream at that commit, and any silent area is noted explicitly (AGENTS.md rule 9). All numbers cited on this page are copied from upstream documentation at the pinned commit rather than measured by us.
 
 ## Subcommands and upstream calls
 

@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from iproofs.checks import _weakened
-from iproofs.release import RunView
+from iproofs.runview import RunView
 from iproofs.validate.tree import g6_policy
 
 ROOT = Path(__file__).resolve().parents[3]

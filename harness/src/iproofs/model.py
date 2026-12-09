@@ -1,5 +1,5 @@
-"""Frozen dataclasses for the documents code reads field by field: parse, validate, construct
-(RFC-0012 §Python loading). The documents in `TREES` have none.
+"""Frozen dataclasses for the documents code reads field by field: parse, validate, construct.
+The documents in `TREES` have none.
 
 Construction is generic: field types drive the conversion. Nested objects become nested
 dataclasses, arrays become tuples, open maps become read-only mappings, enums become their
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Literal, Self, Union, get_args, get_origin, get_type_hints
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.quantity import Grade, NullReason, Scope, ScopeMapping, SourceKind, Tier, Unit
+from iproofs.quantity import Grade, NullReason, Scope, SourceKind, Tier, Unit
 from iproofs.schema import SchemaRegistry, load_document
 
 
@@ -99,7 +99,7 @@ class Source(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Pairs(Document):
-    """RFC-0004 INV-DERIVE-9: the range of an overhead over every pair of repetitions."""
+    """INV-DERIVE-9 (STANDARD.md §12): the range of an overhead over every pair of repetitions."""
 
     n_system: int
     n_serving: int
@@ -116,12 +116,9 @@ class Quantity(Document):
     tier: Tier
     source: Source
     null_reason: NullReason | None
-    upstream_scope: str | None = None
-    upstream_grade: str | None = None
-    mapping: ScopeMapping | None = None
     quality: Quality | None = None
     note: str | None = None
-    pairs: Pairs | None = None  # RFC-0004 INV-DERIVE-9, overheads only
+    pairs: Pairs | None = None  # overheads only (v0.1's index)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -283,7 +280,7 @@ class ModelFile(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class TokenizerSource(Document):
-    """The tokenizer file alone, from a second pinned repository (RFC-0003)."""
+    """The tokenizer file alone, from a second pinned repository (§3)."""
 
     hub: str
     repo: str
@@ -320,13 +317,12 @@ class ModelSpec(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class WeightBits(Document):
-    """Bits per weight of the precision as proved, an asserted input (RFC-0003 §Weight bits).
-    `bits` is typed for a `stated` basis (WB-1) and for a `computed` one, whose `method`
-    `fetch-model` reruns on the listed files (WB-5); for `file_size` the loader computes it
-    (WB-2)."""
+    """Bits per weight of the precision as proved, an asserted input (§4.2 #20).
+    `bits` is typed for a `stated` basis and for a `computed` one, whose `method` `fetch-model`
+    reruns on the listed files; for `file_size` the loader computes it."""
 
     basis: str  # "stated", "file_size" or "computed"
-    covers: str  # "all" or "part" of the active weights (WB-1)
+    covers: str  # "all" or "part" of the active weights (§4.2 #20)
     source: str
     bits: float | None = None
     files: tuple[str, ...] | None = None
@@ -435,7 +431,7 @@ class ProofEntry(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class AdapterOut(Document):
-    """/io/out.json (RFC-0005); fields beyond the common ones depend on `subcommand`."""
+    """/io/out.json (schema/adapter-out/1); fields beyond the common ones depend on `subcommand`."""
 
     schema: str
     contract: str
@@ -461,17 +457,17 @@ class AdapterOut(Document):
     raw_exit_code: int | None = None
     raw_last_line: str | None = None
     seconds: float | None = None
-    adapter_commit: str | None = None  # info, RFC-0014 B6
+    adapter_commit: str | None = None  # info, §11.1
     adapter_dirty: bool | None = None
     optional_subcommands: tuple[str, ...] | None = None  # info, RFC-0018 AD-2
     logprobs_files: tuple[str, ...] | None = None  # logprobs, RFC-0018 AD-2
-    perturbation: Mapping[str, object] | None = None  # perturb, RFC-0018 AD-5
-    mutated: Mapping[str, object] | None = None  # mutate_reply, RFC-0018 AD-6
-    scores: Mapping[str, object] | None = None  # score, RFC-0018 AD-7
+    perturbation: Mapping[str, object] | None = None  # perturb, §6.2
+    mutated: Mapping[str, object] | None = None  # mutate_reply, §6.2
+    scores: Mapping[str, object] | None = None  # score, §7.4
     kernels: Mapping[str, object] | None = None  # commit and prove: a device-kernel store
 
 
-# RFC-0005 §system.yaml default wall limits per step, in seconds (targets, not measurements).
+# Default wall limits per step, in seconds (targets, not measurements).
 DEFAULT_TIMEOUTS_S = {"info": 60.0, "setup": 3600.0, "commit": 14400.0, "prove": 43200.0,
                       "verify": 3600.0, "logprobs": 43200.0, "perturb": 14400.0,
                       "mutate_reply": 3600.0, "score": 43200.0}  # fmt: skip
@@ -479,7 +475,7 @@ DEFAULT_TIMEOUTS_S = {"info": 60.0, "setup": 3600.0, "commit": 14400.0, "prove":
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class FailedAnswer(Document):
-    """RFC-0018 CH-1a: a prove that exits 0 and answers the request "failed", as the system
+    """§6.2: a prove that exits 0 and answers the request "failed", as the system
     documents it; `match` finds it in a trial's line, its group `requests` the request indices."""
 
     match: str
@@ -488,7 +484,7 @@ class FailedAnswer(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class P1Refusals(Document):
-    """RFC-0018 CH-1a: the prover's stop names that mean "the weights are not the committed
+    """§6.2: the prover's stop names that mean "the weights are not the committed
     ones", as the system's documentation at the pinned commit gives them."""
 
     stops: tuple[str, ...]
@@ -515,7 +511,7 @@ class Engine(Document):
     name: str
     version: str
     image: str
-    commit: str | None = None  # RFC-0015 Q1: the source commit (the image's VLLM_BUILD_COMMIT)
+    commit: str | None = None  # the source commit (the image's VLLM_BUILD_COMMIT)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -536,10 +532,10 @@ class ReferenceWorkload(Document):
     precision_used: str
     precision_substitution: PrecisionSubstitution | None
     engine_args: tuple[str, ...]
-    load_point: str | None = None  # RFC-0015 SRV-1, serve role only: matched | high
-    gpus: int | None = None  # RFC-0015 SRV-6: the serving profile's GPU count
-    batch_size: int | None = None  # RFC-0015 SRV-1: the high-load batch
-    batches_per_session_run: int | None = None  # RFC-0015 SRV-1: a lengthened session
+    load_point: str | None = None  # §4.5, serve role only: matched | high
+    gpus: int | None = None  # §4.5: the serving profile's GPU count
+    batch_size: int | None = None  # §4.5: the high-load batch
+    batches_per_session_run: int | None = None  # §4.5: a lengthened session
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -550,7 +546,7 @@ class PartNotRead(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class VerifyReads(Document):
-    """RFC-0008 §Parts the verifier reads, when some part is not read."""
+    """The parts the verifier reads, when some part is not read (§6.2)."""
 
     read: tuple[str, ...]
     not_read: tuple[PartNotRead, ...]
@@ -597,7 +593,7 @@ class System(Document):
     timeouts_s: Timeouts | None = None
 
     def timeout(self, step: str) -> float:
-        """Wall limit for a step: the declared value, else the RFC-0005 default."""
+        """Wall limit for a step: the declared value, else the default."""
         declared = getattr(self.timeouts_s, step, None) if self.timeouts_s else None
         return float(declared) if declared is not None else DEFAULT_TIMEOUTS_S[step]
 
@@ -657,7 +653,7 @@ class ContainerRuntime(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class HostedRuntime(Document):
-    """RFC-0006 §Hosted execution: the provider starts the adapter image, the harness runs in it."""
+    """§4.6: the provider starts the adapter image, the harness runs in it."""
 
     kind: Literal["hosted"]
     cgroup_version: Literal["2"]
@@ -674,22 +670,22 @@ class ProverProfile(Document):
     kernel_min: str
     driver: str
     container_runtime: ContainerRuntime | HostedRuntime
-    cost: str | None = None  # a basis of `costs` (RFC-0006 C7); None: the release's `cost`
+    cost: str | None = None  # a basis of `costs` (§4.6); None: the release's `cost`
 
     @property
     def serving(self) -> bool:
-        """RFC-0006 R6: a serving profile, for `reference_role: serve` systems only."""
+        """§4.6: a serving profile, for `reference_role: serve` systems only."""
         return self.kind == "serving"
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ServingProfile(ProverProfile):
-    """RFC-0006 R6: a profile of `kind: serving`, binding `gpu.count` GPUs for production
-    serving (RFC-0015 SRV-6); its rows divide only against the prover profiles it pairs with."""
+    """§4.6: a profile of `kind: serving`, binding `gpu.count` GPUs for production
+    serving (§4.5); its rows divide only against the prover profiles it pairs with."""
 
     gpu: GpuSpec
     pairs_with: tuple[str, ...]
-    shm_gib_min: int | None = None  # RFC-0006 PC-SHM
+    shm_gib_min: int | None = None  # §4.6 PC-SHM
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -737,10 +733,10 @@ class ReferenceFile(Document):
     release: str
     profiles: Mapping[str, ProverProfile | ServingProfile | VerifierProfile]
     cost: Cost
-    costs: Mapping[str, Cost] | None = None  # RFC-0006 C7: bases of GPU models priced apart
+    costs: Mapping[str, Cost] | None = None  # §4.6: bases of GPU models priced apart
 
     def price_pointer(self, profile: str) -> str:
-        """The JSON pointer of the price that costs a row on `profile` (RFC-0006 C1, C7)."""
+        """The JSON pointer of the price that costs a row on `profile` (§4.6)."""
         found = self.profiles.get(profile)
         basis = found.cost if isinstance(found, ProverProfile) else None
         if basis is None:
@@ -754,7 +750,7 @@ class ReferenceFile(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class PerturbedCommitmentRecord(Document):
-    """`perturbed-commitment/1`, the C3 and P1 commitment of one workload (RFC-0008)."""
+    """`perturbed-commitment/1`, the C3 and P1 commitment of one workload (§6.2)."""
 
     schema: str
     release: str
@@ -766,10 +762,10 @@ class PerturbedCommitmentRecord(Document):
     commitment: Mapping[str, object]
     image: str
     harness_version: str
-    change: str | None = None  # RFC-0018 CH-2: the level's change, applied by the adapter
+    change: str | None = None  # §6.2: the level's change, applied by the adapter
 
 
-# ---------------------------------------------------------------- site-facts/1 (RFC-0009 §Site)
+# ---------------------------------------------------------------- site-facts/1 (§12)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -791,7 +787,7 @@ class LicenceFacts(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ReasonSource(Document):
-    """RFC-0018 SI-4b: the fact that sets a system's reason, in words, and where it is read."""
+    """§1.4: the fact that sets a system's reason, in words, and where it is read."""
 
     words: str
     url: str
@@ -808,7 +804,7 @@ class StatusFacts(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class PinFacts(Document):
-    """A row that runs a change to the publisher's code (RFC-0018 SI-3, amended 2026-11-15)."""
+    """A row that runs a change to the publisher's code (§12)."""
 
     pull: int
     url: str
@@ -821,7 +817,7 @@ class PinFacts(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class GenerationFacts(Document):
-    """How a system generates its replies in a phase of its own (CO-7, amended 2026-11-15)."""
+    """How a system generates its replies in a phase of its own (§4.3)."""
 
     words: str
     quote: str
@@ -838,10 +834,10 @@ class RowFacts(Document):
     licence: LicenceFacts | None = None
     status: StatusFacts | None = None
     overview_workload: str | None = None
-    reason: str | None = None  # RFC-0018 SI-4: why a system has no row on the board
+    reason: str | None = None  # §1.4: why a system has no row on the board
     pin: PinFacts | None = None
     generation: GenerationFacts | None = None
-    reason_source: ReasonSource | None = None  # SI-4b
+    reason_source: ReasonSource | None = None  # §1.4
     paper: str | None = None  # the publisher's paper, at the row's pinned commit (2026-11-16)
 
 
@@ -879,10 +875,10 @@ class SiteFacts(Document):
     rows: Mapping[str, RowFacts]
 
 
-# ---------------------------------------------------------------- criteria/1 (RFC-0016)
+# ---------------------------------------------------------------- criteria/1 (§8)
 
 
-# ---------------------------------------------------------------- serving-model/1 (RFC-0015 SRV-6)
+# ---------------------------------------------------------------- serving-model/1 (§4.5)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -952,8 +948,8 @@ class ServingFiles(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ServingModel(Document):
-    """`serving-model/1`: the publisher's release production serving runs (RFC-0015 SRV-6),
-    pinned by an ungated byte-identical copy (RFC-0014 SM-1 to SM-3)."""
+    """`serving-model/1`: the publisher's release production serving runs (§4.5),
+    pinned by an ungated byte-identical copy (§4.5; SM-1 to SM-3)."""
 
     schema: str
     id: str
@@ -965,7 +961,7 @@ class ServingModel(Document):
 
 
 # Documents with no dataclass: the harness writes them, or reads them, as validated trees, so
-# their schema is their one definition (RFC-0012 §Python loading).
+# their schema is their one definition.
 TREES = frozenset(
     {
         "adapter-job/1",
@@ -979,7 +975,6 @@ TREES = frozenset(
         "controls-part/1",
         "controls-seed/1",
         "criteria/1",
-        "external/1",
         "fidelity/1",
         "level/1",
         "level-systems/1",
@@ -989,7 +984,6 @@ TREES = frozenset(
         "reverify/1",
         "run/1",
         "setup/1",
-        "target/1",
         "teacher-forced/1",
         "teacher-forced-run/1",
         "verifier-trial/1",
@@ -1110,7 +1104,7 @@ def load(path: Path, registry: SchemaRegistry) -> Document:
 
 
 def load_reference(release: str, root: Path, registry: SchemaRegistry) -> ReferenceFile:
-    """Load `reference/<release>.yaml` (RFC-0006 §Reference file)."""
+    """Load `reference/<release>.yaml` (§4.6)."""
     path = root / "reference" / f"{release}.yaml"
     if not path.is_file():
         raise IProofsError(ErrorKind.CONFIG, f"no reference file {path} for release {release!r}")

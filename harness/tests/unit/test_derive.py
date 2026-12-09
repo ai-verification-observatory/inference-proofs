@@ -10,7 +10,6 @@ from iproofs.derive import (
     Group,
     QuantityTree,
     derive_repetition,
-    freeze_values,
     generation_seconds,
     later_group_seconds,
     measured,
@@ -29,7 +28,7 @@ from iproofs.schema import SchemaRegistry
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "harness/tests/fixtures/derive/worked-example"
 RUN = "results/v0.1/fake/2026-11-20-fake-fake-tiny-ci-ci-cpu-1/run.json"
-PARAMS_REF = f"{RUN}#/inputs/active_parameters_per_token"  # RFC-0003 WB-4: copied into run.json
+PARAMS_REF = f"{RUN}#/inputs/active_parameters_per_token"  # §4.2 #20: copied into run.json
 BITS_REF = f"{RUN}#/inputs/weight_bits"
 NS = 1_000_000_000
 UNITS = {
@@ -94,7 +93,7 @@ GPUS_REF = f"{RUN}#/inputs/gpu_count"
 
 
 def test_gpu_seconds_per_token_x4() -> None:
-    """TC-GSPT-WORKED and TC-GSPT-X4 (RFC-0004 INV-DERIVE-8): D-GSPT = D-SPT x gpus, 0.01 x 1
+    """TC-GSPT-WORKED and TC-GSPT-X4 (§12): D-GSPT = D-SPT x gpus, 0.01 x 1
     on the worked example and 0.01 x 4 on a 4-GPU serving profile (fixture values); D-COST-1K
     reads the same `inputs.gpu_count` pointer, so 0.01 x 1,000 x 4 x 3.60 / 3,600 = 0.04."""
     metrics, out = worked_example()
@@ -136,7 +135,7 @@ def test_gspt_without_gpu_count_is_absent() -> None:
 
 
 def test_worked_example() -> None:
-    """RFC-0004 §Worked example: every hand-computed value (test fixture, not a result)."""
+    """§12: every hand-computed value (test fixture, not a result)."""
     metrics, out = worked_example()
     expected = json.loads((FIXTURE / "expected.json").read_text())
     for name, want in expected.items():
@@ -245,7 +244,7 @@ def test_tier_is_lowest_input_tier() -> None:
 
 
 def test_tokens_covered_per_proof_worked_example() -> None:
-    """TC-TPP-WORKED: RFC-0004 worked example D-TPP row, 5,000 / 5 = 1,000 token (fixture)."""
+    """TC-TPP-WORKED: §12 worked example D-TPP row, 5,000 / 5 = 1,000 token (fixture)."""
     _, out = worked_example()
     tpp = out["tokens_covered_per_proof"]
     assert isinstance(tpp["value"], float)
@@ -290,8 +289,7 @@ def test_formula_registry_names_every_emitted_id() -> None:
     """INV-QTY-6: every formula id derive emits is in FORMULAS, so a page can name it."""
     _, out = worked_example()
     emitted = {str(v["source"]["ref"]).split(":")[1].split("@")[0] for v in out.values()}  # type: ignore[index]
-    assert emitted | {"D-STAT", "D-OVERHEAD-S", "D-OVERHEAD-HIGH-S", "D-AGREE",
-                      "D-PROVIDER-SPREAD"} <= set(FORMULAS)  # fmt: skip
+    assert emitted | {"D-STAT"} <= set(FORMULAS)
     assert set(COMPUTE) <= set(FORMULAS)
 
 
@@ -299,7 +297,7 @@ SPAB = "seconds_per_active_weight_bit_token_prove.steady"
 
 
 def test_seconds_per_active_weight_bit_worked_example() -> None:
-    """TC-SPAB-WORKED: RFC-0004 worked example D-SPAB row, 0.01 / (8.0e9 x 8) = 1.5625e-13
+    """TC-SPAB-WORKED: §12 worked example D-SPAB row, 0.01 / (8.0e9 x 8) = 1.5625e-13
     s/bit_token (fixture values, not a result), with its labels."""
     _, out = worked_example()
     spab = out[SPAB]
@@ -336,7 +334,7 @@ def test_seconds_per_active_weight_bit_no_bits_is_missing_input() -> None:
 
 def test_seconds_per_active_weight_bit_recorded_null_bits() -> None:
     """TC-SPAB-NO-BITS as the runner records it: run.json `inputs.weight_bits` is a null
-    asserted quantity with `missing_input` (RFC-0003 WB-3), which D-SPAB-S passes on."""
+    asserted quantity with `missing_input` (§4.2 #20), which D-SPAB-S passes on."""
     metrics, _ = worked_example()
     null_bits = {**asserted(8.0, Unit.BIT_PER_WEIGHT, BITS_REF), "value": None,
                  "null_reason": "missing_input"}  # fmt: skip
@@ -346,45 +344,6 @@ def test_seconds_per_active_weight_bit_recorded_null_bits() -> None:
         weight_bits=(BITS_REF, null_bits), first_proof_tokens=("t", None),
     )  # fmt: skip
     assert (out[SPAB]["value"], out[SPAB]["null_reason"]) == (None, "missing_input")
-
-
-def test_freeze_values_fill_only_missing_keys() -> None:
-    """RFC-0004 Q3: for a run stored before D-TPP and D-SPAB-S, the freeze evaluates exactly
-    those keys from its recorded metrics; a key the run already holds is left alone."""
-    metrics, out = worked_example()
-    stored = {
-        **metrics,
-        **{k: v for k, v in out.items() if k.startswith(("rate_", "seconds_per_t"))},
-    }
-    late = freeze_values(
-        stored, run_json=RUN, harness_version="0.1.0",
-        active_parameters=(PARAMS_REF, asserted(8e9, Unit.COUNT, PARAMS_REF)),
-        weight_bits=(BITS_REF, asserted(8.0, Unit.BIT_PER_WEIGHT, BITS_REF)), reference=False,
-    )  # fmt: skip
-    spab = [f"seconds_per_active_weight_bit_token_{s}" for s in ("prove.steady", "prove.session",
-                                                                   "whole_wall")]  # fmt: skip
-    per_bit = ["proof_bytes_per_active_weight_bit_token",
-               "verify_seconds_per_active_weight_bit_token"]  # fmt: skip
-    # RFC-0017: the per-request figures too; cost needs the stored D-COST-1K-S, absent here,
-    # and no GPU count is given, so there is no D-GSPR-S
-    cost = [f"cost_per_request_{s}" for s in ("prove.steady", "prove.session", "whole_wall")]
-    per_request = ["tokens_covered_per_request", "proof_bytes_per_request",
-                   "verify_seconds_per_request"]  # fmt: skip
-    assert sorted(late) == sorted([*spab, *per_bit, *cost, *per_request,
-                                   "tokens_covered_per_proof"])  # fmt: skip
-    assert [late[n]["value"] for n in per_request] == [1000, 2000000, 5]
-    for name in cost:
-        assert (late[name]["value"], late[name]["null_reason"]) == (None, "missing_input")
-    for name in per_bit:  # their D-BPT and D-VSPT inputs are not in this stored run
-        assert (late[name]["value"], late[name]["null_reason"]) == (None, "missing_input")
-    assert late[SPAB]["source"]["inputs"][0] == f"{RUN}#/metrics/seconds_per_token_prove.steady"  # type: ignore[index]
-    assert math.isclose(late[SPAB]["value"], 1.5625e-13, rel_tol=1e-12)  # type: ignore[arg-type]
-    assert late["tokens_covered_per_proof"]["value"] == 1000
-    held = {**stored, "tokens_covered_per_proof": out["tokens_covered_per_proof"]}
-    assert "tokens_covered_per_proof" not in freeze_values(
-        held, run_json=RUN, harness_version="0.1.0", active_parameters=(PARAMS_REF, None),
-        weight_bits=(BITS_REF, None), reference=False,
-    )  # fmt: skip
 
 
 def test_seconds_per_active_weight_bit_reference_is_null() -> None:
@@ -499,7 +458,7 @@ def test_release_groups_v01_flashprove() -> None:
 
 
 def test_reply_tokens_per_gpu_second_is_the_tokens_over_the_mean_session() -> None:
-    """CO-8, by hand: sessions at 256 and 512 GPU-seconds per reply, 512 reply tokens. The mean
+    """§4.2, by hand: sessions at 256 and 512 GPU-seconds per reply, 512 reply tokens. The mean
     is 384 s, so 512 / 384 = 1.333 reply tokens per GPU-second (not the mean of 2.0 and 1.0,
     1.5); the range is 512 / 512 = 1.0 to 512 / 256 = 2.0, n = 2."""
     r = reply_tokens_per_gpu_second([256.0, 512.0], 512)
@@ -510,7 +469,7 @@ def test_reply_tokens_per_gpu_second_is_the_tokens_over_the_mean_session() -> No
 
 
 def test_served_rate_over_the_proved_rate_is_the_multiple() -> None:
-    """CO-8 (amended 2026-11-16), by hand: a baseline at 0.25 GPU-seconds per reply serves
+    """§4.2, by hand: a baseline at 0.25 GPU-seconds per reply serves
     512 / 0.25 = 2,048 reply tokens per GPU-second. Sessions at 256 and 512 GPU-seconds per reply
     prove 512 / 384 = 1.333; 2,048 / 1.333 = 1,536 = 384 / 0.25, the whole sessions' multiple."""
     served = served_reply_tokens_per_gpu_second(512, 0.25)
@@ -559,7 +518,7 @@ def test_group_gap_is_inclusive() -> None:
 
 @pytest.mark.xfail(
     strict=True,
-    reason="CO-3 reads m from release times alone, which the adapter chooses (RFC-0018)",
+    reason="CO-3 reads m from release times alone, which the adapter chooses",
 )
 def test_release_schedule_does_not_change_the_steady_rate() -> None:
     """Two sessions do the same work: 6 replies, 3 s of GPU time each, finished at 3, 6, ...,

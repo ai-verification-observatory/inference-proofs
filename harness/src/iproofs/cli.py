@@ -1,4 +1,4 @@
-"""Command-line entry point: argparse, exit codes (RFC-0010 §Command line).
+"""Command-line entry point: argparse, exit codes.
 
 Handlers import their modules lazily, so `iproofs --help` loads no optional extra
 (INV-ARCH-6) and starts fast (budget B-CLI-START).
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 Handler = Callable[[argparse.Namespace], int]
 
 # Commands that check stored files report config, integrity and policy findings with exit 1.
-CHECK_COMMANDS = {"validate", "derive", "release freeze", "release board", "level check"}
+CHECK_COMMANDS = {"validate", "derive", "release board", "level check"}
 
 
 def harness_commit() -> str:
@@ -71,7 +71,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         p.set_defaults(command_name=full or name)
         return p
 
-    p = command("validate", "run every CI check (RFC-0013) on the given paths")
+    p = command("validate", "run every CI check (STANDARD.md §13) on the given paths")
     p.set_defaults(handler=validate)
     p.add_argument("paths", nargs="*", type=Path)
     p.add_argument("--all", action="store_true", help="every file, not only changed ones")
@@ -83,12 +83,12 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         help="check every file, reusing no stored result for unchanged bytes",
     )
 
-    p = command("derive", "compute derived metrics of a run directory (RFC-0004)")
+    p = command("derive", "compute derived metrics of a run directory (§12)")
     p.set_defaults(handler=derive)
     p.add_argument("run_dir", type=Path)
     p.add_argument("--check", action="store_true", help="recompute and compare bit for bit")
 
-    p = command("run", "run jobs of one system on one workload (RFC-0010)")
+    p = command("run", "run jobs of one system on one workload")
     p.add_argument("--system", required=True)
     p.add_argument("--workload", required=True)
     p.add_argument("--profile", required=True)
@@ -99,7 +99,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument(
         "--level",
         metavar="ID",
-        help="a session of this level (levels/ID.yaml, RFC-0018): one run, the slot's prompts",
+        help="a session of this level (levels/ID.yaml, §3.1): one run, the slot's prompts",
     )
     p.add_argument(
         "--session", type=int, metavar="K", help="with --level: the session slot, 1 to 3"
@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument(
         "--control-run",
         action="store_true",
-        help="with --level, --session and --control-suite: a control run (RFC-0018 CH-1b): "
+        help="with --level, --session and --control-suite: a control run (§6.2): "
         "the slot's first prompt at batch 1, run.json control true, never a session",
     )
     p.add_argument("--provider", metavar="NAME")
@@ -128,14 +128,14 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--gpus",
         type=gpu_list,
         metavar="LIST",
-        help="the bound GPUs of a serving profile, comma-separated NVML indices (RFC-0006 R6)",
+        help="the bound GPUs of a serving profile, comma-separated NVML indices (§4.6)",
     )
     p.add_argument(
         "--load",
         choices=["matched", "high", "ladder"],
         default="matched",
-        help="the load point of a production-serving job (RFC-0015 SRV-1); `ladder`, with "
-        "--level and no --session, serves the level's concurrency ladder (RFC-0018 CO-4)",
+        help="the load point of a production-serving job (§4.5); `ladder`, with "
+        "--level and no --session, serves the level's concurrency ladder (§4.5)",
     )
     p.add_argument(
         "--sizing-batches",
@@ -143,15 +143,15 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         metavar="N",
         help="a sizing capture: a matched production-serving job of N batches (at least 2) "
         "while system.yaml's batches_per_session_run is null, for `iproofs serving "
-        "size-session`; it joins no overhead (RFC-0015 SRV-1)",
+        "size-session`; it joins no overhead (§4.5)",
     )
     p.add_argument(
         "--hosted",
         action="store_true",
         help="the provider started this container from the system's pinned image; run each "
-        "step in it as a process (RFC-0006 §Hosted execution)",
+        "step in it as a process (§4.6)",
     )
-    p.add_argument("--runner", metavar="HANDLE", help="the runner's declared handle (RFC-0007)")
+    p.add_argument("--runner", metavar="HANDLE", help="the runner's declared handle")
     p.add_argument("--runner-org", metavar="ORG", help="the runner's declared organisation")
     p.add_argument(
         "--affiliated",
@@ -164,7 +164,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--image",
         metavar="IMAGE_ID",
         help="a locally built image by ID (sha256:<hex>), recorded as local/<system> with "
-        "digest_kind config and never eligible for a release (RFC-0014); with --hosted, also "
+        "digest_kind config and never eligible for a release (§11.1); with --hosted, also "
         "the reference <repository>@sha256:<hex> of the image the provider started when the "
         "adapter was installed into it from this checkout, recorded as local/<reference>",
     )
@@ -184,9 +184,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     )
     p.set_defaults(handler=run)
 
-    p = command(
-        "reverify", "verify a kept run again on a verifier host with no GPU (RFC-0018 CH-4a)"
-    )
+    p = command("reverify", "verify a kept run again on a verifier host with no GPU (§6.4)")
     p.set_defaults(handler=reverify)
     p.add_argument("run_dir", type=Path)
     p.add_argument(
@@ -204,7 +202,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument("--hosted", action="store_true", help="this container is the run's image")
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
 
-    p = command("controls", "run the negative-control suite against a run (RFC-0008)")
+    p = command("controls", "run the negative-control suite against a run (§6.2)")
     p.set_defaults(handler=controls)
     p.add_argument("run_dir", type=Path, nargs="?")
     p.add_argument(
@@ -219,7 +217,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--level",
         metavar="ID",
         help="with --prepare-perturbed: W' from the adapter's perturb with the level's model "
-        "change, in the level's release (RFC-0018 CH-2, AD-5)",
+        "change, in the level's release (§6.2)",
     )
     p.add_argument("--results", type=Path, default=Path("results"))
     p.add_argument("--image", metavar="IMAGE_ID", help="a locally built image by ID")
@@ -228,7 +226,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--only",
         metavar="ID[,ID...]",
         action="append",
-        help="run these controls only and write a part for --merge (RFC-0008 §Split suites)",
+        help="run these controls only and write a part for --merge (§10.5)",
     )
     p.add_argument(
         "--seed",
@@ -239,7 +237,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument(
         "--draw-seed",
         action="store_true",
-        help="draw the split suite's seed once into RUN_DIR/controls-seed.json (RFC-0008 SPLIT-1)",
+        help="draw the split suite's seed once into RUN_DIR/controls-seed.json (§10.5)",
     )
     p.add_argument(
         "--merge",
@@ -258,11 +256,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     )
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
 
-    p = command("machine-record", "print the machine record as JSON (RFC-0006)")
-    p.add_argument("--selftest", action="store_true", help="run the RFC-0011 calibration checks")
+    p = command("machine-record", "print the machine record as JSON (§4.6)")
+    p.add_argument("--selftest", action="store_true", help="run the calibration self-test (§5.2)")
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
     p.add_argument("--gpu", type=int, metavar="INDEX", help="the bound GPU (NVML index)")
-    p.add_argument("--gpus", type=gpu_list, metavar="LIST", help="every bound GPU (RFC-0006 R6)")
+    p.add_argument("--gpus", type=gpu_list, metavar="LIST", help="every bound GPU (§4.6)")
     p.add_argument("--results", type=Path, default=Path("results"), help="for disk type and space")
     p.add_argument("--hosted", action="store_true", help="the record of a hosted container")
     p.add_argument(
@@ -272,13 +270,13 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     )
     p.set_defaults(handler=machine_record_command)
 
-    p = command("fetch-model", "fetch a workload's weights and check every hash (RFC-0014)")
+    p = command("fetch-model", "fetch a workload's weights and check every hash (§11.1)")
     p.add_argument("workload", nargs="?")
     p.add_argument(
         "--serving",
         metavar="RECORD",
         help="fetch a production-serving record's files instead (workloads/serving/RECORD.yaml,"
-        " RFC-0014 SM-2)",
+        " §4.5)",
     )
     p.add_argument(
         "--no-weights",
@@ -291,11 +289,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--headers-only",
         action="store_true",
         help="fetch no weights: recompute a computed weight width from the GGUF headers alone,"
-        " by range reads at the pinned revision (RFC-0003 WB-5), and print it as JSON",
+        " by range reads at the pinned revision (§4.2 #20), and print it as JSON",
     )
     p.set_defaults(handler=fetch_model)
 
-    prompts = sub.add_parser("prompts", help="prompt sets (RFC-0003)")
+    prompts = sub.add_parser("prompts", help="prompt sets (§3)")
     prompts_sub = prompts.add_subparsers(dest="prompts_command", required=True, metavar="ACTION")
     p = command(
         "build", "materialise a prompt set and print its digest", prompts_sub, "prompts build"
@@ -305,11 +303,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument("--out", type=Path, default=Path("prompts.jsonl"), help="where to write")
     p.set_defaults(handler=prompts_build)
 
-    serving = sub.add_parser("serving", help="production-serving records (RFC-0015 SRV-6)")
+    serving = sub.add_parser("serving", help="production-serving records (§4.5)")
     serving_sub = serving.add_subparsers(dest="serving_command", required=True, metavar="ACTION")
     p = command(
         "check-mirror",
-        "check that the mirror's files are the publisher's, by git blob id (RFC-0014 SM-3)",
+        "check that the mirror's files are the publisher's, by git blob id (§4.5)",
         serving_sub,
         "serving check-mirror",
     )
@@ -327,7 +325,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.set_defaults(handler=serving_pin)
     p = command(
         "size-session",
-        "compute batches_per_session_run from a stored matched capture (RFC-0015 SRV-1)",
+        "compute batches_per_session_run from a stored matched capture (§4.5)",
         serving_sub,
         "serving size-session",
     )
@@ -342,22 +340,15 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument("run_dir", type=Path)
     p.set_defaults(handler=serving_split_replies)
 
-    release = sub.add_parser("release", help="benchmark releases (RFC-0009)")
-    release_sub = release.add_subparsers(dest="release_command", required=True, metavar="ACTION")
-    p = command("freeze", "write releases/<release>/index.json", release_sub, "release freeze")
-    p.add_argument("release")
-    p.set_defaults(handler=release_freeze)
-    p = command("plan", "project the run-campaign compute budget", release_sub, "release plan")
-    p.add_argument("release")
-    p.add_argument("--repetitions", type=int, default=3, help="repetitions per configuration")
-    p.set_defaults(handler=release_plan)
+    release = sub.add_parser("release", help="benchmark releases")
+    release.add_subparsers(dest="release_command", required=True, metavar="ACTION")  # board
 
-    p = sub.add_parser("fmt")  # hidden maintenance command (RFC-0013 §G3)
+    p = sub.add_parser("fmt")  # hidden maintenance command (§13)
     p.add_argument("paths", nargs="+", type=Path)
     p.set_defaults(handler=fmt, command_name="fmt")
     sub._choices_actions = [a for a in sub._choices_actions if a.dest != "fmt"]
 
-    site = sub.add_parser("site", help="the site's data (RFC-0018 §Site)")
+    site = sub.add_parser("site", help="the site's data (§12)")
     site_sub = site.add_subparsers(dest="site_command", required=True, metavar="ACTION")
     p = command("data", "write the data the site is built from", site_sub, "site data")
     p.add_argument("--out", type=Path, default=None,
@@ -369,7 +360,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
                    "preview's words (records that are not results)")  # fmt: skip
     p.set_defaults(handler=site_data)
 
-    from iproofs.commands import registrars  # noqa: PLC0415 (Level 1 groups, RFC-0018)
+    from iproofs.commands import registrars  # noqa: PLC0415 (Level 1 groups)
 
     for register in registrars():
         register(sub, command)
@@ -413,7 +404,7 @@ def validate(args: argparse.Namespace) -> int:
     findings = validate_tree(root, only=only, base_ref=args.changed_since, memo_path=memo)
     failures = [f for f in findings if not f.warning]
     for f in findings:
-        if f.warning:  # stdout stays the RFC-0013 failure list; warnings never fail
+        if f.warning:  # stdout stays the §13 failure list; warnings never fail
             print(f.line(), file=sys.stderr)
     if args.format == "json":
         print(
@@ -476,9 +467,9 @@ def run(args: argparse.Namespace) -> int:
     ladder = args.load == "ladder"
     if ladder and (args.level is None or args.session is not None):
         raise IProofsError(ErrorKind.CONFIG, "--load ladder serves a level's baseline: give "
-                           "--level and no --session (RFC-0018 CO-4)")  # fmt: skip
+                           "--level and no --session (§4.5)")  # fmt: skip
     if not ladder and (args.level is None) != (args.session is None):
-        raise IProofsError(ErrorKind.CONFIG, "--level and --session go together (RFC-0018)")
+        raise IProofsError(ErrorKind.CONFIG, "--level and --session go together")
     if args.level is not None and args.repetitions is not None:
         message = "--repetitions does not apply under --level: one run is one session"
         raise IProofsError(ErrorKind.CONFIG, f"{message}; run each slot with --session K")
@@ -496,10 +487,10 @@ def run(args: argparse.Namespace) -> int:
     recompute = role == "recompute"
     if role == "serve" and args.prompts_from:  # before any step or weight
         _replay_steady_rule(args.prompts_from, wl.shape.batch_size)
-    if args.sizing_batches is not None and role != "serve":  # RFC-0015 SRV-1, before any step
+    if args.sizing_batches is not None and role != "serve":  # §4.5, before any step
         raise IProofsError(ErrorKind.CONFIG, "--sizing-batches is for production serving "
-                           "(RFC-0015 SRV-1)")  # fmt: skip
-    if recompute and not args.prompts_from:  # RFC-0015 RC-1, before any step
+                           "(§4.5)")  # fmt: skip
+    if recompute and not args.prompts_from:  # before any step
         raise IProofsError(ErrorKind.CONFIG, f"{args.system} needs --prompts-from a system run")
     claims = recorded_claims(args.prompts_from) if args.prompts_from and recompute else None
     level = (
@@ -509,7 +500,7 @@ def run(args: argparse.Namespace) -> int:
     )
     if args.control_run and (level is None or level.slot is None or not args.control_suite):
         raise IProofsError(ErrorKind.CONFIG, "--control-run needs --level, --session and "
-                           "--control-suite (RFC-0018 CH-1b)")  # fmt: skip
+                           "--control-suite (§6.2)")  # fmt: skip
     setup = _session_setup(args, role, registry)
     runner = Runner(
         containers,
@@ -564,14 +555,14 @@ def run(args: argparse.Namespace) -> int:
 def _session_setup(
     args: argparse.Namespace, role: object, registry: "SchemaRegistry"
 ) -> "Setup | None":
-    """`--setup DIR`, read and schema-checked before any step; a reference system (RFC-0015)
+    """`--setup DIR`, read and schema-checked before any step; a reference system (§4.5)
     commits nothing, so it has no setup."""
     from iproofs.setups import load_setup  # noqa: PLC0415
 
     if args.setup is None:
         return None
     if role is not None:
-        raise IProofsError(ErrorKind.CONFIG, f"{args.system} makes no commitment (RFC-0015): it "
+        raise IProofsError(ErrorKind.CONFIG, f"{args.system} makes no commitment (§4.5): it "
                            "has no setup to reuse")  # fmt: skip
     return load_setup(args.setup, registry)
 
@@ -637,7 +628,7 @@ def _make_setup(root: Path, args: argparse.Namespace) -> int:
 
 
 def _operator(root: Path, args: argparse.Namespace) -> "RunnerIdentity":
-    """Who runs the job, self-declared (RFC-0007 §Tiers, Q3): options, else IPROOFS_RUNNER,
+    """Who runs the job, self-declared: options, else IPROOFS_RUNNER,
     IPROOFS_RUNNER_ORG and IPROOFS_RUNNER_SYSTEMS. Only the handle, the organisation and
     system ids are recorded (AGENTS.md rule 7)."""
     from iproofs.runner import RunnerIdentity  # noqa: PLC0415
@@ -663,7 +654,7 @@ def _environment(
     gpus: list[int] | None = None,
 ) -> "Environment | None":
     """The GPU host for `--gpu`, binding `n_prover` prover CPUs and `n_verifier` verifier
-    CPUs, or a serving host for `--gpus` (RFC-0006 R6); without either, the CPU-only host."""
+    CPUs, or a serving host for `--gpus` (§4.6); without either, the CPU-only host."""
     from iproofs.provenance import Host  # noqa: PLC0415
     from iproofs.runner import GpuEnvironment, ServingEnvironment  # noqa: PLC0415
 
@@ -676,8 +667,8 @@ def _environment(
 
 def _verifier_cpus(root: Path, release: str, registry: "SchemaRegistry") -> int:
     """The verifier CPUs every host binds: verifier-cpu's `cpu.logical_cpus` in the release's
-    reference file, so a GPU host and a verifier-only host bind the same count (RFC-0008
-    SPLIT-3); 8, the default of `select_cpus`, for a release without that profile."""
+    reference file, so a GPU host and a verifier-only host bind the same count
+    (§10.5); 8, the default of `select_cpus`, for a release without that profile."""
     from iproofs.model import VerifierProfile, load_reference  # noqa: PLC0415
 
     if not (root / "reference" / f"{release}.yaml").is_file():
@@ -709,7 +700,7 @@ def gpu_list(text: str) -> list[int]:
 
 
 def _replay_steady_rule(run_dir: Path, batch_size: int) -> None:
-    """RFC-0004 INV-SCOPE-5 and INV-DERIVE-2 (f): at a batch size above 1, a system run recorded
+    """INV-SCOPE-5 and INV-DERIVE-2 (f): at a batch size above 1, a system run recorded
     without `workload.steady_rule` joins no overhead, so a production-serving job replaying it
     could feed none; it is refused (`config`) before the engine starts or a weight is fetched."""
     from iproofs.derive import STEADY_RULE  # noqa: PLC0415
@@ -719,12 +710,12 @@ def _replay_steady_rule(run_dir: Path, batch_size: int) -> None:
     if batch_size > 1 and workload.get("steady_rule") != STEADY_RULE:
         raise IProofsError(ErrorKind.CONFIG, f"{run_dir} was recorded without workload."
                            f"steady_rule {STEADY_RULE!r} at batch size {batch_size} (before "
-                           "RFC-0004 INV-SCOPE-5): it joins no overhead, so replaying it would "
+                           "INV-SCOPE-5): it joins no overhead, so replaying it would "
                            "feed none; replay a run recorded with the rule")  # fmt: skip
 
 
 def _prompt_digest(run_dir: Path) -> str | None:
-    """The `--prompts-from` run's prompt set digest (RFC-0015 SRV-8), read from its manifest."""
+    """The `--prompts-from` run's prompt set digest (§3.2), read from its manifest."""
     manifest = run_dir / "manifest.json"
     if not manifest.is_file():
         return None
@@ -736,7 +727,7 @@ def _prover_cpus(
     root: Path, profile: str, registry: "SchemaRegistry", release: str | None = None
 ) -> int:
     """The prover CPUs a job on `profile` binds: its `cpu.logical_cpus_on_gpu_numa_node`
-    (RFC-0006 §CPU and memory selection), from `release`'s reference file or the CI one; 24,
+    (§4.6), from `release`'s reference file or the CI one; 24,
     the default, for a profile in neither (the runner refuses it with `config`)."""
     from iproofs.model import ProverProfile, load_reference  # noqa: PLC0415
 
@@ -759,10 +750,10 @@ def entrypoint_argv(dockerfile: str) -> list[str]:
 
 
 def local_image(system: str, image: str, *, hosted: bool) -> str:
-    """`--image` as recorded (RFC-0014: an image never pushed is `local/...` with digest_kind
+    """`--image` as recorded (§11.1: an image never pushed is `local/...` with digest_kind
     `config`, never eligible for a release). An image ID gives `local/<system>@<id>`. In hosted
     mode a full reference names the image the provider started, into which the job installed
-    the adapter from this checkout (RFC-0014 development install): it is recorded as
+    the adapter from this checkout (§11.1 development install): it is recorded as
     `local/<reference>`, so the record names that image and never an adapter image that was
     not built; the adapter commit is the checkout's. Ported from ref-serve-gguf (258fcb3)."""
     from iproofs.adapter import LOCAL_IMAGE_PREFIX, check_image  # noqa: PLC0415
@@ -817,7 +808,7 @@ def _containers(
 def controls(args: argparse.Namespace) -> int:
     """`iproofs controls RUN_DIR`: add controls.json to a completed run kept with --keep-io;
     with --draw-seed, the split suite's seed record; with --only, one part of the suite, with
-    that seed; and with --merge, controls.json from the parts (RFC-0008 §Split suites)."""
+    that seed; and with --merge, controls.json from the parts (§10.5)."""
     from iproofs.controls import parse_control_seed  # noqa: PLC0415
     from iproofs.runner import Runner, controls_for_run, draw_seed, merge_controls  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
@@ -840,7 +831,7 @@ def controls(args: argparse.Namespace) -> int:
         else:
             print(merge_controls(registry_, args.run_dir, args.merge))
         return 0
-    if args.seed is not None and not args.only:  # a whole suite draws its own (RFC-0008 §Seeds)
+    if args.seed is not None and not args.only:  # a whole suite draws its own (§6.2)
         raise IProofsError(ErrorKind.CONFIG, "--seed goes with --only; a whole suite draws one")
     seed = parse_control_seed(args.seed) if args.seed is not None else None
     run = json.loads((args.run_dir / "run.json").read_text())
@@ -872,7 +863,7 @@ def controls(args: argparse.Namespace) -> int:
 
 def reverify(args: argparse.Namespace) -> int:
     """`iproofs reverify RUN_DIR --hosted`: every proof of a kept run verified again on this
-    verifier host (no GPU), under the CH-4 trace; adds RUN_DIR/reverify/ once (RFC-0018 CH-4a)."""
+    verifier host (no GPU), under the §6.4 trace; adds RUN_DIR/reverify/ once (§6.4)."""
     from iproofs.runner import Runner, merge_reverify, reverify_run  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
@@ -906,7 +897,7 @@ def reverify(args: argparse.Namespace) -> int:
 
 def _check_hosted_image(system_file: Path, registry: "SchemaRegistry", image_ref: str) -> None:
     """A hosted container is the one the provider started from the system's pinned image, so
-    it can verify a run only if the run used that image (RFC-0006 §Hosted execution)."""
+    it can verify a run only if the run used that image (§4.6)."""
     from iproofs.model import System, load  # noqa: PLC0415
 
     system = load(system_file, registry)
@@ -921,7 +912,7 @@ def _check_hosted_image(system_file: Path, registry: "SchemaRegistry", image_ref
 
 def _verifier_host(root: Path, release: str, registry: "SchemaRegistry") -> "Environment":
     """`controls --hosted` without `--gpu`: a CPU host that binds the release's verifier-cpu
-    CPUs to every verify call and runs no prove (RFC-0008 §Split suites)."""
+    CPUs to every verify call and runs no prove (§10.5)."""
     from iproofs.model import VerifierProfile, load_reference  # noqa: PLC0415
     from iproofs.provenance import Host  # noqa: PLC0415
     from iproofs.runner import VerifierEnvironment  # noqa: PLC0415
@@ -934,7 +925,7 @@ def _verifier_host(root: Path, release: str, registry: "SchemaRegistry") -> "Env
 
 def _prepare_perturbed(args: argparse.Namespace) -> int:
     """`iproofs controls --prepare-perturbed WORKLOAD --system S --profile P`: prints the path
-    of the stored perturbed commitment record (RFC-0008 C3 and P1)."""
+    of the stored perturbed commitment record (§6.2: C3 and P1)."""
     from iproofs.runner import JobSpec, Runner, prepare_perturbed  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
     from iproofs.workloads import default_cache, load_workload  # noqa: PLC0415
@@ -972,7 +963,7 @@ def _prepare_perturbed(args: argparse.Namespace) -> int:
         found = load_level(root, args.level, registry=registry).systems.get(args.system)
         if found is None:
             raise IProofsError(ErrorKind.CONFIG, f"{args.level} names no model change for "
-                               f"{args.system} (RFC-0018 CH-2)")  # fmt: skip
+                               f"{args.system} (§6.2)")  # fmt: skip
         change = found.model_change
     print(prepare_perturbed(runner, spec, default_cache(), change))
     return 0
@@ -980,7 +971,7 @@ def _prepare_perturbed(args: argparse.Namespace) -> int:
 
 def prompts_build(args: argparse.Namespace) -> int:
     """`iproofs prompts build WORKLOAD --seed SEED`: the prompt set a job with that seed uses,
-    written as prompts.jsonl; prints {digest, count, seed} as JSON (RFC-0003, CLI-3)."""
+    written as prompts.jsonl; prints {digest, count, seed} as JSON (§3)."""
     from iproofs.provenance import prompt_set_digest  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.serialize import dumps, write_jsonl  # noqa: PLC0415
@@ -1015,38 +1006,9 @@ def prompts_build(args: argparse.Namespace) -> int:
     return 0
 
 
-def release_freeze(args: argparse.Namespace) -> int:
-    """`iproofs release freeze RELEASE`: RFC-0009 §Freeze algorithm; writes
-    releases/<release>/index.json and prints its path. A failing step exits 1."""
-    from iproofs.release import freeze  # noqa: PLC0415
-    from iproofs.schema import SchemaRegistry  # noqa: PLC0415
-    from iproofs.serialize import write_json  # noqa: PLC0415
-    from iproofs.validate import repo_root  # noqa: PLC0415
-    from iproofs.validate.tree import validate_tree  # noqa: PLC0415
-
-    root = repo_root(Path.cwd())
-    registry = SchemaRegistry.from_tree(root / "schema")
-
-    def gates(paths: list[str]) -> list[str]:
-        found = validate_tree(root, only=paths)
-        return [f.line() for f in found if f.gate in GATES_G2_G7 and not f.warning]
-
-    index = freeze(args.release, root, registry, gates)
-    errors = registry.errors("release-index/1", index)
-    if errors:
-        raise IProofsError(ErrorKind.INTERNAL, f"index.json fails release-index/1: {errors[0]}")
-    out = root / "releases" / args.release / "index.json"
-    write_json(out, index)
-    print(out.relative_to(root))
-    return 0
-
-
-GATES_G2_G7 = {"G2", "G3", "G4", "G5", "G6", "G7"}
-
-
 def site_data(args: argparse.Namespace) -> int:
     """`iproofs site data [--out DIR] [--board PATH] [--note none|preview]`: the data the site is
-    built from (RFC-0018 §Site), from the newest Level 1 release's board file or the one `--board`
+    built from (§12), from the newest Level 1 release's board file or the one `--board`
     names (a preview), into the repository's `web/app/data/` unless `--out` names another folder;
     prints the files written."""
     from iproofs.site import DATA, data  # noqa: PLC0415
@@ -1064,23 +1026,9 @@ def site_data(args: argparse.Namespace) -> int:
     return 0
 
 
-def release_plan(args: argparse.Namespace) -> int:
-    """`iproofs release plan RELEASE`: the P-CAMPAIGN projection as JSON on stdout, from the
-    systems' external figures; never written to results/ or releases/ (docs/spec/08)."""
-    from iproofs.derive import project_campaign  # noqa: PLC0415
-    from iproofs.serialize import dumps  # noqa: PLC0415
-    from iproofs.validate import repo_root  # noqa: PLC0415
-
-    if args.repetitions < 3:
-        raise IProofsError(ErrorKind.CONFIG, "a release needs at least 3 repetitions (RFC-0004)")
-    projection = project_campaign(args.release, repo_root(Path.cwd()), args.repetitions)
-    sys.stdout.write(dumps(projection).decode())
-    return 0
-
-
 def fetch_model(args: argparse.Namespace) -> int:
     """`iproofs fetch-model WORKLOAD`: download and verify the weights into the cache
-    (RFC-0014 §Model fetch and verification); prints the read-only directory."""
+    (§5.1); prints the read-only directory."""
     import os  # noqa: PLC0415
 
     from iproofs.runner import retry_fetch  # noqa: PLC0415
@@ -1133,7 +1081,7 @@ def _serving_record(root: Path, registry: "SchemaRegistry", record: str) -> "Ser
 def _fetch_serving(
     root: Path, registry: "SchemaRegistry", record: str, no_weights: Path | None = None
 ) -> int:
-    """`iproofs fetch-model --serving RECORD [--no-weights DIR]` (RFC-0014 SM-2): HF_TOKEN
+    """`iproofs fetch-model --serving RECORD [--no-weights DIR]` (§4.5): HF_TOKEN
     reaches only the files the record fetches from the publisher (`source: publisher`)."""
     import os  # noqa: PLC0415
 
@@ -1229,7 +1177,7 @@ def serving_pin(args: argparse.Namespace) -> int:
 
 
 def serving_size_session(args: argparse.Namespace) -> int:
-    """`iproofs serving size-session RUN_DIR` (RFC-0015 SRV-1): the `batches_per_session_run`
+    """`iproofs serving size-session RUN_DIR` (§4.5): the `batches_per_session_run`
     of the capture's (workload, GPU count), computed from its run.json and manifest.json and
     the workload record's `batches_per_session` (never typed, AGENTS.md rule 3). Prints JSON;
     the expected seconds are projections from the capture (grade projected)."""
@@ -1290,9 +1238,10 @@ def serving_size_session(args: argparse.Namespace) -> int:
 
 
 def _weight_bits_from_headers(wl: "Workload") -> int:
-    """`fetch-model --headers-only`: the RFC-0003 WB-5 recheck from range reads of the GGUF
-    headers, without the weights (whose digests a header read cannot check: the revision is
-    pinned and each file's size must equal the listed bytes). Prints the result as JSON."""
+    """`fetch-model --headers-only`: the `computed` weight-bits recheck (§4.2 #20) from range
+    reads of the GGUF headers, without the weights (whose digests a header read cannot check:
+    the revision is pinned and each file's size must equal the listed bytes). Prints the result
+    as JSON."""
     from iproofs.runner import retry_fetch  # noqa: PLC0415
     from iproofs.serialize import dumps  # noqa: PLC0415
     from iproofs.workloads import computed_bits, hub_sources  # noqa: PLC0415
@@ -1317,7 +1266,7 @@ def _weight_bits_from_headers(wl: "Workload") -> int:
 
 
 def machine_record_command(args: argparse.Namespace) -> int:
-    """`iproofs machine-record`: the RFC-0006 record of this host as JSON on stdout (CLI-3)."""
+    """`iproofs machine-record`: the machine record (§5.2) of this host as JSON on stdout."""
     from iproofs.log.redact import Redactor  # noqa: PLC0415
     from iproofs.provenance import Host, machine_record  # noqa: PLC0415
     from iproofs.serialize import dumps  # noqa: PLC0415
@@ -1345,7 +1294,7 @@ def machine_record_command(args: argparse.Namespace) -> int:
     image = f"local/fake@{args.probe_image}" if args.probe_image else None
     entry = repo_root(Path.cwd()) / "systems/fake/entrypoint" if args.hosted else None
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as work:  # not /tmp, the adapter's
-        checks = selftest.run_selftest(  # a serving host's first bound GPU (RFC-0006 R6)
+        checks = selftest.run_selftest(  # a serving host's first bound GPU (§4.6)
             gpu_index=args.gpus[0] if args.gpus else args.gpu,
             probe_image=image,
             work=Path(work),
@@ -1362,8 +1311,8 @@ def machine_record_command(args: argparse.Namespace) -> int:
 
 
 def _release(root: Path, level: str | None = None) -> str:
-    """The release a run belongs to. Under a level, the level's price reference (RFC-0018:
-    `reference/v1.0.yaml` for L1). Otherwise the newest `reference/vX.Y.yaml` that no level file
+    """The release a run belongs to. Under a level, the level's price reference
+    (`reference/v1.0.yaml` for L1). Otherwise the newest `reference/vX.Y.yaml` that no level file
     names, so a run without `--level` stays in the release it was made for."""
     from iproofs.serialize import load_yaml  # noqa: PLC0415
 
@@ -1391,7 +1340,7 @@ def phase_of(command: str) -> Phase:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one command; translate errors to RFC-0010 exit codes (argparse errors exit 2)."""
+    """Run one command; translate errors to exit codes (argparse errors exit 2)."""
     args = build_parser().parse_args(argv)
     handler: Handler = args.handler
     try:

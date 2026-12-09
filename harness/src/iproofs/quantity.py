@@ -1,4 +1,4 @@
-"""Labelled quantity vocabularies and single-document checks (RFC-0012, RFC-0004).
+"""Labelled quantity vocabularies and single-document checks (STANDARD.md §12).
 
 The enums mirror schema/quantity/1.schema.json; a test keeps them equal.
 """
@@ -31,17 +31,16 @@ class Unit(StrEnum):
     GPU_S_PER_TOKEN = "gpu_s/token"
     BIT_PER_WEIGHT = "bit/weight"
     RATIO = "ratio"
-    # RFC-0017: figures per request, the unit a system releases proofs for
+    # figures per request, the unit a system releases proofs for (§6.1)
     TOKEN_PER_REQUEST = "token/request"
     GPU_S_PER_REQUEST = "gpu_s/request"
     USD_PER_REQUEST = "USD/request"
     B_PER_REQUEST = "B/request"
     S_PER_REQUEST = "s/request"
-    # RFC-0018: the serving ladder's rate and the KL figure
+    # the serving ladder's rate (§4.5) and the KL detail (§7.5)
     REQUEST_PER_GPU_S = "request/gpu_s"
     NAT_PER_TOKEN = "nat/token"
-    # RFC-0018 CO-8 (adopted 2026-11-16): the request's reply tokens over a whole session's
-    # GPU-seconds per reply
+    # the request's reply tokens over the held seconds per reply (§4.2)
     TOKEN_PER_GPU_S = "token/gpu_s"
     # a setup run's GPU time: its bound GPUs times its wall seconds (iproofs.setups)
     GPU_S = "gpu_s"
@@ -61,8 +60,6 @@ class Scope(StrEnum):
 class Grade(StrEnum):
     MEASURED = "measured"
     DERIVED = "derived"
-    PROJECTED = "projected"
-    EXTERNAL = "external"
     ASSERTED = "asserted"
 
 
@@ -94,14 +91,6 @@ class NullReason(StrEnum):
     SETUP_REUSED = "setup_reused"
 
 
-class ScopeMapping(StrEnum):
-    """How an upstream scope maps onto this project's scope (RFC-0004)."""
-
-    EXACT = "exact"
-    APPROXIMATE = "approximate"
-    NONE = "none"
-
-
 # INV-QTY-3: these units are time-based and require a scope.
 TIME_UNITS = frozenset({
     Unit.S, Unit.NS, Unit.TOKEN_PER_S, Unit.S_PER_TOKEN,
@@ -121,7 +110,7 @@ def statistic_problems(q: Mapping[str, object]) -> list[str]:
     return []
 
 
-# ---------------------------------------------------------------- claim class (RFC-0002)
+# ---------------------------------------------------------------- claim class (§4.4)
 
 CLAIM_CLASS_TOKENS = (
     ("next-token", "greedy-continuation", "segment-grid", "other"),  # <output>
@@ -132,7 +121,7 @@ CLAIM_CLASS_TOKENS = (
 
 @dataclass(frozen=True, slots=True)
 class ClaimClass:
-    """`<output>/<policy>/<weights>`: a filter key, not a security statement (RFC-0002)."""
+    """`<output>/<policy>/<weights>`: a filter key, not a security statement (§4.4)."""
 
     output: str
     policy: str
@@ -142,31 +131,18 @@ class ClaimClass:
         return f"{self.output}/{self.policy}/{self.weights}"
 
 
-def _tokens(s: str, *, wildcard: bool) -> tuple[str, str, str]:
+def parse_claim_class(s: str) -> ClaimClass:
     parts = s.split("/")
     ok = len(parts) == 3 and all(
-        p in allowed or (wildcard and p == "*")
-        for p, allowed in zip(parts, CLAIM_CLASS_TOKENS, strict=False)
+        p in allowed for p, allowed in zip(parts, CLAIM_CLASS_TOKENS, strict=False)
     )
     if not ok:
-        what = "claim_class filter" if wildcard else "claim_class"
-        raise IProofsError(ErrorKind.CONFIG, f"{s!r} is not a {what} (RFC-0002 §Claim class)")
-    return parts[0], parts[1], parts[2]
-
-
-def parse_claim_class(s: str) -> ClaimClass:
-    return ClaimClass(*_tokens(s, wildcard=False))
-
-
-def claim_class_matches(pattern: str, claim_class: str) -> bool:
-    """A target filter (RFC-0009): each token is exact or `*`."""
-    wanted = _tokens(pattern, wildcard=True)
-    have = _tokens(claim_class, wildcard=False)
-    return all(w in ("*", h) for w, h in zip(wanted, have, strict=True))
+        raise IProofsError(ErrorKind.CONFIG, f"{s!r} is not a claim_class")
+    return ClaimClass(parts[0], parts[1], parts[2])
 
 
 def check_closed_division(division: str, workload_class: str | None, card_class: str) -> None:
-    """RFC-0003 §Divisions: a closed workload admits only cards with its exact class."""
+    """A closed v0.x workload admits only cards with its exact class."""
     if division == "closed" and str(parse_claim_class(card_class)) != workload_class:
         raise IProofsError(
             ErrorKind.CONFIG,

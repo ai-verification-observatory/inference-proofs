@@ -241,20 +241,6 @@ def test_formula_ids_are_registered() -> None:
             "D-L1-SESSION-PROVING", "D-L1-GENERATION-TOKEN"} <= set(FORMULAS)  # fmt: skip
 
 
-def test_freeze_refuses_another_level_digest(tree: Tree) -> None:
-    """RFC-0018 §The level file: a v1 release freezes only runs naming its level by digest;
-    v0.x releases predate levels."""
-    from iproofs.release import RunView, level_mismatches, release_level  # noqa: PLC0415
-
-    assert (release_level("v0.1"), release_level("v1.0"), release_level("v2.3")) == (
-        None, "L1", "L2"
-    )  # fmt: skip
-    good = three_sessions(tree)[0]
-    bad = three_sessions(Tree(tree.root / "b"), digest="sha256:" + "00" * 32)[0]
-    runs = {p.name: RunView.read(p) for p in (good, bad)}
-    assert [line.split()[0] for line in level_mismatches(runs, tree.digest)] == [bad.name]
-
-
 def test_board_session_with_a_generation_phase(tree: Tree) -> None:
     """Five replies released 10 s apart after a 50 s generation phase on two GPUs: m = 40 x 2
     / 4 + 50 x 2 / 5 = 40 GPU-seconds per further reply; the phase's 20 is printed apart."""

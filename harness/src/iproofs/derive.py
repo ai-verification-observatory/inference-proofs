@@ -1,4 +1,4 @@
-"""Derived metrics and statistics from stored raw quantities (RFC-0004).
+"""Derived metrics and statistics from stored raw quantities (STANDARD.md §12).
 
 INV-ARCH-5: every function here is pure: no clock, no file writes, no network.
 """
@@ -8,13 +8,10 @@ import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
-from pathlib import Path
 
-from iproofs import __version__
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.model import Shape
 from iproofs.quantity import Grade, NullReason, Scope, SourceKind, Tier, Unit
-from iproofs.serialize import load_yaml
 
 QuantityTree = dict[str, object]
 
@@ -23,7 +20,7 @@ CALL_SCOPES = {"info": Scope.SETUP, "setup": Scope.SETUP, "commit": Scope.COMMIT
 
 
 def span_seconds(start_ns: int, end_ns: int) -> float:
-    """RFC-0011 C-2: seconds between two monotonic events."""
+    """§4.2: seconds between two monotonic events."""
     return (end_ns - start_ns) / 1e9
 
 
@@ -42,7 +39,7 @@ def measured(
     }
 
 
-# RFC-0004 INV-SCOPE-5: the steady-scope rule of the amendment of 2026-11-09, recorded in every
+# INV-SCOPE-5: the steady-scope rule, recorded in every
 # manifest (`workload.steady_rule`); a run without it keeps the first-proof boundary (APP-1)
 STEADY_RULE = "batch-membership"
 
@@ -91,7 +88,7 @@ def scope_seconds(
     batch_size: int = 1,
     request_indices: Sequence[int | None] | None = None,
 ) -> dict[str, QuantityTree]:
-    """Seconds per timing scope from call events and proof release times (RFC-0004 §Timing scopes).
+    """Seconds per timing scope from call events and proof release times (§4.2).
 
     `events` maps event names such as `commit.start` to monotonic ns; `releases` holds the
     release times r_1..r_k; `observable` is the release watcher's verdict (INV-SCOPE-3).
@@ -190,11 +187,6 @@ def derived(
             raise IProofsError(
                 ErrorKind.INTERNAL, f"{formula}: adapter-reported input cannot feed a formula"
             )
-        if q.get("grade") == Grade.EXTERNAL and formula != "P-CAMPAIGN":  # INV-MAP-1
-            raise IProofsError(
-                ErrorKind.INTERNAL,
-                f"{formula}: an external figure cannot feed a formula over measured inputs",
-            )
     try:
         value: float | None = compute([_value(q) for _, q in inputs])
         reason: NullReason | None = None
@@ -246,7 +238,7 @@ def _cost(x: list[float], gpus: int) -> float:
     return x[0] * 1000 * (x[2] if len(x) > 2 else gpus) * x[1] / 3600
 
 
-# Formula id -> evaluation over input values in `source.inputs` order (RFC-0004 catalogue).
+# Formula id -> evaluation over input values in `source.inputs` order (§12 catalogue).
 COMPUTE: dict[str, Callable[[list[float], int], float]] = {
     "D-RATE-S": _ratio,
     "D-SPT-S": _ratio,
@@ -262,7 +254,7 @@ COMPUTE: dict[str, Callable[[list[float], int], float]] = {
     "D-VSPT": _over,
     "D-VSPT-1T": _over,
     "D-TPP": _ratio,
-    # RFC-0017 §Per-request figures: a per-token figure times the tokens one request covers
+    # §6.1: a per-token figure times the tokens one request covers
     "D-TPR": _ratio,
     "D-GSPR-S": lambda x, gpus: x[0] * x[1] * x[2] / nonzero(x[3]),
     "D-COST-REQ-S": lambda x, gpus: x[0] / 1000 * x[1] / nonzero(x[2]),
@@ -284,18 +276,17 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
     reference: bool = False,
     gpu_count: Input | None = None,
 ) -> dict[str, QuantityTree]:
-    """Every repetition-level formula of RFC-0004 over one repetition's recorded metrics.
+    """Every repetition-level formula of §12 over one repetition's recorded metrics.
 
     `price`, `active_parameters`, `weight_bits` and `first_proof_tokens` are (pointer,
     quantity) pairs from the reference file, run.json `inputs` (the workload record's
-    `model.parameters` and `precision.weight_bits` as copied at run time, RFC-0003 WB-4) and
+    `model.parameters` and `precision.weight_bits` as copied at run time, §4.2 #20) and
     run.json `proofs[0]`; a quantity of None is a missing input. `gpu_count` is run.json
     `inputs.gpu_count`, the profile's GPU count (INV-DERIVE-8), input of D-GSPT-S and
     D-COST-1K-S; without it (a CPU-only test profile) D-COST-1K-S takes `gpus` and there is no
-    D-GSPT-S. Each formula is evaluated
-    left to right as written in the RFC table (INV-DERIVE-5). `reference` is true for a
-    `kind: reference` system (RFC-0015), whose D-TPP and D-SPAB-S are null (INV-DERIVE-6,
-    INV-DERIVE-7).
+    D-GSPT-S. Each formula is evaluated left to right as listed in FORMULAS (INV-DERIVE-5).
+    `reference` is true for a `kind: reference` system (§4.5), whose D-TPP and D-SPAB-S are null
+    (INV-DERIVE-6, INV-DERIVE-7).
     """
     out: dict[str, QuantityTree] = {}
 
@@ -308,7 +299,7 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
             formula, harness_version, unit, scope, inputs, lambda x: compute(x, gpus)
         )
 
-    # RFC-0017 INV-REQ-1: every request of a workload covers the same number of tokens, so a
+    # §6.1: every request of a workload covers the same number of tokens, so a
     # per-request figure is the per-token one times tokens covered over requests
     covered, requests = metric("tokens_covered_total"), metric("requests_count")
     for scope in RATE_SCOPES:
@@ -425,7 +416,7 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
         Scope.VERIFY,
         [metric("verify_seconds_per_token"), active_parameters, weight_bits],
     )
-    if reference:  # INV-DERIVE-6, INV-DERIVE-7: a reference row proves nothing (REF-2)
+    if reference:  # INV-DERIVE-6, INV-DERIVE-7: a reference row proves nothing (§4.5)
         for name, q in out.items():
             if formula_of(q)[0] in PROVER_ONLY:
                 out[name] = _nulled(q, NullReason.NOT_APPLICABLE)
@@ -435,69 +426,7 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
 # Formulas that describe proving: null with `not_applicable` on a `kind: reference` row.
 PROVER_ONLY = frozenset({"D-TPP", "D-SPAB-S", "D-BPAB", "D-VSPAB"})
 
-# RFC-0004 Q3: formulas a release freeze evaluates for a run stored before they existed.
-FREEZE_FORMULAS = frozenset(
-    {
-        "D-TPP",
-        "D-SPAB-S",
-        "D-GSPT-S",
-        "D-BPAB",
-        "D-VSPAB",
-        # RFC-0017: every run of v0.1 was stored before the per-request formulas
-        "D-TPR",
-        "D-GSPR-S",
-        "D-COST-REQ-S",
-        "D-BPR",
-        "D-VSPR",
-    }
-)
-
-
-def freeze_values(
-    metrics: Mapping[str, QuantityTree],
-    *,
-    run_json: str,
-    harness_version: str,
-    active_parameters: Input,
-    weight_bits: Input,
-    reference: bool,
-    gpu_count: Input | None = None,
-) -> dict[str, QuantityTree]:
-    """RFC-0004 Q3: the FREEZE_FORMULAS values a stored run lacks, from its recorded metrics
-    (pointers into its unchanged run.json), the workload record and, for D-GSPT-S, the profile's
-    GPU count in the reference file at the release commit (`gpu_count`). A value whose run.json
-    input the run does not hold is null with `missing_input`."""
-    out = derive_repetition(
-        metrics,
-        run_json=run_json,
-        harness_version=harness_version,
-        gpus=0,
-        price=("", None),
-        active_parameters=active_parameters,
-        weight_bits=weight_bits,
-        first_proof_tokens=("", None),
-        reference=reference,
-        gpu_count=gpu_count,
-    )
-    stored = f"{run_json}#/metrics/"
-    late = {}
-    for name, q in out.items():
-        if name in metrics or formula_of(q)[0] not in FREEZE_FORMULAS:
-            continue
-        source = q["source"]
-        assert isinstance(source, Mapping)
-        held = [
-            ref.removeprefix(stored) in metrics
-            for ref in source["inputs"]
-            if ref.startswith(stored)
-        ]
-        late[name] = q if all(held) else _nulled(q, NullReason.MISSING_INPUT)
-    return late
-
-
 # ---------------------------------------------------------------- configuration statistics
-
-MIN_REPETITIONS = 3
 
 # Formula registry: every id a derived quantity may name in `source.ref` (INV-QTY-6).
 FORMULAS = {
@@ -522,61 +451,50 @@ FORMULAS = {
     "D-VSPR": "verify_seconds_total / requests_count",
     "D-STAT": "over successful repetitions in repetition order: statistics.mean, "
     "statistics.stdev (n - 1, null when n < 2), min, max, statistics.median",
-    "D-OVERHEAD-S": "mean(system gpu_seconds_per_token_<S>) / mean(production-serving "
-    "gpu_seconds_per_token_<S>, matched load)",
-    "D-OVERHEAD-HIGH-S": "mean(system gpu_seconds_per_token_<S>) / mean(production-serving "
-    "gpu_seconds_per_token_<S>, high load)",
-    "D-OVERHEAD-WARM": "mean(system gpu_seconds_per_token_prove.session) / "
-    "mean(production-serving gpu_seconds_per_token_prove.steady, matched load): the prover's "
-    "start-up included, serving warm",
-    "D-AGREE": "agreement_positions / (agreement_positions + disagreement_positions), "
-    "summed over paired ref-recompute runs",
-    "D-PROVIDER-SPREAD": "largest provider mean rate_<S> / smallest provider mean rate_<S>",
-    # RFC-0018 §Cost (Level 1 boards)
+    # Level 1 boards (§4)
     "D-L1-SESSION": "CO-1: mean over counted sessions of (r_N - commit.start) * gpus / N",
     "D-L1-STEADY": "CO-3: mean over counted sessions of m = (t_G - t_1) * gpus / (n_2 + ... "
     "+ n_G) + (generation.end - generation.start) * gpus / N when both marks exist",
-    "D-L1-BASELINE-RATE": "CO-4: r_c = timed replies / (timed span * gpus) at concurrency c",
-    "D-L1-BASELINE": "CO-4: 1 / r_c at full load, the lowest c with r_c >= (1 - plateau) * max r",
-    "D-L1-GENERATION": "CO-7: mean over counted sessions of the generation phase's GPU-seconds "
-    "(between the AD-4 marks) / N",
-    "D-L1-PROVING": "CO-7: mean over counted sessions of m - the generation phase's "
+    "D-L1-BASELINE-RATE": "§4.5: r_c = timed replies / (timed span * gpus) at concurrency c",
+    "D-L1-BASELINE": "§4.5: 1 / r_c at full load, the lowest c with r_c >= (1 - plateau) * max r",
+    "D-L1-GENERATION": "§4.3: mean over counted sessions of the generation phase's GPU-seconds "
+    "(between the §4.3 marks) / N",
+    "D-L1-PROVING": "§4.3: mean over counted sessions of m - the generation phase's "
     "GPU-seconds / N",
-    "D-L1-COMMIT-PROVING": "CO-7: mean over counted sessions of the session cost per reply "
+    "D-L1-COMMIT-PROVING": "§4.3: mean over counted sessions of the session cost per reply "
     "(CO-1) - the generation phase's GPU-seconds / N",
-    "D-L1-COMMIT": "CO-7 (amended 2026-11-15): mean over counted sessions of (commit.end - "
-    "commit.start) * gpus / N",
-    "D-L1-SESSION-PROVING": "CO-7 (amended 2026-11-15): mean over counted sessions of the session "
+    "D-L1-COMMIT": "§4.3: mean over counted sessions of (commit.end - commit.start) * gpus / N",
+    "D-L1-SESSION-PROVING": "§4.3: mean over counted sessions of the session "
     "cost per reply (CO-1) - the commit part - the generation phase's GPU-seconds / N (0 with "
     "no phase of its own)",
-    "D-L1-GENERATION-TOKEN": "CO-7 (amended 2026-11-15): mean over counted sessions of the "
+    "D-L1-GENERATION-TOKEN": "§4.3: mean over counted sessions of the "
     "generation phase's GPU-seconds / N / the request's reply tokens",
-    "D-L1-REPLY-TOKENS": "CO-8: the request's output_tokens / the mean over counted sessions of "
+    "D-L1-REPLY-TOKENS": "§4.2: the request's output_tokens / the mean over counted sessions of "
     "the session cost per reply (CO-1); range output_tokens / max and / min",
-    "D-L1-SERVED-TOKENS": "CO-8 (amended 2026-11-16): the request's output_tokens / the serving "
-    "baseline's GPU-seconds per reply at full load (CO-4)",
-    "D-L1-MULTIPLE": "CO-5: row GPU-seconds per reply / baseline GPU-seconds per reply",
+    "D-L1-SERVED-TOKENS": "§4.2: the request's output_tokens / the serving "
+    "baseline's GPU-seconds per reply at full load (§4.5)",
+    "D-L1-MULTIPLE": "§4.2: row GPU-seconds per reply / baseline GPU-seconds per reply",
     "D-L1-USD": "GPU-seconds per reply * price per GPU-hour / 3600",
-    # RFC-0018 CO-9 (adopted 2026-11-26, Q55): the cost of a further reply and the one-time work
-    "D-L1-FURTHER": "CO-9: sum over counted sessions of (r_N - prove.start) * gpus / sum of "
+    # §4.2: the cost of a further reply and the one-time work
+    "D-L1-FURTHER": "§4.2: sum over counted sessions of (r_N - prove.start) * gpus / sum of "
     "their N (pooled); range over each session's own value",
-    "D-L1-FURTHER-GENERATION": "CO-9: sum over counted sessions of the generation phase's "
-    "GPU-seconds (between the AD-4 marks) / sum of their N",
-    "D-L1-FURTHER-GENERATION-ADAPTER": "CO-9: sum over counted sessions of the adapter-reported "
+    "D-L1-FURTHER-GENERATION": "§4.2: sum over counted sessions of the generation phase's "
+    "GPU-seconds (between the §4.3 marks) / sum of their N",
+    "D-L1-FURTHER-GENERATION-ADAPTER": "§4.2: sum over counted sessions of the adapter-reported "
     "generation phase (adapter_phases.prove.<phase>, source adapter) * gpus / sum of their N; "
     "only when each session's reported prove phases sum to its harness-timed prove call within "
     "the tolerance",
-    "D-L1-FURTHER-PROVING": "CO-9: D-L1-FURTHER - D-L1-FURTHER-GENERATION, pooled the same way",
-    "D-L1-FURTHER-PROVING-ADAPTER": "CO-9: D-L1-FURTHER - D-L1-FURTHER-GENERATION-ADAPTER, "
+    "D-L1-FURTHER-PROVING": "§4.2: D-L1-FURTHER - D-L1-FURTHER-GENERATION, pooled the same way",
+    "D-L1-FURTHER-PROVING-ADAPTER": "§4.2: D-L1-FURTHER - D-L1-FURTHER-GENERATION-ADAPTER, "
     "pooled the same way",
-    "D-L1-FURTHER-TOKENS": "CO-8 (amended 2026-11-26, Q55): the request's output_tokens / "
+    "D-L1-FURTHER-TOKENS": "§4.2: the request's output_tokens / "
     "D-L1-FURTHER; range output_tokens / the largest and / the smallest session value",
-    "D-L1-ONE-TIME": "CO-9: mean over counted sessions of (prove.start - commit.start) * gpus, "
+    "D-L1-ONE-TIME": "§4.2: mean over counted sessions of (prove.start - commit.start) * gpus, "
     "plus, for a session that reused a setup, the setup record's gpu_seconds and the restore's "
     "seconds * gpus",
-    "D-L1-ONE-TIME-MARK": "CO-9: ceil(19 * D-L1-ONE-TIME / D-L1-FURTHER), the fewest replies "
+    "D-L1-ONE-TIME-MARK": "§4.2: ceil(19 * D-L1-ONE-TIME / D-L1-FURTHER), the fewest replies "
     "at which the one-time work is at most 5 % of the total",
-    # RFC-0018 CO-10 (proposed 2026-11-27, Q56): the prompt side and the reply side, diagnostics
+    # RFC-0018 CO-10: the prompt side and the reply side, diagnostics
     "D-L1-BASELINE-REPLY": "CO-10: D-L1-BASELINE of the rung's request - D-L1-BASELINE of its "
     "request A (512 + 1), each at its own full load; null when the first is not the larger",
     "D-L1-PROMPT-SHARE": "CO-10: D-L1-BASELINE of request A / D-L1-BASELINE of the rung's "
@@ -594,11 +512,6 @@ FORMULAS = {
     "D-L1-PROMPT-MULTIPLE": "CO-10: a prompt-side cost / D-L1-BASELINE of request A",
     "D-L1-REPLY-MULTIPLE": "CO-10: a reply-side cost / D-L1-BASELINE-REPLY",
 }
-
-
-def insufficient_repetitions(n: int) -> bool:
-    """Fewer than three successful repetitions: published with the label, never hidden."""
-    return n < MIN_REPETITIONS
 
 
 def statistic(inputs: Sequence[Input], failed: Sequence[str], version: str) -> QuantityTree:
@@ -646,7 +559,7 @@ def statistic(inputs: Sequence[Input], failed: Sequence[str], version: str) -> Q
         "stdev": statistics.stdev(values) if n >= 2 else None,
         "min": min(values),
         "max": max(values),
-        "median": statistics.median(values),  # RFC-0017 ST-1
+        "median": statistics.median(values),
     }
     valued = [(ref, q) for ref, q in inputs if q is not None and q["value"] is not None]
     out = derived("D-STAT", version, unit, scope, valued, lambda _: mean)
@@ -660,7 +573,7 @@ def statistic(inputs: Sequence[Input], failed: Sequence[str], version: str) -> Q
 def tokens_per_proof(
     kind: str, shape: Shape, declared: int | None, proof_id: str
 ) -> tuple[int, int]:
-    """(prompt, output) positions one proof binds (RFC-0004 §Tokens covered, INV-TOK-1).
+    """(prompt, output) positions one proof binds (§6.1, INV-TOK-1).
 
     `kind` is `system.yaml` `proofs.tokens_covered`; `declared` is the adapter's per-proof
     count from out.json, if it sent one. A count that disagrees with the harness count, or
@@ -777,7 +690,7 @@ def recompute(
             fresh = statistic(inputs, [f"failed:{i}" for i in range(n_failed)], version)
         fresh_stats = fresh.get("stats")
         if isinstance(stats, Mapping) and "median" not in stats and isinstance(fresh_stats, dict):
-            fresh_stats.pop("median", None)  # a statistic stored before RFC-0017 ST-1
+            fresh_stats.pop("median", None)  # a statistic stored before the median
         return fresh
     if formula not in COMPUTE:
         raise UnknownFormula(formula)
@@ -788,73 +701,11 @@ def recompute(
     return out
 
 
-# ---------------------------------------------------------------- run-campaign budget (spec 08)
-
-CAMPAIGN_REPETITIONS = 3  # the RFC-0004 minimum
-
-
-def project_campaign(
-    release: str, root: Path, repetitions: int = CAMPAIGN_REPETITIONS
-) -> dict[str, object]:
-    """docs/spec/08 §Run-campaign compute budget, formula P-CAMPAIGN, per configuration:
-    repetitions x whole_wall + one perturbed-weights commit (C3) + two prover-side control
-    proves (P1, P2) + the reference row's session, all from `external` figures. Grade
-    `projected`; a missing input makes it null with `missing_input` and is listed. Setup,
-    counted once per image per host, is not in any configuration's figure."""
-    figures = _external_figures(root)
-    out = []
-    for system, workload in sorted({(s, w) for s, w, _ in figures if not s.startswith("ref-")}):
-        ref = _reference_for(figures, workload)
-        wanted = [(system, "whole_wall_seconds"), (system, "commit_seconds"),
-                  (system, "prove_session_seconds"), (ref, "prove_session_seconds")]  # fmt: skip
-        inputs = [
-            figures.get((s_, workload, m), (f"{s_}:{workload}:{m} (missing)", None))
-            for s_, m in wanted
-        ]
-        total = derived("P-CAMPAIGN", __version__, Unit.S, Scope.WHOLE_WALL, inputs,
-                        lambda v: repetitions * v[0] + v[1] + 2 * v[2] + v[3])  # fmt: skip
-        total["grade"] = str(Grade.PROJECTED)
-        verify = figures.get((system, workload, "verify_single_thread_seconds"))
-        out.append({
-            "system": system,
-            "workload": workload,
-            "campaign_gpu_seconds": total,
-            "missing": [ref.removesuffix(" (missing)") for ref, q in inputs if q is None],
-            # verifier-side controls C1 to C8 run on CPU; shown apart, from the verify figure
-            "verify_seconds_per_proof_external": verify[1] if verify else None,
-        })  # fmt: skip
-    return {"release": release, "repetitions": repetitions, "configurations": out}
-
-
-def _external_figures(root: Path) -> dict[tuple[str, str, str], Input]:
-    """(system, workload, metric) -> (pointer, quantity) over systems/*/external.yaml."""
-    found: dict[tuple[str, str, str], Input] = {}
-    for path in sorted(root.glob("systems/*/external.yaml")):
-        doc = load_yaml(path)
-        system = str(doc.get("system"))
-        figures = doc.get("figures")
-        for i, f in enumerate(figures if isinstance(figures, list) else []):
-            if isinstance(f, dict) and f.get("workload"):
-                rel = path.relative_to(root).as_posix()
-                key = (system, str(f["workload"]), str(f["metric"]))
-                found.setdefault(key, (f"{rel}#/figures/{i}/quantity", f["quantity"]))
-    return found
-
-
-def _reference_for(figures: Mapping[tuple[str, str, str], Input], workload: str) -> str:
-    """The reference system with figures for this workload (ref-serve first), or ref-serve."""
-    systems = sorted({s for (s, w, _) in figures if w == workload and s.startswith("ref-")})
-    return "ref-serve" if "ref-serve" in systems or not systems else systems[0]
-
-
-# ---------------------------------------------------------------- release rows (RFC-0004, RFC-0015)
-
-
 def _nulled(out: QuantityTree, reason: NullReason) -> QuantityTree:
     return {**out, "value": None, "null_reason": str(reason)}
 
 
-# ---------------------------------------------------------------- Level 1 cost (RFC-0018)
+# ---------------------------------------------------------------- Level 1 cost (§4)
 
 TOO_FEW_GROUPS = "too few groups"
 UNEVEN_GROUPS = "uneven groups"
@@ -906,7 +757,7 @@ def later_group_seconds(groups: Sequence[Group]) -> list[float]:
 
 
 def generation_seconds(marks: object) -> tuple[float | None, str | None]:
-    """CO-3, AD-4: (seconds between the `generation.start` and `generation.end` marks, None);
+    """§4.3: (seconds between the `generation.start` and `generation.end` marks, None);
     (None, None) when the run has neither mark (no phase of its own); (None, MISSING_MARK)
     when it has only one; (None, MARKS_OUT_OF_ORDER) when the end comes before the start."""
     found = {str(m.get("name")): m.get("mono_ns") for m in marks if isinstance(m, Mapping)} \
@@ -955,7 +806,7 @@ def session_per_reply(commit_start_ns: int, times_ns: Sequence[int], n: int, gpu
 
 @dataclass(frozen=True)
 class ReplyTokenRate:
-    """CO-8: reply tokens per GPU-second over whole sessions, with its range and n."""
+    """§4.2: reply tokens per GPU-second over whole sessions, with its range and n."""
 
     value: float
     low: float
@@ -964,12 +815,12 @@ class ReplyTokenRate:
 
 
 def reply_tokens_per_gpu_second(per_reply: Sequence[float], tokens: int) -> ReplyTokenRate:
-    """CO-8 (adopted 2026-11-16): the request's reply tokens over the mean of the counted
+    """§4.2: the request's reply tokens over the mean of the counted
     sessions' GPU-seconds per reply (CO-1, whole sessions); its range is the tokens over the
     largest and over the smallest session value, and n the sessions. A rate of the mean, not a
     mean of rates, so it is the same figure the session cost per reply is."""
     if not per_reply or tokens < 1 or any(v <= 0 for v in per_reply):
-        raise IProofsError(ErrorKind.INTERNAL, "CO-8 needs sessions with a positive GPU time "
+        raise IProofsError(ErrorKind.INTERNAL, "§4.2 needs sessions with a positive GPU time "
                            "per reply and a request with reply tokens")  # fmt: skip
     return ReplyTokenRate(tokens / statistics.mean(per_reply), tokens / max(per_reply),
                           tokens / min(per_reply), len(per_reply))  # fmt: skip
@@ -977,7 +828,7 @@ def reply_tokens_per_gpu_second(per_reply: Sequence[float], tokens: int) -> Repl
 
 @dataclass(frozen=True)
 class Pooled:
-    """A cost pooled over counted sessions (CO-9): the sessions' summed GPU-seconds over their
+    """A cost pooled over counted sessions (§4.2): the sessions' summed GPU-seconds over their
     summed replies, with each session's own per-reply value for the range and n."""
 
     value: float
@@ -988,11 +839,11 @@ class Pooled:
 
 
 def pooled_per_reply(sessions: Sequence[tuple[float, int]]) -> Pooled:
-    """CO-9 (adopted 2026-11-26): `sessions` holds (GPU-seconds, replies) per counted session.
+    """§4.2: `sessions` holds (GPU-seconds, replies) per counted session.
     The figure sums the costs before dividing (a cost of the pool, never a mean of ratios); the
     range and the median are over each session's own GPU-seconds over its replies."""
     if not sessions or any(r < 1 or s < 0 for s, r in sessions):
-        raise IProofsError(ErrorKind.INTERNAL, "CO-9 pools sessions of at least one reply and "
+        raise IProofsError(ErrorKind.INTERNAL, "§4.2 pools sessions of at least one reply and "
                            "no negative GPU time")  # fmt: skip
     own = [s / r for s, r in sessions]
     total = sum(s for s, _ in sessions) / sum(r for _, r in sessions)
@@ -1000,11 +851,11 @@ def pooled_per_reply(sessions: Sequence[tuple[float, int]]) -> Pooled:
 
 
 def further_reply_gpu_seconds(prove_start_ns: int, times_ns: Sequence[int], gpus: int) -> float:
-    """CO-9: the GPU-seconds a session held from the start of `prove` to the release of its
+    """§4.2: the GPU-seconds a session held from the start of `prove` to the release of its
     last reply, the work every reply needs once the one-time work exists (generation included
     wherever it happens). Not yet divided by the session's replies: `pooled_per_reply` does."""
     if not times_ns or max(times_ns) < prove_start_ns:
-        raise IProofsError(ErrorKind.INTERNAL, "CO-9 over a session with no reply released "
+        raise IProofsError(ErrorKind.INTERNAL, "§4.2 over a session with no reply released "
                            "after prove started")  # fmt: skip
     return (max(times_ns) - prove_start_ns) / 1e9 * gpus
 
@@ -1016,17 +867,17 @@ def one_time_gpu_seconds(
     setup_gpu_seconds: float | None = None,
     restore_seconds: float | None = None,
 ) -> float:
-    """CO-9: the one-time work a session's replies reuse: the GPU-seconds from the start of
+    """§4.2: the one-time work a session's replies reuse: the GPU-seconds from the start of
     `commit` to the start of `prove` (the commit call, and the harness taking its files), plus,
     for a session that reused a setup, the setup run's own GPU-seconds and the restore of its
     state (`restore_seconds` x gpus)."""
     if prove_start_ns < commit_start_ns:
-        raise IProofsError(ErrorKind.INTERNAL, "CO-9: prove started before commit")
+        raise IProofsError(ErrorKind.INTERNAL, "§4.2: prove started before commit")
     spent = (prove_start_ns - commit_start_ns) / 1e9 * gpus
     return spent + (setup_gpu_seconds or 0.0) + (restore_seconds or 0.0) * gpus
 
 
-# CO-9: the one-time work's mark is the fewest replies after which it is at most 5 % of the
+# §4.2: the one-time work's mark is the fewest replies after which it is at most 5 % of the
 # total, F / (F + N c) <= 0.05, so N >= 19 F / c with 19 = (1 - 0.05) / 0.05 (an integer here,
 # never the float quotient)
 ONE_TIME_SHARE_PERCENT = 5
@@ -1034,14 +885,14 @@ ONE_TIME_MARK_FACTOR = (100 - ONE_TIME_SHARE_PERCENT) // ONE_TIME_SHARE_PERCENT
 
 
 def one_time_mark(one_time: float, further_reply: float) -> int:
-    """CO-9: ceil(19 x F / c), the replies after which the one-time work F is at most 5 % of
+    """§4.2: ceil(19 x F / c), the replies after which the one-time work F is at most 5 % of
     the total, with c the cost of a further reply."""
     if one_time < 0 or further_reply <= 0:
-        raise IProofsError(ErrorKind.INTERNAL, "CO-9's mark needs a positive cost per reply")
+        raise IProofsError(ErrorKind.INTERNAL, "§4.2's mark needs a positive cost per reply")
     return math.ceil(ONE_TIME_MARK_FACTOR * one_time / further_reply)
 
 
-# CO-9: a system with no AD-4 phase of its own splits its further reply by the phases its
+# §4.2: a system with no §4.3 phase of its own splits its further reply by the phases its
 # adapter reports, only when the prove phases it reports sum to the harness-timed prove call
 # within this share of the call
 ADAPTER_PHASE_TOLERANCE = 0.01
@@ -1049,7 +900,7 @@ ADAPTER_PHASE_TOLERANCE = 0.01
 
 def phases_within(phases: Mapping[str, float], call_seconds: float,
                   tolerance: float = ADAPTER_PHASE_TOLERANCE) -> bool:  # fmt: skip
-    """CO-9: whether an adapter's reported prove phases sum to the harness-timed prove call
+    """§4.2: whether an adapter's reported prove phases sum to the harness-timed prove call
     within `tolerance` of the call, the condition under which the board splits a further
     reply by them."""
     if call_seconds <= 0 or not phases:
@@ -1059,8 +910,8 @@ def phases_within(phases: Mapping[str, float], call_seconds: float,
 
 # ---------------------------------------------------------------- CO-10: prompt and reply sides
 
-# RFC-0018 CO-10 (proposed 2026-11-27, Q56): an adapter phase named `<phase>__<part>` reports a
-# part of the phase `<phase>` it also reports; CO-9's sum against the prove call counts whole
+# RFC-0018 CO-10: an adapter phase named `<phase>__<part>` reports a
+# part of the phase `<phase>` it also reports; §4.2's sum against the prove call counts whole
 # phases only. The parts `__prompt` and `__reply` are a phase's work on each side of the request.
 PART = "__"
 SIDES = ("prompt", "reply")
@@ -1111,105 +962,11 @@ def side_multiples(prompt_cost: float, reply_cost: float, prompt_side: float,
 
 
 def served_reply_tokens_per_gpu_second(tokens: int, gpu_seconds_per_reply: float) -> float:
-    """CO-8 (amended 2026-11-16): the serving baseline's reply tokens per GPU-second, the
-    request's reply tokens over the baseline's GPU-seconds per reply at full load (CO-4). Over a
+    """§4.2: the serving baseline's reply tokens per GPU-second, the
+    request's reply tokens over the baseline's GPU-seconds per reply at full load (§4.5). Over a
     row's own rate (`reply_tokens_per_gpu_second`) it is the row's whole sessions' multiple:
     (T / b) / (T / s) = s / b."""
     if tokens < 1 or gpu_seconds_per_reply <= 0:
-        raise IProofsError(ErrorKind.INTERNAL, "CO-8 needs a baseline with a positive GPU time "
+        raise IProofsError(ErrorKind.INTERNAL, "§4.2 needs a baseline with a positive GPU time "
                            "per reply and a request with reply tokens")  # fmt: skip
     return tokens / gpu_seconds_per_reply
-
-
-def overhead_formula(scope: Scope, *, high: bool = False, warm: bool = False) -> str:
-    """The formula id of an overhead quantity (RFC-0004 catalogue): D-OVERHEAD-WARM for the
-    prover's session over serving's steady scope, D-OVERHEAD-HIGH-S at high load, else
-    D-OVERHEAD-S."""
-    if warm:
-        return "D-OVERHEAD-WARM"
-    return "D-OVERHEAD-HIGH-S" if high else "D-OVERHEAD-S"
-
-
-def overhead(
-    system: Sequence[Input],
-    serving: Sequence[Input],
-    scope: Scope,
-    *,
-    high: bool = False,
-    warm: bool = False,
-    reason: NullReason | None = None,
-    version: str,
-) -> QuantityTree:
-    """D-OVERHEAD-S (or D-OVERHEAD-HIGH-S with `high`): the mean of the system's per-repetition
-    `gpu_seconds_per_token_<S>` over the mean of production serving's (RFC-0004 INV-DERIVE-2,
-    -8, -9). With `warm` it is D-OVERHEAD-WARM
-    (INV-DERIVE-11): `system` holds the prover's `prove.session` values, `serving` production
-    serving's `prove.steady` values, and the quantity's scope is the prover's, `prove.session`
-    (the serving scope is the formula's). `system` and `serving` hold one (pointer,
-    quantity) per successful repetition; the result carries `pairs` {n_system, n_serving, min,
-    max}, the range over every pair of repetitions. `reason` is the join's null reason (no
-    paired configuration, another profile), applied after the system's own null reason,
-    which goes first (SASH's steady scope)."""
-    formula = overhead_formula(scope, high=high, warm=warm)
-    n = len(system)
-
-    def ratio(x: list[float]) -> float:
-        return statistics.mean(x[:n]) / nonzero(statistics.mean(x[n:]))
-
-    sys_vals = [_maybe(q) for _, q in system]
-    serve_vals = [_maybe(q) for _, q in serving]
-    sys_null = next((q for _, q in system if q is not None and q["value"] is None), None)
-    if not system or sys_null is not None:
-        why = NullReason(str(sys_null["null_reason"])) if sys_null else NullReason.MISSING_INPUT
-        out = derived(formula, version, Unit.RATIO, scope, [*system, *serving], lambda _: 0.0)
-        out = _nulled(out, why)
-    elif reason is not None or not serving:
-        out = derived(formula, version, Unit.RATIO, scope, [*system, *serving], lambda _: 0.0)
-        out = _nulled(out, reason or NullReason.MISSING_INPUT)
-    else:
-        out = derived(formula, version, Unit.RATIO, scope, [*system, *serving], ratio)
-    xs = [v for v in sys_vals if v is not None]
-    ys = [v for v in serve_vals if v is not None]
-    fine = out["value"] is not None and xs and ys and min(ys) > 0
-    out["pairs"] = {
-        "n_system": len(xs),
-        "n_serving": len(ys),
-        "min": min(xs) / max(ys) if fine else None,
-        "max": max(xs) / min(ys) if fine else None,
-    }
-    return out
-
-
-def _maybe(q: Mapping[str, object] | None) -> float | None:
-    v = None if q is None else q.get("value")
-    return float(v) if isinstance(v, int | float) else None
-
-
-def agreement_rate(
-    agree: Sequence[Input], disagree: Sequence[Input], *, version: str
-) -> QuantityTree:
-    """D-AGREE (RFC-0015 RC-5): agreement positions over compared positions, summed over the
-    paired ref-recompute runs."""
-    n = len(agree)
-    return derived("D-AGREE", version, Unit.RATIO, None, [*agree, *disagree],
-                   lambda x: sum(x[:n]) / nonzero(sum(x)))  # fmt: skip
-
-
-def provider_spread(
-    by_provider: Mapping[str, Sequence[Input]], scope: Scope, version: str
-) -> QuantityTree:
-    """D-PROVIDER-SPREAD (RFC-0006 R4): the largest provider's mean `rate_<S>` over the
-    smallest, inputs grouped by provider in name order; `not_applicable` under two providers."""
-    names = sorted(p for p, inputs in by_provider.items() if inputs)  # those with an input
-    sizes = [len(by_provider[p]) for p in names]
-
-    def spread(x: list[float]) -> float:
-        means, start = [], 0
-        for size in sizes:
-            means.append(statistics.mean(x[start : start + size]))
-            start += size
-        return max(means) / nonzero(min(means))
-
-    inputs = [i for p in names for i in by_provider[p]]
-    out = derived("D-PROVIDER-SPREAD", version, Unit.RATIO, scope, inputs, spread)
-    return out if len(names) >= 2 else _nulled(out, NullReason.NOT_APPLICABLE)

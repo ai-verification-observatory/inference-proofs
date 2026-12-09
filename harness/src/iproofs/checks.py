@@ -17,7 +17,7 @@ from pathlib import Path
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.model import card_path
 from iproofs.provenance import file_digest
-from iproofs.release import RunView, ineligible
+from iproofs.runview import RunView, ineligible
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import load_yaml
 
