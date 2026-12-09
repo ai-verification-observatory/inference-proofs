@@ -104,6 +104,12 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p.add_argument(
         "--session", type=int, metavar="K", help="with --level: the session slot, 1 to 3"
     )
+    p.add_argument(
+        "--probe",
+        action="store_true",
+        help="with --level and --session: the probe of §10.4, the slot's first batch only (one "
+        "request at batch size 1); never a complete session",
+    )
     p.add_argument("--provider", metavar="NAME")
     p.add_argument("--prompts-from", type=Path, metavar="RUN_DIR")
     p.add_argument("--allow-nonconforming", action="store_true", help=argparse.SUPPRESS)  # no-op
@@ -463,6 +469,9 @@ def run(args: argparse.Namespace) -> int:
                            "--level and no --session (§4.5)")  # fmt: skip
     if not ladder and (args.level is None) != (args.session is None):
         raise IProofsError(ErrorKind.CONFIG, "--level and --session go together")
+    if args.probe and args.session is None:
+        raise IProofsError(ErrorKind.CONFIG, "--probe proves a slot's first batch: give "
+                           "--level and --session (§10.4)")  # fmt: skip
     if args.level is not None and args.repetitions is not None:
         message = "--repetitions does not apply under --level: one run is one session"
         raise IProofsError(ErrorKind.CONFIG, f"{message}; run each slot with --session K")
@@ -482,7 +491,7 @@ def run(args: argparse.Namespace) -> int:
         raise IProofsError(ErrorKind.CONFIG, f"{args.system} needs --prompts-from a system run")
     claims = recorded_claims(args.prompts_from) if args.prompts_from and recompute else None
     level = (
-        level_run(root, registry, args.level, args.system, wl.id, args.session)
+        level_run(root, registry, args.level, args.system, wl.id, args.session, probe=args.probe)
         if args.level is not None
         else None
     )
