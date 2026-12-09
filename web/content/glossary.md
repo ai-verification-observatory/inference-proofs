@@ -36,11 +36,7 @@ A check is one of the six Level 1 entry tests: [[run check|Run]], [[model check|
 
 ### Claim card
 
-A claim card records what a system's accepted proofs establish in a given configuration, taken directly from the publisher's documentation at the pinned commit. Every field links to its source line, or says "not stated" where the documentation is silent ([RFC-0002](repo:rfcs/0002-claim-card.md)).
-
-### Commit and proving
-
-Commit and proving is the portion of a [[whole session]]'s GPU time outside [[generation]]: committing to the weights and generating the proofs for all replies. On a system page, Cost shows it alongside generation, each divided by the same serving baseline as Cost vs serving.
+A claim card records what a system's accepted proofs establish in a given configuration, taken directly from the publisher's documentation at the pinned commit. Every field links to its source line, or says "not stated" where the documentation is silent ([statements](repo:STANDARD.md#44-statements)).
 
 ### Commitment
 
@@ -56,7 +52,7 @@ Confidentiality is the glyph petal asking whether checking a proof reveals the m
 
 ### Computed by our code from recorded numbers
 
-A grade label (`derived`) indicating that our code computed the figure deterministically from harness-recorded timings and counts, with no hand-entered numbers. Hovering over the figure lists the source records it came from ([RFC-0004](repo:rfcs/0004-metrics-timing-grades.md)).
+A grade label (`derived`) indicating that our code computed the figure deterministically from harness-recorded timings and counts, with no hand-entered numbers. Hovering over the figure lists the source records it came from ([publication](repo:STANDARD.md#12-publication)).
 
 ### Conjectured
 
@@ -68,11 +64,11 @@ A control is a deliberately modified input (a negative control) that a working v
 
 ### Cost vs serving
 
-Cost vs serving is the ratio between the GPU time required to generate and prove one reply and the GPU time required to serve the same reply without a proof at full load on the same GPU type. Both sides use GPU-seconds per reply, with the proving side measured over [[whole session]]s (commit, generation, and proving) in v1.0 and over a [[further reply]] in later releases, so GPU hourly price cancels out. See [the cost rule](/checks#multiple) for details.
+Cost vs serving is the ratio between what one more proved reply costs, generation included, and what serving the same reply without a proof costs at full load. Both sides are in USD per reply, each at the rental price of the [[held hardware]] it runs on: a [[further reply]] on the proving side, the [[serving baseline]] on the other. The held seconds behind each side sit one step down, under Cost on a system page. See [the cost rule](/checks#multiple) for details.
 
-### Evidence: our runs only, not rerun by anyone else
+### Device use
 
-The `reported` evidence tier: these measurements come from our own [[session]]s and have not yet been rerun by another team. Every Level 1 v1.0 figure carries this tier; a result confirmed by another runner would be labelled accordingly ([RFC-0007](repo:rfcs/0007-evidence-tiers-and-reproduction.md)).
+What the hardware does during the `prove` call: mean GPU utilisation and peak GPU memory, CPU-seconds per reply, mean CPUs busy, peak host memory, and the CPU model. It shows which hardware does the work, so the price basis can be judged ([required figures](repo:STANDARD.md#42-table-of-required-figures)). It sits one step down, under Cost on a system page.
 
 ### Exact match
 
@@ -116,11 +112,11 @@ FRI (Fast Reed-Solomon Interactive Oracle Proof of Proximity) is a protocol for 
 
 ### Further reply
 
-The GPU time one more proved reply takes once the [[one-time work]] is done: from the start of the `prove` call to the last reply's proof, generation included, summed over the counted [[session]]s and divided by their replies. Releases after v1.0 print Cost vs serving over it, split into generation and [[proving vs serving|proving]] under Cost on a system page ([the cost rule](/checks#multiple)).
+What one more proved reply costs once the [[one-time work]] is done: the held time from the start of the `prove` call to the last reply's proof, generation included, summed over the counted [[session]]s and divided by their replies, then priced in USD at the rental price of the [[held hardware]]. Cost vs serving is taken over it, split into generation and [[proving vs serving|proving]] under Cost on a system page ([the cost rule](/checks#multiple)).
 
 ### Generation
 
-Generation is the separate phase of a [[session]] in which the system's own model produces the replies before proving them, for systems that separate generation from proving. Its GPU time is included in Cost vs serving and broken out under Cost on the system page.
+Generation is the separate phase of a [[session]] in which the system's own model produces the replies before proving them, for systems that separate generation from proving. Its held time is included in Cost vs serving and broken out under Cost on the system page.
 
 ### Glyph
 
@@ -150,6 +146,14 @@ Reference copies of each model, fixed in the [level](/mandate#level) file before
 
 The benchmark software (the Python package `iproofs`), which launches each system's adapter inside a container and records timings and traces from outside.
 
+### Held hardware
+
+The hardware a job binds, and what it is priced on: its GPUs for a GPU row, the whole instance for a CPU row. Held seconds count every second the hardware is held, busy or not, so two GPUs held for one second are two held seconds. Extra GPUs on a rented host are listed, never priced ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
+
+### Incomplete
+
+A row that passed all six checks but lacks a required figure. It has no [[position]], and it is listed with the figure missing and the reason, because the gap is ours to close. A figure that records made before STANDARD.md cannot give reads "not recorded before STANDARD.md" ([required figures](repo:STANDARD.md#41-the-rule)).
+
 ### Inference
 
 Running a trained model forward on an input to generate an output. A language model generates its reply one token at a time.
@@ -172,7 +176,7 @@ Lean is a proof assistant that mechanically checks every step of a mathematical 
 
 ### Level
 
-A frozen benchmark specification stored in one file, fixing the models, request shape, checks, ranking rule, and constants. Glyph grading rules live outside the level file so they can be refined without starting a [new level](repo:rfcs/0018-level-1-ladder.md#the-glyph).
+A benchmark specification stored in one file, fixing the models, request shape, prompts, and the constants of the checks, cost, and fidelity. Each run record stores the digests of the constants it used and counts while they match the file's, so a comment or a new system voids no run. The rules themselves, glyph grading included, live in [STANDARD.md](repo:STANDARD.md).
 
 ### Lookup argument
 
@@ -212,7 +216,7 @@ The unique polynomial, linear in each individual variable, that agrees with a ta
 
 ### Multiple
 
-The headline ranking metric: steady-state GPU-seconds per proved reply divided by the serving baseline's GPU-seconds per reply at full load. The ladder labels it Cost vs serving and includes generation time. When a row does not reach a steady state, it has no steady multiple ([cost rule](/checks#multiple)) and reports whole-session GPU time over serving instead.
+The headline ranking metric: a [[further reply]]'s cost in USD divided by the serving baseline's USD per reply at full load. The ladder labels it Cost vs serving and includes generation. A row ranks above another only when its multiple is at most 0.9 times the other's and its highest session is below the other's lowest ([order rule](/checks#order)).
 
 ### Next step
 
@@ -240,11 +244,11 @@ Whether the proved copy of a model computes with integers, fixed-point numbers (
 
 ### One-time work
 
-Work a system does once, whatever the request, that every later reply reuses: committing to the weights, and a setup run a session reuses. From the release after v1.0 it is printed apart in GPU-hours, never divided by the replies, with the number of replies after which it is at most 5 % of the total ([the cost rule](/checks#multiple)).
+Work a system does once, whatever the request, that every later reply reuses: committing to the weights, and a setup run a session reuses. It is printed apart in USD, its held seconds one step down, never divided by the replies, with the number of replies after which it is at most 5 % of the total ([the cost rule](/checks#multiple)).
 
 ### Operator
 
-The organisation that serves a model and generates proofs for it, such as an AI lab or API provider. [RFC-0018](repo:rfcs/0018-level-1-ladder.md) also uses the term for the team running this benchmark.
+The organisation that serves a model and generates proofs for it, such as an AI lab or API provider.
 
 ### Our rebuild
 
@@ -252,7 +256,7 @@ Our own execution of a publisher's machine-checked proof using the proof assista
 
 ### Passed
 
-A system passes on a model when all six of our [checks](/checks#passed) pass. It shows **Not passed yet** if no check failed but at least one is still [[not decided (check)|not decided]], and **Not passed** if any check failed. It shows **Not ranked** if it passed all checks but lacks a [[position]] for the stated reason.
+A system passes on a model when all six of our [checks](/checks#passed) pass. It shows **Not passed yet** if no check failed but at least one is still [[not decided (check)|not decided]], and **Not passed** if any check failed. It shows **Incomplete** if it passed all checks but lacks a required figure, so it has no [[position]].
 
 ### Passed (check)
 
@@ -268,7 +272,7 @@ A cryptographic commitment to a polynomial that lets the prover prove the polyno
 
 ### Position
 
-A ranked system's standing within its model table, equal to 1 plus the number of systems ranked strictly ahead of it. To receive a [position](/checks#order), a system must pass all six checks and state a numeric security level at its pinned commit for at least one verifier it ships.
+A ranked system's standing within its model table, equal to 1 plus the number of systems ranked strictly ahead of it. To receive a [position](/checks#order), a system must pass all six checks and hold every required figure. Its stated [[security level]] is printed beside it and never moves it.
 
 ### Prompt check
 
@@ -292,7 +296,7 @@ The software that generates a proof (and, by extension, the party running it). T
 
 ### Proving vs serving
 
-The proving part of a [[further reply]] (the further reply less its generation) divided by the [[serving baseline]]. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. Printed beside Cost vs serving from the release after v1.0 ([the cost rule](/checks#multiple)).
+The proving part of a [[further reply]] (the further reply less its generation) in USD, divided by the [[serving baseline]]'s USD per reply. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. Printed beside Cost vs serving ([the cost rule](/checks#multiple)).
 
 ### Publisher
 
@@ -352,15 +356,15 @@ A statistical guarantee obtained by checking a [random subset of outputs](/deplo
 
 ### Security level
 
-A bit-length measure of how hard it is for a cheating prover to get a false proof accepted. Because [[soundness error]] typically grows with the attacker's work, it is rarely a fixed probability per attempt. For example, FlashProve states `q/2^124 + 2^-101` after `q` hash queries, so each extra query increases the forger's chance. A stated security level may be proved, [[conjectured]], or unspecified; Level 1 reports it exactly as stated.
+A bit-length measure of how hard it is for a cheating prover to get a false proof accepted. Because [[soundness error]] typically grows with the attacker's work, it is rarely a fixed probability per attempt. For example, FlashProve states `q/2^124 + 2^-101` after `q` hash queries, so each extra query increases the forger's chance. A stated security level may be proved, [[conjectured]], or unspecified; Level 1 prints it exactly as stated, beside every row, and it never moves a position.
 
 ### Serving baseline
 
-The GPU-seconds per reply needed to serve the benchmark request without a proof using the model publisher's release at [full load](/checks#multiple).
+What serving the benchmark request costs without a proof, in USD per reply, using the model publisher's release at [full load](/checks#multiple) on the fewest H200 GPUs that hold it. Its GPU-seconds per reply sit one step down.
 
 ### Session
 
-One cold-start run of a proof system over a single [[slot]]'s prompts: loading the model, committing to the weights, and proving every reply (120 replies on Llama 4 Maverick, 5 on Llama 3.1 8B). Three complete sessions [count toward a row](/checks#run), one per slot.
+One cold-start run of a proof system over a single [[slot]]'s prompts: loading the model, committing to the weights, and proving every reply (120 replies on Llama 4 Maverick, 5 on Llama 3.1 8B and on GPT-2). Three complete sessions [count toward a row](/checks#run), one per slot.
 
 ### Slot
 
@@ -382,10 +386,6 @@ The publisher's stated upper bound on the probability that a verifier accepts a 
 
 The exact proposition established by an accepted proof. For [Level 1 inference provers](/statement), it is: *the model fixed by this commitment, run on this prompt under this decoding rule, produces this reply*.
 
-### Steady state
-
-The portion of a [[session]] after its first release group, once proofs are being emitted at an even pace. A release group is a burst of proofs released together. A row has a [steady state](/checks#multiple) when all three of its counted sessions do.
-
 ### Shown above
 
 A system's average is shown above a threshold when our paired sign-flip test across prompts rejects the null at the standard 5 % level (`p < 0.05`). We never report "not shown" without context: "not shown above" means the test did not establish a difference, not that the average is necessarily lower.
@@ -404,7 +404,7 @@ The basic unit of text a language model processes, typically a word or subword r
 
 ### Tokens per second
 
-The request's 512 reply tokens divided by the GPU-seconds required for one reply on a single GPU, reported as `tokens/s per GPU` with the GPU model named. A row's proved rate over [[whole session]]s and its model's served rate from the [[serving baseline]] at full load are taken on the same GPU type. Dividing the served rate by the proved rate gives [[cost vs serving|Cost vs serving]]. Because raw rates depend on the GPU hardware, they are never used to rank systems ([RFC-0018](repo:rfcs/0018-level-1-ladder.md) CO-8).
+The request's 512 reply tokens divided by the held seconds one reply takes, reported per GPU (`tokens/s per GPU`, with the GPU model named) or per instance for a CPU row. A row's proved rate over [[further reply|further replies]] and its model's served rate from the [[serving baseline]] at full load are each taken on the hardware they hold. On the same GPU at the same price, dividing the served rate by the proved rate gives [[cost vs serving|Cost vs serving]]. Because raw rates depend on the hardware, they are never used to rank systems.
 
 ### Trust assumptions
 
@@ -433,10 +433,6 @@ One of the six entry checks: the verifier must reach every verdict with no copy 
 ### Weights
 
 The learned numerical parameters that define a neural network, about 8 billion in Llama 3.1 8B. For a closed model, the weights are the provider's trade secret.
-
-### Whole session
-
-A measurement scope counting all GPU time in a [[session]] from the start of the `commit` call through the release of the final proof (including commit, generation, and proving, but excluding model loading before commit), divided by the number of replies proved. Cost vs serving, session GPU time, and proved tokens per second all use whole-session scope.
 
 ### Witness
 
