@@ -115,6 +115,21 @@ PROFILES: dict[str, dict[str, Any]] = {
         "kernel_min": "5.19",
         "driver": "unpinned",
     },
+    # the one-GPU fidelity jobs (§4.6, the 8B top-token scoring, reference/v1.1.yaml)
+    "fidelity-h200x1-hosted": {
+        "id": "fidelity-h200x1-hosted",
+        "hosted": True,
+        "gpu_model": "NVIDIA H200",
+        "gpu_memory_mib_min": 140000,
+        "gpu_count": 1,
+        "logical_cpus_on_gpu_numa_node": 15,
+        "logical_cpus_total_min": 23,
+        "host_memory_gib_min": 200,
+        "disk_free_gib_min": 500,
+        "disk_nvme": False,
+        "kernel_min": "5.19",
+        "driver": "unpinned",
+    },
     # the Maverick fidelity job (§7.1, reference/v1.0.yaml)
     "fidelity-h200x8-hosted": {
         "id": "fidelity-h200x8-hosted",
