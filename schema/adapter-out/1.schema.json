@@ -1,7 +1,7 @@
 {
   "$defs": {
     "commandLine": {
-      "$comment": "one line of /io/commands.jsonl (RFC-0005 §Command log)",
+      "$comment": "one line of /io/commands.jsonl (STANDARD.md §5.2)",
       "additionalProperties": false,
       "properties": {
         "argv": {
@@ -393,7 +393,7 @@
   ],
   "properties": {
     "adapter_commit": {
-      "$comment": "info: this repository's commit the image was built from (RFC-0014 B6); unknown when not baked in",
+      "$comment": "info: this repository's commit the image was built from (STANDARD.md §11.1); unknown when not baked in",
       "anyOf": [
         {
           "$ref": "../quantity/1.schema.json#/$defs/commit"
@@ -404,7 +404,7 @@
       ]
     },
     "adapter_dirty": {
-      "$comment": "info: the image was built from a dirty tree (RFC-0014 B6)",
+      "$comment": "info: the image was built from a dirty tree (STANDARD.md §11.1)",
       "type": "boolean"
     },
     "binding_report": {
@@ -577,7 +577,7 @@
       "type": "array"
     },
     "mutated": {
-      "$comment": "mutate_reply (RFC-0018 AD-6): what the adapter changed; the mutated proof is in out_dir",
+      "$comment": "mutate_reply (STANDARD.md §6.2): what the adapter changed; the mutated proof is in out_dir",
       "additionalProperties": false,
       "properties": {
         "fields": {
@@ -600,7 +600,7 @@
       "type": "object"
     },
     "optional_subcommands": {
-      "$comment": "info (RFC-0018 AD-2): the optional subcommands this adapter implements; one not listed is unsupported and never called",
+      "$comment": "info: the optional subcommands this adapter implements; one not listed is unsupported and never called",
       "items": {
         "enum": [
           "perturb",
@@ -612,7 +612,7 @@
       "uniqueItems": true
     },
     "perturbation": {
-      "$comment": "RFC-0018 AD-5: the record the adapter's perturb returns",
+      "$comment": "STANDARD.md §6.2: the record the adapter's perturb returns",
       "additionalProperties": false,
       "properties": {
         "digest_tool": {
@@ -711,7 +711,7 @@
       "const": "adapter-out/1"
     },
     "scores": {
-      "$comment": "score (RFC-0018 AD-7): under `dir`, per request i, `<i>.json` ({\"top\": the top token at each reply position} or {\"failed\": the cause the system's own code gave}) and, with top_k > 0, `<i>.topk` (the top_k most probable tokens and their log-probabilities at each position)",
+      "$comment": "score (STANDARD.md §7.4, §7.5): under `dir`, per request i, `<i>.json` ({\"top\": the top token at each reply position} or {\"failed\": the cause the system's own code gave}) and, with top_k > 0, `<i>.topk` (the top_k most probable tokens and their log-probabilities at each position)",
       "additionalProperties": false,
       "properties": {
         "dir": {
@@ -823,6 +823,6 @@
     "phases",
     "warnings"
   ],
-  "title": "Adapter output file /io/out.json (RFC-0005 §Subcommands and file shapes)",
+  "title": "Adapter output file /io/out.json (systems/README.md, Adapter interface)",
   "type": "object"
 }

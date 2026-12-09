@@ -8,7 +8,7 @@ onto a verdict (INV-ADAPTER-9: every documented exit code).
   with `cargo build --release --locked --manifest-path crates/verifier/Cargo.toml`. Its sources are the same at the
   pinned commit `b428baf966918c88d967ab99ba1d1b359343deef`: nothing under `crates/` changed in between.
 - **Image:** none. The verifier needs no GPU, so the cases were captured natively; this project's `images` workflow
-  builds the adapter's image (RFC-0014), and its digest is not known yet.
+  builds the adapter's image (STANDARD.md §11.1), and its digest is not known yet.
 - **Machine:** an Apple M4 Pro laptop, macOS, Rust 1.100.0. The verifier needs no GPU.
 - **Captured:** 1 Dec 2026; `chip-name-newline` on 3 Dec 2026, with a verifier built from the same sources,
   which gives the `accept` case's output byte for byte.

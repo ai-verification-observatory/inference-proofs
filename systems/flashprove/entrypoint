@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FlashProve adapter (RFC-0005), standard library only.
+"""FlashProve adapter (systems/README.md), standard library only.
 
 Usage: entrypoint <info|setup|commit|prove|verify|score> /io/job.json /io/out.json
 
@@ -23,25 +23,25 @@ is https://github.com/anthropics/FlashProve/blob/9e2bdd8ff5bf9c62f18263d7dac189b
   (U/docs/service.md "A response"). Each is hard-linked into /io/proofs/.tmp-req-<i>/ and
   released by rename as soon as it is seen.
   With one output token (the v0.1 workloads) the prompt fills the window, r = T - 1 and e = T, and
-  the proof states the next token. With a longer reply (Level 1, RFC-0018 AD-1, AD-3) prove first
+  the proof states the next token. With a longer reply (Level 1, STANDARD.md §2) prove first
   has the committed integer model write each reply, greedily, with the package that upstream ships
   for it (U/integrations/vllm/integer_model/README.md "Python API" and "A request from the model's
   own reply"), after that package's float64 check on the GPU (its OPERATING.md "Check that float64
   products are exact on your GPU"); the request is then prompt, reply and filler 0 up to T, with
   r = P - 1 and e = P + R - 1 (U/docs/verifying.md lines 115-128). Its phases are the float64
-  check, the generation (with its load, prompt and reply parts, RFC-0018 CO-10, proposed), the
+  check, the generation (with its load, prompt and reply parts, details the adapter reports, §4.8), the
   key's extraction with the requests laid (`spool`) and cp_prove.
 - `verify`: `cp_verify CONFIG IVK REQUEST TOKEN PROOF -id ID [-next-token] -j N`, as
   U/driver/measure_rate.py line 698 and U/docs/verifying.md line 176; `-next-token` only when the
   request asks only about y (U/verifier/docs/output.md line 314). The request and token files are
   written here from the job (the client's side, U/docs/verifying.md), never taken from the proof
-  directory. The verdict map is RFC-0005 §Verdict normalisation over U/verifier/docs/output.md
+  directory. The verdict map is STANDARD.md §6.1 verdicts over U/verifier/docs/output.md
   "Exit codes".
 
 The programs need an x86-64 CPU with the SHA extensions and, for cp_commit and cp_prove, a
 sandbox that lets madvise(MADV_WIPEONFORK) through (U/prover/docs/build.md "What you need").
 
-- `score` (RFC-0018 AD-7): the integer-model package's greedy choice at every position of a reply
+- `score` (STANDARD.md §7.5): the integer-model package's greedy choice at every position of a reply
   it is given, and optionally the largest logits there, on `setup`'s fit. The package is the one
   `prove` writes the replies with; upstream says it is "by design" the function cp_prove proves and
   does not state that the two are equal value by value at full size (README.md §Scoring a reply).
@@ -80,10 +80,10 @@ IM_PYTHON = os.environ.get("IPROOFS_FLASHPROVE_IM_PYTHON", "/opt/im-venv/bin/pyt
 IM_SRC = "integrations/vllm/integer_model"
 # U/integrations/vllm/integer_model/README.md lines 61-67 and 124-135: load the model folder, then
 # per prompt one prefill call and one call per further reply token, each the greedy choice. No end
-# token stops the loop (RFC-0018 ignore_eos). One process, so the GPU and the 238 GB of pinned host
+# token stops the loop (ignore_eos, §2). One process, so the GPU and the 238 GB of pinned host
 # memory (OPERATING.md "Full size") are free again before cp_prove starts. The wall time of the
-# load, of each prefill call and of each request's decode calls goes to `seconds` (RFC-0018 CO-10,
-# proposed): `extend` returns its token ids on the CPU (model.py L235-L236, L309), so a call's wall
+# load, of each prefill call and of each request's decode calls goes to `seconds` (a detail,
+# §4.8): `extend` returns its token ids on the CPU (model.py L235-L236, L309), so a call's wall
 # time holds its GPU work. Timing them changes no call and no argument.
 GENERATE_PY = """import json, sys, time
 import integer_model
@@ -111,7 +111,7 @@ try:  # the replies are written: a timing file that cannot be written costs the 
 except OSError:
     pass
 """
-# RFC-0018 AD-7. Position j of a sequence scores token j + 1 (examples/score_reply.py L126-128), so
+# STANDARD.md §7.5. Position j of a sequence scores token j + 1 (examples/score_reply.py L126-128), so
 # the prompt but its last token is fed first and then, in one call, the prompt's last token and the
 # reply but its last: the greedy choices of that call are the model's own top tokens at the reply's
 # positions, and its gaps are 0 exactly where the choice is the reply's token (model.py `extend`).
@@ -173,9 +173,9 @@ for i, request in enumerate(requests):
 # A pytest summary line that is not all passed: OPERATING.md "Check that float64 products are exact
 # on your GPU": "Every test should pass, and none be skipped."
 NOT_ALL_PASSED = re.compile(r"failed|skipped|error|xfailed|xpassed|deselected|no tests ran")
-# RFC-0018 CH-2: the control jobs in which W' may stand where the published files are required
+# STANDARD.md §6.2: the control jobs in which W' may stand where the published files are required
 W_PRIME_CONTROLS = ("P1", "C3")
-OPTIONAL = ["perturb", "score"]  # RFC-0018 AD-5, AD-7
+OPTIONAL = ["perturb", "score"]  # STANDARD.md §6.2, §7.5
 WARNINGS: list[str] = []  # what this call accepted that a measured job would refuse
 # GGUF (U/docs/model.md 11.1, 11.2): the value types of its metadata, and Q4_K's type number and
 # block size in ggml's numbering (gguf-py 0.19.0, constants.py GGMLQuantizationType)
@@ -192,7 +192,7 @@ PYTHON = os.environ.get("IPROOFS_FLASHPROVE_PYTHON", "/opt/fp-venv/bin/python")
 CALIBRATION = Path(os.environ.get("IPROOFS_FLASHPROVE_CALIBRATION", "/opt/iproofs/calibration"))
 CONFIG_FILES = ("policy.txt", "KL.bin", "layout.txt")
 # Each gives up weight hiding (U/docs/operators-duties.md "Public weights", "What the secret key
-# directory holds"); refused outside a control job (RFC-0005 §Weakening configurations).
+# directory holds"); refused outside a control job (STANDARD.md §13, weakening flags).
 FORBIDDEN_FLAGS = ["-public-weights", "-keep-for-the-audit"]
 MEMORY = "lean,tensor-rooms=8"  # measure_rate.py's default -memory
 PARTS = ["response.y", "response.proof"]
@@ -237,11 +237,11 @@ def workdir(path: Path) -> Path:
 def run(argv: list[str], job: dict, cwd: Path, out: Path, err: Path | None = None,
         poll: Callable[[], None] | None = None, at: Path | None = None,
         env: dict[str, str] | None = None) -> int:  # fmt: skip
-    """Starts one upstream process, after the RFC-0005 rule 4 check, and logs it. HOME and TMPDIR
+    """Starts one upstream process, after the AGENTS.md rule 4 check, and logs it. HOME and TMPDIR
     are below `cwd`; the process runs in `at` when given, else in `cwd`."""
     weakening = [a for a in argv if any(a.startswith(f) for f in FORBIDDEN_FLAGS)]
-    if weakening and not job.get("control"):
-        raise SystemExit(f"flashprove: refusing {weakening} outside a control job")
+    if weakening:
+        raise SystemExit(f"flashprove: refusing {weakening} (system.yaml forbidden_flags)")
     env = dict(os.environ, **(env or {}), HOME=str(cwd / "home"), TMPDIR=str(cwd / "tmp"))
     started = time.monotonic_ns()
     with out.open("wb") as o, open(err or os.devnull, "wb") as e:
@@ -321,7 +321,7 @@ def control_id(job: dict) -> str | None:
 
 def published(path: Path, name: str, job: dict) -> None:
     """The file must have upstream's published digest; in a P1 or C3 control job, whose model
-    is W' (RFC-0018 CH-2), another digest is accepted and recorded in the warnings."""
+    is W' (STANDARD.md §6.2), another digest is accepted and recorded in the warnings."""
     if not path.is_file():
         raise SystemExit(f"flashprove: {path} is missing")
     if file_sha256(path) == expected()[name]:
@@ -329,11 +329,11 @@ def published(path: Path, name: str, job: dict) -> None:
     if control_id(job) not in W_PRIME_CONTROLS:
         raise SystemExit(f"flashprove: {path} is not the published {name}")
     WARNINGS.append(f"{name} is not the published one: accepted in control job "
-                    f"{control_id(job)}, whose model is W' (RFC-0018 CH-2)")  # fmt: skip
+                    f"{control_id(job)}, whose model is W' (STANDARD.md §6.2)")  # fmt: skip
 
 
 def mark(name: str) -> None:
-    """RFC-0018 AD-4: an empty /io/marks/<name>, written under a temporary name and renamed, so
+    """STANDARD.md §4.3: an empty /io/marks/<name>, written under a temporary name and renamed, so
     the harness times it as it times a proof release."""
     marks = host("/io/marks")
     marks.mkdir(parents=True, exist_ok=True)
@@ -433,7 +433,7 @@ def request_words(prompt: list[int], reply: list[int], t: int) -> list[int]:
     """A request for a whole reply (U/docs/verifying.md lines 115-128; the words of
     U/verifier/docs/output.md lines 364-368): the window of T tokens, prompt, reply, then filler 0
     up to T (both sides pad with 0), then r = P - 1 and e = P + R - 1, so every reply token is
-    checked (RFC-0018 AD-1). A reply that ends one past the window (e = T) is not written here."""
+    checked (§2). A reply that ends one past the window (e = T) is not written here."""
     p, r = len(prompt), len(reply)
     if p < 1 or r < 1 or p + r > t:
         raise SystemExit(f"flashprove: {p} prompt and {r} reply tokens do not fit a window of {t}")
@@ -480,13 +480,13 @@ def integer_model_folder(job: dict, work: Path, phases: list[dict]) -> tuple[Pat
 
 def generate(job: dict, prompts: list[list[int]], length: int, work: Path,
              phases: list[dict]) -> list[list[int]]:  # fmt: skip
-    """RFC-0018 AD-3: each reply is the committed integer model's own greedy reply, from the
+    """§2: each reply is the committed integer model's own greedy reply, from the
     package upstream ships for it, on the files the commitment was made from
     (`integer_model_folder`)."""
     t = window_of(host(FIT_CONFIG) / "policy.txt")
     for prompt in prompts:
         request_words(prompt, [0] * length, t)  # refuses a request that does not fit
-    mark("generation.start")  # RFC-0018 AD-4, CO-3: the GPU's time for the replies starts here
+    mark("generation.start")  # §4.3: the GPU's time for the replies starts here
     model, options = integer_model_folder(job, work, phases)
     started = time.monotonic()
     listed = work / "prompts.jsonl"
@@ -506,7 +506,7 @@ def generate(job: dict, prompts: list[list[int]], length: int, work: Path,
     phases.append({"name": "generate", "seconds": time.monotonic() - started})
     parts = generate_parts(timed, len(prompts), phases[-1]["seconds"])
     if isinstance(parts, str):
-        WARNINGS.append(f"generate is not reported by side (RFC-0018 CO-10): {parts}")
+        WARNINGS.append(f"generate is not reported by side: {parts}")
     else:
         phases += parts
     mark("generation.end")
@@ -514,7 +514,7 @@ def generate(job: dict, prompts: list[list[int]], length: int, work: Path,
 
 
 def generate_parts(path: Path, count: int, whole: float) -> list[dict] | str:
-    """RFC-0018 CO-10 (proposed): the parts of `generate` that GENERATE_PY timed, as phases:
+    """The parts of `generate` that GENERATE_PY timed, as phases:
     `generate__load` (load_from_folder), `generate__prompt` (each request's prefill call, which
     also chooses the reply's first token) and `generate__reply` (each request's further calls, one
     a token), each summed over the requests. Returns why there are none: the file is not one value
@@ -545,7 +545,7 @@ def logit_scale(policy: Path) -> int:
 
 
 def score(job: dict) -> dict:
-    """RFC-0018 AD-7: the integer model's greedy choice at every position of a reply it is
+    """STANDARD.md §7.5: the integer model's greedy choice at every position of a reply it is
     given, by the package `generate` uses, on the same folder and after the same float64 check.
     The call is the one of U/integrations/vllm/integer_model/examples/score_reply.py ("scores a
     reply that another engine served, in one forward pass", examples/README.md line 31):
@@ -651,7 +651,7 @@ def prove(job: dict) -> dict:  # noqa: PLR0915
 
     argv = [str(BIN / "cp_prove"), "-isk", str(work / "isk"), "-spool", str(spool),
             "-batch", str(size), "-in-step", str(min(6, size)), "-most-batches", str(batches),
-            "-memory", MEMORY, *job.get("control_flags", [])]  # fmt: skip
+            "-memory", MEMORY]  # fmt: skip
     log = work / "cp_prove.log"
     started = time.monotonic()
     code = run(argv, job, work, log, poll=sweep)
@@ -668,7 +668,7 @@ def prove(job: dict) -> dict:  # noqa: PLR0915
 
 
 def verdict(code: int, last: str) -> tuple[str, str | None]:
-    """RFC-0005 §Verdict normalisation; anything else is an adapter failure, never a guess."""
+    """STANDARD.md §6.1 verdicts; anything else is an adapter failure, never a guess."""
     if code == 0 and last == "YES":
         return "accept", "exact-match"
     if code == 0 and last.startswith("WITHIN LIMITS: clipped-gap"):
@@ -761,7 +761,7 @@ def q4k_step(block: bytes) -> int | None:
 
 
 def perturb(job: dict) -> dict:
-    """RFC-0018 AD-5 on a CPU: W' is the workload's five GGUF files with one Q4_K block scale of
+    """STANDARD.md §6.2 on a CPU: W' is the workload's five GGUF files with one Q4_K block scale of
     a dense attention tensor of block 0 raised by one step, written to out_dir; the change is
     shown by upstream's own digest tool, bin/weight_sums, whose wsums.txt for W' must differ
     from the published one for W (the commitment ID cannot show it: cp_commit draws a fresh

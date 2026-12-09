@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SASH zk-inference-prover adapter (RFC-0005), standard library only.
+"""SASH zk-inference-prover adapter (systems/README.md), standard library only.
 
 Usage: entrypoint <info|setup|commit|prove|verify|score> /io/job.json /io/out.json
 
@@ -22,10 +22,10 @@ each argument to its upstream source.
   sequence.
 - `verify` runs `boundary-grid --verify` on the SIMD backend; its verdict alone is the verdict.
   The claimed output, which the grid does not take, is compared with the ids the proof states
-  for the reply block and a difference is recorded as a note, never a verdict (RFC-0018 AD-6).
-- `perturb` (RFC-0018 AD-5) writes W' with weight_change.py's change; `mutate_reply` (AD-6)
+  for the reply block and a difference is recorded as a note, never a verdict (STANDARD.md §6.2).
+- `perturb` (STANDARD.md §6.2) writes W' with weight_change.py's change; `mutate_reply` (§6.2)
   changes one reply token in a proof where the grid reads it.
-- `score` (RFC-0018 AD-7) runs the head pass of `prove`'s extraction on ids it is given (a
+- `score` (STANDARD.md §7.5) runs the head pass of `prove`'s extraction on ids it is given (a
   prompt and a reply written by another engine) and reads the token each row emits and the
   logits' order keys from the dump: the extractor that writes the prover's input, not a proof.
 
@@ -56,9 +56,8 @@ from typing import Any
 UPSTREAM_COMMIT = "4f41667297430a598165c4a8604258fe37d952ae"  # INV-ADAPTER-2
 WORKLOADS = ["sash-l31-8b-c4096", "sash-l31-8b-c1024", "l1-l31-8b-p512-o512"]
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
-FORBIDDEN_FLAGS = ["--unsound-skip-", "--unsound-argmax-lax"]  # README.md, system.yaml values
 STUB = os.environ.get("IPROOFS_SASH_EXEC")
-OPTIONAL = ["perturb", "mutate_reply", "score"]  # RFC-0018 AD-5, AD-6, AD-7
+OPTIONAL = ["perturb", "mutate_reply", "score"]  # STANDARD.md §6.2, §7.5
 # levels/L1.yaml systems.sash.model_change: a block-0 projection other than q_proj, which is
 # rescaled before quantization (U/harness/witness/model.py L439, L468-L470)
 PERTURB_TENSOR = "model.layers.0.self_attn.o_proj.weight"
@@ -218,7 +217,7 @@ def mapped(arg: str) -> str:
 
 def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
         out: str | None = None, check: bool = True) -> "Done":  # fmt: skip
-    """One upstream process, logged to /io/commands.jsonl (RFC-0005 §Command log)."""
+    """One upstream process, logged to /io/commands.jsonl (STANDARD.md §5.2)."""
     started = time.monotonic_ns()
     real = [STUB, *argv] if STUB else argv
     stdout = host(out).open("w") if out else subprocess.PIPE
@@ -368,7 +367,7 @@ def commit(job: dict) -> dict:
     store from that sequence's witness and the sweep, and one CUDA build (README.md §Kernels);
     the commitment covers the verifier files alone, as before. With `setup_state`, the state a
     setup run's commit left is restored under /io/state and is checked, not made again. A MODEL
-    control's commit (W' at /models, RFC-0008 C3) makes the commitment only: no proof is ever
+    control's commit (W' at /models, §6.2 C3) makes the commitment only: no proof is ever
     made from W' state (P1 proves from the session's own), so it emits and builds nothing."""
     if "setup_state" in job:
         return reuse(job)
@@ -481,7 +480,7 @@ def pinned(argv: list[str], flag: str) -> int | None:
     return int(argv[at[-1] + 1]) if at else None
 
 
-def emit(lines: list[tuple[str, ...]], pins: str, flags: list[str],
+def emit(lines: list[tuple[str, ...]], pins: str,
          sweep: tuple[str, int] | None = None) -> tuple[int, list[str]]:  # fmt: skip
     """`cudaemit` and `genemit` over `lines` into the one kernel store, as sequence-job.sh step 5
     runs them. With `sweep` = (flag, value), each line is emitted with that pin set to `value`
@@ -491,7 +490,7 @@ def emit(lines: list[tuple[str, ...]], pins: str, flags: list[str],
     (sequence-job.sh); a shape left without its kernel then panics in the proof."""
     runs, refused = 0, []
     for args in lines:
-        argv = [*SHARED.split(), *pins.split(), *flags, *args]
+        argv = [*SHARED.split(), *pins.split(), *args]
         if sweep is not None:
             flag, value = sweep
             own = pinned(argv, flag)
@@ -743,17 +742,17 @@ def prepare_kernels(plan: str, emit_txt: str, pins: str) -> dict[str, object]:
         report(what, lines, runs, refused, quiet)
 
     reps = emit_lines(plan, emit_txt)
-    done("(a) commitment plan, the lines a reply emits", len(reps), *emit(reps, pins, []))
+    done("(a) commitment plan, the lines a reply emits", len(reps), *emit(reps, pins))
     log(f"kernels: store after (a): {store_line(store())}")
     known = set(reps)
     rest = [a for a in plan_lines(plan) if a not in known]
-    done("(b) commitment plan, every other line", len(rest), *emit(rest, pins, []))
+    done("(b) commitment plan, every other line", len(rest), *emit(rest, pins))
     for flag, cap in (("--ao-rem-bits", AO_REM_CAP), ("--fold-rem-bits", FOLD_REM_CAP)):
         owns = [v for a in reps if (v := pinned([*pins.split(), *a], flag)) is not None]
         start = min(owns, default=cap) + 1
         runs, refused = 0, []
         for value in range(start, cap + 1):
-            r, f = emit(reps, pins, [], sweep=(flag, value))
+            r, f = emit(reps, pins, sweep=(flag, value))
             runs, refused = runs + r, refused + f
         values = f"{start}..{cap}" if start <= cap else "none above the pins"
         done(f"(c) {flag} {values} on the lines a reply emits", len(reps), runs, refused,
@@ -877,19 +876,19 @@ def stored_shapes() -> dict[str, tuple[str, str, str]]:
     return out
 
 
-def reply_kernels(name: str, plan: str, emit_txt: str, pins: str, flags: list[str],
+def reply_kernels(name: str, plan: str, emit_txt: str, pins: str,
                   control: bool = False) -> tuple[dict[str, float], dict | None]:  # fmt: skip
     """sequence-job.sh step 5 for one reply into the session's store, and a rebuild only when
     that changed the store. Returns the two phases' seconds (`kernels_build` is 0 when no build
     ran) and, when the reply had to build, what it added: the setup's emission is meant to
     hold every kernel a reply of this request can need (README.md §Kernels), so a reply that
-    adds one shows a shape the setup missed. In a control job (`control`: other weights, or a
-    flag that changes the statement) the setup never emitted for what is proved, so a build
-    there says nothing about the setup. The reply still builds and goes on."""
+    adds one shows a shape the setup missed. In a control job (`control`: other weights) the
+    setup never emitted for what is proved, so a build there says nothing about the setup. The
+    reply still builds and goes on."""
     t = time.monotonic()
     before, shapes = store(), stored_shapes()
     lines = emit_lines(plan, emit_txt)
-    runs, refused = emit(lines, pins, flags)
+    runs, refused = emit(lines, pins)
     after = store()
     seconds = time.monotonic() - t
     report(f"{name}, the reply's own emission", len(lines), runs, refused)
@@ -912,7 +911,6 @@ def reply_kernels(name: str, plan: str, emit_txt: str, pins: str, flags: list[st
 
 
 def prove(job: dict) -> dict:
-    flags = list(job.get("control_flags", []))  # only from control_flags (RFC-0005)
     g = geometry(job["shape"], model_layers())
     env = harness_env()
     prompts = host(job["prompts_file"]).read_text().splitlines()
@@ -925,7 +923,7 @@ def prove(job: dict) -> dict:
     host(out).mkdir(parents=True, exist_ok=True)
     phases: dict[str, float] = {}
     proofs, slices, warnings, defects = [], [], [], []
-    control, built = bool(job.get("control")) or bool(flags), 0
+    control, built = bool(job.get("control")), 0
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else 16
     for i in range(count):
         if len(json.loads(prompts[i])) != p:
@@ -951,10 +949,10 @@ def prove(job: dict) -> dict:
         extra = ["--ids", f"{wit}/ids.npy", "--attn-ranges", ZK_OUT + "/attn_ranges.json"]
         plan, emit_txt, pins = witness_and_plan(g, wit, extra)
         one["witness"] = time.monotonic() - t
-        kernel_phases, defect = reply_kernels(f"req-{i}", plan, emit_txt, pins, flags, control)
+        kernel_phases, defect = reply_kernels(f"req-{i}", plan, emit_txt, pins, control)
         one.update(kernel_phases)
         built += defect is not None
-        if defect and control:  # the setup emitted for the level's weights and no control flag
+        if defect and control:  # the setup emitted for the level's weights
             warnings.append(f"control build: req-{i}'s emission added "
                             f"{defect['constraint_kernels_added']} constraint kernels and "
                             f"{defect['generation_shapes_added']} generation shapes, so the "
@@ -974,7 +972,7 @@ def prove(job: dict) -> dict:
         docs = []
         for lo in range(0, n, SLICE):
             hi, tag = min(lo + SLICE, n), f"{out}/req{i}_slice_{lo:04d}.json"
-            r = run([CUDA, "compose-chunks", *SHARED.split(), *pins.split(), *flags, "--plan", plan,
+            r = run([CUDA, "compose-chunks", *SHARED.split(), *pins.split(), "--plan", plan,
                      "--plan-slice", f"{lo}:{hi}", "--ser-dir", tmp], out=tag,
                     env={"ZK_PIPELINE": "1", "ZK_KERNEL_STORE": GEN,
                          "RAYON_NUM_THREADS": str(min(16, cpus))})  # fmt: skip
@@ -985,7 +983,7 @@ def prove(job: dict) -> dict:
         shutil.copyfile(host(plan), host(tmp) / "plan.txt")  # the grid the segments form
         last = json.loads((host(tmp) / f"B{nb - 1}L0.fixed.json").read_text())
         claimed = [int(x) for x in last["tok_in"]]
-        os.rename(host(tmp), proofs_dir / proof_id)  # atomic release (RFC-0005)
+        os.rename(host(tmp), proofs_dir / proof_id)  # atomic release (systems/README.md)
         one["prove"] = time.monotonic() - t
         log(f"req-{i}: seconds " + ", ".join(f"{k} {v:.1f}" for k, v in one.items()))
         for name, seconds in one.items():
@@ -1002,10 +1000,10 @@ def prove(job: dict) -> dict:
 
 
 def verdict_of(code: int, stdout: str, stderr: str) -> tuple[str, str]:
-    """RFC-0005 §Verdict normalisation for SASH, from `boundary-grid`'s exit status and JSON
+    """STANDARD.md §6.1 verdicts for SASH, from `boundary-grid`'s exit status and JSON
     (boundary.rs: exit 0 only when every link chained, every id checked and every segment
     proof verified; 1 otherwise, after the JSON is written). Upstream's verifier alone decides:
-    it takes no claimed output (README.md §Level 1; RFC-0018 AD-6)."""
+    it takes no claimed output (README.md §Level 1; STANDARD.md §6.2)."""
     line = last_line(stderr) or last_line(stdout)
     try:
         r = json.loads(stdout)["result"]
@@ -1045,7 +1043,7 @@ def verify(job: dict) -> dict:
         proved = None
     stdout = host("/io/verify/grid.json").read_text()
     verdict, line = verdict_of(p.returncode, stdout, p.stderr)
-    # a note, never a verdict (RFC-0018 AD-6): does the claim equal the reply the proof states?
+    # a note, never a verdict (STANDARD.md §6.2): does the claim equal the reply the proof states?
     notes = [] if proved == job["claimed_output"] else [
         "note: claimed_output is not the reply block's ids the proof states (tok_in of "
         f"B{g['blocks'] - 1}L0); boundary-grid takes no claimed output, so this decides nothing"]
@@ -1075,7 +1073,7 @@ def weight_change() -> object:
 
 
 def perturb(job: dict) -> dict:
-    """RFC-0018 AD-5 on a CPU: W' is the model directory with one BF16 weight of layer 0's o_proj
+    """STANDARD.md §6.2 on a CPU: W' is the model directory with one BF16 weight of layer 0's o_proj
     changed by the fewest BF16 steps that move its int8 code and not its channel's scale, the
     first row that has one (weight_change.py; SASH's load-time quantization, quant.py). SASH has
     no weight digest tool of its own: the digests are of the changed file."""
@@ -1137,7 +1135,7 @@ def edit_item(text: str, key: str, index: int, old: int, new: int) -> str:
 
 
 def mutate_reply(job: dict) -> dict:
-    """RFC-0018 AD-6 on a CPU: the proof with reply token `position` changed where boundary-grid
+    """STANDARD.md §6.2 on a CPU: the proof with reply token `position` changed where boundary-grid
     reads it, and in the field the proof pairs with it, byte for byte otherwise. The reply is
     `tok_in` of the last block's layer-0 statement; each of its ids is checked against the
     argmax the head proved for the position before (`tok_out` of that block's head, or the last
@@ -1238,7 +1236,7 @@ def head_rows(dump: Path, rows: list[int], k: int, value: list[float]
 
 
 def write_topk(path: Path, ids: list[list[int]], lps: list[list[float]]) -> None:
-    """RFC-0018 AD-7: `TFK1`, the positions and k (uint32), then the ids (int32) and the
+    """STANDARD.md §7.5: `TFK1`, the positions and k (uint32), then the ids (int32) and the
     log-probabilities (float32), each positions x k, row by row, little-endian."""
     flat_i = array("i", [t for row in ids for t in row])
     flat_f = array("f", [x for row in lps for x in row])
@@ -1247,7 +1245,7 @@ def write_topk(path: Path, ids: list[list[int]], lps: list[list[float]]) -> None
 
 
 def score(job: dict) -> dict:
-    """RFC-0018 AD-7. For each request, `prove`'s own head extraction (the one command of
+    """STANDARD.md §7.5. For each request, `prove`'s own head extraction (the one command of
     `witness_and_plan` that passes `--head`) on prompt + reply as `--ids`, with the attention
     calibration `commit` kept. Row t of a head block predicts the token after its position t
     (U/harness/witness/extract.py L1217-L1228), so the reply's position 0 is the last row of
@@ -1321,10 +1319,6 @@ def main() -> int:
     job = json.loads(host(job_path).read_text())
     if job.get("subcommand") != sub:
         raise SystemExit(f"sash: job.json is for {job.get('subcommand')!r}, not {sub!r}")
-    weakening = [f for f in job.get("control_flags", [])
-                 if any(f.startswith(p) for p in FORBIDDEN_FLAGS)]  # fmt: skip
-    if weakening and job.get("control") is not True:  # INV-ADAPTER-10, before any process
-        raise SystemExit(f"sash: refusing {weakening} outside a control job")
     handlers = {"info": info, "setup": setup, "commit": commit, "prove": prove, "verify": verify,
                 "perturb": perturb, "mutate_reply": mutate_reply, "score": score}  # fmt: skip
     if sub not in handlers:

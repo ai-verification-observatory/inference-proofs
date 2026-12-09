@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DeepProve adapter (RFC-0005), standard library only.
+"""DeepProve adapter (systems/README.md), standard library only.
 
 Usage: entrypoint <info|setup|commit|prove|verify|mutate_reply> /io/job.json /io/out.json
 
@@ -15,7 +15,7 @@ Every upstream step is a program DeepProve ships at the pin, called with the fla
   reads the reply from the proof's IO, and releases one directory per request.
 - `verify` refuses: `deep-prove-cli verify` reads the verifier key only from the proof file, and
   AGENTS.md rule 6 forbids a key sent with the proof (README.md §Weights binding).
-- `mutate_reply` (RFC-0018 AD-6) changes one reply token in a proof where the verifier reads it
+- `mutate_reply` (STANDARD.md §6.2) changes one reply token in a proof where the verifier reads it
   (the IO input) and in the field the verifier pairs with it (the IO output one row before).
 
 IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories when the tests run this
@@ -40,7 +40,7 @@ WORKLOADS = ["l1-gpt2-p512-o512"]
 PROFILE = "prover-cpu-hosted"  # README.md §Machine
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
 STUB = os.environ.get("IPROOFS_DEEPPROVE_EXEC")
-OPTIONAL = ["mutate_reply"]  # RFC-0018 AD-6
+OPTIONAL = ["mutate_reply"]  # STANDARD.md §6.2
 WORKER = "/usr/local/bin/deep-prove-worker"
 STATE = "/io/state"
 PROOF = "proof.bin"  # deep-prove-cli verify picks the bincode reader by the `.bin` extension
@@ -81,7 +81,7 @@ def base(sub: str) -> dict[str, object]:
 
 
 def run(argv: list[str], *, cwd: str, env: dict[str, str] | None = None) -> None:
-    """One upstream process, logged to /io/commands.jsonl (RFC-0005 §Command log)."""
+    """One upstream process, logged to /io/commands.jsonl (STANDARD.md §5.2)."""
     started = time.monotonic_ns()
     real = [STUB, *argv] if STUB else argv
     p = subprocess.run([*map(mapped, real)], cwd=mapped(cwd),
@@ -359,7 +359,7 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
                              f"position {at}; the proof is of another prompt")  # fmt: skip
         io = read_io(buf, ids, head.end)
         reply = io.input[p : io.length]
-        os.rename(host(tmp), host(f"/io/proofs/{proof_id}"))  # atomic release (RFC-0005)
+        os.rename(host(tmp), host(f"/io/proofs/{proof_id}"))  # atomic release (systems/README.md)
         proofs.append({"proof_id": proof_id, "request_index": i, "parts": [PROOF],
                        "claimed_output": reply})  # fmt: skip
         if len(reply) < r:
@@ -380,7 +380,7 @@ def verify(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def mutate_reply(job: dict[str, Any]) -> dict[str, Any]:
-    """RFC-0018 AD-6 on a CPU: the proof with reply token `position` changed where the verifier
+    """STANDARD.md §6.2 on a CPU: the proof with reply token `position` changed where the verifier
     reads it, IO input element P + position, and in the element the verifier pairs with it, IO
     output element P + position - 1, the argmax of the row before (zkml/src/model/llm.rs
     L866-L875). Every other byte is unchanged; the response text, for logging only, is kept.
@@ -415,8 +415,6 @@ def main() -> int:
     job = json.loads(host(job_path).read_text())
     if job.get("subcommand") != sub:
         raise SystemExit(f"deepprove: job.json is for {job.get('subcommand')!r}, not {sub!r}")
-    if job.get("control_flags"):  # forbidden_flags is empty: no upstream flag weakens anything
-        raise SystemExit(f"deepprove: no control flag exists; refusing {job['control_flags']}")
     handlers = {"info": info, "setup": setup, "commit": commit, "prove": prove, "verify": verify,
                 "mutate_reply": mutate_reply}  # fmt: skip
     if sub not in handlers:

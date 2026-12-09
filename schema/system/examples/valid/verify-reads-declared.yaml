@@ -1,4 +1,4 @@
-# Shape only, with the parts verify reads and the one it does not (RFC-0008 §Parts the verifier reads).
+# Shape only, with the parts verify reads and the one it does not (STANDARD.md §6.2).
 schema: "system/1"
 name: "flashprove"
 kind: "prover"

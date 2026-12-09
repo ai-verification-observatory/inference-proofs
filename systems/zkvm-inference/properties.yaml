@@ -1,4 +1,4 @@
-# Statement facts of zkvm-inference's glyph (RFC-0018 GL-1), copied from darshankabariya/zkvm-inference at the
+# Statement facts of zkvm-inference's glyph (STANDARD.md §8.1), copied from darshankabariya/zkvm-inference at the
 # pin for the configuration the row runs (claim.yaml, `intgpt2-verify`). No state is typed. Every quote
 # was checked against the pin by program on 2026-12-03 (AUDIT.md).
 schema: "properties/2"
@@ -6,7 +6,7 @@ system: "zkvm-inference"
 configuration: "gpt2-greedy"
 upstream: {repo: "darshankabariya/zkvm-inference", commit: "b428baf966918c88d967ab99ba1d1b359343deef"}
 read: "2026-12-02"
-# RFC-0018 SI-4a: one sentence states both the committed model's computation and greedy decoding.
+# STANDARD.md §1.4 reason 2: one sentence states both the committed model's computation and greedy decoding.
 level_statement:
   sources_read: ["INTEGRATION.md", "specs/SPEC-0001-claim.md"]
   accept_is_model_reply:
@@ -92,7 +92,7 @@ petals:
       publicly_checkable:
         value: true
         quotes: [{text: "Anyone can check it in under a second, without the weights or a GPU, once the verifier is built.", url: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L42"}]
-# RFC-0018 SI-3: the system page's Statement block. intgpt2-verify takes the claimed reply in a request file the
+# STANDARD.md §4.4: the system page's Statement block. intgpt2-verify takes the claimed reply in a request file the
 # adapter writes from the harness record; the commitment is the harness's record of `commit`.
 verifier_inputs:
   program: "intgpt2-verify"

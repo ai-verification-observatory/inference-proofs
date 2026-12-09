@@ -1,4 +1,4 @@
-"""RFC-0018 AD-7 `score` on CPU: the head pass over given ids, the rows read from the dumps and
+"""STANDARD.md §7.5 `score` on CPU: the head pass over given ids, the rows read from the dumps and
 the top-k lists against hand-computed values. Every upstream process is stub_upstream.py, whose
 head dumps hold a vocabulary of 8."""
 
@@ -147,7 +147,7 @@ def test_prover_files_from_the_harness_are_put_where_the_extractor_reads_them(
 
 
 def test_the_scoring_image_is_the_pinned_image_plus_the_adapter() -> None:
-    """RFC-0018 FI-14: Dockerfile.score starts from system.yaml's image, the one the counted
+    """STANDARD.md §7.4: Dockerfile.score starts from system.yaml's image, the one the counted
     sessions ran, and adds only files of this directory."""
     here = Path(__file__).resolve().parents[1]
     text = (here / "Dockerfile.score").read_text()

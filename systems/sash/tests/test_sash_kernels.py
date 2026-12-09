@@ -514,7 +514,7 @@ C3 = {"id": "C3", "perturbation": {"tensor": "t", "index": 0, "old": "00", "new"
 
 
 def test_a_control_commit_makes_the_commitment_and_no_kernel(adapter: ModuleType) -> None:
-    """A MODEL control's commit (W', RFC-0008 C3): witness and model roots, then no emission
+    """A MODEL control's commit (W', §6.2 C3): witness and model roots, then no emission
     and no build, since no proof is made from its state."""
     out = run_step(adapter, "commit", model_dir="/models", control=C3)
     ran = commands(adapter)

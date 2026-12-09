@@ -34,7 +34,7 @@
       "type": "object"
     },
     "asserted": {
-      "$comment": "an asserted input copied from the workload record (WB-4, INV-DERIVE-3)",
+      "$comment": "an asserted input copied from the workload record (INV-DERIVE-3)",
       "allOf": [
         {
           "$ref": "#/$defs/reported"
@@ -249,7 +249,7 @@
       ]
     },
     "inputs": {
-      "$comment": "WB-4: the workload record's inputs to D-APT-S and D-SPAB-S at run time, so G4 recomputes from the run, not from the workload file at HEAD; INV-DERIVE-8: the profile's GPU count, input of D-GSPT-S and D-COST-1K-S",
+      "$comment": "The workload record's inputs to D-APT-S and D-SPAB-S at run time, so G4 recomputes from the run, not from the workload file at HEAD; INV-DERIVE-8: the profile's GPU count, input of D-GSPT-S and D-COST-1K-S",
       "additionalProperties": false,
       "properties": {
         "active_parameters_per_token": {

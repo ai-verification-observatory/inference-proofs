@@ -1,4 +1,4 @@
-# DeepProve adapter (RFC-0005), built by the RFC-0014 rules and following upstream's own
+# DeepProve adapter (systems/README.md), built by the Dockerfile rules (STANDARD.md §11.1) and following upstream's own
 # docker/deep-prove-worker.dockerfile at the pin (its build packages: git, protobuf-compiler,
 # libssl-dev, pkg-config, cmake, build-essential, g++, libclang-dev) with the rust-toolchain.toml
 # nightly, both programs built with `--locked` and default features (CPU: the ndarray backend
@@ -19,7 +19,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Ubuntu packages at exact versions (PIN-5), checked by apt against the archive's signed index
 # (versions read in this base image on 2026-11-11). ca-certificates for cargo's downloads,
 # python3 for the entrypoint; strace is not upstream's: the runner traces each verify call's
-# file opens (RFC-0018 CH-4). ca-certificates' version is an ARG: its dotted tail reads as an
+# file opens (STANDARD.md §6.4). ca-certificates' version is an ARG: its dotted tail reads as an
 # address to the secret scan (G9 SEC-5) unless it sits in a version field.
 ARG CA_CERTIFICATES_VERSION=20260816ubuntu0.24.04.2
 RUN apt-get update \

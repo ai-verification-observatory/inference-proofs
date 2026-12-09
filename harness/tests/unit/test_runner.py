@@ -74,7 +74,7 @@ def test_state_machine_happy_path(tmp_path: Path) -> None:
 
 
 def test_g4_survives_a_weight_bits_correction(tmp_path: Path) -> None:
-    """RFC-0003 WB-4: the runner copies the workload's asserted inputs into run.json `inputs`
+    """§4.2 #20: the runner copies the workload's asserted inputs into run.json `inputs`
     and D-SPAB-S points there, so correcting the workload file's weight bits after the run
     leaves G4 clean (it does not read the workload file at HEAD)."""
     run_dir = runner().run(spec(tmp_path / "results"))
@@ -224,7 +224,7 @@ def closed_job(monkeypatch: pytest.MonkeyPatch, claim_class: str, card: Path | N
 def test_closed_workload_class_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, card: Path | None, message: str
 ) -> None:
-    """RFC-0003 §Divisions: a job whose card class differs from the closed workload's, or whose
+    """A job whose card class differs from the closed workload's, or whose
     system has no card, fails at resolution with a `config` error; no container step runs."""
     closed_job(monkeypatch, "next-token/exact-match/committed-weights", card)
     doc = read(runner().run(spec(tmp_path)))
@@ -248,7 +248,7 @@ def test_closed_workload_same_class_runs(tmp_path: Path, monkeypatch: pytest.Mon
 def test_run_json_names_the_card_its_manifest_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RFC-0016 OVR-5 reads a run's card from `run.json` `claim`: the runner writes there the
+    """The site reads a run's card from `run.json` `claim` (§4.4): the runner writes there the
     card its manifest records (the fake system has none, so a card is lent to it)."""
     from iproofs import runner as runner_module  # noqa: PLC0415
 
@@ -261,7 +261,7 @@ def test_run_json_names_the_card_its_manifest_records(
 
 
 def test_closed_workload_reference_has_no_card() -> None:
-    """A reference system has no card (RFC-0015) and runs on a closed workload."""
+    """A reference system has no card (§4.5) and runs on a closed workload."""
     from iproofs.workloads import load_workload  # noqa: PLC0415
 
     ref = load(ROOT / "systems/ref-serve/system.yaml", REGISTRY)
@@ -320,7 +320,7 @@ class WithPhases:
 
 
 def test_adapter_phases_recorded_per_step(tmp_path: Path) -> None:
-    """RFC-0004 `adapter_phases.<step>.<name>`: each phase's seconds, a name reported twice
+    """§4.3 `adapter_phases.<step>.<name>`: each phase's seconds, a name reported twice
     summed, labelled adapter-reported; no metric reads them (INV-GRADE-2)."""
     run_dir = runner(WithPhases()).run(spec(tmp_path))
     doc = read(run_dir)
@@ -363,7 +363,7 @@ def test_no_phases_reported_records_none(tmp_path: Path) -> None:
 
 class SymlinkProverFile(WithPhases):
     """WithPhases, its commit naming a prover file that is a symlink, which the harness
-    refuses to take (RFC-0014)."""
+    refuses to take (§11.1)."""
 
     def run(self, image: str, subcommand: str, io_dir: Path, **kw: object) -> StepResult:
         result = super().run(image, subcommand, io_dir, **kw)

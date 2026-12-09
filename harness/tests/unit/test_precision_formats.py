@@ -1,6 +1,6 @@
-"""PM-1, PM-2 and PM-4 (RFC-0015) agree: a declared bf16 for an fp16 workload is a valid
-substitution (another float format, PM-4), and W8A8 for int8 is the same precision, so it
-needs none; COST-1 (RFC-0006) refuses a negative price and leaves 0, the unpriced
+"""PM-1, PM-2 and the float-format rule (STANDARD.md §4.5) agree: a declared bf16 for an fp16
+workload is a valid substitution (another float format), and W8A8 for int8 is the same
+precision, so it needs none; COST-1 (§4.6) refuses a negative price and leaves 0, the unpriced
 placeholder, to the freeze (C6)."""
 
 from iproofs.validate.cost import _problem

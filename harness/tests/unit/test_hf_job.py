@@ -316,7 +316,7 @@ def test_serving_profile_binds_every_gpu(tmp_path: Path) -> None:
 
 def test_step_fields_high_and_replay(tmp_path: Path) -> None:
     """A step's `:high` is a high-load production-serving job and `:from=DIR` replays the run
-    DIR of the mounted bucket (SRV-1, SRV-8); an unknown field stops the job."""
+    DIR of the mounted bucket (§3.2, §4.5); an unknown field stops the job."""
     repo, head, env = stubbed(tmp_path)
     step = "fp-maverick-w1024-b24:1:high:from=runs/t/dev-results/v0.1/flashprove/r1"
     done = job(repo, "run", "ref-serve", step, IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="5000",

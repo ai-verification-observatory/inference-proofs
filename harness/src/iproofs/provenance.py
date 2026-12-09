@@ -358,7 +358,7 @@ def machine_record(  # noqa: PLR0913 (one keyword per record input)
     gpu_indices: Sequence[int] = (),
 ) -> dict[str, object]:
     """§4.6: the machine record, exactly the listed fields, every string redacted.
-    `gpu_indices` lists every bound GPU of a serving job (R6); with more than one, the record
+    `gpu_indices` lists every bound GPU of a serving job (§4.6); with more than one, the record
     adds `bound_indices`, `numa_nodes` and `nvlink_active_links`. Every visible unbound GPU is
     read for PC-GPU-IDLE (`unbound_samples`), and `/dev/shm` for PC-SHM."""
     cpu = host.cpu() | {

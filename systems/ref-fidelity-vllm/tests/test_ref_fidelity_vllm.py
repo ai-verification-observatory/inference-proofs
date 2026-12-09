@@ -110,7 +110,7 @@ def test_info_validates(adapter: ModuleType) -> None:
     assert out["upstream_commit"] == "5df63a7203cdb9328d824a27b682e77c7b9928be"
 
 
-# ---------------------------------------------------------------- teacher-forced (FI-10 to FI-13)
+# ---------------------------------------------------------------- teacher-forced (§7.4, §7.5)
 
 REPLY_LEN = 4
 
@@ -231,7 +231,7 @@ def test_fewer_listed_tokens_than_asked_fails_the_pass(adapter: ModuleType) -> N
 def test_replies_leave_end_tokens_unmasked(
     adapter: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # min_tokens masks end tokens until the reply is that long; RFC-0018 wants a greedy end
+    # min_tokens masks end tokens until the reply is that long; STANDARD.md §2 wants a greedy end
     # token emitted, so replies ask for ignore_eos and no min_tokens
     asked: list[object] = []
 

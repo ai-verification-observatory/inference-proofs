@@ -32,7 +32,7 @@ def test_upstream_pinned_and_checked() -> None:
     build = dockerfile.split("FROM fetch", 1)[1]
     assert "patch" not in build
     assert "sed " not in build
-    assert "strace=" in dockerfile  # RFC-0018 CH-4
+    assert "strace=" in dockerfile  # STANDARD.md §6.4
 
 
 def test_info_and_setup(adapter: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:

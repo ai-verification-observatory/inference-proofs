@@ -21,14 +21,14 @@ are the same there). The adapter, the claim card and `properties.yaml` were audi
 | `info` | none |
 | `setup` | none. Everything the steps need depends on the weights, so `commit` makes it. A session that reuses a setup restores `/io/state` after `setup` and refuses one that holds files (`harness/src/iproofs/setups.py`) |
 | `commit` | `python3 -m intgpt2.convert --model /models/model.safetensors --config /models/config.json --calibration <convert>/calibration/calibration.tokens.txt --out /io/state/gpt2-int.bin --report /io/state/gpt2-int.bin.report.json`, as [`scripts/m1-setup.sh` L91-L92](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/scripts/m1-setup.sh#L91-L92) calls it, recording the SHA-256 of the two files it read in `/io/state/converted.json`; then `intgpt2 commit --weights /io/state/gpt2-int.bin`, which prints the model commitment, the SHA-256 of the integer weights file ([INTEGRATION.md L64-L68](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L64-L68)). With `setup_state` (a reused setup), the restored `/io/state` must hold the file converted from these model files, and it must hash to the setup's commitment; nothing is converted |
-| `prove` | first, for every request `i`, between the marks `generation.start` and `generation.end` (AD-4): `intgpt2 make-request --weights W --tokens /io/work/prompt-i.txt --id ri --prompt 512 --new 512`; then, a request at a time: `intgpt2 witness --weights W --request /io/work/request-i.txt --out /io/work/hints.bin`, then `intgpt2-sp1 prove --prover cuda --weights W --request /io/work/request-i.txt --hints /io/work/hints.bin --proof /io/proofs/.tmp-req-i/reply.proof` ([INTEGRATION.md L83-L90](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L83-L90); [crates/README.md L359-L390](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L359-L390)). The environment carries the three SP1 settings of upstream's recorded proving configuration: `SP1_WORKER_VERIFY_INTERMEDIATES=false SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_NUM_CORE_WORKERS=8` ([INTEGRATION.md L130-L138](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L130-L138)). The first turns off SP1's check of each shard proof inside the prover; the final proof is still verified there and by `verify`. `TMPDIR` is `/io/work/tmp` (see [Machine needs](#machine-needs)) |
+| `prove` | first, for every request `i`, between the marks `generation.start` and `generation.end` (§4.3): `intgpt2 make-request --weights W --tokens /io/work/prompt-i.txt --id ri --prompt 512 --new 512`; then, a request at a time: `intgpt2 witness --weights W --request /io/work/request-i.txt --out /io/work/hints.bin`, then `intgpt2-sp1 prove --prover cuda --weights W --request /io/work/request-i.txt --hints /io/work/hints.bin --proof /io/proofs/.tmp-req-i/reply.proof` ([INTEGRATION.md L83-L90](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L83-L90); [crates/README.md L359-L390](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L359-L390)). The environment carries the three SP1 settings of upstream's recorded proving configuration: `SP1_WORKER_VERIFY_INTERMEDIATES=false SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_NUM_CORE_WORKERS=8` ([INTEGRATION.md L130-L138](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L130-L138)). The first turns off SP1's check of each shard proof inside the prover; the final proof is still verified there and by `verify`. `TMPDIR` is `/io/work/tmp` (see [Machine needs](#machine-needs)) |
 | `verify` | `intgpt2-verify --proof <proof_dir>/reply.proof --request /io/verify/request.txt --commitment <commitment_id>`. The request file is written from the harness's prompt, claimed reply and commitment ([INTEGRATION.md L142-L152](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L142-L152)) |
-| `perturb` (AD-5) | the converter (as in `commit`) on W and on W′, and `intgpt2 commit` on both integer files. See [The MODEL check's weight change](#the-model-checks-weight-change-perturb) |
-| `score` (AD-7) | `intgpt2 greedy --weights W --tokens /io/work/score.tokens.txt --new N` ([crates/README.md L226](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L226)), on one sequence: the prompt, then the reply's first `t` tokens, with `N` the positions left. The tokens it prints are the integer model's choices at positions `t`, `t + 1`, and so on for as long as they equal the reply's own, and at the first position where they differ; the step keeps those and asks again from the position after it. Upstream has no single teacher-forced command at the pin; this gives, at each position, the token a call on that position's prefix alone prints (checked on prompt 0 of the level's GPT-2 rung at all 512 positions). The command prints token ids and no probability: `top_k` must be 0, and KL prints "not measured". Nothing is proved |
+| `perturb` (§6.2) | the converter (as in `commit`) on W and on W′, and `intgpt2 commit` on both integer files. See [The MODEL check's weight change](#the-model-checks-weight-change-perturb) |
+| `score` (§7.5) | `intgpt2 greedy --weights W --tokens /io/work/score.tokens.txt --new N` ([crates/README.md L226](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L226)), on one sequence: the prompt, then the reply's first `t` tokens, with `N` the positions left. The tokens it prints are the integer model's choices at positions `t`, `t + 1`, and so on for as long as they equal the reply's own, and at the first position where they differ; the step keeps those and asks again from the position after it. Upstream has no single teacher-forced command at the pin; this gives, at each position, the token a call on that position's prefix alone prints (checked on prompt 0 of the level's GPT-2 rung at all 512 positions). The command prints token ids and no probability: `top_k` must be 0, and KL prints "not measured". Nothing is proved |
 
 Not built:
-- `logprobs` (AD-2). llama.cpp cannot load the committed file, so KL prints "not measured".
-- `mutate_reply` (AD-6). Not needed: the verifier takes the claimed reply as an input.
+- `logprobs`. llama.cpp cannot load the committed file, so KL prints "not measured".
+- `mutate_reply` (§6.2). Not needed: the verifier takes the claimed reply as an input.
 
 ## Verdict mapping
 
@@ -74,8 +74,8 @@ Every step of a session reads the file `commit` wrote, so a session is consisten
 - `forbidden_flags: --any-program, --unchecked`. "Two options and a command exist only for the tests of the
   verifier, which must refuse what they make"
   ([crates/README.md L392-L394](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L392-L394)).
-  The adapter passes neither, refuses every control flag, and refuses a call that carries one before it starts
-  (RFC-0005 §Weakening configurations). The command, `prove-elf`, is not a flag, and the adapter never calls it.
+  The adapter passes neither and refuses a call that carries one before it starts
+  (STANDARD.md §13, weakening flags). The command, `prove-elf`, is not a flag, and the adapter never calls it.
   No weakened-prover control is registered: with honest inputs, `--unchecked` gives an ordinary proof.
 
 ### One proof per request
@@ -85,7 +85,7 @@ Upstream can prove a batch of 1 to 256 requests in one proof
 This adapter proves one request a proof, because:
 - a proof entry has one `request_index` (`schema/adapter-out/1.schema.json`);
 - `verify` takes one prompt and one reply;
-- five releases give a steady state, where one release could not (CO-3);
+- the harness times each proof's release on its own;
 - upstream finds that batching full requests gains little: 1.11 times less prover gas each for two requests of
   512 + 512 in SP1's executor (derived upstream; same link).
 
@@ -163,16 +163,16 @@ from one request).
 
 ## Level 1
 
-### The reply (AD-3)
+### The reply (§2)
 
 `make-request` writes the integer model's own greedy reply. A reply that is not exactly it makes the guest stop,
 with no proof ([INTEGRATION.md L79-L81](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L79-L81)).
 An end token (50256) does not stop it, and the statement covers every one of the 512 reply tokens
 ([SPEC-0001 L34-L35](https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0001-claim.md#L34-L35)).
 `prove` makes every reply before the first proof, between the marks `generation.start` and `generation.end`
-(AD-4), so the harness times generation itself. Each release after the marks is one request's witness and proof.
+(§4.3), so the harness times generation itself. Each release after the marks is one request's witness and proof.
 
-### P1 (RFC-0008)
+### P1 (§6.2)
 
 The harness hands `prove` the honest state of `commit` with `/models` = W′.
 1. `prove` hashes `/models` and finds it is not what `commit` converted.
@@ -220,3 +220,12 @@ project, and it does not count.
 `uv run pytest systems/zkvm-inference/tests` runs on a CPU: every upstream process is `tests/zkvm_stub.py`, and
 `tests/fixtures/verifier` holds the real verifier's own output (see [Verdict mapping](#verdict-mapping)).
 `uv run iproofs level check` passes.
+
+## Plan
+
+[`plan.yaml`](plan.yaml) is this system's plan (STANDARD.md §10): for each of the 20 figures of §4.2 and each of the six checks, the upstream command at the pin, the record field it fills and the evidence (a test or a stored run); the time limit of every call per profile (§10.2); and the campaign's jobs. `uv run iproofs plan check systems/zkvm-inference/plan.yaml` prints each limit beside the slowest stored call it guards, each job's cost and the campaign's total, and names every entry still empty. No paid job launches while an entry it rests on is empty (§13).
+
+- Sessions run on `prover-h200-hosted`; every timed verify runs on `verifier-cpu-hosted` (§6.4).
+- Generation is timed by the harness between the adapter's generation marks (§4.3).
+- Setup makes nothing: the commitment is the weights files' sha256, so setup output is deterministic.
+- Each counted session keeps its proofs and commits W′ in the same job for P1.

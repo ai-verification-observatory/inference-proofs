@@ -1,7 +1,7 @@
 """Command-line entry point: argparse, exit codes.
 
 Handlers import their modules lazily, so `iproofs --help` loads no optional extra
-(INV-ARCH-6) and starts fast (budget B-CLI-START).
+(INV-ARCH-6) and starts fast.
 """
 
 import argparse

@@ -1,4 +1,4 @@
-# DeepProve (RFC-0005). Values and their upstream sources: systems/deepprove/README.md.
+# DeepProve (systems/README.md). Values and their upstream sources: systems/deepprove/README.md.
 schema: "system/1"
 name: "deepprove"
 kind: "prover"
@@ -16,7 +16,7 @@ image:
 base:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
   digest: "sha256:132904786f54bd3ad4afe5d4137870dfdb89d4ff2987286fa464d713cc27a508"
-# l1-gpt2-p512-o512 (RFC-0018 Level 1): 512 + 512 on GPT-2 124M, five requests a session, one
+# l1-gpt2-p512-o512 (STANDARD.md §3.1): 512 + 512 on GPT-2 124M, five requests a session, one
 # worker call and one proof per request. README.md §Level 1 has the route and the open items.
 workloads: ["l1-gpt2-p512-o512"]
 # README.md §Machine: the documented route proves on CPU (the publisher's figures are from a

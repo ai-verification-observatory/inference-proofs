@@ -1,4 +1,4 @@
-"""RFC-0006 §Verifier profile emulation and RFC-0005 §Container invocation for `verify`."""
+"""Verifier profile emulation (STANDARD.md §4.6) and the container invocation of `verify`."""
 
 import json
 from pathlib import Path

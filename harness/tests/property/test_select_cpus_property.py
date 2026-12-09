@@ -1,4 +1,4 @@
-"""TC-CPU-DETERMINISTIC (RFC-0006): same input, same output; disjoint sets; real CPUs."""
+"""TC-CPU-DETERMINISTIC (STANDARD.md §4.6): same input, same output; disjoint sets; real CPUs."""
 
 from hypothesis import given
 from hypothesis import strategies as st

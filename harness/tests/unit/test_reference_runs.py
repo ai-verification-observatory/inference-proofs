@@ -146,7 +146,7 @@ def _in_process_any(  # type: ignore[no-untyped-def]
 
 
 def test_recompute_agreement(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """RC-1, RC-3 and RC-5: the source run's claims reach the recompute job, every position is
+    """The source run's claims reach the recompute job, every position is
     compared, and the counts are run metrics. The fake recomputes the same function, so all
     agree until a claim is changed."""
     monkeypatch.setattr("iproofs.cli._containers", _in_process_any)
@@ -185,7 +185,7 @@ def test_recompute_needs_claims(repo: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_agreement_positions() -> None:
-    """RC-7: positions after the first disagreement are still compared; lengths must match."""
+    """Positions after the first disagreement are still compared; lengths must match."""
     from iproofs.errors import IProofsError  # noqa: PLC0415
     from iproofs.runner import agreement  # noqa: PLC0415
 

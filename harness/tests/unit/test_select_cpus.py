@@ -1,4 +1,5 @@
-"""RFC-0006 §CPU and memory selection: TC-CPU-2SOCKET-SMT, TC-CPU-SMALL-NODE, TC-CPU-SMT-OFF."""
+"""CPU and memory selection (STANDARD.md §4.6): TC-CPU-2SOCKET-SMT, TC-CPU-SMALL-NODE,
+TC-CPU-SMT-OFF."""
 
 from pathlib import Path
 

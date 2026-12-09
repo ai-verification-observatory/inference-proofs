@@ -1,4 +1,4 @@
-# Shape only (RFC-0005 §system.yaml).
+# Shape only (systems/README.md).
 schema: "system/1"
 name: "flashprove"
 kind: "prover"

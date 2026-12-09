@@ -1,4 +1,4 @@
-# zkvm-inference claim card (RFC-0002). Every value is copied from darshankabariya/zkvm-inference at
+# zkvm-inference claim card (STANDARD.md §4.4). Every value is copied from darshankabariya/zkvm-inference at
 # the pinned commit, or is "not stated" where that repository is silent (INV-CLAIM-2). Each source was
 # read at the pin on 2026-12-03 (AUDIT.md).
 # Upstream states no security level: "Research code: two models proved end to end; no security claim yet."

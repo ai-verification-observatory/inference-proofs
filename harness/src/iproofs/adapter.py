@@ -375,7 +375,7 @@ def _tail(text: str) -> tuple[str, ...]:
 
 class DockerRunner:
     """Runs adapter calls with the docker CLI; the only place a container is started.
-    Timing goes through `iproofs.measure.timed_call` (T-1, INV-ARCH-4)."""
+    Timing goes through `iproofs.measure.timed_call` (§4.2, INV-ARCH-4)."""
 
     MODE = "docker"  # a verify-trace record's `mode` (§6.4)
 

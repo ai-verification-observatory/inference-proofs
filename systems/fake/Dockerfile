@@ -1,4 +1,4 @@
-# Fake system for CI (RFC-0005 §Reference implementations), built by the RFC-0014 rules:
+# Fake system for CI (systems/README.md), built by the Dockerfile rules (STANDARD.md §11.1):
 # B1 every FROM by digest; B2 one `fetch` stage downloading every input in inputs.lock (none for
 # the fake); B3 `RUN --network=none` after it; B5 /opt/iproofs/inputs.json; B6 the adapter
 # commit and dirty flag as build arguments. Build with the systems/ directory as context:

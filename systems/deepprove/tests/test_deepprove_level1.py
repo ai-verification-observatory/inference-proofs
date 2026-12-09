@@ -1,4 +1,4 @@
-"""Level 1 (RFC-0018) on CPU: the worker's argv, the prompt as text and the token check, five
+"""Level 1 (STANDARD.md §3) on CPU: the worker's argv, the prompt as text and the token check, five
 requests a session with one proof released per request, the end token, the commit and verify
 wiring (verify refuses: AGENTS.md rule 6), and C1's mutation. Every upstream process is
 deepprove_stub.py, whose proof files follow the layout README.md §Proof file reads."""
@@ -90,7 +90,7 @@ def test_one_commit_five_proofs_each_with_its_reply(adapter: ModuleType) -> None
         assert argv[argv.index("--max-new-tokens") + 1] == "512"
         text = argv[-1].removeprefix("--prompt=")
         assert [stub.byte_ids()[b] for b in text.encode()] == prompt
-    check_requests(AdapterOut.from_tree(done["prove"]), 512)  # RFC-0017 INV-REQ-2
+    check_requests(AdapterOut.from_tree(done["prove"]), 512)  # INV-REQ-2, STANDARD.md §6.1
 
 
 def test_prove_refuses_a_proof_of_other_tokens(
@@ -108,7 +108,7 @@ def test_end_token_shortens_the_reply_and_coverage_fails(
     adapter: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The worker stops at 50256 (llm.rs L476-L481): the proof claims 100 tokens, prove says so,
-    and the harness's coverage check refuses the request (RFC-0017 INV-REQ-2)."""
+    and the harness's coverage check refuses the request (INV-REQ-2, STANDARD.md §6.1)."""
     monkeypatch.setenv("IPROOFS_DEEPPROVE_STUB_EOS", "100")
     done = session(adapter, PROMPTS[:1])
     (proof,) = done["prove"]["proofs"]
@@ -116,15 +116,6 @@ def test_end_token_shortens_the_reply_and_coverage_fails(
     assert "stops after 100 of 512 tokens" in done["prove"]["warnings"][0]
     with pytest.raises(IProofsError, match="INV-REQ-2"):
         check_requests(AdapterOut.from_tree(done["prove"]), 512)
-
-
-def test_control_flags_refused(adapter: ModuleType) -> None:
-    adapter.host("/io/prompts.jsonl").write_text(json.dumps(PROMPTS[0]) + "\n")
-    with pytest.raises(SystemExit, match="no control flag exists"):
-        run_step(adapter, "prove", commitment_id="sha256:x", model_dir="/models",
-                 prover_files=[], prompts_file="/io/prompts.jsonl", batch_size=1, batches=1,
-                 control=True, control_flags=["--anything"])  # fmt: skip
-    assert commands(adapter) == []
 
 
 # ------------------------------------------------------------------ commit and verify
@@ -164,7 +155,7 @@ def test_verify_checks_the_record_first(adapter: ModuleType) -> None:
         run_step(adapter, "verify", **verify_job(c, verifier_files=["/io/state/other.json"]))
 
 
-# ------------------------------------------------------------------ C1 (RFC-0018 AD-6)
+# ------------------------------------------------------------------ C1 (STANDARD.md §6.2)
 
 
 def mutate(adapter: ModuleType, position: int, token: int) -> dict[str, Any]:

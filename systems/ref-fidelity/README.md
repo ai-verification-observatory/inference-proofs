@@ -96,3 +96,7 @@ In short, single-prompt scores on multi-slot runs carry a few positions of run-t
 ## Tests
 
 The CPU test suite in `tests/` verifies `drop_blocks.py` on a small synthetic GGUF (read back by the harness GGUF parser), the EOS continuation loop against a mock server, a complete `reference` call using fake llama.cpp binaries (checking file creation, reply writing, graceful handling of a failing control, cleanup, and `out.json` validity), request formatting, and Dockerfile rules (§11.1).
+
+## Plan
+
+[`plan.yaml`](plan.yaml) (STANDARD.md §10, §7) lists no call: `iproofs fidelity run` drives this reference, and each of its calls takes the rung job's `call_limit_s` in `reference/<release>-plan.yaml`, checked there against the slowest stored fidelity call of the rung (§10.2).

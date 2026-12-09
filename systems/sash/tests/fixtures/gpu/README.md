@@ -1,6 +1,6 @@
 # SASH GPU fixtures
 
-`commit.out.json`, `prove.out.json`, and `verify.out.json` are adapter outputs captured from a single `sash-l31-8b-c1024` job on a rented H100 SXM (hosted execution, RFC-0006) on 2026-11-05.
+`commit.out.json`, `prove.out.json`, and `verify.out.json` are adapter outputs captured from a single `sash-l31-8b-c1024` job on a rented H100 SXM (hosted execution, STANDARD.md §4.6) on 2026-11-05.
 
 - The image was an unpushed development build of `systems/sash/Dockerfile` at adapter commit `9c07cd84ffa6675ed13e507cbf00ba444fd3c6f8`, built in a Docker VM.
 - `commit` ran through the harness.

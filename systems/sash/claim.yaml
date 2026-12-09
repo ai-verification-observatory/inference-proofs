@@ -1,7 +1,7 @@
-# SASH claim card (RFC-0002), draft. Every value is copied from sg-ai-safety-hub/zk-inference-prover
+# SASH claim card (STANDARD.md §4.4), draft. Every value is copied from sg-ai-safety-hub/zk-inference-prover
 # at the pinned commit, or is "not stated" where that repository is silent (INV-CLAIM-2).
 # Unreviewed: no SASH team member has been reached (see the comment at the top of system.yaml), so
-# reviewed_by is empty and rows carry "card not reviewed by system maintainers" (RFC-0002 §Rules 5).
+# reviewed_by is empty and rows carry "card not reviewed by system maintainers" (STANDARD.md §4.4).
 # Facts stated only in the companion results repository (zk-inference-results) are not used here,
 # because every source must sit at the card's upstream commit (INV-CLAIM-3). One such fact a reviewer
 # should weigh: "The commitment is a function of the weights as this harness loads and quantizes

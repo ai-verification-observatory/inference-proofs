@@ -1,5 +1,5 @@
 """commit, prove and verify end to end on CPU, every upstream process replaced by
-stub_upstream.py; and the weakening-flag guard (RFC-0005 §Weakening configurations)."""
+stub_upstream.py; and the weakening-flag guard (STANDARD.md §13, weakening flags)."""
 
 import json
 from collections.abc import Callable
@@ -116,7 +116,7 @@ def test_verify_outcomes(step: Step, proved: dict[str, Any], monkeypatch: pytest
 
 
 def test_another_claimed_output_is_a_note_not_a_verdict(step: Step, proved: dict[str, Any]) -> None:
-    """RFC-0018 AD-6: boundary-grid takes no claimed output, so the adapter's comparison with the
+    """STANDARD.md §6.2: boundary-grid takes no claimed output, so the adapter's comparison with the
     proof's ids is recorded and decides nothing."""
     out = verify(step, proved, claimed=[*TOK[:-1], 7])
     assert out["verdict"] == "accept"
@@ -131,29 +131,6 @@ def test_verify_refuses_files_other_than_the_commitment(
     adapter.host("/io/state/model-roots.json").write_text("[]")
     with pytest.raises(SystemExit, match="commitment_id"):
         verify(step, proved)
-
-
-@pytest.mark.parametrize("flag", ["--unsound-skip-argmax", "--unsound-argmax-lax"])
-def test_forbidden_flags_guarded(adapter: ModuleType, step: Step, flag: str) -> None:
-    """INV-ADAPTER-10: refused outside a control job, before any upstream process starts."""
-    adapter.host("/io/prompts.jsonl").write_text(json.dumps(PROMPT) + "\n")
-    job = prove_job({"commitment_id": "sha256:" + "0" * 64, "prover_files": []})
-    with pytest.raises(SystemExit, match="refusing"):
-        step("prove", valid=False, control=False, control_flags=[flag], **job)
-    assert commands(adapter) == []
-
-
-def test_control_flags_reach_the_prover(adapter: ModuleType, step: Step,
-                                        proved: dict[str, Any]) -> None:  # fmt: skip
-    """In a control job the flag goes to compose-chunks and the kernel emission, nothing else."""
-    for p in adapter.host("/io/proofs").iterdir():
-        p.rename(p.with_name("old-" + p.name))
-    c = proved["commit"]
-    out = step("prove", control=True, control_flags=["--unsound-skip-argmax"], **prove_job(c))
-    assert out["proofs"][0]["proof_id"] == "req-0"
-    with_flag = argvs(adapter, "--unsound-skip-argmax")
-    assert {a[1] for a in with_flag} == {"compose-chunks", "cudaemit", "genemit"}
-    assert json.loads(adapter.host("/io/binding.json").read_text())["unsound_skips"] == ["argmax"]
 
 
 def test_ragged_shape_refused(adapter: ModuleType, step: Step) -> None:

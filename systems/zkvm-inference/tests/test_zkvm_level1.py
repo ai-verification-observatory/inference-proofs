@@ -1,8 +1,8 @@
-"""Level 1 (RFC-0018) on CPU: a session of five requests with one proof released per request, the
-end token kept in the reply, the commit and verify wiring (a reused setup included), the verdict of
-every captured output of the real verifier (INV-ADAPTER-9), the controls C1 to C5 and P1's path (C8
-needs a proof of two parts or more), and perturb (AD-5). Every upstream process is zkvm_stub.py;
-tests/fixtures/verifier holds the real verifier's own output."""
+"""Level 1 (STANDARD.md §3) on CPU: a session of five requests with one proof released per request,
+the end token kept in the reply, the commit and verify wiring (a reused setup included), the
+verdict of every captured output of the real verifier (INV-ADAPTER-9), the controls C1 to C5 and
+P1's path (C8 needs a proof of two parts or more), and perturb (§6.2). Every upstream process is
+zkvm_stub.py; tests/fixtures/verifier holds the real verifier's own output."""
 
 import json
 import shutil
@@ -151,7 +151,7 @@ def test_one_commit_five_proofs_each_with_its_reply(adapter: ModuleType) -> None
     assert done["prove"]["warnings"] == []
     assert not list(adapter.host("/io/proofs").glob(".tmp-*"))
     assert not adapter.host("/io/work/hints.bin").exists()  # 782,698,496 bytes a request upstream
-    check_requests(AdapterOut.from_tree(done["prove"]), 512)  # RFC-0017 INV-REQ-2
+    check_requests(AdapterOut.from_tree(done["prove"]), 512)  # INV-REQ-2, STANDARD.md §6.1
     phases = {p["name"] for p in done["prove"]["phases"]}
     assert phases == {"weights", "generation", "witness", "proving"}
 
@@ -179,7 +179,7 @@ def test_the_argv_of_each_request(adapter: ModuleType) -> None:
 
 
 def test_every_reply_is_made_before_the_first_proof_between_the_marks(adapter: ModuleType) -> None:
-    """RFC-0018 AD-4: generation is a phase of its own, so the harness times it by the two marks,
+    """STANDARD.md §4.3: generation is a phase of its own, so the harness times it by the two marks,
     and each release after them is one request's witness and proof."""
     session(adapter)
     steps = [a[1] for a in commands(adapter) if a[1] in ("make-request", "witness", "prove")]
@@ -193,7 +193,7 @@ def test_every_reply_is_made_before_the_first_proof_between_the_marks(adapter: M
 
 
 def test_an_end_token_stays_in_the_reply_and_the_reply_goes_on(adapter: ModuleType) -> None:
-    """RFC-0018 §Terms, Request: upstream's make-request does not stop at 50256 (the stub writes it
+    """STANDARD.md §2, Request: upstream's make-request does not stop at 50256 (the stub writes it
     at position 100, as a model would choose it)."""
     (proof,) = session(adapter, PROMPTS[:1])["prove"]["proofs"]
     assert proof["claimed_output"][100] == stub.EOS
@@ -205,15 +205,6 @@ def test_batch_size_above_one_refused_before_any_process(adapter: ModuleType) ->
     with pytest.raises(SystemExit, match="batch_size must be 1"):
         run_step(adapter, "prove", commitment_id="x" * 64, model_dir="/models", prover_files=[],
                  prompts_file="/io/prompts.jsonl", batch_size=2, batches=1)  # fmt: skip
-    assert commands(adapter) == []
-
-
-def test_control_flags_refused(adapter: ModuleType) -> None:
-    adapter.host("/io/prompts.jsonl").write_text(json.dumps(PROMPTS[0]) + "\n")
-    with pytest.raises(SystemExit, match="no control flag is used"):
-        run_step(adapter, "prove", commitment_id="x" * 64, model_dir="/models", prover_files=[],
-                 prompts_file="/io/prompts.jsonl", batch_size=1, batches=1, control=True,
-                 control_flags=["--unchecked"])  # fmt: skip
     assert commands(adapter) == []
 
 
@@ -252,7 +243,7 @@ def test_a_bound_gpu_other_than_0_is_refused_before_any_process(
 
 
 def test_a_forbidden_flag_is_refused_before_its_process(adapter: ModuleType) -> None:
-    """RFC-0005 §Weakening configurations: no call carries a prefix of system.yaml's
+    """STANDARD.md §13, weakening flags: no call carries a prefix of system.yaml's
     forbidden_flags, which are the adapter's own list and the claim card's."""
     listed = yaml.safe_load((SYSTEM / "system.yaml").read_text())["forbidden_flags"]
     assert listed == adapter.FORBIDDEN_FLAGS
@@ -336,7 +327,7 @@ def perturbed(adapter: ModuleType) -> dict[str, Any]:
 def test_p1_proving_with_other_weights_gives_no_accepted_proof(
     adapter: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """RFC-0008 P1: commit W, prove with W' (the harness hands /models = W' with the honest state).
+    """§6.2 P1: commit W, prove with W' (the harness hands /models = W' with the honest state).
     prove converts W' again, its proof claims W''s commitment, and verify against W's refuses it
     (claim-commitment): no accepted proof."""
     done = session(adapter, PROMPTS[:1])
@@ -358,7 +349,7 @@ def test_p1_proving_with_other_weights_gives_no_accepted_proof(
 
 
 def test_c3_the_honest_proof_against_the_commitment_of_other_weights(adapter: ModuleType) -> None:
-    """RFC-0008 C3: the harness's commit record of W' names W''s commitment (perturb's digest, which
+    """§6.2 C3: the harness's commit record of W' names W''s commitment (perturb's digest, which
     is what `intgpt2 commit` prints for W''s integer file); the honest proof is refused."""
     done = session(adapter, PROMPTS[:1])
     other = perturbed(adapter)["digest_w_prime"].removeprefix("sha256:")
@@ -433,7 +424,7 @@ def test_an_undocumented_signal_stops_the_adapter(adapter: ModuleType) -> None:
         adapter.verdict_of(101, "thread 'main' panicked")
 
 
-# ------------------------------------------------------------------ perturb (AD-5)
+# ------------------------------------------------------------------ perturb (§6.2)
 
 
 def test_perturb_moves_one_int8_code_by_one(adapter: ModuleType) -> None:
@@ -496,7 +487,7 @@ def test_a_change_that_moves_more_than_one_code_is_refused(
         perturbed(adapter)
 
 
-# ------------------------------------------------------------------ score (AD-7)
+# ------------------------------------------------------------------ score (§7.5)
 
 
 def score(adapter: ModuleType, requests: list[dict[str, list[int]]], **over: Any) -> dict[str, Any]:
@@ -542,7 +533,7 @@ def test_score_is_the_models_greedy_choice_after_each_prefix(adapter: ModuleType
 
 
 def test_score_of_the_models_own_reply_is_one_call_and_that_reply(adapter: ModuleType) -> None:
-    """FI-14's first request, the model's own reply: the model agrees everywhere."""
+    """§7.4's first request, the model's own reply: the model agrees everywhere."""
     c = run_step(adapter, "commit", model_dir="/models")
     own = chain([5, 6, 7], 8, int(c["commitment_id"][:6], 16))
     score(adapter, [{"prompt": [5, 6, 7], "reply": own}])
@@ -586,7 +577,7 @@ def test_score_gives_no_probabilities(adapter: ModuleType) -> None:
 
 
 def test_a_short_reply_fails_the_harness_coverage_check(adapter: ModuleType) -> None:
-    """RFC-0017 INV-REQ-2 as the harness checks it: a proof that claimed fewer than 512 tokens."""
+    """INV-REQ-2 (§6.1) as the harness checks it: a proof that claimed fewer than 512 tokens."""
     done = session(adapter, PROMPTS[:2])
     first = done["prove"]["proofs"][0]
     short = {

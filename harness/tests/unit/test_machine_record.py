@@ -1,4 +1,4 @@
-"""RFC-0006 §Machine record: TC-MR-FIELDS, TC-MR-NO-IDENTIFIERS, TC-MR-DRIFT."""
+"""Machine record (STANDARD.md §5.2): TC-MR-FIELDS, TC-MR-NO-IDENTIFIERS, TC-MR-DRIFT."""
 
 import json
 import shutil
@@ -56,7 +56,7 @@ def record(h: Host, **kw: object) -> dict[str, object]:
 
 
 def test_machine_record_fields() -> None:
-    """TC-MR-FIELDS: the fixture tree gives exactly the RFC-0006 fields."""
+    """TC-MR-FIELDS: the fixture tree gives exactly the machine record's fields."""
     r = record(host())
     disk = r.pop("disk")
     assert isinstance(disk, dict)

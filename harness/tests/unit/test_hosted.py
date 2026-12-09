@@ -1,5 +1,5 @@
-"""RFC-0006 §Hosted execution: the hosted runner, its machine-record probes, the hosted profile's
-conformance checks and the container cgroup reader."""
+"""Hosted execution (STANDARD.md §4.6): the hosted runner, its machine-record probes, the hosted
+profile's conformance checks and the container cgroup reader."""
 
 import copy
 import os
@@ -173,7 +173,7 @@ def test_hosted_runner_runs_the_fake_adapter(tmp_path: Path) -> None:
 
 
 def test_local_image() -> None:
-    """RFC-0014: --image is recorded under local/ (digest_kind config). An ID names a local
+    """§11.1: --image is recorded under local/ (digest_kind config). An ID names a local
     build of the system; in hosted mode a full reference names the image the provider started,
     with the adapter installed from the checkout, never an adapter image that was not built."""
     digest = "sha256:" + "a" * 64
@@ -233,7 +233,7 @@ def test_gpu_environment() -> None:
 
 
 def test_serving_environment() -> None:
-    """RFC-0006 R6: a serving host binds every listed GPU and gives the server every CPU the
+    """§4.6: a serving host binds every listed GPU and gives the server every CPU the
     container may use (the fixture host's four), with no verifier CPUs: it needs none beside
     the first GPU's node's `n_prover`."""
     from iproofs import provenance, runner  # noqa: PLC0415

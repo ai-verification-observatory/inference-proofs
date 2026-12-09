@@ -1,4 +1,4 @@
-"""RFC-0018 FI-10 to FI-12 against hand-computed cases: a vocabulary of four tokens, known top
+"""STANDARD.md §7.4 and §7.5 against hand-computed cases: a vocabulary of four tokens, known top
 tokens and a known KL."""
 
 from math import log
@@ -31,7 +31,7 @@ RULE = SignFlipRule(0.05, 20, 1000, "00" * 32)
 
 def test_agreement_counts_positions_not_a_prefix() -> None:
     # reference reply 7 7 3 1: the top tokens differ at position 1 only, so 3 positions agree
-    # (FI-3's matched prefix of the same lists would be 1)
+    # (§7.2's matched prefix of the same lists would be 1)
     assert agreement([7, 2, 3, 1], [7, 7, 3, 1]) == 3
     assert agreement([0, 0, 0, 0], [7, 7, 3, 1]) == 0
     with pytest.raises(ValueError, match="top tokens"):
@@ -45,7 +45,7 @@ def test_fidelity_is_the_mean_as_a_percentage_of_positions() -> None:
 
 
 def test_fidelity_interval_over_the_prompts() -> None:
-    """SI-9's 95 % bootstrap interval. Scores all 256 of 512: every resample mean is 50 %, so
+    """§7.4's 95 % bootstrap interval. Scores all 256 of 512: every resample mean is 50 %, so
     is the interval. Scores [0, 512]: a resample mean is 0, 50 or 100 % with probability 1/4,
     1/2, 1/4, so about 2,500 of 10,000 are 0 and 2,500 are 100: the 251st is 0 and the 9,750th
     100. One score gives none. The interval holds the percentage and repeats for its id."""
@@ -59,7 +59,7 @@ def test_fidelity_interval_over_the_prompts() -> None:
 
 
 def test_proved_tokens_counts_the_positions_a_proof_covers() -> None:
-    # FI-16, by hand. Reference replies of 4 tokens.
+    # §7.4, by hand. Reference replies of 4 tokens.
     # Prompt 0: the proved reply leaves the reference at position 2 (L = 2): positions 0, 1 and
     #   the split 2 are covered. The pass gives the proved token at 0 and 1 and, at the split,
     #   the proved token 9 (not the reference's 3): 3 of 3, split 1 of 1.

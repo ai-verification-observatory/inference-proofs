@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""zkvm-inference adapter (RFC-0005), standard library only.
+"""zkvm-inference adapter (systems/README.md), standard library only.
 
 Usage: entrypoint <info|setup|commit|prove|verify|perturb|score> /io/job.json /io/out.json
 
@@ -8,12 +8,12 @@ Every step runs programs zkvm-inference ships at the pin, with the arguments REA
 - `commit` converts /models with upstream's converter; the model commitment is the SHA-256 of the
   integer weights file, as `intgpt2 commit` prints it.
 - `prove` first makes every request's greedy reply (`intgpt2 make-request`), a phase of its own
-  between the AD-4 marks; then, a request at a time, its hints (`intgpt2 witness`) and one proof
+  between the §4.3 marks; then, a request at a time, its hints (`intgpt2 witness`) and one proof
   (`intgpt2-sp1 prove --prover cuda`), released as it is made.
 - `verify` runs `intgpt2-verify` on a request file written from the harness record.
-- `perturb` (RFC-0018 AD-5) writes W': one F32 weight changed so that one int8 of the integer
+- `perturb` (STANDARD.md §6.2) writes W': one F32 weight changed so that one int8 of the integer
   weights file moves by one.
-- `score` (RFC-0018 AD-7) asks the integer model for its greedy choice at every position of a
+- `score` (STANDARD.md §7.5) asks the integer model for its greedy choice at every position of a
   reply it is given (`intgpt2 greedy --new 1` on each prefix). It proves nothing.
 
 The tests map /io and /models with IPROOFS_IO and IPROOFS_MODELS, the image's paths with
@@ -38,7 +38,7 @@ WORKLOADS = ["l1-gpt2-p512-o512"]
 PROFILE = "prover-h200-hosted"
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
 STUB = os.environ.get("IPROOFS_ZKVM_EXEC")
-OPTIONAL = ["perturb", "score"]  # RFC-0018 AD-5, AD-7
+OPTIONAL = ["perturb", "score"]  # STANDARD.md §6.2, §7.5
 BIN = "/usr/local/bin"
 INTGPT2, PROVER, VERIFIER = f"{BIN}/intgpt2", f"{BIN}/intgpt2-sp1", f"{BIN}/intgpt2-verify"
 CONVERT = "/opt/zkvm-inference/convert"
@@ -65,7 +65,7 @@ REJECT_WORDS = {"file", "version", "kind", "shape", "program", "exit-code", "pub
                 "claim-prompt", "claim-reply", "claim-requests"}  # fmt: skip
 RAW_LINE = 4096  # adapter-out/1: raw_last_line's maxLength
 # system.yaml forbidden_flags: options that exist only for the verifier's own tests (crates/README.md
-# L392-L394). run() refuses any argument that starts with one; no control flag is used.
+# L392-L394). run() refuses any argument that starts with one; no job passes a flag.
 FORBIDDEN_FLAGS = ["--any-program", "--unchecked"]
 PERTURB_TENSOR = "h.0.attn.c_attn.weight"  # block 0's q, k, v projection, read on every request
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -98,7 +98,7 @@ def base(sub: str) -> dict[str, Any]:
 
 def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
         stdout: str | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:  # fmt: skip
-    """One upstream process, logged to /io/commands.jsonl (RFC-0005 §Command log); its standard
+    """One upstream process, logged to /io/commands.jsonl (STANDARD.md §5.2); its standard
     output goes to `stdout` (a container path) when given. Non-zero exit with `check`: the adapter
     stops with the last lines (AGENTS.md rule 5)."""
     weakening = [a for a in argv if any(a.startswith(f) for f in FORBIDDEN_FLAGS)]
@@ -131,7 +131,7 @@ def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
 
 
 def mark(name: str) -> None:
-    """RFC-0018 AD-4: an empty /io/marks/<name>, written under a temporary name and renamed, so
+    """STANDARD.md §4.3: an empty /io/marks/<name>, written under a temporary name and renamed, so
     the harness's watcher times the phase as it times a proof's release."""
     marks = host("/io/marks")
     marks.mkdir(parents=True, exist_ok=True)
@@ -303,7 +303,7 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
     for i in range(count):
         if len(prompts[i]) != p:
             raise SystemExit(f"zkvm-inference: prompt {i} has {len(prompts[i])} tokens, not {p}")
-    # RFC-0018 AD-4: every reply first, in a phase of its own, so the harness times generation
+    # STANDARD.md §4.3: every reply first, in a phase of its own, so the harness times generation
     # between the two marks and each release after them is witness and proving alone
     requests: list[tuple[str, list[int]]] = []
     t = time.monotonic()
@@ -340,7 +340,7 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         if sorted(f.name for f in host(tmp).iterdir()) != [PROOF]:
             raise SystemExit(f"zkvm-inference: request {i}: prove wrote "
                              f"{sorted(f.name for f in host(tmp).iterdir())}, not {PROOF}")  # fmt: skip
-        os.rename(host(tmp), host(f"/io/proofs/{proof_id}"))  # atomic release (RFC-0005)
+        os.rename(host(tmp), host(f"/io/proofs/{proof_id}"))  # atomic release (systems/README.md)
         proofs.append({"proof_id": proof_id, "request_index": i, "parts": [PROOF],
                        "claimed_output": reply})  # fmt: skip
     return {**base("prove"), "proofs": proofs, "warnings": warnings,
@@ -406,7 +406,7 @@ def verify(job: dict[str, Any]) -> dict[str, Any]:
             "raw_last_line": last, "seconds": seconds}  # fmt: skip
 
 
-# ------------------------------------------------------------------ perturb (RFC-0018 AD-5)
+# ------------------------------------------------------------------ perturb (STANDARD.md §6.2)
 
 
 def tensor_of(path: Path, name: str) -> tuple[int, list[int], str]:
@@ -474,7 +474,7 @@ def cheapest_change(values: list[float]) -> tuple[int, int, int, int, int, float
 
 
 def perturb(job: dict[str, Any]) -> dict[str, Any]:
-    """RFC-0018 AD-5 on a CPU (README.md, the MODEL check's weight change): W' is /models with one
+    """STANDARD.md §6.2 on a CPU (README.md, the MODEL check's weight change): W' is /models with one
     F32 weight of h.0.attn.c_attn.weight changed; upstream's converter turns W and W' into integer
     files, which must differ in exactly one int8, by one; their commitments are the digests."""
     if PERTURB_TENSOR not in str(job["change"]):
@@ -528,7 +528,7 @@ def perturb(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def score(job: dict[str, Any]) -> dict[str, Any]:
-    """RFC-0018 AD-7: the integer model's greedy choice at every position of a reply it is given,
+    """STANDARD.md §7.5: the integer model's greedy choice at every position of a reply it is given,
     by `intgpt2 greedy` (crates/README.md L10: "greedy replies"; L226: `intgpt2 greedy --weights
     W --tokens F --new N`), a command of the program whose `make-request` makes the proved
     replies. No proof is made of these ids.
@@ -594,8 +594,6 @@ def main() -> int:
     job = json.loads(host(job_path).read_text())
     if job.get("subcommand") != sub:
         raise SystemExit(f"zkvm-inference: job.json is for {job.get('subcommand')!r}, not {sub!r}")
-    if job.get("control_flags"):  # no weakened-prover control is registered (README.md)
-        raise SystemExit(f"zkvm-inference: no control flag is used; refusing {job['control_flags']}")
     handlers = {"info": info, "setup": setup, "commit": commit, "prove": prove, "verify": verify,
                 "perturb": perturb, "score": score}  # fmt: skip
     if sub not in handlers:

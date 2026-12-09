@@ -1,4 +1,4 @@
-"""RFC-0014 §The commitment record: verify sees only what the harness recorded at commit."""
+"""The commitment record (STANDARD.md §6.1): verify sees only what the harness kept at commit."""
 
 import dataclasses
 import json

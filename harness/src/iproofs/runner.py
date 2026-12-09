@@ -615,7 +615,7 @@ class Job:
     proof_records: list[dict[str, object]] = field(default_factory=list)
     proof_bytes: dict[str, int] = field(default_factory=dict)
     agreement: dict[str, dict[str, int | None]] = field(default_factory=dict)  # §7.1
-    # SRV-1, SRV-6, SRV-8: a production-serving job's entry, record and shape
+    # §3.2, §4.5 (SRV-6): a production-serving job's entry, record and shape
     serving_entry: ReferenceWorkload | None = None
     serving_record: ServingModel | None = None
     run_shape: tuple[int, int] | None = None  # (batch size, batches) when not the workload's
@@ -679,8 +679,8 @@ class Runner:
         serials = gpu_identifiers() if self.env.gpu() is not None else []
         self.redact = Redactor.from_host(gpu_serials=serials)
         self.hosted = hosted  # §4.6
-        self.load = load  # SRV-1: a production-serving job's load point
-        self.source_prompt_digest = source_prompt_digest  # the --prompts-from run's (SRV-8)
+        self.load = load  # §4.5: a production-serving job's load point
+        self.source_prompt_digest = source_prompt_digest  # the --prompts-from run's (§3.2)
         self.readers: CgroupReader = NullCgroupReader()
         self.level = level  # §5.1: one run is one session of this slot
         self.setup = setup  # --setup: commit restores and checks this setup, makes nothing
@@ -1013,7 +1013,7 @@ class Runner:
 
     def _adapter_state(self, job: Job) -> tuple[str, bool]:
         """The adapter's commit and dirty flag as a manifest records them: the image's own
-        record when it bakes one in (B6), else this checkout's."""
+        record when it bakes one in (§11.1), else this checkout's."""
         assert job.system is not None
         harness_commit, _ = git_state(self.root, ["harness", "pyproject.toml", "uv.lock"])
         _, adapter_dirty = git_state(self.root, [f"systems/{job.system.name}"])
@@ -1173,7 +1173,7 @@ class Runner:
         io = job.staging / "io"
         io.mkdir()
         job.prompt_set_digest = write_jsonl(io / "prompts.jsonl", job.prompts)
-        if count != job.workload.prompts.count and self.load != "ladder":  # SRV-8: extended set
+        if count != job.workload.prompts.count and self.load != "ladder":  # §3.2: extended set
             prefix = job.staging / "logs/prompt-prefix.jsonl"
             job.prompt_prefix_digest = write_jsonl(
                 prefix, job.prompts[: job.workload.prompts.count]
@@ -1183,7 +1183,7 @@ class Runner:
         if self.source_prompt_digest is not None and own != self.source_prompt_digest:
             raise IProofsError(ErrorKind.CONFIG, f"the first {job.workload.prompts.count} "
                                f"prompts have digest {own}, the --prompts-from run "
-                               f"{self.source_prompt_digest} (SRV-8)")  # fmt: skip
+                               f"{self.source_prompt_digest} (§3.2)")  # fmt: skip
         if _recompute(job):  # §7.1: the claims come from the --prompts-from run
             if self.claims is None or len(self.claims) < len(job.prompts):
                 raise IProofsError(
@@ -1299,7 +1299,7 @@ class Runner:
             raise IProofsError(ErrorKind.CONFIG, f"profile {spec.profile} runs production "
                                "serving only (§4.6)")  # fmt: skip
         elif self.load != "matched":
-            raise IProofsError(ErrorKind.CONFIG, "--load is for production serving (SRV-1)")
+            raise IProofsError(ErrorKind.CONFIG, "--load is for production serving (§4.5)")
         bound = bound_gpus(self.env)
         if count is not None and bound and len(bound) != count:  # PC-GPU-COUNT, INV-DERIVE-8
             raise IProofsError(ErrorKind.CONFIG, f"{len(bound)} bound GPU(s) {list(bound)}, "
@@ -1312,7 +1312,7 @@ class Runner:
             job.models = self._models(wl, log)
 
     def _serving(self, job: Job, profile: object, count: int | None) -> None:
-        """SRV-1, SRV-6 and §4.6 for a production-serving job: a serving
+        """§4.5 (SRV-6) and §4.6 for a production-serving job: a serving
         profile (a GPU prover profile is refused; the CPU-only CI profile runs the fake
         reference), the system.yaml entry of the load point and GPU count, the serving record
         that names the workload, and the placement rule."""
@@ -1733,7 +1733,7 @@ class Runner:
         job.image_inputs = [
             {"name": i.name, "url": i.url, "digest": i.digest} for i in out.image_inputs or ()
         ]
-        job.adapter_build = (out.adapter_commit, out.adapter_dirty)  # baked in at build (B6)
+        job.adapter_build = (out.adapter_commit, out.adapter_dirty)  # baked in at build (§11.1)
         job.optional_subcommands = tuple(out.optional_subcommands or ())
         if job.spec.control_suite:  # the suite's calls, before the first of them runs
             self._require_limits(job, tuple(c for c in ("perturb", "mutate_reply")
@@ -1915,7 +1915,7 @@ class Runner:
             raise IProofsError(ErrorKind.CONFIG, problem, step="prove")
         job.engine_interface = engine_interface(job.staging / "io")
         job.engine_observed = engine_observed(job.staging / "io")
-        if job.serving_record is not None and watcher.mechanism != "inotify":  # SRV-1, W-1
+        if job.serving_record is not None and watcher.mechanism != "inotify":  # §4.5, W-1
             message = "a production-serving run needs the inotify release watcher; it polled"
             raise IProofsError(ErrorKind.ENVIRONMENT, message, step="prove")
         job.warnings += check_proofs(IoDirs(job.staging / "io"), out, job.system)
@@ -1956,7 +1956,7 @@ class Runner:
                     "archive": None,
                 }
             )
-            if not reference:  # REF-2: outputs, not proofs; no proof bytes
+            if not reference:  # §4.5: outputs, not proofs; no proof bytes
                 job.proof_bytes[entry.proof_id] = size.bytes
         job.releases = [(r.proof_id, r.mono_ns) for r in releases]
         for i, r in enumerate(releases, start=1):
@@ -2976,7 +2976,7 @@ class Runner:
                             "beacon": beacon}}  # fmt: skip
 
     def _serving_workload(self, job: Job) -> dict[str, object]:
-        """§5.2: manifest `workload` fields of a production-serving run (SRV-1, SRV-8)."""
+        """§5.2: manifest `workload` fields of a production-serving run (§3.2, §4.5)."""
         if job.serving_entry is None:
             return {}
         batch, batches = _run_shape(job)
@@ -3710,7 +3710,7 @@ def _declared_failure(io: Path, job: Job) -> tuple[ErrorKind, str, list[str]] | 
     """§5.1: a reference adapter that exits non-zero may declare
     why in `/io/failure.json` {kind, message, evidence}: `config` (an engine environment
     variable the image does not set, a GPU count other than the tensor-parallel size,
-    SRV-3) or `resource` (the engine's KV cache below the matched load, with the engine's own
+    §4.5) or `resource` (the engine's KV cache below the matched load, with the engine's own
     line as evidence, SRV-6). Anything else, or a proving system, stays an `adapter` failure."""
     path = io / "failure.json"
     if not _reference(job) or not os.path.lexists(path):
@@ -3741,7 +3741,7 @@ def profile_gpu_count(profile: object, name: str) -> int | None:
 
 
 def _run_shape(job: Job) -> tuple[int, int]:
-    """(batch size, batches): the workload's shape, or a production-serving run's (SRV-1)."""
+    """(batch size, batches): the workload's shape, or a production-serving run's (§4.5)."""
     assert job.workload is not None
     if job.run_shape is not None:
         return job.run_shape
@@ -3766,7 +3766,7 @@ def _serving_fields(job: Job) -> dict[str, object]:
 
 
 def _engine_args(job: Job) -> tuple[str, ...]:
-    """The job's `engine_args` in system.yaml at the run's commit (SRV-3): the serving
+    """The job's `engine_args` in system.yaml at the run's commit (§4.5): the serving
     entry's, else the workload's first reference entry."""
     assert job.system is not None
     if job.serving_entry is not None:
@@ -3839,7 +3839,7 @@ def engine_observed(io: Path) -> dict[str, object] | None:
 
 
 def engine_command_problem(io: Path, args: Sequence[str], *, required: bool) -> str | None:
-    """SRV-3: the engine command a reference adapter records in /io/commands.jsonl
+    """§4.5: the engine command a reference adapter records in /io/commands.jsonl
     (§5.2) ends with the job's `engine_args`, verbatim, as system.yaml at the
     run's commit lists them. The adapter reads its options from the system.yaml baked into its
     image, so an image built from another system.yaml would otherwise serve one configuration
@@ -3883,7 +3883,7 @@ def _recompute(job: Job) -> bool:
 def agreement(
     argmax: Sequence[int], claimed: Sequence[int], proof_id: str
 ) -> dict[str, int | None]:
-    """§7.1 and RC-7: each claimed position against the teacher-forced argmax at that
+    """§7.1: each claimed position against the teacher-forced argmax at that
     position; positions after a disagreement are still compared."""
     if len(argmax) != len(claimed):
         raise IProofsError(

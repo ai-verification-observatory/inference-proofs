@@ -35,7 +35,7 @@ def test_upstream_pinned_and_checked() -> None:
     assert "scripts/place-programs.sh" in build
     assert "SP1_SKIP_PROGRAM_BUILD=true" in build
     assert "intgpt2-sp1 program | grep -q" in build
-    assert "strace=" in dockerfile  # RFC-0018 CH-4
+    assert "strace=" in dockerfile  # STANDARD.md §6.4
 
 
 def test_one_pin_everywhere(adapter: ModuleType) -> None:

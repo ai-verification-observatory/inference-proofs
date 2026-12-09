@@ -429,12 +429,12 @@
             },
             "properties": {
               "batch_size": {
-                "$comment": "SRV-1: the high-load batch (serve role, `high` only)",
+                "$comment": "STANDARD.md §4.5: the high-load batch (serve role, `high` only)",
                 "minimum": 1,
                 "type": "integer"
               },
               "batches_per_session_run": {
-                "$comment": "SRV-1: batches per session of a serving run, when it differs from the workload's; null until the first capture sets it",
+                "$comment": "STANDARD.md §4.5: batches per session of a serving run, when it differs from the workload's; null until the first capture sets it",
                 "anyOf": [
                   {
                     "type": "null"
@@ -460,7 +460,7 @@
                 "$ref": "../quantity/1.schema.json#/$defs/workloadId"
               },
               "load_point": {
-                "$comment": "SRV-1: the production-serving load point (serve role only); STANDARD.md §4.5: `ladder`, the level's concurrency ladder in one prove call",
+                "$comment": "STANDARD.md §4.5: the production-serving load point (serve role only); `ladder`, the level's concurrency ladder in one prove call",
                 "enum": [
                   "matched",
                   "high",

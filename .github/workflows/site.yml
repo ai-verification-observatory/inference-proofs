@@ -1,7 +1,7 @@
 # The public site, web/: the application in web/app/, prerendered from the data in web/app/data/.
 # Vercel builds and deploys it to www.inferenceproofs.ai on every commit to main that changes
 # this folder (web/vercel.json: ignoreCommand). The data is committed (the host runs no Python),
-# so this check holds it to what `iproofs site data` writes (preview/build.py, RFC-0018 §Site):
+# so this check holds it to what `iproofs site data` writes (preview/build.py, STANDARD.md §12):
 # a pull request whose data is stale, or whose application fails its checks, does not pass.
 # No secrets, no upload.
 name: site
@@ -13,12 +13,11 @@ on:
       - "releases/**"
       - "systems/**"
       - "workloads/**"
-      - "targets/**"
       - "results/**"
       - "reference/**"
       - "levels/**"
       - "schema/**"
-      - "rfcs/**"
+      - "STANDARD.md"
       - "LICENSES/**"
       - "harness/src/iproofs/**"
       - "harness/tests/fixtures/**"
@@ -35,12 +34,11 @@ on:
       - "releases/**"
       - "systems/**"
       - "workloads/**"
-      - "targets/**"
       - "results/**"
       - "reference/**"
       - "levels/**"
       - "schema/**"
-      - "rfcs/**"
+      - "STANDARD.md"
       - "LICENSES/**"
       - "harness/src/iproofs/**"
       - "harness/tests/fixtures/**"

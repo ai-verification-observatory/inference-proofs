@@ -1,4 +1,4 @@
-"""Production-serving jobs through the runner (STANDARD.md §4.5, §4.6; SRV-1, SRV-6, SRV-8,
+"""Production-serving jobs through the runner (STANDARD.md §3.2, §4.5, §4.6; SRV-6,
 INV-DERIVE-8), with the fake adapter declared as a serve-role reference on fixture serving
 profiles. CPU only: the bound GPUs are indices the fake environment reports, and the
 GPU sampler is replaced by one without a GPU. Every value is a fixture value, not a result."""
@@ -138,7 +138,7 @@ def test_matched_serving_run_counts_its_gpus(repo: Path) -> None:
 
 
 def test_high_load_prompt_prefix(repo: Path) -> None:
-    """TC-SRV-PROMPT-PREFIX (SRV-8): a high-load job draws 4 x 3 = 12 prompts from the seed; its
+    """TC-SRV-PROMPT-PREFIX (§3.2): a high-load job draws 4 x 3 = 12 prompts from the seed; its
     first 6 are the matched run's set, and a source digest that differs is `config`."""
     matched = runner(repo, (0, 1), replay_seed=7).run(spec(repo, "ci-serving-x2"))
     source = read(matched, "manifest")["workload"]["prompt_set_digest"]
@@ -155,11 +155,11 @@ def test_high_load_prompt_prefix(repo: Path) -> None:
     )
     failed = read(other, "run")["failure"]
     assert (failed["kind"], failed["step"]) == ("config", "resolved")
-    assert "SRV-8" in failed["message"]
+    assert source in failed["message"]
 
 
 def test_lengthened_matched_replay(repo: Path) -> None:
-    """TC-SRV-LENGTHEN-REPLAY (SRV-1, SRV-8): a matched entry with `batches_per_session_run` 5
+    """TC-SRV-LENGTHEN-REPLAY (§3.2, §4.5): a matched entry with `batches_per_session_run` 5
     replaying a run serves 5 x 2 = 10 prompts from the source's seed; the first 6 are the
     source run's set (`prompt_prefix_digest`), the 4 after are further windows of the same
     generator, and every request is served and counted."""
@@ -188,7 +188,8 @@ def test_lengthened_matched_replay(repo: Path) -> None:
     other = runner(repo, (0, 1), replay_seed=8, source_prompt_digest=source).run(
         spec(repo, "ci-serving-x2")
     )
-    assert "SRV-8" in read(other, "run")["failure"]["message"]  # another seed is refused
+    failed = read(other, "run")["failure"]  # another seed is refused
+    assert (failed["kind"], source in failed["message"]) == ("config", True)
 
 
 def test_bound_gpu_count(repo: Path) -> None:

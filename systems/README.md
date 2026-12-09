@@ -73,7 +73,7 @@ Validated by [`schema/system/1.schema.json`](../schema/system/1.schema.json). Th
 - `base`, `identity`, `w_prime`: the prover base image, the row's prover identity (printed by `iproofs identity RUN_DIR`), and the digest W′ must reach ([§11.1](../STANDARD.md#111-prover-identity), [§6.2](../STANDARD.md#62-controls-model-prompt-reply)).
 - `generation_phase`: the prove phase that writes the reply, where generation happens inside `prove` ([§4.3](../STANDARD.md#43-generation-and-proving)).
 - `proofs.granularity`, `proofs.tokens_covered`: what each proof directory holds and how its tokens are counted.
-- `forbidden_flags`: flag prefixes that weaken the system's statement. They appear only in negative-control jobs (AGENTS.md rule 4).
+- `forbidden_flags`: flag prefixes that weaken the system's statement. No job passes one: the harness sends no flag, and a measured run whose command log holds one fails (AGENTS.md rule 4).
 - `p1_refusals`: upstream's documented stops that count as a refused P1 trial ([§6.2](../STANDARD.md#62-controls-model-prompt-reply)).
 
 Run `uv run iproofs validate systems/<name>` to check the file.
@@ -121,9 +121,8 @@ The `fake` system implements the whole interface on CPU with a keyed hash in pla
 | File | What it shows |
 |---|---|
 | [`fake/system.yaml`](fake/system.yaml) | A minimal manifest: `kind: test`, one workload, `proofs` settings and `forbidden_flags`. |
-| [`fake/entrypoint`](fake/entrypoint) | The five subcommands: `prove` releases proofs atomically via `.tmp-<id>`, logs to `/io/commands.jsonl`, and rejects forbidden flags outside control jobs; `verify` maps outcomes onto the four verdicts. |
+| [`fake/entrypoint`](fake/entrypoint) | The five subcommands: `prove` releases proofs atomically via `.tmp-<id>` and logs to `/io/commands.jsonl`; `verify` maps outcomes onto the four verdicts. |
 | [`fake/Dockerfile`](fake/Dockerfile) | A digest-pinned base image, the upstream commit passed as a build argument, and `USER 10001`. |
-| [`fake/policy-allow.txt`](fake/policy-allow.txt) | The single source line naming a forbidden flag, paired with its guard. |
 | [`fake/tests/test_fake.py`](fake/tests/test_fake.py) | CPU unit tests of the entrypoint. |
 | [`fake/README.md`](fake/README.md) | The subcommand mapping table and the reasons for the `proofs` settings. |
 

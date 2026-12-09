@@ -1,4 +1,4 @@
-"""Level 1 (RFC-0018 AD-1, AD-3) on CPU: the request's window and range, the integer model's own
+"""Level 1 (STANDARD.md §2) on CPU: the request's window and range, the integer model's own
 replies before cp_prove, and verify on the whole reply. Upstream's programs and the integer model
 are the stand-ins of flashprove_stubs.py; the window is T = 16 (`lt 4`) in place of 1,024."""
 
@@ -93,8 +93,8 @@ def test_prove_generates_then_proves_the_whole_reply(adapter: ModuleType) -> Non
 
 
 def test_prove_reports_the_generation_by_side(adapter: ModuleType) -> None:
-    """RFC-0018 CO-10 (proposed): the integer model's load, its prefill calls and its decode calls
-    timed apart, as parts of `generate` that it holds; the whole phases are the four CO-9 sums."""
+    """The integer model's load, its prefill calls and its decode calls
+    timed apart, as parts of `generate` that it holds; the whole phases are the four §4.2 sums."""
     _, committed = level1(adapter)
     phases = {p["name"]: p["seconds"] for p in prove(adapter, committed)["phases"]}
     timed = json.loads(adapter.host("/io/state/prove/generate-seconds.json").read_text())

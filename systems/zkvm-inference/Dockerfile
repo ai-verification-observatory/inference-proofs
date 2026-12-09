@@ -1,4 +1,4 @@
-# zkvm-inference adapter (RFC-0005), built by the RFC-0014 rules and following upstream's
+# zkvm-inference adapter (systems/README.md), built by the Dockerfile rules (STANDARD.md §11.1) and following upstream's
 # scripts/m5-gpu-setup.sh at the pin: Rust 1.99.0, protoc 29.4 and SP1's GPU server 6.10.0 checked by
 # SHA-256, the guest programs placed and checked by scripts/place-programs.sh (no SP1 toolchain), then
 # crates/sp1 built with `--features cuda` and SP1_SKIP_PROGRAM_BUILD=true. NumPy and safetensors are for
@@ -16,7 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # CUDA 12.8 and runs on 12.8 or newer (scripts/m5-gpu-setup.sh L19-L20). Ubuntu packages at exact versions
 # (PIN-5), the ones systems/sash pins on this base, but git: Ubuntu's archive serves 1:2.43.0-1ubuntu7.5
 # since 2026-12, no longer 7.4. strace is not upstream's: the runner traces each verify call's file opens
-# (RFC-0018 CH-4).
+# (STANDARD.md §6.4).
 RUN rm -f /etc/apt/sources.list.d/cuda*.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends \

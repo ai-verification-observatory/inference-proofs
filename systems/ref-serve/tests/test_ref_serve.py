@@ -142,11 +142,11 @@ def test_out_json_fixture(adapter: ModuleType) -> None:
 def test_captured_out_json_is_valid() -> None:
     captured = json.loads((CAPTURE / "out.json").read_text())
     assert REGISTRY.errors("adapter-out/1", captured) == []
-    assert len(captured["proofs"][0]["claimed_output"]) == 64  # SRV-2: max_tokens = output_tokens
+    assert len(captured["proofs"][0]["claimed_output"]) == 64  # §4.5: max_tokens = output_tokens
 
 
 def test_batches_released_per_request(adapter: ModuleType) -> None:
-    """SRV-1 and REF-1: batches of batch_size, one release per request, in request order."""
+    """§4.5: batches of batch_size, one release per request, in request order."""
     adapter.make_serve_engine = Replay
     Replay.calls = []
     io = Path(adapter.host("/io"))
@@ -163,7 +163,7 @@ def test_batches_released_per_request(adapter: ModuleType) -> None:
 
 
 def test_lengthened_session_serves_every_batch(adapter: ModuleType) -> None:
-    """TC-SRV-LENGTHEN-REPLAY in the adapter (SRV-1): a matched job whose `batches` (the run's
+    """TC-SRV-LENGTHEN-REPLAY in the adapter (§4.5): a matched job whose `batches` (the run's
     `batches_per_session_run`, 7) exceeds the workload's `batches_per_session` (5) serves all 7
     batches of 2 from the prompt file, in file order."""
     adapter.make_serve_engine = Replay
@@ -326,7 +326,7 @@ def test_gpu_count_mismatch(adapter: ModuleType) -> None:
 
 def test_kv_capacity(adapter: ModuleType) -> None:
     """A KV cache of 20,000 tokens for b24 (24 x 1,025 = 24,600) is `resource` with the engine's
-    line as evidence; at high load it is a warning and the engine queues the batch (SRV-1)."""
+    line as evidence; at high load it is a warning and the engine queues the batch (§4.5)."""
     adapter.make_serve_engine = Replay
     Replay.kv_tokens = 20_000
     try:
@@ -342,7 +342,7 @@ def test_kv_capacity(adapter: ModuleType) -> None:
 
 
 def test_output_length(adapter: ModuleType) -> None:
-    """SRV-2: a request returning 63 of 64 tokens is an adapter failure (non-zero exit)."""
+    """§4.5: a request returning 63 of 64 tokens is an adapter failure (non-zero exit)."""
     adapter.make_serve_engine = Replay
     Replay.short_by = 1
     io = Path(adapter.host("/io"))
@@ -355,7 +355,7 @@ def test_output_length(adapter: ModuleType) -> None:
 
 
 def test_high_load_has_no_max_num_seqs(adapter: ModuleType) -> None:
-    """SRV-1: the high-load engine keeps --max-num-seqs at its default."""
+    """§4.5: the high-load engine keeps --max-num-seqs at its default."""
     adapter.make_serve_engine = Replay
     Replay.started = []
     run(adapter, "prove", serve_job(adapter, load_point="high"))
@@ -495,7 +495,7 @@ def test_sizing_borderline_and_kv_dtype() -> None:
     assert m.size(doc, 1, 1088, 1).first_count is None
 
 
-# ---------------------------------------------------------------- the Level 1 ladder (CO-4)
+# ---------------------------------------------------------------- the Level 1 ladder (§4.5)
 
 
 class LadderReplay(Replay):
@@ -528,7 +528,7 @@ def ladder_job(adapter: ModuleType, count: int, ladder: list[int],
 
 
 def test_ladder_plan() -> None:
-    """CO-4: 16 ladder prompts at c = 1, 4, 8, one warm-up and three timed batches each. Batch s
+    """§4.5: 16 ladder prompts at c = 1, 4, 8, one warm-up and three timed batches each. Batch s
     of a rung serves prompts (s x c + j) mod 16: c = 1 serves 0 (warm-up), then 1, 2, 3; c = 4
     serves 0-3, then 4-7, 8-11, 12-15, no prompt twice; c = 8 wraps after two batches. Every
     batch holds c distinct prompts."""

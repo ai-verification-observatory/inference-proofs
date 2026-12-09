@@ -1,19 +1,19 @@
-"""Teacher-forced top-token agreement and KL of a rung (RFC-0018 FI-10 to FI-15), pure and CPU
-only. Printed beside FI-3's score; it gates nothing.
+"""Teacher-forced top-token agreement and KL of a rung (STANDARD.md §7.4, §7.5), pure and CPU
+only. Printed beside §7.2's score; it gates nothing.
 
-An engine (a control, the reference itself, or a system's own code through AD-7 `score`) is
+An engine (a control, the reference itself, or a system's own code through §7.4 `score`) is
 fed each prompt followed by the stored reference reply. At each of the reply's positions it
 gives its own top token and, where it can, its `top_k` most probable tokens with their
 log-probabilities.
 
-- FI-10: a prompt's score is the number of reply positions whose top token equals the
+- §7.4: a prompt's score is the number of reply positions whose top token equals the
   reference token there, 0 to the reply length (512). Row t of the pass is computed after
   prompt + reply[:t] and predicts reply[t].
-- FI-11: FI-4's sign-flip test on these integer scores, each row against each control, both
+- §7.3: the sign-flip test on these integer scores, each row against each control, both
   ways. Seeds: `pair_seed` over ids prefixed `teacher_forced/`, so no draw is shared with
-  FI-3's tests. A prompt on which a system's own code gave no top tokens scores 0 and is
+  §7.2's tests. A prompt on which a system's own code gave no top tokens scores 0 and is
   counted in `failed` with its cause.
-- FI-12: KL at one position is the KL divergence, in nats, between the reference's and the
+- §7.5: KL at one position is the KL divergence, in nats, between the reference's and the
   engine's distributions over this partition of the vocabulary: each token that both lists
   hold, and one outcome for all the rest; a token either side gives probability 0 is not
   common. It is at most the KL over the whole vocabulary.
@@ -21,16 +21,16 @@ log-probabilities.
   KL = sum_S p (ln p - ln q) + m_p (ln m_p - ln m_q). A rest mass below `REST_FLOOR` is not
   resolved by float32 log-probabilities: the last term is left out when m_p is below it, and
   m_q is taken as the floor when it is below. A prompt's KL is the mean over its positions
-  that hold a list on both sides (an engine may return none at a position, FI-12), a figure's
+  that hold a list on both sides (an engine may return none at a position, §7.5), a figure's
   the mean over the prompts that have one.
-- FI-15: `build` writes `teacher-forced.json` (schema `teacher-forced/1`): the reference's own
+- §7.4: `build` writes `teacher-forced.json` (schema `teacher-forced/1`): the reference's own
   pass, each control, each row with its tests, and the KL figures.
-- SI-9 (amended 2026-11-15): the board prints each percentage with a 95 % bootstrap interval
+- §7.4: the board prints each percentage with a 95 % bootstrap interval
   over the prompts (`percent_interval`): `INTERVAL_RESAMPLES` resamples of the n per-prompt
   scores, with replacement, drawn by `random.Random(seed).choices`, seed the first 8 bytes,
   big-endian, of sha256("fidelity-interval" || 0x00 || utf8(id)); the interval runs from the
   251st to the 9,750th of the sorted resample means, as percentages of the positions.
-- FI-16: `proved_tokens` counts, for a row, the reply positions at which a proof states the
+- §7.4: `proved_tokens` counts, for a row, the reply positions at which a proof states the
   committed model's top token on the reference's own text, and those at which the row's pass
   gave that token. The board computes it from the stored top tokens and the proved replies.
 """
@@ -56,7 +56,7 @@ RUN_SCHEMA = "teacher-forced-run/1"
 SCORE = "teacher_forced_agreement"
 UNIT = "agreeing positions"
 KL_UNIT = Unit.NAT_PER_TOKEN.value
-TOP_K = 256  # FI-12: the most probable tokens an engine lists at a position
+TOP_K = 256  # §7.5: the most probable tokens an engine lists at a position
 REST_FLOOR = 1e-6
 LABEL = "computed by the system's own code on the reference reply, not by the proved computation"
 ALIGNMENT = (
@@ -65,7 +65,7 @@ ALIGNMENT = (
 )
 SEED_PREFIX = "teacher_forced/"
 SEED_RULE_TEXT = (
-    "FI-4's seed rule over the ids prefixed teacher_forced/: first 8 bytes, big-endian, of "
+    "§7.3's seed rule over the ids prefixed teacher_forced/: first 8 bytes, big-endian, of "
     "sha256(randomness || 0x00 || utf8(teacher_forced/a) || 0x00 || utf8(teacher_forced/b))"
 )
 KL_RULE = (
@@ -85,13 +85,13 @@ Status = Literal["ok", "failed"]
 
 
 def agreement(top: Sequence[int], reference: Sequence[int]) -> int:
-    """FI-10: the number of positions whose top token is the reference token."""
+    """§7.4: the number of positions whose top token is the reference token."""
     if len(top) != len(reference):
         raise ValueError(f"{len(top)} top tokens for a reply of {len(reference)}")
     return sum(1 for a, b in zip(top, reference, strict=True) if a == b)
 
 
-INTERVAL_RESAMPLES = 10_000  # SI-9: bootstrap resamples of the prompts
+INTERVAL_RESAMPLES = 10_000  # §7.4: bootstrap resamples of the prompts
 INTERVAL_TAIL = 250  # resample means left out below and above: 2.5 % of 10,000 on each side
 INTERVAL_RULE = (
     "95 % bootstrap interval over the prompts: 10,000 resamples of the n per-prompt scores with "
@@ -101,13 +101,13 @@ INTERVAL_RULE = (
 
 
 def interval_seed(ident: str) -> int:
-    """SI-9: the seed of an entry's bootstrap interval, from its id alone."""
+    """§7.4: the seed of an entry's bootstrap interval, from its id alone."""
     data = b"fidelity-interval\x00" + ident.encode()
     return int.from_bytes(hashlib.sha256(data).digest()[:8], "big")
 
 
 def percent_interval(ident: str, scores: Sequence[int], positions: int) -> list[float] | None:
-    """SI-9: the 95 % bootstrap interval of the Fidelity percentage over the prompts
+    """§7.4: the 95 % bootstrap interval of the Fidelity percentage over the prompts
     (`INTERVAL_RULE`), [low, high]; None with fewer than two scores."""
     n = len(scores)
     if n < 2:
@@ -121,7 +121,7 @@ def percent_interval(ident: str, scores: Sequence[int], positions: int) -> list[
 
 
 def fidelity_percent(mean: float | None, positions: int) -> float | None:
-    """SI-9 (amended 2026-11-14): FI-10's mean as a percentage of the reply's positions, the
+    """§7.4: the mean score as a percentage of the reply's positions, the
     figure the site names Fidelity; None where there is no mean."""
     if mean is None:
         return None
@@ -135,11 +135,11 @@ def proved_tokens(
     reference: Sequence[Sequence[int]],
     tops: Sequence[Sequence[int] | None],
 ) -> dict[str, int]:
-    """FI-16: the tie between a row's pass and its proofs. For one prompt, with L the leading
-    tokens of the row's proved reply equal to the reference reply (FI-3): at positions 0 to
+    """§7.4: the tie between a row's pass and its proofs. For one prompt, with L the leading
+    tokens of the row's proved reply equal to the reference reply (§7.2): at positions 0 to
     L - 1, and at position L where L is short of the reply, the proved model wrote its token
     after the prompt and reference[:t], the very text row t of the pass is computed after
-    (FI-10). The proved token there is what a proof states the committed model's top token
+    (§7.4). The proved token there is what a proof states the committed model's top token
     is, so the pass's top token there must be it. `positions`: those positions over the
     prompts that have top tokens (`prompts`); `agreeing`: those where the pass gave the
     proved token; `split_positions` and `split_agreeing`: the same at the positions L alone,
@@ -206,7 +206,7 @@ def position_kl(
     ids: Sequence[int],
     lp: Sequence[float],
 ) -> tuple[float, float]:
-    """FI-12 at one position: the KL in nats and the reference's rest mass m_p."""
+    """§7.5 at one position: the KL in nats and the reference's rest mass m_p."""
     theirs = dict(zip(ids, lp, strict=True))
     terms: list[float] = []
     ps: list[float] = []
@@ -216,7 +216,7 @@ def position_kl(
         if any(isnan(x) or x == inf for x in (a, b) if x is not None):
             raise ValueError(f"token {token}: log-probability {a} against {b}")
         # a token of probability 0 on either side is not common: it joins the rest on both
-        # (FI-12), so the KL stays finite
+        # (§7.5), so the KL stays finite
         if b is None or NO_MASS in (a, b):
             continue
         p = exp(a)
@@ -265,7 +265,7 @@ class Pass:
 
 @dataclass(frozen=True, slots=True)
 class Scored:
-    """FI-10 for one pass. A failed prompt scores 0 (FI-11)."""
+    """§7.4 for one pass. A failed prompt scores 0 (§7.3)."""
 
     id: str
     status: Status
@@ -301,9 +301,9 @@ class Scored:
 
 
 def score_pass(run: Pass, reference: Sequence[Sequence[int]], *, system: bool) -> Scored:
-    """FI-10 over the prompts. A control or the reference with a prompt that has no top tokens
+    """§7.4 over the prompts. A control or the reference with a prompt that has no top tokens
     failed as a whole (an engine we drive either ran or did not); a system's failed prompts
-    score 0 and are listed (FI-11)."""
+    score 0 and are listed (§7.3)."""
     if run.tops is None:
         return Scored(run.id, "failed", run.cause or "not run")
     if len(run.tops) != len(reference):
@@ -319,7 +319,7 @@ def score_pass(run: Pass, reference: Sequence[Sequence[int]], *, system: bool) -
 
 
 def above(a: Scored, b: Scored, rule: SignFlipRule) -> PairTest:
-    """FI-11: FI-4's test "a scores above b" on the teacher-forced scores."""
+    """§7.3: the test "a scores above b" on the teacher-forced scores."""
     diffs = [x - y for x, y in zip(a.scores, b.scores, strict=True)]
     exact = len(diffs) <= rule.exact_up_to
     seed = None if exact else pair_seed(rule.randomness_hex, SEED_PREFIX + a.id, SEED_PREFIX + b.id)
@@ -343,7 +343,7 @@ def kl_figure(
     source_ref: str,
     note: str,
 ) -> dict[str, object] | None:
-    """FI-12: the mean over the prompts that have a value, as a labelled quantity with its n
+    """§7.5: the mean over the prompts that have a value, as a labelled quantity with its n
     (prompts), the positions it covers and the mean reference rest mass; None when no prompt
     has one."""
     values = [v for v in per_prompt if v is not None]
@@ -364,7 +364,7 @@ def kl_figure(
     }
 
 
-# ---------------------------------------------------------------- the stored KL values (FI-12)
+# ---------------------------------------------------------------- the stored KL values (§7.5)
 
 
 def raw_digest(directory: Path) -> str:
@@ -374,7 +374,7 @@ def raw_digest(directory: Path) -> str:
 
 
 def measure_kl(reference: Path, engine: Path, n: int) -> dict[str, object]:
-    """FI-12 for one engine from the lists of both: per prompt (0 to n - 1) its mean KL, its
+    """§7.5 for one engine from the lists of both: per prompt (0 to n - 1) its mean KL, its
     mean reference rest mass and the positions counted, null where either side has no file."""
     kls: list[float | None] = []
     rests: list[float | None] = []
@@ -389,11 +389,11 @@ def measure_kl(reference: Path, engine: Path, n: int) -> dict[str, object]:
             "lists": raw_digest(engine)}  # fmt: skip
 
 
-# ---------------------------------------------------------------- teacher-forced.json (FI-15)
+# ---------------------------------------------------------------- teacher-forced.json (§7.4)
 
 
 def scoring_file(folder: Path, stem: str, k: int | None = None) -> Path:
-    """FI-15 with APP-1: a merged scoring is never edited. A later one is `<stem>-<k>.json`, k
+    """§7.4 and §12: a merged scoring is never edited. A later one is `<stem>-<k>.json`, k
     from 2, and the highest k is the one in force. Without `k`: the file in force (the
     unnumbered name when no numbered one is stored)."""
     if k is not None:
@@ -439,7 +439,7 @@ def build(
     computed_by: Mapping[str, str],
 ) -> dict[str, object]:
     """`teacher-forced.json`. `header` holds level, rung, n, prompts_digest, reference and
-    positions; `computed_by` says, per row, whose computation its figures are (FI-13)."""
+    positions; `computed_by` says, per row, whose computation its figures are (§7.4)."""
     ok = [c.scored for c in controls]
     return {
         "schema": SCHEMA,
@@ -496,7 +496,7 @@ def build(
     }
 
 
-# ---------------------------------------------------------------- the board's block (SI-9)
+# ---------------------------------------------------------------- the board's block (§7.4)
 
 
 def board_block(doc: Mapping[str, Any], path: str, tops: Mapping[str, Path],
@@ -509,7 +509,7 @@ def board_block(doc: Mapping[str, Any], path: str, tops: Mapping[str, Path],
     every mean and median from the scores, and every KL figure from the stored per-prompt
     values (`kl_values`, kl.json); a difference stops the board (AGENTS.md rule 3). `proved`:
     each row's proved replies in prompt order (None without a reply for every prompt), from
-    which each row's `proved_tokens` is counted (FI-16; null without them or without a pass)."""
+    which each row's `proved_tokens` is counted (§7.4; null without them or without a pass)."""
 
     def tie(system: str, entry: Mapping[str, Any]) -> dict[str, int] | None:
         own = (proved or {}).get(system)

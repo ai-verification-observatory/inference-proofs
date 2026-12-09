@@ -1,4 +1,4 @@
-"""Production-serving records (RFC-0015 SRV-6; RFC-0014 SM-1 to SM-3), on fixtures only: no
+"""Production-serving records (STANDARD.md §4.5; SRV-6, SM-1 to SM-3), on fixtures only: no
 network, no GPU. The two pinned records are checked as stored."""
 
 import copy
@@ -71,7 +71,7 @@ def test_pinned_records_hold_sm1(name: str) -> None:
 def test_pinned_record_facts() -> None:
     """The pinned sets (Hub listings of 2026-11-09, external): 90 files of 416,785,753,788 B for
     Maverick FP8 and 9 files of 16,069,667,318 B for Llama 3.1 8B BF16, plus Meta's own
-    tokenizer_config.json of 55,351 B (RFC-0015 Q7, added 2026-11-11), summed here from the
+    tokenizer_config.json of 55,351 B (added 2026-11-11), summed here from the
     records, not typed into them."""
     mav, l31 = record(MAVERICK), record(LLAMA)
     assert (len(mav.model.files), sum(f.bytes for f in mav.model.files)) == (90, 416785753788)
@@ -354,7 +354,7 @@ def test_serving_tree_refusals(tmp_path: Path) -> None:
 
 def test_stored_plain_serving_rows_pass_pm() -> None:
     """The PM rules skip a serve-role system (SRV-6), and a stored plain-serving run whose
-    system.yaml no longer declares a substitution is not checked for the flags (SRV-10)."""
+    system.yaml no longer declares a substitution is not checked for the flags."""
     from iproofs.validate import precision  # noqa: PLC0415
 
     run = next((ROOT / "results/v0.1/ref-serve").glob("*sash-l31-8b-c1024*/run.json"))

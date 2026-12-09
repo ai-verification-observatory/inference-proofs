@@ -1,5 +1,5 @@
 """docs/runbooks/host-probe.py, the standard-library probe of a GPU host
-(docs/runbooks/h200-host.md, docs/runbooks/hf-jobs.md): its sections on a fixture host tree
+(docs/runbooks/hf-jobs.md): its sections on a fixture host tree
 with fake nvidia-smi, docker and network, its verdicts against prover-h200 (bare metal) and
 prover-h200-hosted (a container with no docker engine), its profile constants against
 reference/v0.1.yaml, and the scrub of identifiers (AGENTS.md rule 7)."""

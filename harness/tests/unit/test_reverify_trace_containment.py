@@ -1,4 +1,4 @@
-"""CH-4a (RFC-0018): a re-verify counts only through a trace in the run's own
+"""STANDARD.md §6.4: a re-verify counts only through a trace in the run's own
 reverify/verify-trace/, never one a path leads to elsewhere."""
 
 import json

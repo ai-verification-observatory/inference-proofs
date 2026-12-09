@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ref-fidelity-vllm: the fidelity reference of RFC-0018 FI-9 in vLLM, for a rung whose 16-bit
+"""ref-fidelity-vllm: the fidelity reference of STANDARD.md §7.1 in vLLM, for a rung whose 16-bit
 reference llama.cpp at the level's pin cannot run (Llama 4 Maverick).
 
 Usage: entrypoint <info|prove> /io/job.json /io/out.json
@@ -9,15 +9,15 @@ source: `reference` (the publisher's 16-bit files at /models: the reference's re
 `rerun` control's) and `other_model` (the smaller model of the same publisher at /models). Each
 call loads the model once in vLLM's offline engine, tensor-parallel over the GPUs it is given,
 and generates each prompt's greedy reply: token ids in, temperature 0, `ignore_eos` (an end
-token chosen greedily stays in the reply and generation goes on, the request of RFC-0018),
+token chosen greedily stays in the reply and generation goes on, the request of STANDARD.md §2),
 exactly `output_tokens` tokens, no prefix cache. Replies go to
 /io/fidelity/replies/<id>.jsonl, one per line in prompt order. The `rerun` control sends the
 prompts in reverse order, so the batches it runs in differ from the reference's; its replies are
 put back in prompt order. A recipe this image does not build (`quantize`, `drop_blocks`) is
-recorded failed with its cause; the llama.cpp image builds the quantized controls (FI-9). No KL:
-llama.cpp's KL base needs the 16-bit file in llama.cpp (FI-7).
+recorded failed with its cause; the llama.cpp image builds the quantized controls (§7.1). No KL:
+llama.cpp's KL base needs the 16-bit file in llama.cpp (§7.5).
 
-With `teacher_forced` in the job (RFC-0018 FI-10 to FI-13) a call generates nothing: each
+With `teacher_forced` in the job (STANDARD.md §7.4, §7.5) a call generates nothing: each
 prompt followed by the stored reference reply goes in as token ids with `prompt_logprobs`, which
 returns, for every position of that sequence, the most probable tokens with their
 log-probabilities (vllm/sampling_params.py at the pin: "Number of log probabilities to return
@@ -43,10 +43,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SYSTEM_YAML = Path(os.environ.get("IPROOFS_SYSTEM_YAML", "/opt/iproofs/system.yaml"))
-INPUTS = Path("/opt/iproofs/inputs.json")  # written at build time (RFC-0014 B5)
+INPUTS = Path("/opt/iproofs/inputs.json")  # written at build time (§11.1)
 CTX_MARGIN = 64  # tokens beyond prompt plus reply
 KL_CAUSE = ("not measured: llama.cpp's KL base needs the 16-bit file in llama.cpp, which the "
-            "level's llama.cpp pin cannot run on this rung (RFC-0018 FI-9)")  # fmt: skip
+            "level's llama.cpp pin cannot run on this rung (STANDARD.md §7.1)")  # fmt: skip
 
 
 def host(container_path: str) -> Path:
@@ -121,7 +121,7 @@ class Engine:
         return [o.prompt_logprobs for o in outs]
 
     def replies(self, prompts: list[list[int]], n: int) -> list[list[int]]:
-        # no min_tokens: it masks end tokens, and a greedy end token must be emitted (RFC-0018)
+        # no min_tokens: it masks end tokens, and a greedy end token must be emitted (STANDARD.md §2)
         params = self.v.SamplingParams(temperature=0.0, max_tokens=n, ignore_eos=True,  # type: ignore[attr-defined]
                                        detokenize=False)  # fmt: skip
         inputs = [{"prompt_token_ids": p} for p in prompts]
@@ -151,7 +151,7 @@ def phase(name: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in name.lower())[:32].strip("_") or "phase"
 
 
-# ---------------------------------------------------------------- teacher-forced (FI-10 to FI-13)
+# ---------------------------------------------------------------- teacher-forced (§7.4, §7.5)
 
 TF = "/io/fidelity/teacher-forced"
 MIN_LISTED = 5  # tokens listed per position when only the top token is wanted: enough to see
@@ -185,7 +185,7 @@ def ordered(ids: list[int], values: list[float], k: int) -> tuple[list[int], lis
 
 
 def write_topk(path: Path, rows: list[tuple[list[int], list[float]]], k: int) -> None:
-    """RFC-0018 AD-7's file: `TFK1`, the positions and k (uint32), the ids (int32) and the
+    """§7.5's file: `TFK1`, the positions and k (uint32), the ids (int32) and the
     log-probabilities (float32), each positions x k, little-endian."""
     ids = array("i", [t for row in rows for t in row[0][:k]])
     lps = array("f", [x for row in rows for x in row[1][:k]])

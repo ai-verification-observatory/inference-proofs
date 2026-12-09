@@ -1,4 +1,4 @@
-"""RFC-0009 §Storage log caps and docs/spec/05 §Log files (INV-OBS-1)."""
+"""Log caps and log files of a run directory (INV-OBS-1)."""
 
 import hashlib
 import json

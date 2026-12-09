@@ -12,7 +12,7 @@ from secret_samples import DIR, RULES, sample
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# Every RFC-0006 machine record field, with values of the form a real H100 host reports.
+# Every machine record field (STANDARD.md §5.2), with values of the form a real H100 host reports.
 MACHINE = {
     "gpu": {
         "model": "NVIDIA H100 80GB HBM3",
@@ -70,7 +70,7 @@ def test_allowlist_skipped_in_a_repository_scan(tmp_path: Path) -> None:
 
 
 def test_machine_record_example_passes() -> None:
-    """RFC-0006 machine record fields never match a G9 pattern; no exception is needed."""
+    """Machine record fields never match a G9 pattern; no exception is needed."""
     text = json.dumps({"schema": "manifest/1", "machine": MACHINE}, indent=2)
     assert scan_text(text, "results/x/manifest.json") == []
 

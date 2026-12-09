@@ -1,4 +1,4 @@
-"""RFC-0018 AD-7 `score` on CPU: the integer-model package's greedy choice at every position of
+"""STANDARD.md §7.5 `score` on CPU: the integer-model package's greedy choice at every position of
 a given reply, the failed requests and the top-k lists, against the stand-in package's rule
 (flashprove_stubs.FAKE_INTEGER_MODEL): its choice after token t at position n is
 (7 t + n) mod 1000."""
@@ -102,7 +102,7 @@ def test_generate_still_writes_the_models_own_reply(adapter: ModuleType) -> None
 
 
 def test_the_scoring_image_is_the_pinned_image_plus_the_adapter() -> None:
-    """RFC-0018 FI-14: Dockerfile.score starts from system.yaml's image, the one the counted
+    """STANDARD.md §7.4: Dockerfile.score starts from system.yaml's image, the one the counted
     sessions ran, and adds only the entrypoint."""
     here = Path(__file__).resolve().parents[1]
     text = (here / "Dockerfile.score").read_text()
