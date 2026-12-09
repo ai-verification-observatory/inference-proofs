@@ -7,12 +7,12 @@ upstream:
   repo: "Lagrange-Labs/deep-prove"
   url: "https://github.com/Lagrange-Labs/deep-prove"
   commit: "099797630784ee3868d5755de439c2826439f4ff"
-# Built by the images workflow (run 48329975783: Dockerfile.adapter over `base`, adapter commit
-# 6d0552c5); README.md §Licence. The 2026-12-08 sessions ran the base itself (837aa45b, run
+# Built by the images workflow (run 48336980463: Dockerfile.adapter over `base`, adapter commit
+# ceaf92ed); README.md §Licence. The 2026-12-08 sessions ran the base itself (837aa45b, run
 # 48129683722).
 image:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
-  digest: "sha256:e3463f6354a2cecc385fb0bba939e08cbd5d817a64d0af8d522b222693d9d7f7"
+  digest: "sha256:868f22e8144277d38673e8f109c4dd609a0612e3396470d3d6cc13359bebc312"
 # STANDARD.md §11.1: the prover base, the image its stored records ran, so they keep
 # counting together (§11.4); Dockerfile.adapter layers this checkout's adapter files over it
 base:
