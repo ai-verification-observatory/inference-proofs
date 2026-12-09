@@ -1289,8 +1289,9 @@ def _selftest_profile(args: argparse.Namespace) -> bool:
 
 def _release(root: Path, level: str | None = None) -> str:
     """The release a run belongs to. Under a level, the release the level file names (`v1.0` for
-    L1), whose reference file prices it (§4.6). Otherwise the newest `reference/vX.Y.yaml` that
-    no level file names, so a run without `--level` stays in the release it was made for."""
+    L1), whose reference file prices it (§4.6). Otherwise the newest `reference/vX.Y.yaml` older
+    than every release a level file names, so a run without `--level` stays in the release made
+    before levels (v0.1); a reference file for a later level release (v1.1) does not take it."""
     from iproofs.serialize import load_yaml  # noqa: PLC0415
 
     owned: dict[str, str] = {}
@@ -1302,13 +1303,18 @@ def _release(root: Path, level: str | None = None) -> str:
         if level not in owned:
             raise IProofsError(ErrorKind.CONFIG, f"level {level!r} names no release")
         return owned[level]
+
+    def number(v: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in v[1:].split("."))
+
+    first = min((number(v) for v in owned.values() if re.fullmatch(r"v\d+\.\d+", v)), default=None)
     versions = sorted(
         (
             p.stem
             for p in (root / "reference").glob("v*.yaml")
-            if re.fullmatch(r"v\d+\.\d+", p.stem) and p.stem not in owned.values()
+            if re.fullmatch(r"v\d+\.\d+", p.stem) and (first is None or number(p.stem) < first)
         ),
-        key=lambda v: tuple(int(x) for x in v[1:].split(".")),
+        key=number,
     )
     if not versions:
         raise IProofsError(ErrorKind.CONFIG, "no reference/<release>.yaml")
