@@ -30,7 +30,10 @@ if TYPE_CHECKING:
     from iproofs.schema import SchemaRegistry
 
 SYSTEM = "ref-fidelity"
-SYSTEMS = {"llama.cpp": "ref-fidelity", "vllm": "ref-fidelity-vllm"}  # §7.1
+# §7.1: the image of each engine; llama.cpp-cpu is the pinned llama.cpp built for CPUs
+SYSTEMS = {"llama.cpp": "ref-fidelity", "llama.cpp-cpu": "ref-fidelity-cpu",
+           "vllm": "ref-fidelity-vllm"}  # fmt: skip
+TOOLS = {"llama.cpp": "llama.cpp", "llama.cpp-cpu": "llama.cpp", "vllm": "vllm"}  # what runs
 ENGINE_REPOS = {"vllm": "vllm-project/vllm"}
 PART = "controls"  # §7.1: the quantized controls, run apart from a vLLM reference
 # the calls given the job's GPUs: a reference image's prove, and a system's setup, commit and
@@ -83,8 +86,9 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
         "--engine",
         choices=sorted(SYSTEMS),
         default="llama.cpp",
-        help="vllm: the reference, its rerun and the smaller model in vLLM, for a rung whose "
-        "16-bit reference llama.cpp's pin cannot run (§7.1; default: llama.cpp)",
+        help="llama.cpp-cpu: the pinned llama.cpp built for CPUs (ref-fidelity-cpu); vllm: the "
+        "reference, its rerun and the smaller model in vLLM, for a rung whose 16-bit reference "
+        "llama.cpp's pin cannot run (§7.1; default: llama.cpp)",
     )
     p.add_argument(
         "--part",
@@ -343,7 +347,7 @@ def fidelity_run(args: argparse.Namespace) -> int:
     io.mkdir(parents=True, exist_ok=True)
     prompts_digest = write_jsonl(io / "prompts.jsonl", rung_prompts(prompts, level, rung))
     texts_digest = write_jsonl(io / "kl-texts.jsonl", texts)
-    if args.part is not None and args.engine != "llama.cpp":
+    if args.part is not None and TOOLS[args.engine] != "llama.cpp":
         raise IProofsError(ErrorKind.CONFIG, "--part controls runs in llama.cpp; drop --engine")
     system = SYSTEMS[args.engine]
     containers, image = _containers(root, args, registry, system)
@@ -380,7 +384,7 @@ def fidelity_run(args: argparse.Namespace) -> int:
         "rung": rung.id,
         "release": args.release,
         "engine": {
-            "tool": args.engine,
+            "tool": TOOLS[args.engine],
             "repo": ENGINE_REPOS.get(args.engine, level.fidelity.engine.repo),
             "commit": commit,
             "image": image,
@@ -433,7 +437,8 @@ def _plan(
         reference_dir, dropped = _convertible(args, reference_dir, work / "models" / "reference")
         if dropped is not None:
             reference_record = {**reference_record, "mask_buffers": dropped}
-        kept = own if args.engine == "llama.cpp" else [c for c in own if c.recipe == "rerun"]
+        kept = own if TOOLS[args.engine] == "llama.cpp" else [c for c in own
+                                                              if c.recipe == "rerun"]  # fmt: skip
         for c in own:
             if c not in kept:
                 not_run[c.id] = FI9_CAUSES[c.recipe]
@@ -456,7 +461,7 @@ def _convertible(
     when it has none (and for vLLM, which loads the release as it is)."""
     from iproofs.mask_buffers import drop_mask_buffers  # noqa: PLC0415
 
-    dropped = drop_mask_buffers(directory, copy) if args.engine == "llama.cpp" else None
+    dropped = drop_mask_buffers(directory, copy) if TOOLS[args.engine] == "llama.cpp" else None
     return (directory if dropped is None else copy), dropped
 
 
@@ -470,14 +475,16 @@ FI9_CAUSES = {
 
 
 def _engine_pin(root: Path, level: "Level", system: str) -> str | None:
-    """The engine commit the image must report: the level's llama.cpp pin, or the vLLM commit
-    the reference system's system.yaml pins (§7.1)."""
+    """The engine commit the image must report: the level's llama.cpp pin for a llama.cpp
+    build, or the commit the reference system's system.yaml pins (vLLM, §7.1)."""
     from iproofs.serialize import load_yaml  # noqa: PLC0415
 
-    if system == SYSTEM:
-        return level.fidelity.engine.commit
     engine = load_yaml(root / "systems" / system / "system.yaml").get("engine")
-    commit = engine.get("commit") if isinstance(engine, dict) else None
+    if not isinstance(engine, dict):
+        return None
+    if engine.get("name") == "llama.cpp":
+        return level.fidelity.engine.commit
+    commit = engine.get("commit")
     return str(commit) if commit else None
 
 

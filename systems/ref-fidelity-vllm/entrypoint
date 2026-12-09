@@ -27,6 +27,13 @@ of a position is the most probable listed, the lowest id among equal values. Out
 /io/fidelity/teacher-forced/top/<id>.jsonl and raw/<id>/<prompt>.topk, as ref-fidelity writes
 them. The engine then starts with `max_logprobs` at the number listed.
 
+With `"call": "top-token"` (`iproofs top-token`, STANDARD.md §7.4) a call loads the reference once
+and feeds each request of `requests_file` (JSON lines `{"key", "prompt", "reply"}`) the same way,
+prompt and reply as token ids with `prompt_logprobs`: the top token at each reply position is the
+most probable listed, the lowest id among equal values, `MIN_LISTED` tokens listed. The lines
+`{"key", "top"}` of each `CHUNK` of requests are appended to /io/top-token/scores.jsonl as the
+chunk finishes (§10.5).
+
 /io/fidelity/status.json has the same form as ref-fidelity's. IPROOFS_IO and IPROOFS_MODELS map
 /io and /models to host directories when the tests or a hosted job run this file as a process;
 IPROOFS_VLLM_FAKE names a module that stands in for vLLM in the CPU tests.
@@ -275,7 +282,44 @@ def prove_teacher_forced(job: dict) -> dict:
     return {**base("prove"), "proofs": [], "phases": phases}
 
 
+def prove_top_token(job: dict) -> dict:
+    """§7.4 over keyed requests: the reference's top token at every reply position."""
+    for sub in ("work", "top-token"):
+        host(f"/io/{sub}").mkdir(parents=True, exist_ok=True)
+    engine_environment()
+    requests = [json.loads(line) for line in host(job["requests_file"]).read_text().splitlines()
+                if line.strip()]  # fmt: skip
+    if not requests:
+        raise SystemExit("ref-fidelity-vllm: a top-token call needs at least one request")
+    gpus = len([g for g in os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",") if g])
+    longest = max(len(r["prompt"]) + len(r["reply"]) for r in requests)
+    phases: list[dict] = []
+    started = time.monotonic()
+    try:
+        engine = make_engine(host(job["model_dir"]), gpus, longest + CTX_MARGIN, MIN_LISTED)
+    except Exception as e:  # noqa: BLE001 (the engine's own error is the cause recorded)
+        raise SystemExit(f"ref-fidelity-vllm: vLLM did not load the model: "
+                         f"{type(e).__name__}: {e}") from e  # fmt: skip
+    phases.append({"name": "load", "seconds": time.monotonic() - started})
+    started = time.monotonic()
+    scores = host("/io/top-token/scores.jsonl")
+    for at in range(0, len(requests), CHUNK):
+        part = requests[at : at + CHUNK]
+        found = engine.forced([r["prompt"] + r["reply"] for r in part], MIN_LISTED)
+        lines = []
+        for r, lists in zip(part, found, strict=True):
+            rows = position_rows(lists, len(r["prompt"]), len(r["reply"]))
+            top = [ordered(ids, values, MIN_LISTED)[0][0] for ids, values in rows]
+            lines.append(json.dumps({"key": r["key"], "top": top}, separators=(",", ":")) + "\n")
+        with scores.open("a") as f:
+            f.write("".join(lines))
+    phases.append({"name": "top_token", "seconds": time.monotonic() - started})
+    return {**base("prove"), "proofs": [], "phases": phases}
+
+
 def prove(job: dict) -> dict:
+    if job.get("call") == "top-token":
+        return prove_top_token(job)
     if job.get("teacher_forced"):
         return prove_teacher_forced(job)
     for sub in ("work", "fidelity/replies", "fidelity/logs"):

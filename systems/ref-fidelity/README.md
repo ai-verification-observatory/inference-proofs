@@ -97,6 +97,10 @@ In short, single-prompt scores on multi-slot runs carry a few positions of run-t
 
 The CPU test suite in `tests/` verifies `drop_blocks.py` on a small synthetic GGUF (read back by the harness GGUF parser), the EOS continuation loop against a mock server, a complete `reference` call using fake llama.cpp binaries (checking file creation, reply writing, graceful handling of a failing control, cleanup, and `out.json` validity), request formatting, and Dockerfile rules (§11.1).
 
+## Top-token call (§7.4)
+
+A job with `"call": "top-token"` converts the reference, then gives its top token at every reply position of each keyed request it is sent and appends one `{"key", "top"}` line per finished request to `/io/top-token/scores.jsonl`. `iproofs top-token run` drives it, on this image or on the same entrypoint built for CPUs ([`ref-fidelity-cpu`](../ref-fidelity-cpu/README.md), which describes the call).
+
 ## Plan
 
 [`plan.yaml`](plan.yaml) (STANDARD.md §10, §7) lists no call: `iproofs fidelity run` drives this reference, and each of its calls takes the rung job's `call_limit_s` in `reference/<release>-plan.yaml`, checked there against the slowest stored fidelity call of the rung (§10.2).

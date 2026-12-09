@@ -35,12 +35,21 @@ tokens with their log-probabilities. Token ids go in and come out: nothing is de
 Outputs: /io/fidelity/teacher-forced/top/<id>.jsonl (one list of top tokens per prompt) and
 raw/<id>/<prompt>.topk (the lists).
 
+With `"call": "top-token"` (`iproofs top-token`, §7.4) a call converts the reference as in
+step 1, records the converted file's sha256 in /io/top-token/status.json (and stops when the job
+names another, `expect_reference_gguf`: earlier runs of the same reference identity converted
+that one), then feeds each request of `requests_file` (JSON lines `{"key", "prompt", "reply"}`):
+one `/completion` per reply position as above, `n_probs` 0, so the token returned is the
+reference's top token after the prompt and the reply's first t tokens. Each request's line
+`{"key", "top"}` is appended to /io/top-token/scores.jsonl as it finishes (§10.5).
+
 IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories when the tests or a
 hosted job run this file as a process; IPROOFS_LLAMA_BIN and IPROOFS_LLAMA_SRC name the
 llama.cpp binaries and source tree outside the image.
 """
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import socket
@@ -428,7 +437,7 @@ def forced_prompt(server: "LlamaServer", prompt: list[int], reply: list[int], sl
 
 
 def write_topk(path: Path, rows: list[tuple[list[int], list[float]] | None], k: int) -> None:
-    """§7.4's file: `TFK1`, the positions and k (uint32), the ids (int32) and the
+    """The lists' file: `TFK1`, the positions and k (uint32), the ids (int32) and the
     log-probabilities (float32), each positions x k, little-endian; a position without a list
     holds the id -1 throughout."""
     ids = array("i", [t for row in rows for t in (row[0] if row else [-1] * k)])
@@ -537,7 +546,84 @@ def prove_teacher_forced(job: dict) -> dict:
     return {**base("prove"), "proofs": [], "phases": phases}
 
 
+# ---------------------------------------------------------------- top-token agreement (§7.4)
+
+TOP = "/io/top-token"
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 24):
+            digest.update(chunk)
+    return "sha256:" + digest.hexdigest()
+
+
+def score_requests(model: Path, job: dict, requests: list[dict]) -> None:
+    """The reference's top token at each reply position of every request, `slots` requests at
+    once, each on a slot of its own; each request's line is appended to scores.jsonl as it
+    finishes, so a call stopped later keeps it (§10.5).
+
+    §7.4 "ties to the lowest id": with `n_probs` 0 and `samplers` ["temperature"] at
+    temperature 0 the server samples with llama.cpp's greedy sampler (common/sampling.cpp L402
+    to L406 at the pin), over candidates in token-id order (L158 to L162). The temperature step
+    keeps the first highest logit and the greedy step selects the first maximum, both by a
+    strict `>` (src/llama-sampler.cpp L271 to L284 and L1054 to L1061): among equal logits the
+    lowest id."""
+    slots = max(1, int(job.get("slots", 1)))
+    ctx = max(len(r["prompt"]) + len(r["reply"]) for r in requests) + CTX_MARGIN
+    server = make_server(model, slots, ctx, host("/io/fidelity/logs/server-top-token.log"))
+    scores = host(f"{TOP}/scores.jsonl")
+    wrote = threading.Lock()
+
+    def lane(slot: int) -> None:
+        for i in range(slot, len(requests), slots):
+            r = requests[i]
+            top, _ = forced_prompt(server, r["prompt"], r["reply"], slot, 0, i)
+            line = json.dumps({"key": r["key"], "top": top}, separators=(",", ":")) + "\n"
+            with wrote, scores.open("a") as f:
+                f.write(line)
+
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=slots) as pool:
+            list(pool.map(lane, range(slots)))
+    finally:
+        server.stop()
+
+
+def prove_top_token(job: dict) -> dict:
+    for sub in ("work", "fidelity/logs", "top-token"):
+        host(f"/io/{sub}").mkdir(parents=True, exist_ok=True)
+    requests = [json.loads(line) for line in host(job["requests_file"]).read_text().splitlines()
+                if line.strip()]  # fmt: skip
+    if not requests:
+        raise SystemExit("ref-fidelity: a top-token call needs at least one request")
+    reference = host("/io/work/reference.gguf")
+    phases: list[dict] = []
+    started = time.monotonic()
+    try:
+        convert(host(job["model_dir"]), reference, job["dtype"])
+        found = sha256_file(reference)
+        status = {"reference_gguf": found}
+        host(f"{TOP}/status.json").write_text(json.dumps(status, sort_keys=True) + "\n")
+        expected = job.get("expect_reference_gguf")
+        if expected and found != expected:
+            raise ToolFailed(f"the converted reference is {found}; earlier runs of this "
+                             f"reference identity converted {expected}")  # fmt: skip
+        phases.append({"name": "convert", "seconds": time.monotonic() - started})
+        started = time.monotonic()
+        score_requests(reference, job, requests)
+        phases.append({"name": "top_token", "seconds": time.monotonic() - started})
+    except ToolFailed as e:
+        raise SystemExit(f"ref-fidelity: {e}") from e
+    finally:
+        reference.unlink(missing_ok=True)
+    return {**base("prove"), "proofs": [], "phases": phases}
+
+
 def prove(job: dict) -> dict:
+    if job.get("call") == "top-token":
+        return prove_top_token(job)
     if job.get("teacher_forced"):
         return prove_teacher_forced(job)
     for sub in ("work", "fidelity/replies", "fidelity/kl", "fidelity/logs"):

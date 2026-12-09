@@ -247,3 +247,48 @@ def test_replies_leave_end_tokens_unmasked(
         assert params.ignore_eos is True  # type: ignore[attr-defined]
         assert params.max_tokens == N  # type: ignore[attr-defined]
         assert getattr(params, "min_tokens", None) is None
+
+
+# ---------------------------------------------------------------- top-token (§7.4)
+
+
+class TiedLLM(FakeLLM):
+    """`prompt_logprobs` where, after a token t, the ids t + 1 and 1 share the top value and
+    vLLM lists t + 1 first; three lower ids follow."""
+
+    def generate(self, inputs: list[dict], params: object, use_tqdm: bool) -> list[object]:
+        import math  # noqa: PLC0415
+
+        FakeLLM.sent.append([i["prompt_token_ids"] for i in inputs])
+        outs = []
+        for i in inputs:
+            seq = i["prompt_token_ids"]
+            entries: list[dict | None] = [None]
+            for j in range(1, len(seq)):
+                t = seq[j - 1]
+                dist = {t + 1: math.log(0.4), 1: math.log(0.4), 40: math.log(0.05),
+                        41: math.log(0.05), 42: math.log(0.05)}  # fmt: skip
+                listed = {seq[j]: dist.get(seq[j], math.log(1e-6)), **dist}
+                entries.append({v: SimpleNamespace(logprob=lp) for v, lp in listed.items()})
+            outs.append(SimpleNamespace(prompt_logprobs=entries, outputs=[]))
+        return outs
+
+
+def test_top_token_lines_are_keyed_and_ties_go_to_the_lowest_id(
+    adapter: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys.modules["fake_vllm"], "LLM", TiedLLM)
+    # 40 requests: more than one chunk of the engine's batches
+    requests = [{"key": f"sha256:{i:064x}", "prompt": [10 + i, 1, 2], "reply": [3, 4, 9, 10]}
+                for i in range(40)]  # fmt: skip
+    io = tmp_path / "io"
+    (io / "requests.jsonl").write_text("".join(json.dumps(r) + "\n" for r in requests))
+    out = adapter.prove({"subcommand": "prove", "call": "top-token", "model_dir": "/models",
+                         "dtype": "bf16", "requests_file": "/io/requests.jsonl"})  # fmt: skip
+    assert REGISTRY.errors("adapter-out/1", out) == []
+    lines = [json.loads(x) for x in (io / "top-token/scores.jsonl").read_text().splitlines()]
+    assert [x["key"] for x in lines] == [r["key"] for r in requests]
+    # after 2, 3, 4, 9: t + 1 ties with 1 each time, and 1 is the lower id
+    assert {tuple(x["top"]) for x in lines} == {(1, 1, 1, 1)}
+    assert FakeLLM.sent[0][0] == [10, 1, 2, 3, 4, 9, 10]
+    assert [len(s) for s in FakeLLM.sent] == [adapter.CHUNK, 40 - adapter.CHUNK]

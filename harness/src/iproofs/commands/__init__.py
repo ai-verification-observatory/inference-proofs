@@ -31,7 +31,8 @@ def registrars() -> list[Register]:
         plan,
         proof_build,
         results,
+        top_token,
     )
 
-    return [level.register, fidelity.register, board.register, results.register,
-            proof_build.register, plan.register]  # fmt: skip
+    return [level.register, fidelity.register, top_token.register, board.register,
+            results.register, proof_build.register, plan.register]  # fmt: skip

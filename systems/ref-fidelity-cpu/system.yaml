@@ -1,0 +1,30 @@
+# STANDARD.md §7.1, §7.4: the fidelity reference in llama.cpp at the level's pinned commit, built
+# for CPUs (Dockerfile), running systems/ref-fidelity/entrypoint unchanged. It scores proved
+# replies and control replies by top-token agreement (`iproofs top-token`, §7.4) and can run the
+# reference and its controls on a CPU host where the engine allows (§10.1). A reference job, not
+# a row. No image is pinned yet: a local build runs with `--image ID`, which no release counts
+# (§11.1). The llama.cpp options are fixed in the entrypoint (systems/ref-fidelity/README.md).
+schema: system/1
+name: ref-fidelity-cpu
+kind: reference
+contract: adapter/1
+reference_role: fidelity
+engine:
+  name: llama.cpp
+  version: v0.9.0
+  commit: cd959bae99ff4bed22bef2604f45241c09bbb8c8
+  # The image the engine is compiled in (the build stage, also the runtime), by digest in the
+  # Dockerfile.
+  image: docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+workloads:
+- id: l1-l31-8b-p512-o512
+  precision_used: BF16
+  precision_substitution: null
+  engine_args: []
+- id: l1-gpt2-p512-o512
+  precision_used: FP32
+  precision_substitution: null
+  engine_args: []
+deterministic_proofs: true
+incremental_proofs: false
+forbidden_flags: []
