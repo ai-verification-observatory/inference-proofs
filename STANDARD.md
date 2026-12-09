@@ -106,7 +106,7 @@ All timing comes from the harness monotonic clock. A proof is released when the 
 | 13 | Verify time per reply | `verify_seconds_total / requests_count` from verdicts reached on `verifier-cpu-hosted` (§4.6, §6.4), mean over sessions. One verifier is timed: the one in the row's configuration (§4.7); other verifiers the publisher ships are listed untimed | `s/request`, scope `verify` | What checking a reply costs the relying party |
 | 14 | Proof size per reply | Summed `st_size` of regular files in the proof directory, uncompressed, ÷ the requests it covers. Verifier inputs given once per model (verifying key, model roots) are listed with their bytes, outside this figure | `B/request` | What a reply carries |
 | 15 | Matched leading tokens | §7.2; mean over the row's `3·N` proved replies | tokens (0 to 512), `n = 3·N` | Gates the Fidelity check |
-| 16 | Top-token agreement | §7.4 | %, 95 % CI, `n = 3·N` | Fidelity at every position, not only up to the first difference |
+| 16 | Top-token agreement | §7.4: agreement at fresh positions, pooled over the row's replies | %, 95 % CI, `n = 3·N` | Fidelity past the first difference, without credit for a loop |
 | 17 | The six checks | §6: each `held`, `failed` or `undecided` with its cause | state | Entry to the ranking |
 | 18 | The five criteria | §8: each with its step, read at the counted sessions' upstream commit | step | Distance to an ideal prover |
 | 19 | Stated security level | The publisher's words on soundness at the pin, with source, or "not stated" | text | Printed beside the rank; never computed by us |
@@ -163,6 +163,7 @@ These print one step below the figures they explain, only where measured, never 
 - What the proof states (the claim card), quoted under §4.4's rules.
 - KL divergence, teacher-forced, where the system's own code gives log-probabilities (§7.5).
 - KL of each fidelity control against the reference over the 64 KL windows (`llama-perplexity --kl-divergence`), as the rung's scale.
+- Top-token agreement's details (§7.4): the loop share and the agreement over all positions, and each control's figure beside the row's as the rung's scale.
 - Results of controls C4 to C8 (§6.3).
 - Extra verifier trials on stored proofs, with what each changed and its verdicts. They never set a check state.
 - Self-test results, machine record, conformance warnings.
@@ -250,12 +251,14 @@ Per reply, the count of leading tokens equal to the reference reply (0 to 512). 
 
 ### 7.4 Top-token agreement
 
-- For each of the row's `3·N` proved replies, the reference engine of §7.1 receives the prompt followed by the proved reply as token ids and gives its top token (logit argmax, ties to the lowest id) at each of the 512 reply positions: position `t` conditions on the prompt and the first `t` proved tokens.
-- Score per reply: the count of positions where the reference's top token equals the proved token. Figure: `mean ÷ 512 × 100` %, with a 95 % bootstrap interval: 10,000 resamples of the `n` per-reply scores with replacement by `random.Random(seed).choices`, seed the first 8 big-endian bytes of `sha256("fidelity-interval" ‖ 0x00 ‖ utf8(id))`; the interval is the 251st to the 9,750th sorted resample mean.
-- Each honest and damaged control is scored the same way on its own replies, so the row reads against the same scale. A score keys on prompt, reply ids and the reference identity (engine, commit, build image digest, dtype, the release files' digest, the mask-copy digest); identical replies reuse it. One identity per rung.
-- Label: "the original model's choice at each proved token". Every scored token is proved; the reference's choice is unproved code we run.
-- Adoption: this definition replaces the stored figures (computed by each system's code on the reference reply) only after the GPT-2 controls are scored both ways on CPU and every damaged control's mean is below every honest control's mean under it (each pair's sign-flip `p` printed beside it). Why the check: conditioning on the system's own prefix can reward a copy stuck in a loop, whose tail the reference predicts. Once adopted, every row and control is rescored before the next release (no prover run; Maverick needs one 8×H200 reference pass), and the old own-reply check and provenance tie end. The board carries the check on each rung's own controls at its reference identity, each pair's `p` beside it, and prints a row's figure only while that check holds and all `3·N` of the row's replies are scored; else the figure is missing with the reason.
-- Why: matched leading tokens stop at the first difference, so one early tie hides 500 later tokens. This figure reads every position, and it needs nothing from the system beyond its proved replies, so every row has it.
+- For each of the row's `3·N` proved replies, the reference engine of §7.1 receives the prompt followed by the proved reply as token ids and gives its top token (logit argmax, ties to the lowest id) at each of the 512 reply positions: position `t` conditions on the prompt and the first `t` proved tokens. A match is a position where the reference's top token equals the proved token.
+- A position `p` (counting from 0) is a loop position when the 4 reply tokens ending at `p` (`p−3` to `p`) already occurred, as a 4-gram, ending at an earlier position of the same reply. The first 3 positions are always fresh, and so is every later position that is not a loop position. Why: once a reply loops, the reference predicts the loop's next token almost always, so a damaged copy that loops would score above an honest one.
+- Figure: Σ matches at fresh positions ÷ Σ fresh positions × 100 %, pooled over the row's `3·N` replies, with a 95 % bootstrap interval: 10,000 resamples of the `n` replies with replacement by `random.Random(seed).choices`, seed the first 8 big-endian bytes of `sha256("fidelity-interval" ‖ 0x00 ‖ utf8(id))`; the interval is the 251st to the 9,750th sorted resample figure.
+- Details (§4.8), one step down: the loop share (loop positions ÷ all positions) and the agreement over all positions.
+- Each honest and damaged control is scored the same way on its own replies; their figures print one step down beside the row's as the rung's scale. A score keys on prompt, reply ids and the reference identity (engine, commit, build image digest, dtype, the release files' digest, the mask-copy digest); identical replies reuse it. One identity per rung.
+- The figure prints once all `3·N` of the row's replies are scored at the rung's identity; else it is missing with the reason.
+- Label: "the original model's choice at each fresh proved token". Every scored token is proved; the reference's choice is unproved code we run.
+- Why: matched leading tokens stop at the first difference, so one early tie hides 500 later tokens. This figure reads past it, and it needs nothing from the system beyond its proved replies, so every row has it.
 
 ### 7.5 KL (detail)
 

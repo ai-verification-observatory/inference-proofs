@@ -183,17 +183,15 @@ def test_report_reads_every_set_at_the_newest_identity(
     capsys.readouterr()
     assert cmd.report(args(tree, prompts)) == 0
     doc = json.loads(capsys.readouterr().out)
-    sets = doc["sets"]
-    # top token 7 everywhere: SASH and the reference agree at 512 of 512 positions;
-    # reference-2 (the reference's first 510 tokens, then 11) at 510
-    assert sets["sash"]["mean"] == 512
-    assert sets["sash"]["percent"] == 100.0
-    assert sets["reference-2"]["mean"] == 510
-    assert sets["smaller-model"]["mean"] == 10
-    assert sets["reference"]["kind"] == "reference"
-    assert sets["sash"]["kind"] == "row"
-    assert doc["adoption"]["passed"] is True
-    assert doc["adoption"]["means"]["q2_k"] == 100
+    controls = {c["id"]: c for c in doc["controls"]}
+    # top token 7 everywhere: SASH (token 7 throughout) agrees at its 4 fresh positions, 0 to 3;
+    # reference-2 (the reference's first 510 tokens, then 11) at 4 of its 6 fresh ones (0 to 3,
+    # 510, 511) and 510 of 512 in all
+    assert (doc["rows"]["sash"]["fresh_positions"], doc["rows"]["sash"]["percent"]) == (60, 100.0)
+    assert controls["reference-2"]["percent"] == pytest.approx(200 / 3)
+    assert controls["reference-2"]["all_percent"] == pytest.approx(510 / 512 * 100)
+    assert controls["smaller-model"]["all_percent"] == pytest.approx(10 / 512 * 100)
+    assert doc["reference"]["percent"] == 100.0
 
 
 def test_a_stopped_call_keeps_its_finished_lines(rung: tuple[Tree, FakeImage, Path]) -> None:

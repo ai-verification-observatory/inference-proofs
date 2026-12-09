@@ -29,7 +29,6 @@ from fixtures.board import (
 )
 from fixtures.serving_baseline import full_load_of, serving_baseline_run
 from iproofs.board import (
-    NOT_ADOPTED,
     NOT_ON_VERIFIER_HOST,
     NOT_READ_AT_PIN,
     NOT_STATED,
@@ -200,7 +199,13 @@ def test_a_complete_passing_row_is_ranked(tree: Tree, monkeypatch: pytest.Monkey
             value(device["host_memory_peak"])) == (40.0, 2.0, 2.0)  # fmt: skip
     assert value(r["verify_seconds_per_reply"]) == 2.0
     assert value(r["proof_bytes_per_reply"]) == 1_000_000.0
-    assert r["top_token"]["percent"] == pytest.approx(511 / 512 * 100)
+    # #16: each reply is token 7 throughout, so its fresh positions are 0 to 3 (the first 3 and
+    # the first 4-gram); the reference's top token is 7 at all but position 0: 3 of 4 fresh
+    tt = r["top_token"]
+    assert (tt["n"], tt["fresh_matches"], tt["fresh_positions"]) == (15, 45, 60)
+    assert tt["percent"] == 75.0
+    assert tt["loop_percent"] == pytest.approx(508 / 512 * 100)
+    assert tt["all_percent"] == pytest.approx(511 / 512 * 100)
     assert r["security"]["words"] == "at most 2^-128 per reply"
     assert (r["proved_precision"]["scope"], r["proved_precision"]["bits"]) == ("all", 16)
     assert [s["total_multiple"] for s in r["sessions"]] == [pytest.approx(40.0)] * 3
@@ -219,27 +224,26 @@ def test_a_row_missing_a_figure_is_not_ranked(tree: Tree, monkeypatch: pytest.Mo
     assert r["incomplete"][0]["reason"].startswith("no top-token agreement scored for this row")
 
 
-def test_top_token_agreement_prints_only_once_the_controls_separate(
+def test_top_token_agreement_prints_beside_the_controls_scale(
     tree: Tree, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """§7.4: the rung's adoption check is carried with each pair's p; with a damaged control
-    scoring above an honest one (q2_k matching 500 leading tokens, q4_k_m 450), the row's #16
-    is missing and the row takes no position."""
+    """§7.4: each control's figure prints as the rung's scale, and no ordering of the controls
+    holds back the row's #16. A control is the reference (token 7) on its first k tokens, then
+    token 11: fresh at 0 to 3 and at the 4 positions where 11 enters, k to k + 3, of which only
+    0 to 3 match. q2_k (k = 500): 4 of 8, 50 %; reference-2 (k = 510, the 11s end at 511): 4 of
+    6, 66.7 %."""
     complete(tree, monkeypatch)
-    b = board(tree)
-    check = b["rungs"][1]["top_token"]["adoption"]
-    assert check["passed"] is True
-    assert (check["means"]["q8_0"], check["means"]["smaller-model"]) == (480, 10)
-    assert len(check["pairs"]) == 3 * 4  # each honest control over each damaged one
     shutil.rmtree(tree.root / "results" / RELEASE / "top-token")
     shutil.rmtree(tree.root / "results" / RELEASE / "fidelity")
     fidelity(tree, prefix={"q2_k": 500})
     top_token(tree)
     b = board(tree)
-    assert b["rungs"][1]["top_token"]["adoption"]["passed"] is False
+    scale = {c["id"]: c for c in b["rungs"][1]["top_token"]["controls"]}
+    assert (scale["q2_k"]["fresh_matches"], scale["q2_k"]["fresh_positions"]) == (60, 120)
+    assert scale["q2_k"]["percent"] == 50.0
+    assert scale["reference-2"]["percent"] == pytest.approx(200 / 3)
     r = row_of(b)
-    assert (r["top_token"], figures(r), r["position"]) == (None, [16], None)
-    assert r["incomplete"][0]["reason"] == NOT_ADOPTED
+    assert (r["top_token"]["percent"], r["position"]) == (75.0, 1)
 
 
 def legacy(manifest: dict[str, Any]) -> None:

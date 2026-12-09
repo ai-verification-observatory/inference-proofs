@@ -1314,13 +1314,16 @@
           },
           "system": "sash",
           "top_token": {
-            "definition": "proved-reply",
             "n": 15,
-            "percent": 99.8046875,
+            "percent": 89.62264150943396,
             "percent_interval": [
-              99.8046875,
-              99.8046875
-            ]
+              87.9,
+              91.2
+            ],
+            "fresh_matches": 4750,
+            "fresh_positions": 5300,
+            "loop_percent": 30.989583333333332,
+            "all_percent": 92.5
           },
           "total_multiple": {
             "grade": "derived",
@@ -1439,23 +1442,29 @@
             "id": "q8_0",
             "kind": "honest",
             "n": 15,
-            "mean": 505.2,
-            "percent": 98.671875,
+            "percent": 98.24561403508771,
             "percent_interval": [
-              98.1,
-              99.2
-            ]
+              97.8,
+              98.7
+            ],
+            "fresh_matches": 5600,
+            "fresh_positions": 5700,
+            "loop_percent": 25.78125,
+            "all_percent": 98.60677083333333
           },
           {
             "id": "q2_k",
             "kind": "damaged",
             "n": 15,
-            "mean": 492.1,
-            "percent": 96.11328125,
+            "percent": 60.256410256410255,
             "percent_interval": [
-              95.0,
-              97.1
-            ]
+              55.1,
+              65.0
+            ],
+            "fresh_matches": 940,
+            "fresh_positions": 1560,
+            "loop_percent": 79.6875,
+            "all_percent": 91.27604166666666
           }
         ],
         "identity": {
@@ -1467,40 +1476,27 @@
           "release": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
         },
         "identity_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-        "label": "the original model's choice at each proved token",
+        "label": "the original model's choice at each fresh proved token",
         "path": "results/v1.0/top-token/llama-3.1-8b",
         "positions": 512,
+        "ngram": 4,
         "records": [
           "run-llama.cpp-cpu-1.json"
         ],
         "reference": null,
         "rows": {
           "sash": {
-            "mean": 511.0,
             "n": 15,
-            "percent": 99.8046875,
+            "percent": 89.62264150943396,
             "percent_interval": [
-              99.8046875,
-              99.8046875
-            ]
+              87.9,
+              91.2
+            ],
+            "fresh_matches": 4750,
+            "fresh_positions": 5300,
+            "loop_percent": 30.989583333333332,
+            "all_percent": 92.5
           }
-        },
-        "adoption": {
-          "passed": true,
-          "means": {
-            "q8_0": 505.2,
-            "q2_k": 492.1
-          },
-          "pairs": [
-            {
-              "a": "q8_0",
-              "b": "q2_k",
-              "n": 15,
-              "p": 0.000244140625,
-              "method": "exact",
-              "seed": null
-            }
-          ]
         }
       }
     },

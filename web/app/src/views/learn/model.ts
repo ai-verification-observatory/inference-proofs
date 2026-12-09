@@ -110,7 +110,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
       if (f == null)
         return {
           ...empty,
-          call: [...pre('Reply positions where the proved model matches the original'), ...nil],
+          call: [...pre('Fresh reply positions where the proved model matches the original'), ...nil],
           terms: ['Quantization'],
           deep,
         };
@@ -122,7 +122,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         call: [
           ...pre('The proved model matches the original token at'),
           ...hero(fmt.pct(f)),
-          ...post('of reply positions'),
+          ...post('of fresh reply positions'),
           ...pair,
         ],
         terms: ['Quantization'],

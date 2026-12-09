@@ -55,7 +55,7 @@ G2_GLOBS = (
     "results/**/teacher-forced/*/teacher-forced-*.json",
     "results/**/teacher-forced/*/run-*.json",
     "results/**/top-token/*/run-*.json",
-    "preview/top-token/*/run-*.json",  # §7.4 adoption check (GPT-2 on CPU)
+    "preview/top-token/*/run-*.json",  # §7.4 top-token scoring of the preview rungs
     "preview/teacher-forced-cpu/*/run-*.json",
     "results/**/proof-build/*/proof-build.json",
     "results/**/verify-trace/*.json",

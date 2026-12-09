@@ -20,7 +20,7 @@ if (!stored) throw new Error('no flashprove');
 const fp: Sys = {
   ...stored,
   verify_s: { v: 17.83, unit: 's/request', n: 3, min: 17.66, max: 18.07 },
-  fidelity: { ...stored.fidelity, percent: 86.4, interval: [85.9, 86.9], n: 360, definition: 'proved-reply' },
+  fidelity: { ...stored.fidelity, percent: 86.4, interval: [85.9, 86.9], n: 360 },
 };
 
 /* a figure missing for a reason, in the site's words (draw/words.py NULL_WORD) */

@@ -1,4 +1,4 @@
-/* Fidelity, one fold down: the proved copy, the copies and this prover in one table (highest agreement first), the
+/* Fidelity, one fold down: the proved copy, every control and this prover in one table (highest agreement first), the
    original weights, the engines and the prompts. */
 import type { TtFigure } from '../../data/prover';
 import { intervalWords } from './agreement';
@@ -112,6 +112,14 @@ function meRow(c: Ctx, me: TtFigure & { percent: number }): MeRow {
       words: ` ${intervalWords(sig(pi[0] ?? 0), sig(pi[1] ?? 0))}`,
       p: null,
     });
+  /* §4.8, §7.4: the loop share and the agreement over all positions, the figure's details */
+  if (me.loop_percent != null && me.all_percent != null && TT?.ngram != null)
+    notes.push({
+      key: 'loop',
+      label: 'Loop positions',
+      words: ` ${sig(me.loop_percent)} % of positions end a run of ${TT.ngram} tokens seen earlier in the reply and are not counted; over all positions, agreement is ${sig(me.all_percent)} %`,
+      p: null,
+    });
   if (rf.mean_prefix != null) {
     /* §7.3: an exact count up to fidelity_exact_up_to replies, drawn above */
     const exact = rf.n != null && rf.n <= (view.constants?.fidelity_exact_up_to ?? 0);
@@ -161,8 +169,9 @@ export function copiesView(c: Ctx): CopiesView | null {
     return p != null ? sig(p) : null;
   };
   const six = controls.some((x) => x.kl && x.kl.value != null && /^q\d/.test(x.id));
+  /* every control, honest and damaged: the rung's scale (§7.4) */
   const rows: { v: number; row: CopyRow | MeRow }[] = (TT?.controls ?? [])
-    .filter((x) => /^q\d/.test(x.id) && x.percent != null)
+    .filter((x) => x.percent != null)
     .map((x): { v: number; row: CopyRow } => ({
       v: x.percent ?? 0,
       row: {
@@ -194,7 +203,7 @@ export function copiesView(c: Ctx): CopiesView | null {
       ? {
           href: `https://huggingface.co/${o.repo}/tree/${o.revision}`,
           repo: o.repo,
-          words: ` at ${short(o.revision)}${/16$/.test(o.dtype || '') ? ' (16-bit)' : ''}.${o.publisher_repo && o.publisher_repo.split('/')[0] !== o.repo.split('/')[0] ? ` A Hugging Face Hub mirror, not ${vr.publisher}’s own repository.` : ''}${own != null ? ` Scored on its own replies, the original engine agrees with them at ${sig(own)} % of positions, the ceiling.` : ''}`,
+          words: ` at ${short(o.revision)}${/16$/.test(o.dtype || '') ? ' (16-bit)' : ''}.${o.publisher_repo && o.publisher_repo.split('/')[0] !== o.repo.split('/')[0] ? ` A Hugging Face Hub mirror, not ${vr.publisher}’s own repository.` : ''}${own != null ? ` Scored on its own replies, the original engine agrees with them at ${sig(own)} % of fresh positions, the ceiling.` : ''}`,
         }
       : null,
     engines: runs.length

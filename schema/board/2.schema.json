@@ -716,38 +716,8 @@
               "type": "null"
             },
             {
-              "$comment": "STANDARD.md §4.2 #16, §7.4: the share of positions where the system's top token is the reply's; null while the row is not scored",
-              "additionalProperties": false,
-              "properties": {
-                "definition": {
-                  "enum": [
-                    "reference-reply",
-                    "proved-reply"
-                  ]
-                },
-                "n": {
-                  "minimum": 0,
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
-                },
-                "percent": {
-                  "maximum": 100,
-                  "minimum": 0,
-                  "type": "number"
-                },
-                "percent_interval": {
-                  "$ref": "../board/1.schema.json#/$defs/percent_interval"
-                }
-              },
-              "required": [
-                "definition",
-                "n",
-                "percent",
-                "percent_interval"
-              ],
-              "type": "object"
+              "$comment": "STANDARD.md §4.2 #16, §7.4: agreement at fresh positions, pooled over the row's 3·N proved replies, with its details (§4.8); null while not every reply is scored at the rung's reference identity",
+              "$ref": "#/$defs/top_token_scored"
             }
           ]
         },
@@ -1064,7 +1034,7 @@
           "type": "integer"
         },
         "top_token": {
-          "$comment": "STANDARD.md §4.2 #16, §7.4: the rung's top-token figures at the reference identity of its newest run, recomputed from the stored scores under `path`; absent while none is stored. No check reads it.",
+          "$comment": "STANDARD.md §4.2 #16, §7.4: the rung's top-token figures at the reference identity of its newest run, recomputed from the stored scores under `path`: each row's, and the reference's own and each control's as the rung's scale; absent while none is stored. No check reads it.",
           "additionalProperties": false,
           "properties": {
             "path": {
@@ -1089,6 +1059,10 @@
             "positions": {
               "minimum": 1,
               "type": "integer"
+            },
+            "ngram": {
+              "$comment": "§7.4: the tokens ending at a position that make it a loop position when seen before",
+              "const": 4
             },
             "label": {
               "minLength": 1,
@@ -1149,26 +1123,46 @@
                         "minimum": 1,
                         "type": "integer"
                       },
-                      "mean": {
-                        "minimum": 0,
-                        "type": "number"
-                      },
                       "percent": {
                         "maximum": 100,
                         "minimum": 0,
-                        "type": "number"
+                        "type": "number",
+                        "$comment": "§7.4: matches at fresh positions ÷ fresh positions × 100, pooled over the n replies"
                       },
                       "percent_interval": {
                         "$ref": "../board/1.schema.json#/$defs/percent_interval"
+                      },
+                      "fresh_matches": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "fresh_positions": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "loop_percent": {
+                        "maximum": 100,
+                        "minimum": 0,
+                        "type": "number",
+                        "$comment": "§4.8, §7.4: loop positions ÷ all positions × 100, a detail"
+                      },
+                      "all_percent": {
+                        "maximum": 100,
+                        "minimum": 0,
+                        "type": "number",
+                        "$comment": "§4.8, §7.4: matches at every position ÷ all positions × 100, a detail"
                       }
                     },
                     "required": [
                       "id",
                       "kind",
                       "n",
-                      "mean",
                       "percent",
-                      "percent_interval"
+                      "percent_interval",
+                      "fresh_matches",
+                      "fresh_positions",
+                      "loop_percent",
+                      "all_percent"
                     ],
                     "type": "object"
                   }
@@ -1181,79 +1175,6 @@
                 "$ref": "#/$defs/top_token_figure"
               },
               "type": "object"
-            },
-            "adoption": {
-              "$comment": "STANDARD.md §7.4: the adoption check over the rung's controls at its reference identity: passed when every control is scored and every damaged control's mean is below every honest one's; each honest-over-damaged pair's sign-flip test (§7.3) beside it. A row's #16 prints only while it passes",
-              "additionalProperties": false,
-              "properties": {
-                "passed": {
-                  "type": "boolean"
-                },
-                "means": {
-                  "additionalProperties": {
-                    "minimum": 0,
-                    "type": "number"
-                  },
-                  "type": "object"
-                },
-                "pairs": {
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "a": {
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "b": {
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "n": {
-                        "minimum": 1,
-                        "type": "integer"
-                      },
-                      "p": {
-                        "maximum": 1,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "method": {
-                        "enum": [
-                          "exact",
-                          "monte-carlo"
-                        ]
-                      },
-                      "seed": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "pattern": "^0x[0-9a-f]{16}$",
-                            "type": "string"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "a",
-                      "b",
-                      "n",
-                      "p",
-                      "method",
-                      "seed"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                }
-              },
-              "required": [
-                "passed",
-                "means",
-                "pairs"
-              ],
-              "type": "object"
             }
           },
           "required": [
@@ -1262,11 +1183,11 @@
             "identity",
             "identity_digest",
             "positions",
+            "ngram",
             "label",
             "reference",
             "controls",
-            "rows",
-            "adoption"
+            "rows"
           ],
           "type": "object"
         }
@@ -1290,7 +1211,7 @@
       "$ref": "../board/1.schema.json#/$defs/value"
     },
     "top_token_figure": {
-      "$comment": "STANDARD.md §7.4: a set's figure (the mean score as a percentage of the positions, its 95 % bootstrap interval, n), or why it has none",
+      "$comment": "STANDARD.md §7.4: a set's figure, or why it has none",
       "anyOf": [
         {
           "additionalProperties": false,
@@ -1306,32 +1227,7 @@
           "type": "object"
         },
         {
-          "additionalProperties": false,
-          "properties": {
-            "n": {
-              "minimum": 1,
-              "type": "integer"
-            },
-            "mean": {
-              "minimum": 0,
-              "type": "number"
-            },
-            "percent": {
-              "maximum": 100,
-              "minimum": 0,
-              "type": "number"
-            },
-            "percent_interval": {
-              "$ref": "../board/1.schema.json#/$defs/percent_interval"
-            }
-          },
-          "required": [
-            "n",
-            "mean",
-            "percent",
-            "percent_interval"
-          ],
-          "type": "object"
+          "$ref": "#/$defs/top_token_scored"
         }
       ]
     },
@@ -1378,6 +1274,55 @@
           "type": "object"
         }
       ]
+    },
+    "top_token_scored": {
+      "$comment": "STANDARD.md §7.4: a set's figure over its n replies, its 95 % bootstrap interval over the replies, its pooled counts and its details (§4.8)",
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "percent": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number",
+          "$comment": "§7.4: matches at fresh positions ÷ fresh positions × 100, pooled over the n replies"
+        },
+        "percent_interval": {
+          "$ref": "../board/1.schema.json#/$defs/percent_interval"
+        },
+        "fresh_matches": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fresh_positions": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "loop_percent": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number",
+          "$comment": "§4.8, §7.4: loop positions ÷ all positions × 100, a detail"
+        },
+        "all_percent": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number",
+          "$comment": "§4.8, §7.4: matches at every position ÷ all positions × 100, a detail"
+        }
+      },
+      "required": [
+        "n",
+        "percent",
+        "percent_interval",
+        "fresh_matches",
+        "fresh_positions",
+        "loop_percent",
+        "all_percent"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://inference-proofs.org/schema/board/2.schema.json",

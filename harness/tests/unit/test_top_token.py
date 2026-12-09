@@ -1,5 +1,6 @@
-"""STANDARD.md §7.4's top-token agreement against hand-computed cases: scores, keys, the stored
-scores a reader refuses, a set without every reply scored, and the adoption check."""
+"""STANDARD.md §7.4's top-token agreement against hand-computed cases: loop positions, scores,
+the pooled figure, keys, the stored scores a reader refuses and a set without every reply
+scored."""
 
 import hashlib
 import json
@@ -8,34 +9,55 @@ from pathlib import Path
 import pytest
 
 from iproofs.errors import IProofsError
-from iproofs.fidelity import SignFlipRule
 from iproofs.top_token import (
+    ReplyScore,
     SetFigure,
-    adoption,
     identity_digest,
-    percent,
+    loop_positions,
     percent_interval,
     read_scores,
     runs,
     score,
     score_key,
-    separates,
     set_figure,
 )
 
-RULE = SignFlipRule(0.05, 20, 1000, "00" * 32)
 IDENTITY = {"engine": "llama.cpp", "commit": "c" * 40, "build": "sha256:" + "b" * 64,
             "dtype": "bf16", "release": "sha256:" + "r" * 64, "mask_copy": None}  # fmt: skip
 PROMPTS = "sha256:" + "p" * 64
 
 
-def test_score_counts_every_position_not_a_prefix() -> None:
-    # top 7 2 3 1 against the reply 7 7 3 1: positions 0, 2 and 3 agree, the first differs at 1
-    assert score([7, 2, 3, 1], [7, 7, 3, 1]) == 3
-    assert score([0, 0, 0, 0], [7, 7, 3, 1]) == 0
+# 5 6 7 8 5 6 7 8 9 5 6 7 8: the 4-gram 5 6 7 8 ends at 3, again at 7 and at 12; every other
+# 4-gram is new (5 at 4 and 6 at 5 repeat a token, not a 4-gram). Loop positions: 7 and 12.
+LOOPING = [5, 6, 7, 8, 5, 6, 7, 8, 9, 5, 6, 7, 8]
+
+
+def test_loop_positions_repeat_a_4_gram_after_the_first_3() -> None:
+    assert [p for p, loop in enumerate(loop_positions(LOOPING)) if loop] == [7, 12]
+    # a reply of one token: 0 to 2 are fresh by rule, 3 ends the first 4-gram, 4 and 5 repeat it
+    assert loop_positions([1] * 6) == [False, False, False, False, True, True]
+    assert loop_positions([1, 1, 1]) == [False, False, False]
+
+
+def test_score_counts_fresh_positions_and_every_position() -> None:
+    # top differs at 1, 6 and 10: 10 of 13 match; of the 11 fresh positions (all but 7 and 12),
+    # 0, 2, 3, 4, 5, 8, 9 and 11 match: 8
+    top = [5, 0, 7, 8, 5, 6, 0, 8, 9, 5, 0, 7, 8]
+    assert score(top, LOOPING) == ReplyScore(fresh_matches=8, fresh=11, matches=10, positions=13)
     with pytest.raises(ValueError, match="top tokens"):
         score([7, 7], [7, 7, 3, 1])
-    assert percent(3, 4) == 75.0
+
+
+def test_the_figure_pools_fresh_positions_over_the_replies() -> None:
+    """The two replies above, the second [1] * 6 matched everywhere (4 fresh of 6): pooled
+    (8 + 4) / (11 + 4) = 80 %, not the mean of 8/11 and 4/4; 4 of 19 positions loop, 16 of 19
+    match."""
+    top = [5, 0, 7, 8, 5, 6, 0, 8, 9, 5, 0, 7, 8]
+    found = SetFigure("q2_k", (score(top, LOOPING), score([1] * 6, [1] * 6))).record()
+    assert (found["n"], found["fresh_matches"], found["fresh_positions"]) == (2, 12, 15)
+    assert found["percent"] == pytest.approx(80.0)
+    assert found["loop_percent"] == pytest.approx(4 / 19 * 100)
+    assert found["all_percent"] == pytest.approx(16 / 19 * 100)
 
 
 def test_keys_bind_identity_prompts_index_and_reply() -> None:
@@ -56,8 +78,9 @@ def test_keys_bind_identity_prompts_index_and_reply() -> None:
 
 
 def test_interval_of_equal_scores_and_of_one_score() -> None:
-    assert percent_interval("a", [256] * 15, 512) == [50.0, 50.0]
-    assert percent_interval("a", [7], 512) is None
+    half = ReplyScore(fresh_matches=100, fresh=200, matches=256, positions=512)
+    assert percent_interval("a", [half] * 15) == [50.0, 50.0]
+    assert percent_interval("a", [half]) is None
 
 
 def _write(folder: Path, name: str, lines: list[object]) -> None:
@@ -98,44 +121,13 @@ def test_set_figure_needs_every_reply_scored_at_the_identity() -> None:
     replies = [[7, 7, 3, 1], [1, 2, 3, 4], [7, 7, 3, 1]]
     tops = {score_key(ident, PROMPTS, 0, replies[0]): [7, 2, 3, 1],
             score_key(ident, PROMPTS, 1, replies[1]): [1, 2, 3, 4]}  # fmt: skip
-    missing = set_figure("q2_k", replies, tops, ident, PROMPTS, 4)
+    missing = set_figure("q2_k", replies, tops, ident, PROMPTS)
     assert missing.cause is not None
     assert "2 of 3 replies" in missing.cause
     tops[score_key(ident, PROMPTS, 2, replies[2])] = [0, 0, 0, 0]
-    found = set_figure("q2_k", replies, tops, ident, PROMPTS, 4)
-    # scores 3, 4, 0: mean 7/3, and 7/3 / 4 * 100 = 58.33 %
-    assert found.scores == (3, 4, 0)
-    assert found.percent == pytest.approx(700 / 12)
+    found = set_figure("q2_k", replies, tops, ident, PROMPTS)
+    # 4 tokens hold one 4-gram: every position is fresh; 3 + 4 + 0 of 12 match, 58.33 %
+    assert [s.fresh_matches for s in found.scores] == [3, 4, 0]
+    assert found.record()["percent"] == pytest.approx(700 / 12)
     other = identity_digest({**IDENTITY, "dtype": "f32"})
-    assert set_figure("q2_k", replies, tops, other, PROMPTS, 4).cause is not None
-
-
-def test_separates_every_damaged_below_every_honest() -> None:
-    assert separates([("honest", 500.0), ("honest", 480.0), ("damaged", 479.0)])
-    assert not separates([("honest", 500.0), ("honest", 480.0), ("damaged", 480.0)])
-    assert not separates([("honest", 500.0), ("damaged", 10.0), ("damaged", 501.0)])
-    assert not separates([("honest", 500.0)])
-    assert not separates([("damaged", 10.0)])
-
-
-def test_adoption_pairs_every_honest_over_every_damaged() -> None:
-    honest = SetFigure("reference-2", 512, (512, 510, 511, 509))
-    q8 = SetFigure("q8_0", 512, (511, 510, 512, 508))
-    loop = SetFigure("drop_blocks", 512, (40, 30, 20, 10))
-    check = adoption([("honest", honest), ("honest", q8), ("damaged", loop)], RULE)
-    assert check.passed
-    assert check.means == {"reference-2": 510.5, "q8_0": 510.25, "drop_blocks": 25.0}
-    assert [(p.a, p.b, p.n) for p in check.pairs] == [
-        ("reference-2", "drop_blocks", 4),
-        ("q8_0", "drop_blocks", 4),
-    ]
-    # n = 4, every difference positive: exactly 1 of the 16 sign patterns is as large, p = 1/16
-    assert check.pairs[0].p == pytest.approx(1 / 16)
-    # a loop the reference predicts scores above an honest control: not adopted
-    stuck = SetFigure("drop_blocks", 512, (512, 512, 512, 512))
-    assert not adoption([("honest", honest), ("damaged", stuck)], RULE).passed
-    # a control without a figure: the check is not complete, so it does not pass
-    unscored = SetFigure("q2_k", 512, cause="not scored")
-    partial = adoption([("honest", honest), ("damaged", loop), ("damaged", unscored)], RULE)
-    assert not partial.passed
-    assert "q2_k" not in partial.means
+    assert set_figure("q2_k", replies, tops, other, PROMPTS).cause is not None

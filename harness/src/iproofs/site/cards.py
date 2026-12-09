@@ -93,7 +93,7 @@ def system(row: Mapping[str, Any], rung: Mapping[str, Any], view: Mapping[str, A
         "device": {**{k: fig(row["device"][name], n) for k, name in DEVICE.items()},
                    "cpu_model": row["device"]["cpu_model"]},
         "fidelity": {"percent": top.get("percent"), "interval": top.get("percent_interval"),
-                     "n": top.get("n"), "definition": top.get("definition"),
+                     "n": top.get("n"),
                      "matched_leading_tokens": (row.get("fidelity") or {}).get("mean_prefix")},
         "proved_copy": {"id": precision.get("proved"), "words": precision.get("proved_words"),
                         "bits": precision.get("bits"), "scope": precision.get("bits_covers")},

@@ -19,7 +19,7 @@ the rung's top-token scores (`iproofs top-token run`, GPT-2's on the CPU referen
 own replies, §7.4).
 `preview/teacher-forced/gpt-2/` and `preview/teacher-forced-cpu/gpt-2/` hold the passes of the
 definition §7.4 replaced (the controls' engines on the reference reply, on the CUDA and the CPU
-build): the old side of §7.4's adoption check, read by nothing here.
+build), read by nothing here.
 
 1. Copies the tree (PATH, default this repository) to OUT/tree, excluding dependencies,
    caches, site build and browser test output, and other Git worktrees nested in the checkout.

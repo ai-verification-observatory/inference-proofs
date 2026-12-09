@@ -96,7 +96,7 @@ One of the six [entry checks](/checks#fidelity): the system's proved replies mus
 
 ### Fidelity figure
 
-The Fidelity figure is the percentage of reply positions where the system, when fed the prompt followed by the original model's reply token by token, picks the same next token as the original model (top-token agreement). It does not set any check or petal state, and its label states that it is "computed by the system's own code on the reference reply, not by the proved computation". One check ties it back to the actual proofs: wherever a proved reply still matches the original reply from the start, both models have seen the exact same prefix, so the proof fixes what the proved model outputs there. We require the system's scoring code to pick that exact same token at every such position, and we show the count on the system page.
+The Fidelity figure (top-token agreement) is the percentage of fresh positions of the system's proved replies where the original model, fed the prompt and the proved tokens before that position, picks the proved token as its top token. A position is fresh unless the 4 tokens ending there already occurred together earlier in the same reply: once a reply loops, the original model predicts the loop almost always, so loop positions are not counted. Every scored token is proved; the original model's choice is computed by code we run, not by the proof. It does not set any check or petal state. The honest and damaged copies are scored the same way and shown beside it.
 
 ### Field
 

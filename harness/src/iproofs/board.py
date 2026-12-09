@@ -51,7 +51,6 @@ from iproofs.fidelity import (
     RowResult,
     StoredFidelity,
     fidelity_dir,
-    level_rule,
     row_fidelity,
     row_replies,
     rung_bar,
@@ -85,9 +84,6 @@ NOT_STATED = "not stated"  # §4.4: the publisher's silence, printed as such
 MARKS, ADAPTER = "marks", "adapter"  # §4.3: where a generation part comes from
 NOT_ON_VERIFIER_HOST = "not measured on verifier-cpu-hosted"  # §4.2 #13
 NOT_READ_AT_PIN = "not read at the pin"  # §4.2 #20
-# §7.4: the rung's controls do not pass the adoption check at its reference identity
-NOT_ADOPTED = ("the rung's controls do not separate under top-token agreement (§7.4): every "
-               "damaged control's mean below every honest one's, every control scored")  # fmt: skip
 
 # ---------------------------------------------------------------- order rule (§9)
 
@@ -641,9 +637,9 @@ def _top_token_block(
 ) -> dict[str, object] | None:
     """§4.2 #16, §7.4: the rung's top-token block from the stored scores under
     `results/<release>/top-token/<rung>/`, each figure recomputed from the stored top tokens and
-    the replies of its set: the reference's own, each control's (§7.1) and each row's (`proved`,
-    its claimed replies over its counted sessions, §7.2); None when no run on the rung's prompts
-    is stored. No check or position reads it."""
+    the replies of its set: each row's (`proved`, its claimed replies over its counted sessions,
+    §7.2), and the reference's own and each control's (§7.1) as the rung's scale; None when no
+    run on the rung's prompts is stored. No check reads it."""
     rung_id = str(field_of(rung, "id"))
     controls: Sequence[object] = field_of(rung, "controls") or ()  # type: ignore[assignment]
     stored = control_sets(root, release, rung_id, controls)
@@ -660,8 +656,7 @@ def _top_token_block(
     kinds = {str(field_of(c, "id")): str(field_of(c, "kind")) for c in controls}
     try:
         block = rung_block(folder, int_of(field_of(level, "request"), "output_tokens", 0),
-                           str(record.get("prompts_digest")), sets, causes, kinds,
-                           level_rule(root, level))  # fmt: skip
+                           str(record.get("prompts_digest")), sets, causes, kinds)  # fmt: skip
     except ValueError as e:
         raise IProofsError(ErrorKind.INTEGRITY, f"{rel(root, folder)}: {e}") from e
     return None if block is None else {"path": rel(root, folder), **block}
@@ -704,22 +699,18 @@ def _row_fidelity(found: RowResult) -> dict[str, object] | None:
 
 def _top_token(block: Mapping[str, object] | None, system: str,
                replies: int) -> tuple[dict[str, object] | None, str | None]:  # fmt: skip
-    """§4.2 #16 from the rung's top-token block: the share of the row's proved tokens that are
-    the reference's top token after the prompt and the proved tokens before (§7.4), its interval
-    and n; printed only while the rung's controls pass the adoption check and the row has its
-    `replies` (3·N) scored. Else (None, why)."""
+    """§4.2 #16 from the rung's top-token block: the share of the row's fresh proved tokens
+    that are the reference's top token after the prompt and the proved tokens before (§7.4), its
+    interval and n, its pooled counts, and its details (§4.8: the loop share, the agreement over
+    all positions); printed once the row has its `replies` (3·N) scored. Else (None, why)."""
     rows = block.get("rows") if block else None
     found = rows.get(system) if isinstance(rows, Mapping) else None
     if not isinstance(found, Mapping) or found.get("percent") is None:
         cause = found.get("cause") if isinstance(found, Mapping) else None
         return None, f"{_MISSING['top_token']}{f': {cause}' if cause else ''}"
-    adopted = block.get("adoption") if block else None
-    if not isinstance(adopted, Mapping) or adopted.get("passed") is not True:
-        return None, NOT_ADOPTED
     if found.get("n") != replies:
         return None, f"{found.get('n')} of the row's {replies} proved replies scored"
-    return {"percent": found["percent"], "percent_interval": found["percent_interval"],
-            "n": found["n"], "definition": "proved-reply"}, None  # fmt: skip
+    return dict(found), None
 
 
 # ---------------------------------------------------------------- statements (§4.4)

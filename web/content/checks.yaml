@@ -42,7 +42,7 @@ undecided:
 figures:
   check-time: "Total wall time of the verify calls that reached a session's verdicts on the CPU-only verifier host, divided by the session's replies, averaged across {slots} sessions. Only the verifier the row's configuration names is timed."
   proof-size: "Total stored bytes of all proof files in a session divided by the session's replies (a proof covering multiple replies is counted once), averaged across {slots} sessions in MB (1 MB = 1,000,000 bytes)."
-  fidelity-figure: "The percentage of reply positions where the system's top token matches the original model's reply token when fed the prompt followed by that reply token by token. Averaged across prompts (counting declined prompts as 0), with the model's standard 8-bit and 4-bit copies (Q8_0 and Q4_K_M) shown alongside."
+  fidelity-figure: "The percentage of fresh positions of the system's proved replies where the original model, fed the prompt and the proved tokens before, picks the proved token. A position that ends a run of 4 tokens seen earlier in the reply is a loop position and is not counted. Pooled over the replies, with the model's honest and damaged copies scored the same way alongside."
 # each criterion in plain words, then each step it can take, top step first, red split
 # by its cause; a rule that is a list prints as one
 criteria:

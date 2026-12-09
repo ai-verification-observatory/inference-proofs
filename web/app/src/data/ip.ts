@@ -133,7 +133,6 @@ export const System = z.object({
     percent: z.nullable(z.number()),
     interval: z.nullable(z.array(z.number())),
     n: z.nullable(z.number()),
-    definition: z.nullable(z.string()),
     matched_leading_tokens: z.nullable(z.number()),
   }),
   proved_copy: z.object({

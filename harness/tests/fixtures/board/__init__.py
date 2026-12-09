@@ -418,10 +418,10 @@ def fidelity(
 def top_token(tree: Tree, prompts: int = 15) -> Path:
     """The rung's top-token scores (§4.2 #16, §7.4): one run on the fidelity run's prompts and,
     for the reply of OUTPUT tokens 7 (the sessions' own replies) at each of `prompts` prompts,
-    the reference's top token 7 at every position but the first, so each such reply scores
-    OUTPUT - 1 positions; for each control's stored replies (`fidelity(...)`), the reference's
-    own reply as the top tokens, so a control scores its matched leading tokens and the honest
-    ones separate from the damaged ones. Returns the scores file."""
+    the reference's top token 7 at every position but the first, so each such reply matches at
+    OUTPUT - 1 positions and at 3 of its 4 fresh ones; for each control's stored replies
+    (`fidelity(...)`), the reference's own reply as the top tokens, so a control matches at its
+    matched leading tokens. Returns the scores file."""
     from iproofs.top_token import identity_digest, score_key, top_token_dir  # noqa: PLC0415
 
     fid = tree.root / "results" / RELEASE / "fidelity" / RUNG

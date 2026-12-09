@@ -16,8 +16,8 @@ development sessions as rows); the code, the pins and the recorded git state sta
 checkout's.
 
 `report` reads the stored scores at the reference identity of the rung's newest run (§7.4:
-one identity per rung) and prints, as JSON, each set's figure or why it has none, and the
-adoption check over the controls (§7.4).
+one identity per rung) and prints, as JSON, the rung's block as the board carries it: each row's
+figure, each control's and the reference's own, or why one has none.
 """
 
 import argparse
@@ -119,7 +119,7 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
     p.add_argument("--in-process", action="store_true", help=argparse.SUPPRESS)  # tests only
     p.set_defaults(handler=run)
 
-    p = command("report", "each set's figure and the adoption check, as JSON (CPU)", tsub,
+    p = command("report", "each set's figure, as JSON (CPU)", tsub,
                 "top-token report")  # fmt: skip
     p.add_argument("--level", default="L1", help="level id (default: L1)")
     p.add_argument("--rung", required=True)
@@ -468,53 +468,22 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
 
 def report(args: argparse.Namespace) -> int:
     """`iproofs top-token report`: prints the rung's figures at its newest run's identity."""
-    from iproofs.fidelity import SignFlipRule  # noqa: PLC0415
-    from iproofs.level import load_beacon, load_level  # noqa: PLC0415
+    from iproofs.level import load_level  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
-    from iproofs.top_token import (  # noqa: PLC0415
-        LABEL,
-        SetFigure,
-        adoption,
-        read_scores,
-        runs,
-        set_figure,
-        top_token_dir,
-    )
+    from iproofs.top_token import rung_block, runs, top_token_dir  # noqa: PLC0415
 
     root = fid._root()
-    registry = SchemaRegistry.from_tree(root / "schema")
-    level = load_level(root, args.level, registry=registry)
+    level = load_level(root, args.level, registry=SchemaRegistry.from_tree(root / "schema"))
     rung = level.rung(args.rung)
-    positions = level.request.output_tokens
     out = top_token_dir(args.results or root / "results", args.release, rung.id)
     stored = runs(out) if out.is_dir() else []
     if not stored:
         raise IProofsError(ErrorKind.CONFIG, f"no top-token run stored under {out}")
-    newest = stored[-1][1]
-    ident, prompts_digest = str(newest["identity_digest"]), str(newest["prompts_digest"])
-    scores = read_scores(out, positions)
+    prompts_digest = str(stored[-1][1]["prompts_digest"])
     found, causes = reply_sets(root, args.release, level, rung)
-    figures: dict[str, SetFigure] = {
-        i: set_figure(i, replies, scores, ident, prompts_digest, positions)
-        for i, replies in found.items()
-    }
-    figures |= {i: SetFigure(i, positions, cause=c) for i, c in causes.items()}
-    beacon = load_beacon(root, level, registry=registry)
-    rule = SignFlipRule(level.fidelity.alpha, level.fidelity.exact_up_to,
-                        level.fidelity.resamples, str(beacon["randomness"]))  # fmt: skip
-    kinds = {c.id: c.kind for c in rung.controls}
-    check = adoption([(kinds[c.id], figures[c.id]) for c in rung.controls], rule)
-    doc = {
-        "rung": rung.id,
-        "release": args.release,
-        "identity": newest["identity"],
-        "identity_digest": ident,
-        "prompts_digest": prompts_digest,
-        "runs": [n for n, _ in stored],
-        "label": LABEL,
-        "sets": {i: {"kind": kinds.get(i, "reference" if i == "reference" else "row"),
-                     **f.record()} for i, f in figures.items()},
-        "adoption": check.record(),
-    }  # fmt: skip
+    block = rung_block(out, level.request.output_tokens, prompts_digest, found, causes,
+                       {c.id: c.kind for c in rung.controls})  # fmt: skip
+    doc = {"rung": rung.id, "release": args.release, "prompts_digest": prompts_digest,
+           **(block or {})}  # fmt: skip
     print(json.dumps(doc, indent=2))
     return 0

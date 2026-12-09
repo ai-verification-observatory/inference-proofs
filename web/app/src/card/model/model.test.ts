@@ -244,11 +244,12 @@ describe('copies, inks, questions, readings', () => {
   it('the standard copies with a measured share, most bits first', () => {
     /* Llama 4 Maverick has no top-token scores at the definition of STANDARD.md §7.4 */
     expect(copies(B.rung('llama-4-maverick'))).toEqual([]);
+    /* matches at fresh positions over fresh positions, pooled over GPT-2's 15 replies */
     expect(copies(B.rung('gpt-2')).map((c) => [c.name, c.percent])).toEqual([
-      ['8-bit copy', 98.76302083333334],
-      ['4-bit copy', 98.13802083333333],
-      ['3-bit copy', 96.14583333333333],
-      ['2-bit copy', 96.49739583333333],
+      ['8-bit copy', (577 / 663) * 100],
+      ['4-bit copy', (351 / 477) * 100],
+      ['3-bit copy', (431 / 647) * 100],
+      ['2-bit copy', (186 / 359) * 100],
     ]);
     expect(copies(null)).toEqual([]);
   });

@@ -260,8 +260,16 @@ export const viewRow = {
 
 /* a control's KL against the original */
 const KlFig = z.object({ value: opt(num) });
-/* §7.4: a set's top-token agreement at the rung's reference, or why it has none */
-const TtFigure = z.object({ percent: opt(num), percent_interval: opt(z.array(num)), n: opt(num), cause: opt(str) });
+/* §7.4: a set's top-token agreement at fresh positions at the rung's reference, its details (§4.8: the loop share, the
+   agreement over all positions), or why it has none */
+const TtFigure = z.object({
+  percent: opt(num),
+  percent_interval: opt(z.array(num)),
+  n: opt(num),
+  loop_percent: opt(num),
+  all_percent: opt(num),
+  cause: opt(str),
+});
 export type TtFigure = z.infer<typeof TtFigure>;
 
 export const viewRung = {
@@ -291,6 +299,7 @@ export const viewRung = {
       controls: opt(z.array(z.extend(TtFigure, { id: str, kind: str }))),
       reference: opt(TtFigure),
       positions: opt(num),
+      ngram: opt(num),
       label: opt(str),
       path: opt(str),
       records: opt(z.array(str)),

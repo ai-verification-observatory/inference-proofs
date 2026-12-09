@@ -1139,7 +1139,9 @@
             "value": 1000000.0
           },
           "proved_precision": {
+            "basis": "stated",
             "bits": 16,
+            "read_as": null,
             "scope": "all",
             "source": "https://github.com/example/fake-prover/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/README.md#L2"
           },
@@ -1251,6 +1253,15 @@
             "value": 0.01
           },
           "security": {
+            "read_as": {
+              "quotes": [
+                {
+                  "source": "https://github.com/example/fake-prover/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/README.md#L3",
+                  "text": "each proof is checked on its own"
+                }
+              ],
+              "what": "per proof"
+            },
             "source": "https://github.com/example/fake-prover/blob/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/README.md#L1",
             "words": "at most 2^-128 per reply"
           },
@@ -1263,6 +1274,7 @@
               "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
               "slot": 1,
+              "proving_multiple": 20.0,
               "total_multiple": 40.0,
               "units": 1,
               "usd_per_reply": 0.02
@@ -1275,6 +1287,7 @@
               "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
               "slot": 2,
+              "proving_multiple": 20.0,
               "total_multiple": 40.0,
               "units": 1,
               "usd_per_reply": 0.02
@@ -1287,6 +1300,7 @@
               "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
               "slot": 3,
+              "proving_multiple": 20.0,
               "total_multiple": 40.0,
               "units": 1,
               "usd_per_reply": 0.02
@@ -1300,13 +1314,15 @@
           },
           "system": "sash",
           "top_token": {
-            "definition": "proved-reply",
             "n": 15,
-            "percent": 99.8046875,
+            "percent": 89.62264150943396,
             "percent_interval": [
-              99.8046875,
-              99.8046875
-            ]
+              87.9,
+              91.2
+            ],
+            "fresh_matches": 4750,
+            "fresh_positions": 5300,
+            "all_percent": 92.5
           },
           "total_multiple": {
             "grade": "derived",
@@ -1425,23 +1441,29 @@
             "id": "q8_0",
             "kind": "honest",
             "n": 15,
-            "mean": 505.2,
-            "percent": 98.671875,
+            "percent": 98.24561403508771,
             "percent_interval": [
-              98.1,
-              99.2
-            ]
+              97.8,
+              98.7
+            ],
+            "fresh_matches": 5600,
+            "fresh_positions": 5700,
+            "loop_percent": 25.78125,
+            "all_percent": 98.60677083333333
           },
           {
             "id": "q2_k",
             "kind": "damaged",
             "n": 15,
-            "mean": 492.1,
-            "percent": 96.11328125,
+            "percent": 60.256410256410255,
             "percent_interval": [
-              95.0,
-              97.1
-            ]
+              55.1,
+              65.0
+            ],
+            "fresh_matches": 940,
+            "fresh_positions": 1560,
+            "loop_percent": 79.6875,
+            "all_percent": 91.27604166666666
           }
         ],
         "identity": {
@@ -1453,22 +1475,26 @@
           "release": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
         },
         "identity_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-        "label": "the original model's choice at each proved token",
+        "label": "the original model's choice at each fresh proved token",
         "path": "results/v1.0/top-token/llama-3.1-8b",
         "positions": 512,
+        "ngram": 4,
         "records": [
           "run-llama.cpp-cpu-1.json"
         ],
         "reference": null,
         "rows": {
           "sash": {
-            "mean": 511.0,
             "n": 15,
-            "percent": 99.8046875,
+            "percent": 89.62264150943396,
             "percent_interval": [
-              99.8046875,
-              99.8046875
-            ]
+              87.9,
+              91.2
+            ],
+            "fresh_matches": 4750,
+            "fresh_positions": 5300,
+            "loop_percent": 30.989583333333332,
+            "all_percent": 92.5
           }
         }
       }
