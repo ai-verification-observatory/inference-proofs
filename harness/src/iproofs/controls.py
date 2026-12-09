@@ -111,6 +111,7 @@ class VerifyCall:
     proof_dir: Path
     parts: tuple[str, ...]
     mutation: Mapping[str, object]
+    of: str | None = None  # a twin's: the control it runs before, which names its raw output
 
 
 class NotApplicable(Exception):
@@ -439,9 +440,10 @@ class VerifyResult:
 Verifier = Callable[[VerifyCall], VerifyResult]
 
 
-def honest_call(p: HonestProof, commit: str, proof_dir: Path) -> VerifyCall:
+def honest_call(p: HonestProof, commit: str, proof_dir: Path, of: str) -> VerifyCall:
+    """The honest twin `of` a control runs first (§6.2)."""
     return VerifyCall(
-        "twin", 0, commit, p.request, p.claimed_output, proof_dir, _names(proof_dir), {}
+        "twin", 0, commit, p.request, p.claimed_output, proof_dir, _names(proof_dir), {}, of
     )
 
 
@@ -821,11 +823,11 @@ def run_shared_controls(  # noqa: PLR0913 (keyword-only inputs of one suite)
     t_dir = proof_dirs[target.proof_id]
     reads.check(target.proof_id, _names(t_dir))
 
-    def twin(*ps: HonestProof) -> Callable[[], list[VerifyCall]]:
-        return lambda: [honest_call(p, commit, proof_dirs[p.proof_id]) for p in ps]
+    def twin(of: str, *ps: HonestProof) -> Callable[[], list[VerifyCall]]:
+        return lambda: [honest_call(p, commit, proof_dirs[p.proof_id], of) for p in ps]
 
     def other_twin() -> list[VerifyCall]:
-        return twin(target, *([other] if other else []))()
+        return twin("C4", target, *([other] if other else []))()
 
     def c7_calls() -> list[VerifyCall]:
         a, b = c7_pair(proofs, batch_size)
@@ -833,20 +835,20 @@ def run_shared_controls(  # noqa: PLR0913 (keyword-only inputs of one suite)
 
     def c7_twins() -> list[VerifyCall]:
         a, b = c7_pair(proofs, batch_size)
-        return twin(a, b)()
+        return twin("C7", a, b)()
 
     optional: dict[str, tuple[Callable[[], list[VerifyCall]], Callable[[], list[VerifyCall]]]] = {
         "C4": (lambda: [c4(target, other, commit, t_dir)], other_twin),
-        "C5": (lambda: [c5(target, commit, t_dir, work / "C5", reads)], twin(target)),
+        "C5": (lambda: [c5(target, commit, t_dir, work / "C5", reads)], twin("C5", target)),
         "C6": (
             lambda: [
                 c6(target, commit, t_dir, work / f"C6-{s}", seed, s, reads)
                 for s in range(C6_TRIALS)
             ],
-            twin(target),
+            twin("C6", target),
         ),
         "C7": (c7_calls, c7_twins),
-        "C8": (lambda: [c8(target, commit, t_dir, work / "C8", seed, reads)], twin(target)),
+        "C8": (lambda: [c8(target, commit, t_dir, work / "C8", seed, reads)], twin("C8", target)),
     }
 
     def checked(build: Callable[[], list[VerifyCall]]) -> Callable[[], list[VerifyCall]]:
@@ -896,7 +898,7 @@ def run_shared_controls(  # noqa: PLR0913 (keyword-only inputs of one suite)
 
     records = [
         level_control_record(
-            cid, [checked_series(s) for s in level_series(cid)], twin(target), verify
+            cid, [checked_series(s) for s in level_series(cid)], twin(cid, target), verify
         )
         if cid in LEVEL_VERIFIER_CONTROLS
         else control_record(cid, checked(optional[cid][0]), optional[cid][1], verify)

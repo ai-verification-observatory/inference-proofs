@@ -87,7 +87,7 @@ class FailSecondControlCall:
 
     def run(self, image: str, subcommand: str, io_dir: Path, **kw: object) -> StepResult:
         result = self.inner.run(image, subcommand, io_dir, **kw)  # type: ignore[arg-type]
-        if io_dir.name == "call-2":
+        if io_dir.name == "verify-C1-2":
             return StepResult(subcommand, result.started_mono_ns, result.ended_mono_ns, 9, None, ())
         return result
 

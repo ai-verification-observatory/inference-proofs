@@ -7,7 +7,9 @@ run directory into `results/<release>/<system>/` under the next free n, as the r
 it, and:
 
 - leaves out the proof bytes and scratch the job kept beside the records (`io/`, `verify/`,
-  `commitment/`, `controls-io/`, `.archive/`), as the earlier imports did;
+  `commitment/`, `controls-io/`, `.archive/`), as the earlier imports did, and every raw output
+  file over 1 MiB (STANDARD.md §4.3, §12): it stays with the job's copy in the bucket, and the
+  record that lists it keeps its digest;
 - writes the new id wherever the old one appears in the copied text files (run.json,
   manifest.json, verify-trace/, verifier/, logs/), so the records name the directory they are in;
 - then rewrites the digests the controls and reverify records hold of the files that changed
@@ -31,6 +33,8 @@ from iproofs.commands import Command
 from iproofs.errors import ErrorKind, IProofsError
 
 LEFT_OUT = ("io", "verify", "commitment", "controls-io", ".archive")
+RAW_DIRS = ("raw", "controls-raw")  # upstream's raw output (STANDARD.md §4.3)
+RAW_IN_GIT_BYTES = 1 << 20  # §12: a larger raw file stays outside git, by its digest
 JOB_ROOT = "/tmp/iproofs/out/dev-results/"
 TEXT = (".json", ".jsonl", ".txt", ".log", ".stderr", ".stdout")
 
@@ -136,6 +140,16 @@ def resync_digests(source: Path, target: Path, paths: list[Path]) -> None:
                 write_json(path, doc)
 
 
+def large_raw(source: Path, path: Path) -> bool:
+    """A raw output file over 1 MiB, which an import leaves out of git (§4.3, §12)."""
+    inside = path.relative_to(source).parts[:-1]
+    return (
+        any(p in RAW_DIRS for p in inside)
+        and path.is_file()
+        and (path.stat().st_size > RAW_IN_GIT_BYTES)
+    )
+
+
 def import_run(source: Path, results: Path, release: str) -> Path:
     """Copy `source` into results/<release>/<system>/ under the next free id; returns it."""
     run = json.loads((source / "run.json").read_text())
@@ -143,8 +157,9 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     parent = results / release / system
     new = next_run_id(parent, old)
     target = parent / new
-    shutil.copytree(source, target, ignore=lambda d, names: [n for n in names if
-                    Path(d) == source and n in LEFT_OUT])  # fmt: skip
+    shutil.copytree(source, target, ignore=lambda d, names: [
+        n for n in names
+        if (Path(d) == source and n in LEFT_OUT) or large_raw(source, Path(d) / n)])  # fmt: skip
     files = sorted(p for p in target.rglob("*") if p.is_file())
     rewrite_id(files, old, new)
     resync_digests(source, target, files)
@@ -157,7 +172,7 @@ def import_run(source: Path, results: Path, release: str) -> Path:
     return target
 
 
-ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "reverify")
+ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "controls-raw", "reverify")
 
 
 def add_records(source: Path, target: Path) -> list[Path]:
@@ -175,7 +190,8 @@ def add_records(source: Path, target: Path) -> list[Path]:
         if dst.exists():
             raise IProofsError(ErrorKind.CONFIG, f"{dst} exists; it is added once")
         if src.is_dir():
-            shutil.copytree(src, dst)
+            shutil.copytree(src, dst, ignore=lambda d, names: [
+                n for n in names if large_raw(source, Path(d) / n)])  # fmt: skip
         else:
             shutil.copyfile(src, dst)
         added.append(dst)

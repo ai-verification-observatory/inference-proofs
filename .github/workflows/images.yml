@@ -13,11 +13,11 @@ on:
         type: choice
         options: [ref-serve, ref-recompute, ref-fidelity, ref-fidelity-vllm, sash, flashprove, deepprove, zkvm-inference]
       dockerfile:
-        description: "Dockerfile.score, Dockerfile.adapter: the pinned image plus this commit's adapter file (STANDARD.md §7.4)"
+        description: "Dockerfile.adapter: the base image plus this commit's adapter files (STANDARD.md §11.1)"
         required: false
         default: Dockerfile
         type: choice
-        options: [Dockerfile, Dockerfile.score, Dockerfile.adapter]
+        options: [Dockerfile, Dockerfile.adapter]
 
 permissions:
   contents: read

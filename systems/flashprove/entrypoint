@@ -46,6 +46,10 @@ sandbox that lets madvise(MADV_WIPEONFORK) through (U/prover/docs/build.md "What
   `prove` writes the replies with; upstream says it is "by design" the function cp_prove proves and
   does not state that the two are equal value by value at full size (README.md §Scoring a reply).
 
+Every upstream process leaves its whole stdout and stderr in /io/raw/<call>.{out,err} and one
+line in /io/commands.jsonl (STANDARD.md §4.3, §5.2), whose `request_args` mark the arguments
+that carry a request (§11.1).
+
 IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories, and IPROOFS_FLASHPROVE_SRC
 names the upstream checkout (default /src), when the tests run this file in process.
 """
@@ -65,6 +69,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import NamedTuple
 
 UPSTREAM_COMMIT = "9e2bdd8ff5bf9c62f18263d7dac189b0400b260c"  # INV-ADAPTER-2
 WORKLOADS = ["fp-maverick-w1024-b1", "fp-maverick-w1024-b24", "l1-maverick-p512-o512"]
@@ -177,6 +182,7 @@ NOT_ALL_PASSED = re.compile(r"failed|skipped|error|xfailed|xpassed|deselected|no
 W_PRIME_CONTROLS = ("P1", "C3")
 OPTIONAL = ["perturb", "score"]  # STANDARD.md §6.2, §7.5
 WARNINGS: list[str] = []  # what this call accepted that a measured job would refuse
+CALLS = {"sub": "", "next": 0}  # set by main(): the subcommand, the next command-log line
 # GGUF (U/docs/model.md 11.1, 11.2): the value types of its metadata, and Q4_K's type number and
 # block size in ggml's numbering (gguf-py 0.19.0, constants.py GGMLQuantizationType)
 GGUF_SCALARS = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?",
@@ -234,19 +240,36 @@ def workdir(path: Path) -> Path:
     return path
 
 
-def run(argv: list[str], job: dict, cwd: Path, out: Path, err: Path | None = None,
-        poll: Callable[[], None] | None = None, at: Path | None = None,
-        env: dict[str, str] | None = None) -> int:  # fmt: skip
-    """Starts one upstream process, after the AGENTS.md rule 4 check, and logs it. HOME and TMPDIR
-    are below `cwd`; the process runs in `at` when given, else in `cwd`."""
+class Ran(NamedTuple):
+    """An upstream process that ran: its exit code and its raw stdout and stderr files."""
+
+    code: int
+    out: Path
+    err: Path
+
+
+def run(argv: list[str], cwd: Path, poll: Callable[[], None] | None = None,
+        at: Path | None = None, env: dict[str, str] | None = None,
+        inputs: tuple[Path, ...] = (), request: tuple[Path, ...] = ()) -> Ran:  # fmt: skip
+    """Starts one upstream process, after the AGENTS.md rule 4 check, with HOME and TMPDIR below
+    `cwd`, in `at` when given, else in `cwd`. Its stdout and stderr go whole to
+    /io/raw/<call>.{out,err}, and its line to /io/commands.jsonl (STANDARD.md §4.3, §5.2): `raw`
+    the call, `env` the variables set for it, `inputs` the configuration files the adapter wrote
+    for it by sha256 (the model is the workload's, by digest), `request_args` the arguments that
+    are one of `request` or a path below one (§11.1)."""
     weakening = [a for a in argv if any(a.startswith(f) for f in FORBIDDEN_FLAGS)]
     if weakening:
         raise SystemExit(f"flashprove: refusing {weakening} (system.yaml forbidden_flags)")
-    env = dict(os.environ, **(env or {}), HOME=str(cwd / "home"), TMPDIR=str(cwd / "tmp"))
+    given = {**(env or {}), "HOME": str(cwd / "home"), "TMPDIR": str(cwd / "tmp")}
+    program = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(argv[0]).name)
+    call = f"{CALLS['sub']}-{CALLS['next']:03d}-{program}"
+    CALLS["next"] += 1
+    raw = host("/io/raw")
+    raw.mkdir(exist_ok=True)
     started = time.monotonic_ns()
-    with out.open("wb") as o, open(err or os.devnull, "wb") as e:
-        proc = subprocess.Popen(argv, cwd=at or cwd, env=env, stdout=o,
-                                stderr=e if err else subprocess.STDOUT)  # fmt: skip
+    with (raw / f"{call}.out").open("wb") as o, (raw / f"{call}.err").open("wb") as e:
+        proc = subprocess.Popen(argv, cwd=at or cwd, env=dict(os.environ, **given), stdout=o,
+                                stderr=e)  # fmt: skip
         while proc.poll() is None:
             if poll is None:
                 proc.wait()
@@ -255,20 +278,31 @@ def run(argv: list[str], job: dict, cwd: Path, out: Path, err: Path | None = Non
                 time.sleep(POLL_S)
     if poll is not None:
         poll()
+    marked = [str(r) for r in request]
     line = {
         "argv": argv,
         "cwd": str(at or cwd),
         "started_mono_ns": started,
         "exit_code": proc.returncode,
-    }
+        "raw": call,
+        "env": given,
+        "inputs": {str(f): f"sha256:{file_sha256(f)}" for f in inputs},
+        "request_args": [i for i, a in enumerate(argv)
+                         if any(a == r or a.startswith(r + "/") for r in marked)],
+    }  # fmt: skip
     with host("/io/commands.jsonl").open("a") as f:
         f.write(json.dumps(line, sort_keys=True) + "\n")
-    return proc.returncode
+    return Ran(proc.returncode, raw / f"{call}.out", raw / f"{call}.err")
 
 
 def last_line(path: Path) -> str:
     lines = [ln for ln in path.read_text(errors="replace").splitlines() if ln.strip()]
     return lines[-1].encode()[:4096].decode(errors="ignore") if lines else ""
+
+
+def said(ran: Ran) -> str:
+    """A failed process's own last word: its stderr's last line, or its stdout's."""
+    return last_line(ran.err) or last_line(ran.out)
 
 
 def pack(words: list[int]) -> bytes:
@@ -362,9 +396,8 @@ def setup(job: dict) -> dict:
          *(str(model / n) for n in names)],
     ]  # fmt: skip
     for argv in steps:
-        log = fit / f"{Path(argv[2] if argv[0] == PYTHON else argv[0]).stem}.log"
-        if run(argv, job, fit, log, at=SRC) != 0:
-            raise SystemExit(f"flashprove: {argv[0]} exited non-zero, last line {last_line(log)!r}")
+        if (ran := run(argv, fit, at=SRC)).code != 0:
+            raise SystemExit(f"flashprove: {argv[0]} exited non-zero, last line {said(ran)!r}")
     published(fit / "model/wsums.txt", "model/wsums.txt", job)
     (fit / "model/fold.txt").write_text("eres 10\nqkrows asis\n")
     shutil.copyfile(SRC / "prover/examples/target_full_f2/layout.txt", config / "layout.txt")
@@ -381,12 +414,10 @@ def setup(job: dict) -> dict:
          str(weights / "wsums.txt"), str(config / "policy.txt"), str(config / "KL.bin")],
     ]  # fmt: skip
     for argv in later:
-        log = fit / f"{Path(argv[2]).stem}.log"
-        if run(argv, job, fit, log, at=SRC) != 0:
-            raise SystemExit(f"flashprove: {argv[2]} exited non-zero, last line {last_line(log)!r}")
+        if (ran := run(argv, fit, at=SRC)).code != 0:
+            raise SystemExit(f"flashprove: {argv[2]} exited non-zero, last line {said(ran)!r}")
     published(config / "KL.bin", "config/KL.bin", job)
-    return {**base("setup"), "ready": True,
-            "log_files": [f"{FIT}/{p.name}" for p in sorted(fit.glob("*.log"))]}  # fmt: skip
+    return {**base("setup"), "ready": True, "log_files": []}  # their output is in /io/raw
 
 
 def commit(job: dict) -> dict:
@@ -402,12 +433,14 @@ def commit(job: dict) -> dict:
         shutil.copyfile(fit / name, config / name)
     argv = [str(BIN / "cp_commit"), "-weights", str(weights), "-config", str(config), "-M", "1",
             "-ivk", str(work / "ivk"), "-isk", str(work / "isk")]  # fmt: skip
-    log = work / "cp_commit.log"
-    code, last = run(argv, job, work, log), last_line(log)
-    ids = re.findall(r"^commitment ID: ([0-9a-f]{64})$", log.read_text(errors="replace"), re.M)
-    done = last.startswith("cp_commit: done.") and "is complete and can be handed out" in last
-    if code != 0 or not done or len(ids) != 1:
-        raise SystemExit(f"flashprove: cp_commit exited {code}, last line {last!r}")
+    ran = run(argv, work, inputs=(weights / "fold.txt",))
+    text = ran.out.read_text(errors="replace") + "\n" + ran.err.read_text(errors="replace")
+    ids = re.findall(r"^commitment ID: ([0-9a-f]{64})$", text, re.M)
+    lasts = [last_line(ran.out), last_line(ran.err)]  # its streams apart: either one ends on it
+    done = any(x.startswith("cp_commit: done.") and "is complete and can be handed out" in x
+               for x in lasts)  # fmt: skip
+    if ran.code != 0 or not done or len(ids) != 1:
+        raise SystemExit(f"flashprove: cp_commit exited {ran.code}, last line {said(ran)!r}")
     with tarfile.open(state / "isk.tar", "w") as tar:  # its files share names (count.bin)
         tar.add(work / "isk", arcname="isk")
     shutil.rmtree(work / "isk")  # prove uses the harness's recorded copy only
@@ -448,14 +481,14 @@ def integer_model_folder(job: dict, work: Path, phases: list[dict]) -> tuple[Pat
     ones (OPERATING.md "The files of a model", "Verify what was loaded"; integer_model/model.py
     load_from_folder)."""
     started = time.monotonic()
-    log = work / "float64.log"
     argv = [IM_PYTHON, "-B", "-m", "pytest", "-p", "no:cacheprovider", "-rs",
             "tests/test_arithmetic_edges.py"]  # fmt: skip
-    code = run(argv, job, work, log, at=SRC / IM_SRC, env={"INTEGER_MODEL_TEST_DEVICE": "cuda"})
-    summary = last_line(log)
-    if code != 0 or "passed" not in summary or NOT_ALL_PASSED.search(summary):
-        raise SystemExit(f"flashprove: the float64 check exited {code}, last line {summary!r}: "
-                         "not every test passed: this GPU does not serve the integer model")
+    ran = run(argv, work, at=SRC / IM_SRC, env={"INTEGER_MODEL_TEST_DEVICE": "cuda"})
+    summary = last_line(ran.out)  # pytest's summary line is on its stdout
+    if ran.code != 0 or "passed" not in summary or NOT_ALL_PASSED.search(summary):
+        raise SystemExit(f"flashprove: the float64 check exited {ran.code}, last line "
+                         f"{summary or said(ran)!r}: not every test passed: this GPU does not "
+                         "serve the integer model")  # fmt: skip
     phases.append({"name": "float64_check", "seconds": time.monotonic() - started})
     weights, config = host(WEIGHTS), host(FIT_CONFIG)
     model = private(work / "integer-model")
@@ -492,12 +525,12 @@ def generate(job: dict, prompts: list[list[int]], length: int, work: Path,
     listed = work / "prompts.jsonl"
     listed.write_text("".join(json.dumps(p) + "\n" for p in prompts))
     replies, timed = work / "replies.jsonl", work / "generate-seconds.json"
-    log = work / "generate.log"
     argv = [IM_PYTHON, "-B", "-c", GENERATE_PY, str(model), str(listed), str(len(prompts)),
             str(length), str(replies), options, str(timed)]  # fmt: skip
-    if run(argv, job, work, log) != 0:
+    ran = run(argv, work, inputs=(model / "integer_model.json",), request=(listed,))
+    if ran.code != 0:
         raise SystemExit(f"flashprove: the integer model exited non-zero, last line "
-                         f"{last_line(log)!r}")  # fmt: skip
+                         f"{said(ran)!r}")  # fmt: skip
     rows = [json.loads(ln) for ln in replies.read_text().splitlines()]
     if [r["prompt_token_ids"] for r in rows] != prompts or any(
         len(r["reply_token_ids"]) != length for r in rows
@@ -571,12 +604,12 @@ def score(job: dict) -> dict:
     started = time.monotonic()
     listed = work / "requests.jsonl"
     listed.write_text("".join(json.dumps(r) + "\n" for r in requests))
-    log = work / "score.log"
     argv = [IM_PYTHON, "-B", "-c", SCORE_PY, str(model), str(listed), str(out), str(k),
             str(logit_scale(policy) if k else 0), options]  # fmt: skip
-    if run(argv, job, work, log) != 0:
+    ran = run(argv, work, inputs=(model / "integer_model.json",), request=(listed,))
+    if ran.code != 0:
         raise SystemExit(f"flashprove: the integer model exited non-zero, last line "
-                         f"{last_line(log)!r}")  # fmt: skip
+                         f"{said(ran)!r}")  # fmt: skip
     phases.append({"name": "score", "seconds": time.monotonic() - started})
     docs = [json.loads((out / f"{i}.json").read_text()) for i in range(len(requests))]
     length = len(requests[0]["reply"]) if requests else 0
@@ -652,13 +685,12 @@ def prove(job: dict) -> dict:  # noqa: PLR0915
     argv = [str(BIN / "cp_prove"), "-isk", str(work / "isk"), "-spool", str(spool),
             "-batch", str(size), "-in-step", str(min(6, size)), "-most-batches", str(batches),
             "-memory", MEMORY]  # fmt: skip
-    log = work / "cp_prove.log"
     started = time.monotonic()
-    code = run(argv, job, work, log, poll=sweep)
+    ran = run(argv, work, poll=sweep)
     phases.append({"name": "cp_prove", "seconds": time.monotonic() - started})
-    if code != 0 or failed or pending:
+    if ran.code != 0 or failed or pending:
         unanswered = sorted(pending.values())
-        raise SystemExit(f"flashprove: cp_prove exited {code}, last line {last_line(log)!r}; "
+        raise SystemExit(f"flashprove: cp_prove exited {ran.code}, last line {said(ran)!r}; "
                          f"failed {sorted(failed)}, unanswered {unanswered}")  # fmt: skip
     return {
         **base("prove"),
@@ -702,12 +734,12 @@ def verify(job: dict) -> dict:
             str(work / "token.y"), str(host(job["proof_dir"]) / PARTS[1]),
             "-id", job["commitment_id"], *ask, "-j", str(min(256, cpus or 1))]  # fmt: skip
     started = time.monotonic()
-    code = run(argv, job, work, work / "stdout", work / "stderr")
+    ran = run(argv, work, request=(work.parent,))  # its files are this request's, in a fresh dir
     seconds = time.monotonic() - started
-    last = last_line(work / "stdout")
-    v, policy = verdict(code, last)
-    out = {**base("verify"), "verdict": v, "raw_exit_code": code, "seconds": seconds,
-           "raw_last_line": last or last_line(work / "stderr")}  # fmt: skip
+    last = last_line(ran.out)
+    v, policy = verdict(ran.code, last)
+    out = {**base("verify"), "verdict": v, "raw_exit_code": ran.code, "seconds": seconds,
+           "raw_last_line": last or last_line(ran.err)}  # fmt: skip
     shutil.rmtree(work.parent)
     return out | ({"policy": policy} if policy else {})
 
@@ -800,9 +832,8 @@ def perturb(job: dict) -> dict:
     wsums = work / "wsums.txt"
     argv = [str(SRC / "bin/weight_sums"), "--eres", "10", "--threads", str(min(64, cpu_count())),
             "--out", str(wsums), *(str(out / n) for n in SHARDS)]  # fmt: skip
-    log = work / "weight_sums.log"
-    if run(argv, job, work, log, at=SRC) != 0:
-        raise SystemExit(f"flashprove: weight_sums exited non-zero, last line {last_line(log)!r}")
+    if (ran := run(argv, work, at=SRC)).code != 0:
+        raise SystemExit(f"flashprove: weight_sums exited non-zero, last line {said(ran)!r}")
     digest_w, digest_w_prime = (
         expected()["model/wsums.txt"],
         file_sha256(wsums),
@@ -829,6 +860,8 @@ def main() -> int:
     if sub not in handlers:
         raise SystemExit(f"flashprove: no subcommand {sub!r}")
     WARNINGS.clear()
+    lines = host("/io/commands.jsonl")
+    CALLS.update(sub=sub, next=len(lines.read_bytes().splitlines()) if lines.is_file() else 0)
     out = handlers[sub](job)
     out["warnings"] = [*out.get("warnings", []), *WARNINGS]
     host(out_path).write_text(json.dumps(out, sort_keys=True, indent=2) + "\n")

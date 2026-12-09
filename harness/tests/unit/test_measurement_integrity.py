@@ -405,20 +405,6 @@ def test_cut_job_lock_is_a_named_failure(tmp_path: Path) -> None:
     assert e.value.kind is ErrorKind.INTERNAL
 
 
-def test_kept_io_does_not_cut_the_logs(tmp_path: Path) -> None:
-    """Under --keep-io the run directory cap counts the record, not io/ kept beside it."""
-    runner = fake_runner(keep_io=True)
-    job = Job(spec(tmp_path), "r", tmp_path)
-    (tmp_path / "logs").mkdir()
-    log = tmp_path / "logs/prove.stderr"
-    log.write_bytes(b"x" * 500 * 1024)
-    (tmp_path / "io").mkdir()
-    with (tmp_path / "io/big.bin").open("wb") as f:
-        f.truncate(11 * 1024 * 1024)
-    runner._cap_run_dir(job)
-    assert log.stat().st_size == 500 * 1024
-
-
 # ---------------------------------------------------------------- single-thread verdict (L-5)
 
 

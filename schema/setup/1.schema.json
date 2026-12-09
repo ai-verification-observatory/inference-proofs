@@ -312,6 +312,13 @@
       "minLength": 1,
       "type": "string"
     },
+    "raw": {
+      "$comment": "upstream's raw output of every call of the setup run (STANDARD.md §4.3); absent from records made before STANDARD.md",
+      "items": {
+        "$ref": "../manifest/1.schema.json#/$defs/rawFile"
+      },
+      "type": "array"
+    },
     "release": {
       "$ref": "../quantity/1.schema.json#/$defs/releaseId"
     },

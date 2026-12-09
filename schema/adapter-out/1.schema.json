@@ -130,6 +130,7 @@
           "contract_versions": false,
           "image_inputs": false,
           "kernels": false,
+          "mutate_reply_digest": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -168,6 +169,7 @@
           "contract_versions": false,
           "image_inputs": false,
           "log_files": false,
+          "mutate_reply_digest": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -206,6 +208,7 @@
           "contract_versions": false,
           "image_inputs": false,
           "log_files": false,
+          "mutate_reply_digest": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -245,6 +248,7 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
+          "mutate_reply_digest": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -285,6 +289,7 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
+          "mutate_reply_digest": false,
           "mutated": false,
           "optional_subcommands": false,
           "policy": false,
@@ -326,6 +331,7 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
+          "mutate_reply_digest": false,
           "optional_subcommands": false,
           "perturbation": false,
           "policy": false,
@@ -367,6 +373,7 @@
           "image_inputs": false,
           "kernels": false,
           "log_files": false,
+          "mutate_reply_digest": false,
           "mutated": false,
           "optional_subcommands": false,
           "perturbation": false,
@@ -575,6 +582,10 @@
         "type": "string"
       },
       "type": "array"
+    },
+    "mutate_reply_digest": {
+      "$comment": "info: the sha256 of the adapter's mutate_reply module, which C1 keys on (STANDARD.md §11.1); given when `mutate_reply` is listed",
+      "$ref": "../quantity/1.schema.json#/$defs/digest"
     },
     "mutated": {
       "$comment": "mutate_reply (STANDARD.md §6.2): what the adapter changed; the mutated proof is in out_dir",

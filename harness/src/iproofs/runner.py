@@ -5,6 +5,7 @@ reaches `written`; a failed job is written with its failure record, never droppe
 (INV-RUN-4, AGENTS.md rule 5).
 """
 
+import contextlib
 import errno
 import hashlib
 import json
@@ -12,6 +13,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import statistics
 import time
 import traceback
@@ -72,8 +74,6 @@ from iproofs.errors import ErrorKind, Failure, IProofsError
 from iproofs.log import Event, JsonlLogger, Progress
 from iproofs.log.redact import Redactor
 from iproofs.measure import (
-    LOG_HEAD_BYTES,
-    LOG_TAIL_BYTES,
     Capture,
     CgroupReader,
     EventLog,
@@ -82,7 +82,6 @@ from iproofs.measure import (
     ReleaseWatcher,
     Sampler,
     StepResources,
-    cap_text,
     check_gpu_free,
     proof_size,
     reduce_strace,
@@ -169,13 +168,14 @@ from iproofs.workloads import (
 VERIFY_TRACE = "verify-trace"  # §6.4: <run-dir>/verify-trace/<proof_id>.json
 UNTIMED = ("verify", "perturb", "mutate_reply")  # no step of the run's timing
 MARKS = ("generation.start", "generation.end")  # §4.3, under /io/marks
+RAW_DIR = "raw"  # §4.3: /io/raw/<call>.{out,err}, kept under <record dir>/raw/
+CONTROLS_RAW = "controls-raw"  # a control suite's, whole or in parts: <run dir>/controls-raw/
+RAW_STREAMS = {".out": "stdout", ".err": "stderr"}
+RAW_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}")
 
 # AGENTS.md hard rule 6: <job tmp>/commitment/{verifier,prover}/, never mounted
 # read-write (kept with io/ under --keep-io); prover-ro/ holds the rechecked copies mounted
 # read-only for prove.
-RUN_DIR_CAP_BYTES = 10 * 1024 * 1024  # §12, a limit
-SECOND_CUT_HEAD_BYTES = 64 * 1024
-SECOND_CUT_TAIL_BYTES = 192 * 1024
 COMMITMENT_STORE = "commitment"
 STORE_SIDES = {"verifier_files": "verifier", "prover_files": "prover"}
 SCRATCH = (COMMITMENT_STORE, "prover-ro")
@@ -488,19 +488,30 @@ def _one_component(name: object) -> None:
 CONTROL_LOG_TAIL_BYTES = 64 * 1024  # the end of a control prove's log, for its last lines
 
 
-def log_tail(io: Path, lines: int = 3) -> tuple[str, ...]:
-    """The last lines of the newest `*.log` under a control prove's io, each marked `[log]`:
-    a prover's own reason (FlashProve's cp_prove.log, before `p258 end 1 <name>`), kept in the
-    trial's line before the copies are removed (§6.2)."""
-    logs = [p for p in io.rglob("*.log") if p.is_file() and not p.is_symlink()]
-    if not logs:
+def log_tail(raw: Path, lines: int = 3) -> tuple[str, ...]:
+    """The last lines of the last upstream call a control prove's io kept under /io/raw (§4.3),
+    its stdout's then its stderr's, each marked `[log]`: a prover's own reason (FlashProve's
+    cp_prove, before `p258 end 1 <name>`), kept in the trial's line (§6.2). `raw` is where the
+    harness stored that io's raw files; calls are named in order (`<sub>-<NNN>-<program>`)."""
+    files = [p for p in raw.iterdir() if p.suffix in RAW_STREAMS] if raw.is_dir() else []
+    if not files:
         return ()
-    newest = max(logs, key=lambda p: p.stat().st_mtime)
-    with newest.open("rb") as f:
-        f.seek(max(newest.stat().st_size - CONTROL_LOG_TAIL_BYTES, 0))
-        text = f.read(CONTROL_LOG_TAIL_BYTES).decode(errors="replace").splitlines()
-    tail = [ln.strip()[:500] for ln in text if ln.strip()][-lines:]
+    last = max((p.stem for p in files), key=_call_order)
+    tail: list[str] = []
+    for suffix in RAW_STREAMS:
+        path = raw / f"{last}{suffix}"
+        if not path.is_file():
+            continue
+        with path.open("rb") as f:
+            f.seek(max(path.stat().st_size - CONTROL_LOG_TAIL_BYTES, 0))
+            text = f.read(CONTROL_LOG_TAIL_BYTES).decode(errors="replace").splitlines()
+        tail += [ln.strip()[:500] for ln in text if ln.strip()][-lines:]
     return tuple(f"[log] {ln}" for ln in tail)
+
+
+def _call_order(stem: str) -> list[tuple[int, int, str]]:
+    """A raw call name's sort key with its numbers as numbers: prove-999 before prove-1000."""
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.split(r"(\d+)", stem)]
 
 
 def allocate_run_id(results_root: Path, spec: JobSpec, date: str) -> tuple[str, Path]:
@@ -626,12 +637,17 @@ class Job:
     model_paths: ModelPaths | None = None  # §6.4, taken before the first verify
     models_removed: bool = False  # hosted level run: the weights left the cache before verify
     optional_subcommands: tuple[str, ...] = ()  # from info (§6.2)
+    mutate_reply_digest: str | None = None  # from info: the module C1 keys on (§11.1)
     ladder: dict[str, object] | None = None  # prove job.json of a ladder run (§4.5)
     marks: list[tuple[str, int]] = field(default_factory=list)  # (name, mono_ns), §4.3
     job_inputs: dict[str, dict[str, object]] = field(default_factory=dict)  # sub -> its job.json
     setup_restore_seconds: float | None = None  # a session's restore of its setup (--setup)
     setup_archive: tuple[str, int, float] | None = None  # a setup run's (digest, bytes, seconds)
     session_identity: str = ""  # a written session's identity digest, read from its manifest
+    # §4.3, §5.2: upstream's raw output of every call, {call, stream, bytes, digest, path}, its
+    # path relative to the record that lists it; stored under `raw_dir` (default <staging>/raw)
+    raw: list[dict[str, object]] = field(default_factory=list)
+    raw_dir: Path | None = None
 
 
 class Runner:
@@ -764,7 +780,7 @@ class Runner:
                 run_dir=final.name,
                 outcome="failed" if job.failure else "completed",
             )
-        self._cap_run_dir(job)
+        self._log_digests(job)
         final.parent.joinpath(f".staging-{run_id}").rename(final)
         _fsync_dir(final.parent)  # the run directory exists only complete (INV-RUN-2)
         return final
@@ -866,6 +882,7 @@ class Runner:
             lines = [f"{ARCHIVE}\t{job.setup_archive[0]}\n"] if job.setup_archive else []
             lines += [f"logs/{name}\t{c.digest}\n" for name, c in sorted(job.logs.items())
                       if c.total]  # fmt: skip
+            lines += [f"{r['path']}\t{r['digest']}\n" for r in job.raw]
             write_text(staging / "digests.txt", "".join(sorted(lines)))
             log.log(Event.JOB_WRITTEN, job=setup_id, step="written", run_dir=setup_id,
                     outcome="failed" if job.failure else "completed")  # fmt: skip
@@ -991,6 +1008,7 @@ class Runner:
             },
             "logs": [{"name": f"logs/{name}", "digest": c.digest}
                      for name, c in sorted(job.logs.items()) if c.total],
+            "raw": list(job.raw),
             "warnings": list(job.warnings),
         }  # fmt: skip
         if job.level is not None:
@@ -1138,7 +1156,7 @@ class Runner:
                 Event.RUNNER_RECOVERED, job=run_id, run_id=run_id, last_state=last
             )
         final = self._write(job)
-        self._cap_run_dir(job)
+        self._log_digests(job)
         staging.rename(final)
         _fsync_dir(final.parent)
         return final
@@ -1557,6 +1575,7 @@ class Runner:
                 sampler.halt()
             finally:
                 idle.stop()
+                self._raw_evidence(job, sub, io)
             raise
         summary = sampler.stop(result.started_mono_ns, result.ended_mono_ns)
         for line in idle_use(idle.stop(), job.machine):  # PC-GPU-IDLE: recorded, never refused
@@ -1672,8 +1691,10 @@ class Runner:
             name = f"{job.log_prefix}{sub}.{stream}"
             if job.logs[name].total:
                 (job.staging / "logs" / name).write_text(self.redact(job.logs[name].text()))
+        lines = self._new_command_lines(job, sub, io)
         if not control:
-            self._command_log(job, sub, io)
+            self._command_log(job, sub, lines)
+        self._take_raw(job, sub, io, lines if result.exit_code == 0 else None)
         if sub in {"commit", "prove"} and result.exit_code == 0:
             shutil.copyfile(io / "out.json", io / f"{sub}.out.json")
         if result.exit_code != 0 or result.out is None:
@@ -1693,27 +1714,33 @@ class Runner:
             )
         return result.out, result
 
-    def _command_log(self, job: Job, sub: str, io: Path) -> None:
-        """The lines this call appended to its io's commands.jsonl, kept redacted for
-        logs/commands.jsonl, each with the subcommand that ran it (`sub`) and the count of GPUs
-        the harness gave the call (`devices`), which the prover identity keys on (§11.1). An
-        upstream command with a forbidden flag fails the run (POL-1, by gate G6's own
-        matcher)."""
+    def _raw_evidence(self, job: Job, sub: str, io: Path) -> None:
+        """A call that ended in an error (a timeout): whatever raw output it left, kept as
+        evidence (§4.3); nothing here hides the call's own error."""
+        with contextlib.suppress(IProofsError, OSError):
+            self._take_raw(job, sub, io, None)
+
+    def _new_command_lines(self, job: Job, sub: str, io: Path) -> list[str]:
+        """The lines this call appended to its io's /io/commands.jsonl (§5.2)."""
+        lines = _command_lines(io, sub)
+        new, job.command_seen[io] = lines[job.command_seen.get(io, 0) :], len(lines)
+        return new
+
+    def _command_log(self, job: Job, sub: str, new: Sequence[str]) -> None:
+        """A measured call's command-log lines, kept redacted for logs/commands.jsonl, each with
+        the subcommand that ran it (`sub`) and the count of GPUs the harness gave the call
+        (`devices`), which the prover identity keys on (§11.1). An upstream command with a
+        forbidden flag fails the run (POL-1, by gate G6's own matcher)."""
         from iproofs.validate.tree import argv_tokens, forbidden_match  # noqa: PLC0415
 
         assert job.system is not None
-        lines = _command_lines(io, sub)
-        new, job.command_seen[io] = lines[job.command_seen.get(io, 0) :], len(lines)
         flags = job.system.forbidden_flags
         devices = len(bound_gpus(self.env)) if sub not in NO_GPU_CALLS else 0
         used: list[str] = []
         for line in new:
             job.command_hash.update(line.encode() + b"\n")
-            try:
-                doc = json.loads(line)
-            except ValueError:
-                doc = None
-            if not isinstance(doc, dict):  # gate G6 reports a line that is not a JSON object
+            doc = _json_object(line)
+            if doc is None:  # gate G6 reports a line that is not a JSON object
                 job.command_log.append(self.redact(line))
                 continue
             kept = {**doc, "sub": sub, "devices": devices}
@@ -1727,6 +1754,49 @@ class Runner:
                                f"flag(s) {sorted(set(map(self.redact, used)))} (POL-1)",
                                step=sub)  # fmt: skip
 
+    def _take_raw(self, job: Job, sub: str, io: Path, lines: Sequence[str] | None) -> None:
+        """§4.3, §5.2: upstream's raw output of the call, `/io/raw/<call>.{out,err}`, moved
+        whole under the job's raw directory, redacted line by line (AGENTS.md rule 7), with
+        the size and digest of the bytes upstream wrote. Every file is kept first, as evidence;
+        then a call that exited 0 (`lines`, its command-log lines) is refused unless each line's
+        `raw` names one call whose two files are there, and nothing else is."""
+        src = io / RAW_DIR
+        if not os.path.lexists(src):
+            files: list[Path] = []
+        elif not real_dir(src):
+            raise IProofsError(ErrorKind.ADAPTER, "/io/raw is not a directory", step=sub)
+        else:
+            files = sorted(src.iterdir())
+        odd = [p.name for p in files if p.suffix not in RAW_STREAMS
+               or not RAW_NAME.fullmatch(p.stem)]  # fmt: skip
+        if files:
+            assert io.is_relative_to(job.staging), f"{io} is not under {job.staging}"
+            into = (job.raw_dir or job.staging / RAW_DIR) / io.relative_to(job.staging)
+            into.mkdir(parents=True, exist_ok=True)
+        for path in (p for p in files if p.name not in odd):
+            size, digest = store_raw(path, into / path.name, self.redact, sub)
+            job.raw.append(
+                {
+                    "call": path.stem,
+                    "stream": RAW_STREAMS[path.suffix],
+                    "bytes": size,
+                    "digest": digest,
+                    "path": (into / path.name).relative_to(job.staging).as_posix(),
+                }
+            )
+        if lines is None:
+            return
+        if odd:
+            raise IProofsError(ErrorKind.ADAPTER, f"/io/raw/{odd[0]} is not <call>.out or "
+                               "<call>.err", step=sub)  # fmt: skip
+        want = {f"{n}{suffix}" for n in raw_names(lines, sub) for suffix in RAW_STREAMS}
+        unnamed = sorted({p.name for p in files} - want)
+        missing = sorted(want - {p.name for p in files})
+        if unnamed or missing:
+            raise IProofsError(ErrorKind.ADAPTER, f"{sub}: /io/raw holds "
+                               f"{', '.join(unnamed) or 'nothing'} no command-log line names; "
+                               f"missing {', '.join(missing) or 'nothing'}", step=sub)  # fmt: skip
+
     def _info(self, job: Job) -> None:
         assert job.system is not None
         out, _ = self._call(job, "info", {})
@@ -1735,6 +1805,11 @@ class Runner:
         ]
         job.adapter_build = (out.adapter_commit, out.adapter_dirty)  # baked in at build (§11.1)
         job.optional_subcommands = tuple(out.optional_subcommands or ())
+        job.mutate_reply_digest = out.mutate_reply_digest
+        if "mutate_reply" in job.optional_subcommands and out.mutate_reply_digest is None:
+            raise IProofsError(ErrorKind.ADAPTER, "info lists mutate_reply and no "
+                               "mutate_reply_digest, which C1 keys on (§11.1)",
+                               step="info")  # fmt: skip
         if job.spec.control_suite:  # the suite's calls, before the first of them runs
             self._require_limits(job, tuple(c for c in ("perturb", "mutate_reply")
                                             if c in job.optional_subcommands))  # fmt: skip
@@ -2160,7 +2235,7 @@ class Runner:
         honest_dir = job.staging / "io/proofs" / honest.proof_id
         parts = tuple(p.name for p in sorted(honest_dir.iterdir()))
         return VerifyCall("twin", 0, self._commitment_id(job), honest.request,
-                          honest.claimed_output, honest_dir, parts, {})  # fmt: skip
+                          honest.claimed_output, honest_dir, parts, {}, "P1")  # fmt: skip
 
     def _control_prove(
         self,
@@ -2206,7 +2281,7 @@ class Runner:
                 control=control or True,
             )
         except IProofsError as e:  # the prover's own reason goes into the trial's line
-            tail = tuple(map(self.redact, log_tail(io)))
+            tail = log_tail((job.raw_dir or job.staging / RAW_DIR) / io.relative_to(job.staging))
             for copy in copies:
                 shutil.rmtree(copy, ignore_errors=True)
             raise IProofsError(e.kind, e.message, step=e.step, exit_code=e.exit_code,
@@ -2404,16 +2479,19 @@ class Runner:
         assert job.workload is not None
         seed = seed or new_control_seed()
         work = job.staging / "controls-io"
-        trials = 0
+        trials: dict[str, int] = {}
+        first = self._raw_apart(job)
 
         perturbed = self._no_perturb(job) or self._perturbed(job)
         store = perturbed_dir(Path(job.spec.results_root), job.spec.release, job.spec.system,
                               job.spec.workload) / "commitment"  # fmt: skip
 
         def verify(call: VerifyCall) -> VerifyResult:
-            nonlocal trials
-            trials += 1
-            io = work / f"call-{trials}"
+            # named by control (a twin by the control it runs before), so a suite run whole
+            # and the same suite run in parts keep each call's raw output at one path (§4.3)
+            owner = call.of or call.control_id
+            trials[owner] = n = trials.get(owner, 0) + 1
+            io = work / f"verify-{owner}-{n}"
             if call.proof_dir.parent == job.staging / "io/proofs":  # an honest proof, unmutated
                 self._check_proof(job, call.proof_dir.name, "controls")
             shutil.copytree(call.proof_dir, io / "proof")
@@ -2496,7 +2574,10 @@ class Runner:
         }  # fmt: skip
         made_at = {"session": self._session_digest(job), "verifier": self._base(job),
                    "w_prime": made["model_digest"] if made else None}  # fmt: skip
-        records = [{**r, "identity": made_at} for r in records]
+        mutated = job.level is not None and "mutate_reply" in job.optional_subcommands
+        mutate = {"mutate_reply": job.mutate_reply_digest} if mutated else {}
+        records = [{**r, "identity": made_at | (mutate if r["id"] == "C1" else {})}
+                   for r in records]  # fmt: skip
         if disclosure_pending(records):
             log.log(
                 Event.CONTROL_DISCLOSURE_PENDING,
@@ -2504,7 +2585,7 @@ class Runner:
                 step="controls",
                 control=[r["id"] for r in records if r["outcome"] == "accepted"],
             )
-        doc, schema, path = self._controls_doc(job, seed, made, records, only, part)
+        doc, schema, path = self._controls_doc(job, seed, made, records, only, part, first)
         errors = self.registry.errors(schema, doc)
         if errors:
             raise IProofsError(
@@ -2514,6 +2595,13 @@ class Runner:
         self.controls_done = True
         return path
 
+    def _raw_apart(self, job: Job) -> int:
+        """§4.3: a suite's raw output goes apart from the session's, under
+        <run dir>/controls-raw/, at paths named by control. Returns where its entries start in
+        `job.raw`."""
+        job.raw_dir = job.staging / CONTROLS_RAW
+        return len(job.raw)
+
     def _controls_doc(
         self,
         job: Job,
@@ -2522,10 +2610,14 @@ class Runner:
         records: Sequence[Mapping[str, object]],
         only: Sequence[str] | None,
         part: Mapping[str, object] | None,
+        first_raw: int,
     ) -> tuple[dict[str, object], str, Path]:
-        """(document, schema, path): controls.json, or with `only` a `controls-part/1` part."""
+        """(document, schema, path): controls.json, or with `only` a `controls-part/1` part,
+        with the raw output of the calls from `first_raw` on (§4.3)."""
+        job.raw_dir = None
+        raw = {"raw": by_path(job.raw[first_raw:])} if job.raw[first_raw:] else {}
         if only is None:
-            doc = controls_document(job.run_id, seed, made, records)
+            doc = controls_document(job.run_id, seed, made, records) | raw
             return doc, "controls/1", job.staging / "controls.json"
         assert part is not None
         same = {
@@ -2536,7 +2628,7 @@ class Runner:
             "perturbed_commitment": dict(made) if made else None,
         }
         recorded = {"host": part["host"], "harness": self._part_harness(job), "image": job.image}
-        doc = part_document(same, recorded, only, records)
+        doc = part_document(same, recorded, only, records) | raw
         return doc, "controls-part/1", job.staging / part_name(seed, only)
 
     def _part_harness(self, job: Job) -> dict[str, object]:
@@ -2602,6 +2694,7 @@ class Runner:
             write_json(job.staging / "manifest.json", manifest)
         lines = [f"proofs/{p['proof_id']}\t{p['digest']}\n" for p in job.proof_records]
         lines += self._write_command_log(job)
+        lines += [f"{r['path']}\t{r['digest']}\n" for r in job.raw]  # before redaction (§4.3)
         for name, capture in sorted(job.logs.items()):
             if capture.total:  # the digest of the whole stream, before redaction and cuts
                 lines.append(f"logs/{name}\t{capture.digest}\n")
@@ -2675,54 +2768,17 @@ class Runner:
             return NullReason.NOT_MEASURABLE_ON_PROFILE
         return NullReason.NOT_APPLICABLE
 
-    def _cap_run_dir(self, job: Job) -> None:
-        """§12, after the harness log is closed: each log file at most the first
-        256 KiB and last 768 KiB; then the run directory at most 10 MiB, cutting adapter logs
-        to 64 KiB and 192 KiB, largest first, and harness.jsonl last. Every log's digest before
-        truncation is in digests.txt, and every cut is a `log.truncated` event."""
-        logs = job.staging / "logs"
+    def _log_digests(self, job: Job) -> None:
+        """§12, after the harness log is closed: digests.txt gains every file under logs/ it
+        does not list yet (a captured stream keeps the digest of the whole stream)."""
         digests_file = job.staging / "digests.txt"
-        digests = (
-            dict(line.split("\t", 1) for line in digests_file.read_text().splitlines() if line)
-            if digests_file.is_file()
-            else {}
-        )
-        cuts: list[tuple[str, int]] = []
-
-        def cut(path: Path, head: int, tail: int) -> None:
-            data = path.read_bytes()
-            kept, elided = cap_text(data, head, tail)
-            if elided:
-                name = path.relative_to(job.staging).as_posix()
-                digests.setdefault(name, file_digest(path))
-                path.write_bytes(kept)
-                cuts.append((name, elided))
-
-        files = sorted(p for p in logs.rglob("*") if p.is_file()) if logs.is_dir() else []
-        for path in files:
-            name = path.relative_to(job.staging).as_posix()
-            digests.setdefault(name, file_digest(path))
-            capture = job.logs.get(path.name)
-            if not (capture and capture.elided and path.parent == logs):  # cut once at capture
-                cut(path, LOG_HEAD_BYTES, LOG_TAIL_BYTES)
-
-        kept = [job.staging / d for d in ("io", *SCRATCH)] if self.keep_io else []
-
-        def size() -> int:  # what --keep-io keeps beside the record does not count (§5.1)
-            return sum(p.stat().st_size for p in job.staging.rglob("*")
-                       if p.is_file() and not any(p.is_relative_to(k) for k in kept))  # fmt: skip
-
-        adapter = [p for p in files if p.suffix in (".stdout", ".stderr")]
-        for path in [*sorted(adapter, key=lambda p: -p.stat().st_size), logs / "harness.jsonl"]:
-            if size() <= RUN_DIR_CAP_BYTES or not path.is_file():
-                break
-            cut(path, SECOND_CUT_HEAD_BYTES, SECOND_CUT_TAIL_BYTES)
-        write_text(digests_file, "".join(f"{k}\t{v}\n" for k, v in sorted(digests.items())))
-        if cuts:
-            with (logs / "harness.jsonl").open("a") as stream:
-                log = JsonlLogger(stream, redactor=self.redact, mono=self.clock)
-                for name, elided in cuts:
-                    log.log(Event.LOG_TRUNCATED, job=job.run_id, file=name, elided_bytes=elided)
+        lines = digests_file.read_text().splitlines(keepends=True) if digests_file.is_file() else []
+        listed = {line.split("\t", 1)[0] for line in lines}
+        logs = job.staging / "logs"
+        for path in sorted(p for p in logs.rglob("*") if p.is_file()) if logs.is_dir() else []:
+            if (name := path.relative_to(job.staging).as_posix()) not in listed:
+                lines.append(f"{name}\t{file_digest(path)}\n")
+        write_text(digests_file, "".join(sorted(lines)))
 
     def _claim(self, job: Job, proof_id: str) -> dict[str, object]:
         """The request and claimed output of a proof (§7.1), with its agreement."""
@@ -2921,6 +2977,7 @@ class Runner:
                 "proofs": job.proof_records,
                 "warnings": job.warnings,
                 "identity": self._identity(job, identity.SESSION_CALLS),
+                "raw": list(job.raw),
             }
             | self._serving_manifest(job)
             | self._level_manifest(job)
@@ -2935,7 +2992,7 @@ class Runner:
             found = job_card(self.root, self.registry, system.name)
             card = found[0] if found else None
         adapter_commit, adapter_dirty = self._adapter_state(job)
-        return {
+        record: dict[str, object] = {
             "name": system.name,
             "system_manifest_digest": file_digest(
                 self.root / "systems" / system.name / "system.yaml"
@@ -2953,11 +3010,12 @@ class Runner:
                 "digest_kind": "config" if job.image.startswith("local/") else "manifest",
             },
             "image_inputs": job.image_inputs,
-        } | (
-            {"optional_subcommands": list(job.optional_subcommands)}
-            if job.optional_subcommands
-            else {}
-        )
+        }
+        if job.optional_subcommands:
+            record["optional_subcommands"] = list(job.optional_subcommands)
+        if job.mutate_reply_digest:
+            record["mutate_reply_digest"] = job.mutate_reply_digest
+        return record
 
     def _level_manifest(self, job: Job) -> dict[str, object]:
         """§5.1: a level session's level file by digest and its slot, rung and request
@@ -3387,6 +3445,7 @@ def controls_for_run(  # noqa: PLR0915 (one check per refusal)
     job.session_identity = identity.of_run(manifest)
     job.level = manifest.get("level")
     job.optional_subcommands = tuple(manifest["system"].get("optional_subcommands", ()))
+    job.mutate_reply_digest = manifest["system"].get("mutate_reply_digest")
     job.commitment_record = manifest["commitment"]  # digests rechecked before every verify
     job.proof_records = manifest["proofs"]  # proof digests rechecked before every control
     if not (run_dir / COMMITMENT_STORE).is_dir():
@@ -3535,6 +3594,8 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
                   "git_dirty": dirty}, "host": host, "proofs": rows,
                   "identity": {"session": identity.of_run(manifest),
                                "verifier": runner._base(job)}}  # fmt: skip
+        if job.raw:  # §4.3: under reverify/raw/
+            record["raw"] = job.raw
         errors = runner.registry.errors("reverify/1", record)
         if errors:
             raise IProofsError(ErrorKind.INTERNAL, f"reverify.json fails reverify/1: {errors[0]}")
@@ -3542,6 +3603,8 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
         out_dir.mkdir()
         shutil.move(str(staging / VERIFY_TRACE), str(out_dir / VERIFY_TRACE))
         shutil.move(str(staging / "verifier"), str(out_dir / "verifier"))
+        if job.raw:
+            shutil.move(str(staging / RAW_DIR), str(out_dir / RAW_DIR))
         write_json(out_dir / REVERIFY_RECORD, record)
         out_dir.rename(target)
     except BaseException:
@@ -3594,6 +3657,7 @@ def merge_reverify(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path
         for part in parts:
             for f in sorted((part / sub).glob("*.json")):
                 shutil.copyfile(f, staging / sub / f.name)
+    _merge_raw(merged, docs, parts, staging)
     errors = registry.errors("reverify/1", merged)
     if errors:
         raise IProofsError(
@@ -3602,6 +3666,18 @@ def merge_reverify(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path
     write_json(staging / REVERIFY_RECORD, merged)
     staging.rename(target)
     return target / REVERIFY_RECORD
+
+
+def _merge_raw(merged: dict[str, Any], docs: Sequence[Mapping[str, Any]], parts: Sequence[Path],
+               staging: Path) -> None:  # fmt: skip
+    """The parts' raw output (§4.3) in the merged re-verify: their entries in part order, their
+    files under one raw/. Each part's verify io dirs are its own proofs': no two share a path."""
+    merged.pop("raw", None)
+    if raw := [r for d in docs for r in d.get("raw", ())]:
+        merged["raw"] = raw
+    for part in parts:
+        if (part / RAW_DIR).is_dir():
+            shutil.copytree(part / RAW_DIR, staging / RAW_DIR, dirs_exist_ok=True)
 
 
 def merge_controls(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path]) -> Path:
@@ -3632,6 +3708,8 @@ def merge_controls(registry: SchemaRegistry, run_dir: Path, parts: Sequence[Path
             raise IProofsError(ErrorKind.CONFIG, f"{path} did not run with {run_dir / SEED_RECORD}")
         docs[str(path)] = doc
     merged = merge_parts(docs)
+    if raw := [r for doc in docs.values() for r in doc.get("raw", ())]:  # type: ignore[attr-defined]
+        merged["raw"] = by_path(raw)
     errors = registry.errors("controls/1", merged)
     if errors:
         message = f"merged controls.json fails controls/1: {errors[0]}"
@@ -3694,11 +3772,15 @@ def prepare_perturbed(runner: Runner, spec: JobSpec, cache: Path, change: str) -
             "harness_version": __version__,
             "change": change,
         }
+        if job.raw:  # §4.3: perturb's, setup's and commit's raw output, beside the record
+            record["raw"] = job.raw
         errors = runner.registry.errors("perturbed-commitment/1", record)
         if errors:
             raise IProofsError(ErrorKind.INTERNAL, "perturbed.json: " + "; ".join(errors))
         out.mkdir(parents=True)
         shutil.copytree(job.staging / COMMITMENT_STORE, out / "commitment")
+        if job.raw:
+            shutil.copytree(job.staging / RAW_DIR, out / RAW_DIR)
         write_json(out / "perturbed.json", record)
     return out / "perturbed.json"
 
@@ -3785,6 +3867,46 @@ def _json_object(line: str) -> dict[str, object] | None:
     except ValueError:
         return None
     return doc if isinstance(doc, dict) else None
+
+
+def by_path(raw: Sequence[Mapping[str, object]]) -> list[Mapping[str, object]]:
+    """Raw entries in path order: one suite's are the same list run whole or in parts."""
+    return sorted(raw, key=lambda r: str(r["path"]))
+
+
+def raw_names(lines: Sequence[str], step: str) -> list[str]:
+    """The calls the command-log lines of one adapter call name under /io/raw (`raw`), each
+    once (§4.3)."""
+    names = [str(doc["raw"]) for doc in map(_json_object, lines) if doc and "raw" in doc]
+    bad = [n for n in names if not RAW_NAME.fullmatch(n)]
+    if bad or len(set(names)) != len(names):
+        raise IProofsError(ErrorKind.ADAPTER, f"{step}: command-log `raw` names "
+                           f"{sorted(bad) or 'a call twice'}: each names one call once, "
+                           f"[A-Za-z0-9_.-]", step=step)  # fmt: skip
+    return names
+
+
+def store_raw(src: Path, dst: Path, redact: Callable[[str], str], step: str) -> tuple[int, str]:
+    """An adapter's raw output file moved to `dst` whole, redacted line by line, never cut
+    (§4.3, AGENTS.md rule 7). Returns the size and sha256 of the bytes as written upstream.
+    Read without following a link, as every adapter-written file (`read_untrusted`)."""
+    try:
+        fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as e:
+        raise IProofsError(ErrorKind.ADAPTER, f"/io/raw/{src.name} is not a regular file",
+                           step=step) from e  # fmt: skip
+    h, size = hashlib.sha256(), 0
+    with os.fdopen(fd, "rb") as f, dst.open("wb") as out:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise IProofsError(ErrorKind.ADAPTER, f"/io/raw/{src.name} is not a regular file",
+                               step=step)  # fmt: skip
+        for line in f:
+            h.update(line)
+            size += len(line)
+            text = line.decode("utf-8", "surrogateescape")
+            out.write(redact(text).encode("utf-8", "surrogateescape"))
+    src.unlink()
+    return size, "sha256:" + h.hexdigest()
 
 
 def _command_lines(io: Path, step: str = "prove") -> list[str]:

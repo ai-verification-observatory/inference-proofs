@@ -420,9 +420,9 @@ class OneCopyAtATime(InProcessRunner):
     calls = 0
 
     def run(self, image: str, subcommand: str, io_dir: Path, **kw: Any) -> StepResult:
-        if subcommand == "verify" and io_dir.name.startswith("call-"):
+        if subcommand == "verify" and io_dir.name.startswith("verify-"):
             OneCopyAtATime.calls += 1
-            assert [d.parent.name for d in io_dir.parent.glob("call-*/proof")] == [io_dir.name]
+            assert [d.parent.name for d in io_dir.parent.glob("verify-*/proof")] == [io_dir.name]
         return super().run(image, subcommand, io_dir, **kw)
 
 

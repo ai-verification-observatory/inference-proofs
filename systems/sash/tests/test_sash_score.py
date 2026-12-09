@@ -4,7 +4,6 @@ head dumps hold a vocabulary of 8."""
 
 import json
 import math
-import re
 import struct
 from pathlib import Path
 from types import ModuleType
@@ -144,15 +143,3 @@ def test_prover_files_from_the_harness_are_put_where_the_extractor_reads_them(
                                            "/io/state/prover-files/tokens.npz"])  # fmt: skip
     assert adapter.host("/io/state/zk-out/attn_ranges.json").read_text() == '{"L0.k": [1.0]}'
     assert adapter.host("/io/state/zk-out/tokens.npz").read_bytes() == b"npz"
-
-
-def test_the_scoring_image_is_the_pinned_image_plus_the_adapter() -> None:
-    """STANDARD.md §7.4: Dockerfile.score starts from system.yaml's image, the one the counted
-    sessions ran, and adds only files of this directory."""
-    here = Path(__file__).resolve().parents[1]
-    text = (here / "Dockerfile.score").read_text()
-    pin = re.search(r'digest: "(sha256:[0-9a-f]{64})"', (here / "system.yaml").read_text())
-    assert pin is not None
-    froms = re.findall(r"^FROM (\S+)", text, re.M)
-    assert froms == [f"ghcr.io/ai-verification-observatory/sash@{pin.group(1)}"]
-    assert not re.search(r"^(RUN|ADD) ", text, re.M)

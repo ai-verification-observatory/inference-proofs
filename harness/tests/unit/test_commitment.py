@@ -106,6 +106,7 @@ def test_verify_io_contains_only_recorded_commitment(tmp_path: Path) -> None:
         "digests.txt",
         "logs",
         "manifest.json",
+        "raw",
         "run.json",
         "verifier",
     ]  # the store is scratch, like io/

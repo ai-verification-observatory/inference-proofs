@@ -394,6 +394,41 @@
         }
       },
       "type": "object"
+    },
+    "rawFile": {
+      "$comment": "one stream of one upstream call (STANDARD.md §4.3, §5.2): `call` the adapter's name for the call (its command-log line's `raw`), the size and sha256 of the bytes upstream wrote, and `path` the copy kept, redacted line by line, relative to the directory of the record that lists it. A file over 1 MiB is kept outside git by this digest (§12).",
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "call": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$",
+          "type": "string"
+        },
+        "digest": {
+          "$ref": "../quantity/1.schema.json#/$defs/digest"
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "stream": {
+          "enum": [
+            "stdout",
+            "stderr"
+          ]
+        }
+      },
+      "required": [
+        "call",
+        "stream",
+        "bytes",
+        "digest",
+        "path"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://inference-proofs.org/schema/manifest/1.schema.json",
@@ -738,6 +773,13 @@
       "minLength": 1,
       "type": "string"
     },
+    "raw": {
+      "$comment": "upstream's raw output of every call of the job (STANDARD.md §4.3); absent from records made before STANDARD.md",
+      "items": {
+        "$ref": "#/$defs/rawFile"
+      },
+      "type": "array"
+    },
     "release": {
       "$ref": "../quantity/1.schema.json#/$defs/releaseId"
     },
@@ -989,6 +1031,10 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "mutate_reply_digest": {
+          "$comment": "STANDARD.md §11.1: the sha256 of the adapter's mutate_reply module as its info reported it, which C1 keys on",
+          "$ref": "../quantity/1.schema.json#/$defs/digest"
         },
         "name": {
           "$ref": "../quantity/1.schema.json#/$defs/systemId"

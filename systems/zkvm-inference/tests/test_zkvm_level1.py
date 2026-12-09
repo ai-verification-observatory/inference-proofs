@@ -173,6 +173,18 @@ def test_the_argv_of_each_request(adapter: ModuleType) -> None:
                      "--proof", "/io/proofs/.tmp-req-0/reply.proof"]  # fmt: skip
     for forbidden in ("--any-program", "--unchecked", "prove-elf", "mock"):  # forbidden_flags; mock
         assert all(forbidden not in a for a in argv)
+    # §4.3, §5.2, §11.1: each line names its raw output, there whole; the request's files, id
+    # and proof path are marked as the arguments that carry it, no other
+    lines = [json.loads(ln) for ln in adapter.host("/io/commands.jsonl").read_text().splitlines()]
+    raw = adapter.host("/io/raw")
+    assert sorted(p.name for p in raw.iterdir()) == sorted(
+        f"{c['raw']}{s}" for c in lines for s in (".out", ".err"))  # fmt: skip
+    assert all({"env", "inputs", "request_args"} <= set(c) for c in lines)
+    marked = [[c["argv"][i] for i in c["request_args"]] for c in lines[-3:]]
+    assert marked == [["/io/work/prompt-0.txt", "r0"], ["/io/work/request-0.txt"],
+                      ["/io/work/request-0.txt", "/io/proofs/.tmp-req-0/reply.proof"]]  # fmt: skip
+    assert lines[-1]["env"]["TMPDIR"] == "/io/work/tmp"
+    assert lines[-1]["raw"] == f"prove-{len(lines) - 1:03d}-intgpt2-sp1"
     line = adapter.host("/io/work/prompt-0.txt").read_text().splitlines()[1]
     assert line.split()[0] == "r0"
     assert [int(x) for x in line.split()[1:]] == PROMPTS[0]

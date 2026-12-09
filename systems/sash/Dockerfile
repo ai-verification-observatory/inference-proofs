@@ -47,7 +47,7 @@ RUN --network=none cargo build --release --locked --offline \
  && cp target/release/zk-prover /usr/local/bin/zk-prover-cuda \
  && rm -rf target
 COPY fake/write_inputs.py /opt/iproofs/write_inputs.py
-COPY sash/entrypoint sash/weight_change.py /opt/sash/
+COPY sash/entrypoint sash/weight_change.py sash/mutate_reply.py /opt/sash/
 RUN --network=none useradd --uid 10001 --no-create-home adapter \
  && python3 /opt/iproofs/write_inputs.py /fetch/inputs.lock /opt/iproofs/inputs.json \
     rust="$(rustc --version)" cuda="$(nvcc --version | grep -o 'V[0-9.]*$')" \

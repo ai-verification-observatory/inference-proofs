@@ -5,9 +5,7 @@ a given reply, the failed requests and the top-k lists, against the stand-in pac
 
 import json
 import math
-import re
 import struct
-from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -99,15 +97,3 @@ def test_generate_still_writes_the_models_own_reply(adapter: ModuleType) -> None
     assert replies[0][0] == 81
     assert [p["name"] for p in phases] == ["float64_check", "generate", "generate__load",
                                            "generate__prompt", "generate__reply"]  # fmt: skip
-
-
-def test_the_scoring_image_is_the_pinned_image_plus_the_adapter() -> None:
-    """STANDARD.md §7.4: Dockerfile.score starts from system.yaml's image, the one the counted
-    sessions ran, and adds only the entrypoint."""
-    here = Path(__file__).resolve().parents[1]
-    text = (here / "Dockerfile.score").read_text()
-    pin = re.search(r'digest: "(sha256:[0-9a-f]{64})"', (here / "system.yaml").read_text())
-    assert pin is not None
-    froms = re.findall(r"^FROM (\S+)", text, re.M)
-    assert froms == [f"ghcr.io/ai-verification-observatory/flashprove@{pin.group(1)}"]
-    assert not re.search(r"^(RUN|ADD) ", text, re.M)

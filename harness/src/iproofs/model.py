@@ -472,6 +472,7 @@ class AdapterOut(Document):
     adapter_commit: str | None = None  # info, §11.1
     adapter_dirty: bool | None = None
     optional_subcommands: tuple[str, ...] | None = None  # info
+    mutate_reply_digest: str | None = None  # info, the module C1 keys on (§11.1)
     perturbation: Mapping[str, object] | None = None  # perturb, §6.2
     mutated: Mapping[str, object] | None = None  # mutate_reply, §6.2
     scores: Mapping[str, object] | None = None  # score, §7.4
@@ -750,6 +751,7 @@ class PerturbedCommitmentRecord(Document):
     image: str
     harness_version: str
     change: str | None = None  # §6.2: the level's change, applied by the adapter
+    raw: tuple[Mapping[str, object], ...] | None = None  # upstream's output, by digest (§5.2)
 
 
 # ---------------------------------------------------------------- site-facts/1 (§12)

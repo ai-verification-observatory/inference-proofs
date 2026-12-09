@@ -1,12 +1,12 @@
-# The scoring image of STANDARD.md §7.4, for the adapter's `score` subcommand (§7.5): the image the
-# row's sessions ran, by digest (system.yaml `image`), with this checkout's adapter file in place
-# of the one it holds. Upstream's source, toolchain and built programs are the sessions' own
-# bytes; no layer below is rebuilt, and /opt/iproofs/inputs.json stays the base's. system.yaml's
-# pin and the Level 1 entries are unchanged: sessions run the base image.
-# Build with the systems/ directory as context (the images workflow, dockerfile Dockerfile.score):
+# The adapter image of STANDARD.md §11.1: the prover base image by digest (system.yaml `base`),
+# plus this checkout's adapter file and nothing else (ADAPTER-STAGE). Upstream's source,
+# toolchain and built programs are the base's bytes; no layer below is rebuilt, and
+# /opt/iproofs/inputs.json stays the base's. An image rebuilt over the same base is the same
+# prover; sessions, controls and `score` (§7.5) run it.
+# Build with the systems/ directory as context (the images workflow, dockerfile Dockerfile.adapter):
 #   docker build --build-arg IPROOFS_ADAPTER_COMMIT=$(git rev-parse HEAD) \
 #     --build-arg IPROOFS_ADAPTER_DIRTY=$(test -z "$(git status --porcelain)" && echo false || echo true) \
-#     -f systems/zkvm-inference/Dockerfile.score systems
+#     -f systems/zkvm-inference/Dockerfile.adapter systems
 FROM ghcr.io/ai-verification-observatory/zkvm-inference@sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c
 COPY zkvm-inference/entrypoint /opt/zkvm-inference-adapter/entrypoint
 ARG IPROOFS_ADAPTER_COMMIT=unknown

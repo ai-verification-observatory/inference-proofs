@@ -16,6 +16,10 @@ Every step runs programs zkvm-inference ships at the pin, with the arguments REA
 - `score` (STANDARD.md §7.5) asks the integer model for its greedy choice at every position of a
   reply it is given (`intgpt2 greedy --new 1` on each prefix). It proves nothing.
 
+Every upstream process leaves its whole stdout and stderr in /io/raw/<call>.{out,err} and one
+line in /io/commands.jsonl (STANDARD.md §4.3, §5.2), whose `request_args` mark the arguments
+that carry a request (§11.1).
+
 The tests map /io and /models with IPROOFS_IO and IPROOFS_MODELS, the image's paths with
 IPROOFS_ZKVM_BIN, IPROOFS_ZKVM_CONVERT and IPROOFS_ZKVM_PYTHON, and run every upstream process
 through the stub that IPROOFS_ZKVM_EXEC names; the logged argv is unchanged.
@@ -38,6 +42,7 @@ WORKLOADS = ["l1-gpt2-p512-o512"]
 PROFILE = "prover-h200-hosted"
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
 STUB = os.environ.get("IPROOFS_ZKVM_EXEC")
+CALLS = {"sub": "", "next": 0}  # set by main(): the subcommand, the next command-log line
 OPTIONAL = ["perturb", "score"]  # STANDARD.md §6.2, §7.5
 BIN = "/usr/local/bin"
 INTGPT2, PROVER, VERIFIER = f"{BIN}/intgpt2", f"{BIN}/intgpt2-sp1", f"{BIN}/intgpt2-verify"
@@ -97,36 +102,42 @@ def base(sub: str) -> dict[str, Any]:
 
 
 def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
-        stdout: str | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:  # fmt: skip
-    """One upstream process, logged to /io/commands.jsonl (STANDARD.md §5.2); its standard
-    output goes to `stdout` (a container path) when given. Non-zero exit with `check`: the adapter
-    stops with the last lines (AGENTS.md rule 5)."""
+        stdout: str | None = None, check: bool = True,
+        request: tuple[str, ...] = ()) -> subprocess.CompletedProcess[str]:  # fmt: skip
+    """One upstream process (STANDARD.md §4.3, §5.2): its stdout and stderr whole in
+    /io/raw/<call>.{out,err} (the stdout copied to `stdout`, a container path, when given), and
+    its line in /io/commands.jsonl: `raw` the call, `env` the variables set for it, `inputs` none
+    (the adapter writes no configuration file; the request files are marked instead),
+    `request_args` the arguments that are one of `request` (§11.1). Non-zero exit with `check`:
+    the adapter stops with the last lines (AGENTS.md rule 5)."""
     weakening = [a for a in argv if any(a.startswith(f) for f in FORBIDDEN_FLAGS)]
     if weakening:
         raise SystemExit(f"zkvm-inference: refusing {weakening} (system.yaml forbidden_flags)")
+    program = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(argv[0]).name)
+    call = f"{CALLS['sub']}-{CALLS['next']:03d}-{program}"
+    CALLS["next"] += 1
+    raw = host("/io/raw")
+    raw.mkdir(exist_ok=True)
     started = time.monotonic_ns()
     real = [STUB, *argv] if STUB else argv
-    out = host(stdout).open("w") if stdout else subprocess.PIPE
-    try:
-        p = subprocess.run([*map(mapped, real)], cwd=mapped(cwd),
-                           env={**os.environ, **(env or {})}, stdout=out,
-                           stderr=subprocess.PIPE, text=True, check=False)  # fmt: skip
-    finally:
-        if stdout:
-            out.close()  # type: ignore[union-attr]
-    line = {"argv": argv, "cwd": cwd, "started_mono_ns": started, "exit_code": p.returncode}
+    with (raw / f"{call}.out").open("wb") as o, (raw / f"{call}.err").open("wb") as e:
+        code = subprocess.run([*map(mapped, real)], cwd=mapped(cwd),
+                              env={**os.environ, **{k: mapped(v) for k, v in (env or {}).items()}},
+                              stdout=o, stderr=e,
+                              check=False).returncode  # fmt: skip
+    if stdout:
+        shutil.copyfile(raw / f"{call}.out", host(stdout))
+    line = {"argv": argv, "cwd": cwd, "started_mono_ns": started, "exit_code": code, "raw": call,
+            "env": dict(env or {}), "inputs": {},
+            "request_args": [i for i, a in enumerate(argv) if a in request]}  # fmt: skip
     with host("/io/commands.jsonl").open("a") as f:
         f.write(json.dumps(line, sort_keys=True) + "\n")
-    logs = host("/io/logs")  # each process's own output, kept (AGENTS.md rule 5)
-    logs.mkdir(parents=True, exist_ok=True)
-    name = "-".join(Path(a).name for a in argv[:2] if not a.startswith("-"))
-    (logs / f"{len(list(logs.iterdir())):03d}-{name}.log").write_text(
-        f"$ {' '.join(argv)}\nexit {p.returncode}\n" + (p.stdout or "") + (p.stderr or ""))
-    if check and p.returncode != 0:
-        text = (p.stdout or "") + (p.stderr or "")
-        tail = "\n".join(text.splitlines()[-50:])
+    p = subprocess.CompletedProcess(argv, code, (raw / f"{call}.out").read_text(errors="replace"),
+                                    (raw / f"{call}.err").read_text(errors="replace"))  # fmt: skip
+    if check and code != 0:
+        tail = "\n".join((p.stdout + p.stderr).splitlines()[-50:])
         raise SystemExit(f"zkvm-inference: {Path(argv[0]).name} {argv[1] if len(argv) > 1 else ''} "
-                         f"exited {p.returncode}\n{tail}")  # fmt: skip
+                         f"exited {code}\n{tail}")  # fmt: skip
     return p
 
 
@@ -313,7 +324,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         tokens, request = f"{WORK}/prompt-{i}.txt", f"{WORK}/request-{i}.txt"
         host(tokens).write_text(f"# request {i} of the job\nr{i} {' '.join(map(str, ids))}\n")
         run([INTGPT2, "make-request", "--weights", weights, "--tokens", tokens, "--id", f"r{i}",
-             "--prompt", str(p), "--new", str(r)], stdout=request)  # fmt: skip
+             "--prompt", str(p), "--new", str(r)], stdout=request,
+            request=(tokens, f"r{i}"))  # fmt: skip
         fields = read_request(request)
         if [int(x) for x in fields["prompt"]] != ids or len(fields["reply"]) != r:
             raise SystemExit(f"zkvm-inference: request {i}: make-request wrote a prompt of "
@@ -326,7 +338,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
     hints = f"{WORK}/hints.bin"
     for i, (request, reply) in enumerate(requests):
         t = time.monotonic()
-        run([INTGPT2, "witness", "--weights", weights, "--request", request, "--out", hints])
+        run([INTGPT2, "witness", "--weights", weights, "--request", request, "--out", hints],
+            request=(request,))
         seconds["witness"] += time.monotonic() - t
         proof_id = f"req-{i}"
         tmp = f"/io/proofs/.tmp-{proof_id}"
@@ -334,7 +347,8 @@ def prove(job: dict[str, Any]) -> dict[str, Any]:
         t = time.monotonic()
         run([PROVER, "prove", "--prover", "cuda", "--weights", weights, "--request", request,
              "--hints", hints, "--proof", f"{tmp}/{PROOF}"],
-            env={**SP1_ENV, "TMPDIR": str(host(TMP))})  # fmt: skip
+            env={**SP1_ENV, "TMPDIR": TMP},
+            request=(request, f"{tmp}/{PROOF}"))  # fmt: skip
         seconds["proving"] += time.monotonic() - t
         host(hints).unlink(missing_ok=True)
         if sorted(f.name for f in host(tmp).iterdir()) != [PROOF]:
@@ -398,7 +412,8 @@ def verify(job: dict[str, Any]) -> dict[str, Any]:
     write_request(request, commitment, list(job["request"]), list(job["claimed_output"]))
     t = time.monotonic()
     p = run([VERIFIER, "--proof", f"{job['proof_dir']}/{PROOF}", "--request", request,
-             "--commitment", commitment], check=False)  # fmt: skip
+             "--commitment", commitment], check=False,
+            request=(f"{job['proof_dir']}/{PROOF}", request))  # fmt: skip
     seconds = time.monotonic() - t
     verdict = verdict_of(p.returncode, verdict_line(p.stdout, p.stderr))
     last = last_line(p.stdout, p.stderr)[:RAW_LINE]
@@ -564,7 +579,8 @@ def score(job: dict[str, Any]) -> dict[str, Any]:
             host(tokens).write_text(f"# request {i}: the prompt, then the reply's first {t}\n"
                                     f"t{t} {' '.join(map(str, prompt + reply[:t]))}\n")  # fmt: skip
             p = run([INTGPT2, "greedy", "--weights", weights, "--tokens", tokens, "--new",
-                     str(len(reply) - t)], stdout=printed, check=False)  # fmt: skip
+                     str(len(reply) - t)], stdout=printed, check=False,
+                    request=(tokens,))  # fmt: skip
             if p.returncode != 0:
                 last = (p.stderr or "").strip().splitlines()[-1:] or [f"exit {p.returncode}"]
                 failed.append(i)
@@ -598,6 +614,8 @@ def main() -> int:
                 "perturb": perturb, "score": score}  # fmt: skip
     if sub not in handlers:
         raise SystemExit(f"zkvm-inference: no subcommand {sub!r}")
+    lines = host("/io/commands.jsonl")
+    CALLS.update(sub=sub, next=len(lines.read_bytes().splitlines()) if lines.is_file() else 0)
     host(out_path).write_text(json.dumps(handlers[sub](job), sort_keys=True, indent=2) + "\n")
     return 0
 

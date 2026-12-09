@@ -103,8 +103,8 @@
 #                         digest_kind config; the io directory, with the engine's raw responses,
 #                         stays in the run directory and is uploaded if it holds no weights)
 #   IPROOFS_IMAGE         a development run from an adapter image other than system.yaml's pin
-#                         (a scoring image, Dockerfile.score: the pinned image with this
-#                         commit's adapter file), <repository>@sha256:<digest>, the image the
+#                         (an adapter image, Dockerfile.adapter: the base image with this
+#                         commit's adapter files), <repository>@sha256:<digest>, the image the
 #                         job was started from: the runs pass `--image IPROOFS_IMAGE`, so the
 #                         record names it (local/<that image>, digest_kind config); refused
 #                         unless the image's IPROOFS_ADAPTER_COMMIT is IPROOFS_COMMIT

@@ -4,7 +4,7 @@ Adapter for [`anthropics/FlashProve`](https://github.com/anthropics/FlashProve) 
 
 ## Subcommands and upstream calls
 
-Each subcommand invokes a single upstream binary using the same flags passed by upstream's own scripts at the pinned commit. The adapter adds no undocumented flags. Every subprocess invocation is logged to `/io/commands.jsonl`. The binaries come from upstream's default build in `/src/prover/build/hc`.
+Each subcommand invokes a single upstream binary using the same flags passed by upstream's own scripts at the pinned commit. The adapter adds no undocumented flags. Every subprocess invocation is logged to `/io/commands.jsonl`, its stdout and stderr kept apart and whole in `/io/raw/<call>.{out,err}`. The binaries come from upstream's default build in `/src/prover/build/hc`.
 
 | Step | Upstream call | Source |
 |---|---|---|
@@ -220,7 +220,7 @@ Open RISK: upstream's exact-match whole-reply runs used different binaries/scrip
 - **`spool`.** Before this phase existed, the time between the generation's end and `cp_prove`'s start was in no phase. In the three stored v1.0 sessions of 120 replies it is below the 238 to 248 s from `generation.end` to the first released proof, under 1 % of their prove calls (28,340 to 28,890 s). In the stored session of one reply (2026-11-13) that bound is 95.8 s of a 1,746.2 s call, more than 1 %. The phase keeps the whole phases' sum within §4.2's 1 % without relying on such a bound.
 - **When there are no parts.** If `generate-seconds.json` is unreadable, does not hold one value a request on each side, or its parts exceed `generate`, no part is reported and a warning says why; the replies and the proofs are kept.
 - **The v1.0 records.** The four stored v1.0 sessions carry `adapter_phases: {}` because the harness of that release (commit `8512b94d`) wrote the field empty whatever the adapter reported. The harness has kept the reported phases since commit `09ccece0` (2026-11-26). So no stored FlashProve record holds phases, and the sides need a new session.
-- **Identity.** The change is in the adapter alone. It changes `entrypoint`, so the image, its digest in `system.yaml` and the adapter commit a manifest records all change: the image must be rebuilt and re-pinned before a session reports these phases. Nothing is generated or proved differently, and `Dockerfile.score` stays layered on the pinned image.
+- **Identity.** The change is in the adapter alone. It changes `entrypoint`, so the image, its digest in `system.yaml` and the adapter commit a manifest records all change: the image must be rebuilt and re-pinned before a session reports these phases. Nothing is generated or proved differently, and `Dockerfile.adapter` stays layered on the pinned base image.
 
 ### Scoring a reference reply (`score`, STANDARD.md §7.5)
 
@@ -245,7 +245,7 @@ Level 1 measurement (Llama 4 Maverick, 360 prompts, 1 H200 bound on `h200x2`, `r
 - On the system's own proved reply for prompt 0, `integer_model` reproduced the proved reply at all 512 positions.
 - Across all 360 prompts, the first position where `integer_model` disagreed with the reference token matched the exact matched prefix length of the proved reply (§7.2's stored score).
 
-The scoring container is built from [`Dockerfile.score`](Dockerfile.score), layering this directory's `entrypoint` onto the pinned `system.yaml` image used by counted sessions without altering the `system.yaml` pin.
+The adapter image is built from [`Dockerfile.adapter`](Dockerfile.adapter): the base image `system.yaml` names, by digest, with this directory's `entrypoint` copied over it and nothing rebuilt (STANDARD.md §11.1).
 
 ### The MODEL check's weight change, read at the pin
 

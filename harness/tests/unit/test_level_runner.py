@@ -3,6 +3,7 @@ verify calls (§6.4), the 512-token reply rule (§3.1) and the serving baseline'
 (§4.5). The fake systems run in process; every value is a fixture value, not a result."""
 
 import dataclasses
+import hashlib
 import json
 import os
 import shutil
@@ -323,6 +324,59 @@ def test_level_session_without_strace_records_no_tool(tmp_path: Path) -> None:
         trace = read(path.parent, path.name)
         assert (trace["tool"], trace["trace"], trace["opened"]) == (None, None, [])
         assert REGISTRY.errors("verify-trace/1", trace) == []
+
+
+def raw_runner(**env: str) -> Runner:
+    """The fake at level L1 with `env` added to its stand-in upstream calls' environment."""
+    containers = InProcessRunner(ROOT / "systems/fake/entrypoint", REGISTRY, env={**ENV, **env})
+    return Runner(containers, root=ROOT, registry=REGISTRY, image=IMAGE, level=LEVEL,
+                  replay_seed=7)  # fmt: skip
+
+
+def test_upstream_raw_output_is_kept_whole_with_its_digest(tmp_path: Path) -> None:
+    """§4.3, §5.2: 3 MiB of stand-in upstream stdout, not UTF-8, is kept byte for byte, never
+    cut, with the size and digest of the bytes written in the manifest and digests.txt; every
+    prove and verify call keeps its two streams."""
+    size = 3 << 20
+    run_dir = raw_runner(IPROOFS_FAKE_RAW_BYTES=str(size)).run(
+        spec(tmp_path / "results", controls=False)
+    )
+    assert read(run_dir, "run.json")["status"] == "completed"
+    manifest = read(run_dir, "manifest.json")
+    assert REGISTRY.errors("manifest/1", manifest) == []
+    line = b"upstream \xff\xfe bytes\n"
+    want = (line * (size // len(line) + 1))[:size] + b"released req-0\n"
+    [first] = [r for r in manifest["raw"] if r["call"] == "prove-000-fake-prover"
+               and r["stream"] == "stdout"]  # fmt: skip
+    assert (first["bytes"], first["digest"]) == (
+        len(want), "sha256:" + hashlib.sha256(want).hexdigest())  # fmt: skip
+    assert (run_dir / first["path"]).read_bytes() == want
+    assert f"{first['path']}\t{first['digest']}\n" in (run_dir / "digests.txt").read_text()
+    kept = {r["path"] for r in manifest["raw"]}
+    proofs = [f"req-{i}" for i in range(6)]
+    assert {f"raw/io/prove-{i:03d}-fake-prover{s}" for i in range(6) for s in (".out", ".err")} \
+        | {f"raw/verify/{p}/verify-000-fake-verifier{s}" for p in proofs
+           for s in (".out", ".err")} <= kept  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("raw-unnamed", "/io/raw holds unnamed.out no command-log line names"),
+        ("raw-missing", "missing prove-000-fake-prover.err"),
+    ],
+)
+def test_raw_output_a_line_does_not_name_is_refused(
+    tmp_path: Path, fault: str, message: str
+) -> None:
+    """§4.3: a call that exits 0 names each raw file in its command-log line, and leaves each it
+    names; the files it did leave are kept as evidence of the refusal."""
+    run_dir = raw_runner(IPROOFS_FAKE_FAULT=fault).run(spec(tmp_path / "results", controls=False))
+    run, manifest = read(run_dir, "run.json"), read(run_dir, "manifest.json")
+    assert (run["status"], run["failure"]["kind"], run["failure"]["step"]) == (
+        "failed", "adapter", "prove")  # fmt: skip
+    assert message in run["failure"]["message"]
+    assert any(r["path"].startswith("raw/io/prove-000") for r in manifest["raw"])
 
 
 def test_level_suite_of_a_broken_verifier_accepts_c1(tmp_path: Path) -> None:
@@ -737,16 +791,16 @@ def test_control_prove_gets_real_copies_of_setups_directories(tmp_path: Path) ->
 
 
 def test_a_failed_control_prove_keeps_the_provers_log_line(tmp_path: Path) -> None:
-    """§6.2: the newest log's last lines go into the trial's line, marked `[log]`."""
+    """§6.2: the last upstream call's last raw lines go into the trial's line, marked `[log]`:
+    the call numbered last (prove-10 after prove-9), its stdout's then its stderr's."""
     from iproofs.controls import prove_failure  # noqa: PLC0415
     from iproofs.errors import ErrorKind, IProofsError  # noqa: PLC0415
     from iproofs.runner import log_tail  # noqa: PLC0415
 
-    (tmp_path / "state/prove").mkdir(parents=True)
-    (tmp_path / "state/prove/cp_prove.log").write_text(
-        "start\nhc: node 7 differs\np258 end 1 hc-own-node\n"
-    )
-    tail = log_tail(tmp_path, lines=2)
+    (tmp_path / "prove-9-cp_prove.out").write_text("an earlier call\n")
+    (tmp_path / "prove-10-cp_prove.out").write_text("start\nhc: node 7 differs\n")
+    (tmp_path / "prove-10-cp_prove.err").write_text("p258 end 1 hc-own-node\n")
+    tail = log_tail(tmp_path, lines=1)
     e = IProofsError(ErrorKind.ADAPTER, "prove exited 1", exit_code=1,
                      last_lines=("flashprove: cp_prove exited 1", *tail))  # fmt: skip
     outcome, line = prove_failure(e)

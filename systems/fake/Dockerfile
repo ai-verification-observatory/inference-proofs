@@ -12,7 +12,7 @@ COPY fake/inputs.lock /fetch/inputs.lock
 
 FROM docker.io/library/python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
 COPY --from=fetch /fetch/inputs.lock /opt/iproofs/inputs.lock
-COPY fake/entrypoint /opt/fake/entrypoint
+COPY fake/entrypoint fake/mutate_reply.py /opt/fake/
 COPY fake/write_inputs.py /opt/iproofs/write_inputs.py
 RUN --network=none useradd --uid 10001 --no-create-home adapter \
  && python3 /opt/iproofs/write_inputs.py /opt/iproofs/inputs.lock /opt/iproofs/inputs.json

@@ -150,7 +150,7 @@
           ]
         },
         "identity": {
-          "$comment": "what this record was made at (STANDARD.md §11.1, §11.2): the session's identity digest, the prover base whose verifier build ran, and the W' digest of C3 and P1",
+          "$comment": "what this record was made at (STANDARD.md §11.1, §11.2): the session's identity digest, the prover base whose verifier build ran, the W' digest of C3 and P1, and the digest of the adapter's mutate_reply module for a C1 that called it",
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -159,6 +159,9 @@
             "w_prime"
           ],
           "properties": {
+            "mutate_reply": {
+              "$ref": "../quantity/1.schema.json#/$defs/digest"
+            },
             "session": {
               "pattern": "^(legacy:)?sha256:[0-9a-f]{64}$",
               "type": "string"
@@ -338,6 +341,13 @@
           "type": "object"
         }
       ]
+    },
+    "raw": {
+      "$comment": "upstream's raw output of the suite's calls (STANDARD.md §4.3), under controls-raw/; absent from records made before STANDARD.md",
+      "items": {
+        "$ref": "../manifest/1.schema.json#/$defs/rawFile"
+      },
+      "type": "array"
     },
     "run_id": {
       "$ref": "../quantity/1.schema.json#/$defs/runId"

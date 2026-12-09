@@ -51,7 +51,6 @@ __all__ = [
     "SelfTestCheck",
     "SliceCgroupReader",
     "StepResources",
-    "cap_text",
     "check_gpu_free",
     "drain",
     "gpu_backend",
@@ -795,14 +794,6 @@ def kill_group(proc: "subprocess.Popen[bytes]") -> None:
         os.killpg(proc.pid, signal.SIGKILL)
     if proc.returncode is None:
         proc.wait()
-
-
-def cap_text(data: bytes, head: int, tail: int) -> tuple[bytes, int]:
-    """The first `head` and last `tail` bytes joined by the omitted marker, and the count."""
-    elided = len(data) - head - tail
-    if elided <= 0:
-        return data, 0
-    return data[:head] + omitted_marker(elided) + data[len(data) - tail :], elided
 
 
 def timed_call(

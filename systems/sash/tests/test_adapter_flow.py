@@ -87,9 +87,26 @@ def test_prove_releases_one_grid(adapter: ModuleType, proved: dict[str, Any]) ->
 
 
 def test_command_log(adapter: ModuleType, proved: dict[str, Any]) -> None:
+    """§4.3, §5.2, §11.1: each upstream process's line names its raw output, which is there
+    whole, the variables set for it and its inputs; the arguments that carry the request (the
+    prompt file and index, the request's witness and proof paths) are marked, no other."""
     lines = commands(adapter)
     assert lines
-    assert all(set(c) == {"argv", "cwd", "started_mono_ns", "exit_code"} for c in lines)
+    keys = {"argv", "cwd", "started_mono_ns", "exit_code", "raw", "env", "inputs",
+            "request_args"}  # fmt: skip
+    assert all(set(c) == keys for c in lines)
+    raw = adapter.host("/io/raw")
+    assert sorted(p.name for p in raw.iterdir()) == sorted(
+        f"{c['raw']}{s}" for c in lines for s in (".out", ".err"))  # fmt: skip
+    assert [c["raw"] for c in lines][:2] == [f"commit-{i:03d}-uv" for i in range(2)]
+    marked = {a for c in lines for i, a in enumerate(c["argv"]) if i in c["request_args"]}
+    assert {"/io/prompts.jsonl", "0", "/io/state/witness-0/ids.npy",
+            "/io/proofs/.tmp-req-0"} <= marked  # fmt: skip
+    assert all(a.startswith(("/io/state/witness-0", "/io/proofs/.tmp-req-0"))
+               for a in marked - {"/io/prompts.jsonl", "0"})  # fmt: skip
+    [build] = [c for c in lines if c["argv"][:2] == ["cargo", "build"]]
+    assert list(build["inputs"]) == ["/io/state/build/src/.source-commit"]
+    assert build["env"]["CUDAARCHS"].isdigit()
     flat = [a for c in lines for a in c["argv"]]
     assert not [a for a in flat if a.startswith(("--unsound-skip-", "--unsound-argmax-lax"))]
 

@@ -67,6 +67,7 @@ def test_state_machine_happy_path(tmp_path: Path) -> None:
         "digests.txt",
         "logs",
         "manifest.json",
+        "raw",
         "run.json",
         "verifier",
     ]

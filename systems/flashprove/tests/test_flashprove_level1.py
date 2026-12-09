@@ -81,6 +81,18 @@ def test_prove_generates_then_proves_the_whole_reply(adapter: ModuleType) -> Non
     assert sorted(json.loads(generate["argv"][-2])["sha256"]) == [
         "KL.bin", "fold.txt", "integer_model.json", "policy.txt", "wsums.txt"]  # fmt: skip
     assert cp_prove["argv"][0].endswith("/cp_prove")
+    # §4.3, §5.2, §11.1: each line names its raw output, there whole; the prompt file is the one
+    # argument that carries a request; the integer model's spec is keyed by its sha256
+    for line in commands(adapter):
+        assert {"raw", "env", "inputs", "request_args"} <= set(line)
+        assert {p.name for p in adapter.host("/io/raw").glob(f"{line['raw']}.*")} == {
+            f"{line['raw']}.out", f"{line['raw']}.err"}  # fmt: skip
+        assert set(line["env"]) >= {"HOME", "TMPDIR"}
+    assert [generate["argv"][i] for i in generate["request_args"]] == [generate["argv"][5]]
+    assert generate["argv"][5].endswith("/prompts.jsonl")
+    assert [Path(f).name for f in generate["inputs"]] == ["integer_model.json"]
+    assert (check["request_args"], cp_prove["request_args"]) == ([], [])
+    assert generate["raw"] == "prove-002-im-python"
     spec = json.loads(adapter.host("/io/state/prove/integer-model/integer_model.json").read_text())
     assert spec["weight_settings"]["verify_sums"] is True
     # each request laid for cp_prove: prompt, reply, r = P - 1, e = P + R - 1, a 32-byte nonce

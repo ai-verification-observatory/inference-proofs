@@ -279,11 +279,11 @@ Level 1 measurement (Llama 3.1 8B, 15 prompts, 1 H200, `results/v1.0/teacher-for
 - On the system's own proved reply to prompt 0, `tok_head` matched the proved reply at all 512 positions.
 - Across all 15 prompts, the first position where `tok_head` disagreed with the reference token equaled the proved reply's matched prefix length (§7.2's stored score), confirming agreement between teacher-forced extraction and proved greedy decoding on divergence points.
 
-The scoring container is built from [`Dockerfile.score`](Dockerfile.score), layering this directory's `entrypoint` onto the pinned `system.yaml` image without modifying the `system.yaml` pin.
+The adapter image is built from [`Dockerfile.adapter`](Dockerfile.adapter): the base image `system.yaml` names, by digest, with this directory's `entrypoint`, `weight_change.py` and `mutate_reply.py` copied over it and nothing rebuilt (STANDARD.md §11.1).
 
 ### The generation phase
 
-`prove` decodes each reply inside the prove call (`gen_ids`, then `shift_ids`) and reports that time as the prove phase `ids`; `system.yaml` names it as the system's generation phase (`generation_phase: "ids"`, STANDARD.md §4.3). The board splits a further reply's cost by it when the reported whole phases (`ids`, `witness`, `kernels_emit`, `kernels_build`, `prove`) sum to the harness-timed prove call within 1 %. `gen_ids` also prints its progress in whole seconds (`prefilled`, `decoded`, `wrote`); the adapter logs those lines in `logs/prove.stderr` and nothing reads them.
+`prove` decodes each reply inside the prove call (`gen_ids`, then `shift_ids`) and reports that time as the prove phase `ids`; `system.yaml` names it as the system's generation phase (`generation_phase: "ids"`, STANDARD.md §4.3). The board splits a further reply's cost by it when the reported whole phases (`ids`, `witness`, `kernels_emit`, `kernels_build`, `prove`) sum to the harness-timed prove call within 1 %. `gen_ids` also prints its progress in whole seconds (`prefilled`, `decoded`, `wrote`); the adapter logs those lines in `logs/prove.stderr`, `gen_ids`' whole output is kept in `raw/`, and nothing reads them.
 
 ### Open items before any Level 1 row is published
 

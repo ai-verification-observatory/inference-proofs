@@ -126,7 +126,9 @@ def manifest(r: Path, image: str, repetition: int) -> dict[str, Any]:
 
 
 def test_two_runs_over_one_base_in_two_images_are_one_prover(tmp_path: Path) -> None:
-    """§11.2: the image ref, the run id and the harness commit are recorded, never keyed."""
+    """§11.2: the image ref, the run id and the harness commit are recorded, never keyed; the
+    prompts each prove line carries are arguments the adapter marks (`request_args`), so two
+    runs on other prompts are one prover too (§11.1)."""
     r = repo(tmp_path)
     pin_base(r)
     first = manifest(r, "local/one@sha256:" + "1" * 64, 1)
@@ -136,5 +138,8 @@ def test_two_runs_over_one_base_in_two_images_are_one_prover(tmp_path: Path) -> 
     assert first["system"]["image"]["ref"] != second["system"]["image"]["ref"]
     assert first["harness"]["git_commit"] != second["harness"]["git_commit"]
     assert first["identity"]["base"] == "ghcr.io/example/fake@sha256:" + "b" * 64
+    assert first["workload"]["prompt_set_digest"] != second["workload"]["prompt_set_digest"]
     assert identity.of_run(first) == identity.of_run(second)
-    assert first["identity"]["calls"]["prove"]  # the fake's own prove line is keyed
+    prove = first["identity"]["calls"]["prove"]  # the fake's own prove lines are keyed
+    assert prove[0]["argv"] == ["fake-prover", "prove", "--request", "<request>", "--prompt",
+                                "<request>"]  # fmt: skip

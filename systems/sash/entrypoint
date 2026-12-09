@@ -24,10 +24,14 @@ each argument to its upstream source.
   The claimed output, which the grid does not take, is compared with the ids the proof states
   for the reply block and a difference is recorded as a note, never a verdict (STANDARD.md §6.2).
 - `perturb` (STANDARD.md §6.2) writes W' with weight_change.py's change; `mutate_reply` (§6.2)
-  changes one reply token in a proof where the grid reads it.
+  changes one reply token in a proof where the grid reads it (mutate_reply.py).
 - `score` (STANDARD.md §7.5) runs the head pass of `prove`'s extraction on ids it is given (a
   prompt and a reply written by another engine) and reads the token each row emits and the
   logits' order keys from the dump: the extractor that writes the prover's input, not a proof.
+
+Every upstream process leaves its whole stdout and stderr in /io/raw/<call>.{out,err} and one
+line in /io/commands.jsonl (STANDARD.md §4.3, §5.2), whose `request_args` mark the arguments
+that carry a request (§11.1).
 
 IPROOFS_IO and IPROOFS_MODELS map /io and /models to host directories when the tests run
 this file in process. IPROOFS_SASH_EXEC names a program every upstream process is run
@@ -58,6 +62,7 @@ WORKLOADS = ["sash-l31-8b-c4096", "sash-l31-8b-c1024", "l1-l31-8b-p512-o512"]
 INPUTS = Path(os.environ.get("IPROOFS_INPUTS", "/opt/iproofs/inputs.json"))  # B5
 STUB = os.environ.get("IPROOFS_SASH_EXEC")
 OPTIONAL = ["perturb", "mutate_reply", "score"]  # STANDARD.md §6.2, §7.5
+HERE = Path(__file__).resolve().parent  # weight_change.py and mutate_reply.py lie beside this file
 # levels/L1.yaml systems.sash.model_change: a block-0 projection other than q_proj, which is
 # rescaled before quantization (U/harness/witness/model.py L439, L468-L470)
 PERTURB_TENSOR = "model.layers.0.self_attn.o_proj.weight"
@@ -179,6 +184,8 @@ np.savez(sys.argv[1], eval=np.array(ids, dtype=np.int64), calib=z["calib"])
 
 
 Done = subprocess.CompletedProcess[str]
+CALLS = {"sub": "", "next": 0}  # set by main(): the subcommand, the next command-log line
+REQUEST: list[str] = []  # the paths of the request being run for (`per_request`), §11.1
 
 
 def host(container_path: str) -> Path:
@@ -215,27 +222,53 @@ def mapped(arg: str) -> str:
     return arg
 
 
+def per_request(*paths: str) -> None:
+    """The upstream calls from here on run for one request (none, given no path): an argument
+    that is one of `paths`, or a path below one, carries it and is marked in `request_args`
+    (STANDARD.md §11.1)."""
+    REQUEST[:] = paths
+
+
+def request_args(argv: list[str], values: tuple[str, ...]) -> list[int]:
+    """The indices of the arguments that carry a request: one of `values` or of the request's
+    paths (`per_request`), or a path below one of the paths."""
+    return [i for i, a in enumerate(argv)
+            if a in values or any(a == r or a.startswith(r + "/") for r in REQUEST)]  # fmt: skip
+
+
 def run(argv: list[str], *, cwd: str = "/io", env: dict[str, str] | None = None,
-        out: str | None = None, check: bool = True) -> "Done":  # fmt: skip
-    """One upstream process, logged to /io/commands.jsonl (STANDARD.md §5.2)."""
+        out: str | None = None, check: bool = True, inputs: tuple[str, ...] = (),
+        request: tuple[str, ...] = ()) -> "Done":  # fmt: skip
+    """One upstream process (STANDARD.md §4.3, §5.2): its stdout and stderr whole in
+    /io/raw/<call>.{out,err} (and the stdout copied to `out` when given), and its line in
+    /io/commands.jsonl: `raw` the call, `env` the variables set for it, `inputs` the
+    configuration files the adapter wrote for it by sha256 (the model is the workload's, by
+    digest), `request_args` the arguments that carry a request (`request`, `per_request`)."""
     started = time.monotonic_ns()
+    program = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(argv[0]).name)
+    call = f"{CALLS['sub']}-{CALLS['next']:03d}-{program}"
+    CALLS["next"] += 1
+    raw = host("/io/raw")
+    raw.mkdir(exist_ok=True)
     real = [STUB, *argv] if STUB else argv
-    stdout = host(out).open("w") if out else subprocess.PIPE
-    try:
-        p = subprocess.run([*map(mapped, real)], cwd=None if STUB else mapped(cwd),
-                           env={**os.environ, **{k: mapped(v) for k, v in (env or {}).items()}},
-                           stdout=stdout, stderr=subprocess.PIPE, text=True,
-                           check=False)  # fmt: skip
-    finally:
-        if out:
-            stdout.close()  # type: ignore[union-attr]
-    line = {"argv": argv, "cwd": cwd, "started_mono_ns": started, "exit_code": p.returncode}
+    with (raw / f"{call}.out").open("wb") as o, (raw / f"{call}.err").open("wb") as e:
+        code = subprocess.run([*map(mapped, real)], cwd=None if STUB else mapped(cwd),
+                              env={**os.environ, **{k: mapped(v) for k, v in (env or {}).items()}},
+                              stdout=o, stderr=e, check=False).returncode  # fmt: skip
+    if out:
+        shutil.copyfile(raw / f"{call}.out", host(out))
+    line = {"argv": argv, "cwd": cwd, "started_mono_ns": started, "exit_code": code, "raw": call,
+            "env": dict(env or {}),
+            "inputs": {f: "sha256:" + file_digest(host(f)) for f in inputs},
+            "request_args": request_args(argv, request)}  # fmt: skip
     with host("/io/commands.jsonl").open("a") as f:
         f.write(json.dumps(line, sort_keys=True) + "\n")
-    if check and p.returncode != 0:
+    p = subprocess.CompletedProcess(argv, code, (raw / f"{call}.out").read_text(errors="replace"),
+                                    (raw / f"{call}.err").read_text(errors="replace"))  # fmt: skip
+    if check and code != 0:
         tail = "\n".join(p.stderr.splitlines()[-50:])
         raise SystemExit(f"sash: {argv[0]} {argv[1] if len(argv) > 1 else ''} exited "
-                         f"{p.returncode}\n{tail}")  # fmt: skip
+                         f"{code}\n{tail}")  # fmt: skip
     return p
 
 
@@ -323,7 +356,8 @@ def info(job: dict) -> dict:
     out = {**base("info"), "system": "sash", "upstream_commit": UPSTREAM_COMMIT,
            "image_inputs": json.loads(INPUTS.read_text())["inputs"] if INPUTS.is_file() else [],
            "workloads": WORKLOADS, "profile": "prover-h100",
-           "contract_versions": ["adapter/1"], "optional_subcommands": OPTIONAL}  # fmt: skip
+           "contract_versions": ["adapter/1"], "optional_subcommands": OPTIONAL,
+           "mutate_reply_digest": "sha256:" + file_digest(HERE / "mutate_reply.py")}  # fmt: skip
     if "IPROOFS_ADAPTER_COMMIT" in os.environ:  # baked in by the image build (B6)
         out["adapter_commit"] = os.environ["IPROOFS_ADAPTER_COMMIT"]
         out["adapter_dirty"] = os.environ.get("IPROOFS_ADAPTER_DIRTY", "true") != "false"
@@ -706,13 +740,14 @@ def emit_fold(lines: list[tuple[str, ...]], pins: str) -> tuple[int, list[str], 
     per_row = sorted({pinned([*SHARED.split(), *pins.split(), *a], "--deq-per-row") or 16
                       for a in lines})  # fmt: skip
     params = fold_dump(FOLD_DUMP)
+    dump = tuple(f"{FOLD_DUMP}/{p.name}" for p in sorted(host(FOLD_DUMP).iterdir()))
     refused, runs = [], 0
     for rows in per_row:
         for value in range(1, FOLD_REM_CAP + 1):
             flags = ["--deq-per-row", str(rows), "--fold-rem-bits", str(value)]
             p = run([SIMD, "genemit", *FOLD_DUMP_ARGS.split(), "--witness", FOLD_DUMP,
                      "--weights-only", "--params", params, *flags, "--families",
-                     "zk_dequant_eval", "--out", GEN], check=False)  # fmt: skip
+                     "zk_dequant_eval", "--out", GEN], check=False, inputs=dump)  # fmt: skip
             runs += 1
             if p.returncode != 0:
                 refused.append(f"genemit zk_dequant_eval `{shlex.join(flags)}`: "
@@ -815,7 +850,8 @@ def build() -> None:
         os.symlink("/opt/cargo/registry", host(cargo + "/registry"))
     run(["cargo", "build", "--release", "--locked", "--offline", "-p", "zk-prover", "--features",
          "cuda"], cwd=src, env={"CARGO_HOME": cargo, "CARGO_TARGET_DIR": BUILD + "/t-cuda",
-                                "CUDAARCHS": arch})  # fmt: skip
+                                "CUDAARCHS": arch},
+        inputs=(src + "/.source-commit",))  # fmt: skip
     check_arch(arch)
 
 
@@ -929,11 +965,12 @@ def prove(job: dict) -> dict:
         if len(json.loads(prompts[i])) != p:
             raise SystemExit(f"sash: prompt {i} is not {p} tokens")
         t = time.monotonic()
-        wit = f"{STATE}/witness-{i}"
+        wit, tmp = f"{STATE}/witness-{i}", f"/io/proofs/.tmp-req-{i}"
+        per_request(wit, tmp)
         host(wit).mkdir(parents=True, exist_ok=True)
         # the greedy continuation, decoded one token past the block and shifted (shift_ids.py)
         run([*UV, "-c", PROMPT_PY, ZK_OUT + "/tokens.npz", job["prompts_file"], str(i)],
-            cwd=HSRC, env=env)  # fmt: skip
+            cwd=HSRC, env=env, request=(job["prompts_file"], str(i)))  # fmt: skip
         decoded = run([*UV, "-m", "harness.witness.gen_ids", "--prefix", str(p), "--offset", "0",
                        "--new", str(s + 1), "--spec", SPEC, "--out", f"{wit}/ids_long.npy"],
                       cwd=HSRC, env=env)  # fmt: skip
@@ -966,7 +1003,6 @@ def prove(job: dict) -> dict:
                             f" so the backend was rebuilt in {defect['build_seconds']:.1f} s")
         t = time.monotonic()
         proof_id = f"req-{i}"
-        tmp = f"/io/proofs/.tmp-{proof_id}"
         host(tmp).mkdir()
         n = sum(1 for ln in host(plan).read_text().splitlines() if ln and not ln.startswith("#"))
         docs = []
@@ -992,6 +1028,7 @@ def prove(job: dict) -> dict:
         proofs.append({"proof_id": proof_id, "request_index": i, "claimed_output": claimed,
                        "parts": parts})  # fmt: skip
         shutil.rmtree(host(wit))
+    per_request()
     write_json("/io/binding.json", fold_binding(slices))
     kernels = {**store_facts(store()), "replies_built": built, "setup_defects": defects}
     return {**base("prove"), "proofs": proofs, "binding_report": "/io/binding.json",
@@ -1034,7 +1071,8 @@ def verify(job: dict) -> dict:
              "--expect-layer-links", str(g["expect_layer_links"]), "--expect-token-links",
              str(g["expect_token_links"]), "--verify", "--prompt", "/io/verify/prompt.json",
              "--verify-calibration", roots, "--expect-model-roots", roots],
-            out="/io/verify/grid.json", check=False)  # fmt: skip
+            out="/io/verify/grid.json", check=False,
+            request=("/io/verify/prompt.json",))  # fmt: skip
     seconds = time.monotonic() - started
     try:
         tok = json.loads(host(f"{proof}/B{g['blocks'] - 1}L0.fixed.json").read_text())["tok_in"]
@@ -1061,12 +1099,12 @@ def clone(src: Path, dst: Path) -> None:
             shutil.copyfileobj(i, o, 64 << 20)
 
 
-def weight_change() -> object:
-    """weight_change.py, which lies beside this file (in the image: /opt/sash)."""
-    spec = importlib.util.spec_from_file_location(
-        "weight_change", Path(__file__).resolve().parent / "weight_change.py")
+def adapter_module(name: str) -> object:
+    """weight_change.py or mutate_reply.py, which lie beside this file (in the image:
+    /opt/sash)."""
+    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
     if spec is None or spec.loader is None:
-        raise SystemExit("sash: no weight_change.py beside the entrypoint")
+        raise SystemExit(f"sash: no {name}.py beside the entrypoint")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1079,7 +1117,7 @@ def perturb(job: dict) -> dict:
     no weight digest tool of its own: the digests are of the changed file."""
     if "BF16" not in job["change"]:
         raise SystemExit(f"sash: perturb changes a BF16 weight, not {job['change']!r}")
-    wc: Any = weight_change()
+    wc: Any = adapter_module("weight_change")
     src, out = host(job["model_dir"]), host(job["out_dir"])
     shards = []
     for path in sorted(src.glob("*.safetensors")):
@@ -1116,58 +1154,12 @@ def perturb(job: dict) -> dict:
         "digest_tool": None}}
 
 
-def edit_item(text: str, key: str, index: int, old: int, new: int) -> str:
-    """`text` with element `index` of the top-level list `key` changed from old to new, every
-    other byte as it was; checked by parsing both."""
-    m = re.search(rf'"{re.escape(key)}"\s*:\s*\[', text)
-    if m is None:
-        raise SystemExit(f"sash: no list {key!r}")
-    items = list(re.finditer(r"-?\d+", text[m.end() : text.index("]", m.end())]))
-    if not 0 <= index < len(items) or int(items[index].group()) != old:
-        raise SystemExit(f"sash: {key}[{index}] is not {old}")
-    a, b = m.end() + items[index].start(), m.end() + items[index].end()
-    edited = text[:a] + str(new) + text[b:]
-    want = json.loads(text)
-    want[key][index] = new
-    if json.loads(edited) != want:
-        raise SystemExit(f"sash: editing {key}[{index}] changed more than that value")
-    return edited
-
-
 def mutate_reply(job: dict) -> dict:
-    """STANDARD.md §6.2 on a CPU: the proof with reply token `position` changed where boundary-grid
-    reads it, and in the field the proof pairs with it, byte for byte otherwise. The reply is
-    `tok_in` of the last block's layer-0 statement; each of its ids is checked against the
-    argmax the head proved for the position before (`tok_out` of that block's head, or the last
-    of the previous block's head at position 0) (U/prover/src/boundary.rs L1148-L1156,
-    L1562-L1601; both pinned to their proofs, compose.rs L7845-L7857). Decides nothing."""
-    src, out = host(job["proof_dir"]), host(job["out_dir"])
-    blocks = sorted(int(m.group(1)) for p in src.glob("B*L0.fixed.json")
-                    if (m := re.fullmatch(r"B(\d+)L0\.fixed\.json", p.name))
-                    and json.loads(p.read_text()).get("tok_in"))  # fmt: skip
-    if not blocks:
-        raise SystemExit(f"sash: {src} has no statement with tok_in")
-    b, t, token = blocks[-1], int(job["position"]), int(job["token"])
-    reply = f"B{b}L0.fixed.json"
-    tok_in = json.loads((src / reply).read_text())["tok_in"]
-    if not 0 <= t < len(tok_in):
-        raise SystemExit(f"sash: position {t} is outside the reply's {len(tok_in)} tokens")
-    old = int(tok_in[t])
-    head, at = (f"B{b}head.fixed.json", t - 1) if t > 0 else (f"B{b - 1}head.fixed.json", -1)
-    if not (src / head).is_file():
-        raise SystemExit(f"sash: {src} has no {head}, which emits reply position {t}")
-    tok_out = json.loads((src / head).read_text()).get("tok_out") or []
-    at = at % len(tok_out) if tok_out else 0
-    if not tok_out or int(tok_out[at]) != old:
-        raise SystemExit(f"sash: {head} tok_out[{at}] is not reply position {t}'s id {old}")
-    out.mkdir(parents=True, exist_ok=True)
-    for p in sorted(src.iterdir()):
-        if p.is_file():
-            shutil.copyfile(p, out / p.name)
-    (out / reply).write_text(edit_item((src / reply).read_text(), "tok_in", t, old, token))
-    (out / head).write_text(edit_item((src / head).read_text(), "tok_out", at, old, token))
-    return {**base("mutate_reply"), "mutated": {
-        "parts": [reply, head], "fields": [f"{reply} tok_in[{t}]", f"{head} tok_out[{at}]"]}}
+    """STANDARD.md §6.2 on a CPU: mutate_reply.py's change of one reply token where the grid
+    reads it. Decides nothing."""
+    mutated = adapter_module("mutate_reply").mutate(  # type: ignore[attr-defined]
+        host(job["proof_dir"]), host(job["out_dir"]), int(job["position"]), int(job["token"]))
+    return {**base("mutate_reply"), "mutated": mutated}
 
 
 def write_npy(path: Path, ids: list[int]) -> None:
@@ -1277,6 +1269,7 @@ def score(job: dict) -> dict:
             raise SystemExit(f"sash: request {i} is not {p} prompt and {s} reply tokens")
         t0 = time.monotonic()
         wit = f"{STATE}/score-{i}"
+        per_request(wit)
         shutil.rmtree(host(wit), ignore_errors=True)
         host(wit).mkdir(parents=True)
         write_npy(host(f"{wit}/ids.npy"), ids)
@@ -1309,6 +1302,7 @@ def score(job: dict) -> dict:
                 write_topk(host(f"{out}/{i}.topk"), a[1] + b[1], a[2] + b[2])
         shutil.rmtree(host(wit))
         seconds += time.monotonic() - t0
+    per_request()
     return {**base("score"), "scores": {"dir": out, "requests": len(requests), "positions": s,
                                         "top_k": k, "failed": failed},
             "phases": [{"name": "score", "seconds": seconds}]}  # fmt: skip
@@ -1323,6 +1317,8 @@ def main() -> int:
                 "perturb": perturb, "mutate_reply": mutate_reply, "score": score}  # fmt: skip
     if sub not in handlers:
         raise SystemExit(f"sash: no subcommand {sub!r}")
+    lines = host("/io/commands.jsonl")
+    CALLS.update(sub=sub, next=len(lines.read_bytes().splitlines()) if lines.is_file() else 0)
     host(out_path).write_text(json.dumps(handlers[sub](job), sort_keys=True, indent=2) + "\n")
     return 0
 
