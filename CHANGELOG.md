@@ -1,14 +1,18 @@
 # Changelog
 
-All notable changes to the harness, schemas, and methodology are recorded here. This file follows [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), with an added `Methodology` section for methodology updates referencing their RFCs ([docs/spec/09-release-and-versioning.md §CHANGELOG discipline](docs/spec/09-release-and-versioning.md#changelog-discipline)).
+All notable changes to the harness, schemas, and methodology are recorded here. This file follows [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), with an added `Methodology` section: each release lists what changed in what is measured, citing the sections of `STANDARD.md`, then what changed in the code. Released entries are history and cite the RFCs in force when they were written; the RFCs are in git history at commit `f83961b4`.
 
 Every pull request that changes the public API, a schema, or the methodology adds an entry under `Unreleased`. Entries state plainly what changed, and every number includes its labels (AGENTS.md rule 2).
 
 ## [Unreleased]
 
+### Methodology
+
+- `STANDARD.md` replaces `rfcs/`, `docs/SPEC.md`, `docs/spec/` and `docs/PRD.md`: one text says what is measured, why and how.
+
 ### Changed
 
-- Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules (RFC-0012).
+- Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules.
 
 ## [1.0.0] - 2026-12-02
 
