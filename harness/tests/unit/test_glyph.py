@@ -33,7 +33,6 @@ from iproofs.glyph import (
     load_properties,
     machine_checked,
     no_trusted_party,
-    not_read_rows,
     properties_problems,
     statement_petals,
     tokens,
@@ -684,20 +683,6 @@ def test_properties_problems() -> None:
     assert len(problems(other)) == 1  # a quote url at another commit
 
 
-def petal_tree(pid: str, state: str, cause: str | None) -> dict[str, object]:
-    return {"id": pid, "state": state, "cause": cause}
-
-
-def test_not_read_rows() -> None:
-    board = {"rungs": [{"id": "r1", "rows": [
-        {"system": "a", "glyph": [petal_tree("unforgeable", "hollow", "not_read"),
-                                  petal_tree("faithful_model", "hollow", "not_decided")]},
-        {"system": "b", "glyph": [petal_tree("unforgeable", "red", "not_stated"),
-                                  petal_tree("no_trusted_party", "hollow", "not_read")]},
-    ]}]}  # fmt: skip
-    assert not_read_rows(board) == ["r1/a: unforgeable not read", "r1/b: no_trusted_party not read"]
-
-
 # ---------------------------------------------------------------- the board's glyph
 
 
@@ -736,25 +721,18 @@ def test_board_glyph(tmp_path: Path) -> None:
 
 
 def test_validate_runs_the_offline_checks(tmp_path: Path) -> None:
-    """§8.1 in `iproofs validate`: a properties/2 file read at another commit than
-    system.yaml pins is a PROPERTIES finding; a frozen release's board with a not-read petal is
-    a GLYPH finding, an unfrozen one is not."""
-    from iproofs.validate.tree import g2_glyph  # noqa: PLC0415
+    """§8.1 in `iproofs validate`: a properties/2 file read at another commit than system.yaml
+    pins is a PROPERTIES finding."""
+    from iproofs.validate.tree import g2_properties  # noqa: PLC0415
 
     system = tmp_path / "systems" / SYSTEM
     system.mkdir(parents=True)
     system.joinpath("system.yaml").write_text(yaml.safe_dump({"upstream": {"commit": PIN}}))
     system.joinpath("properties.yaml").write_text(json.dumps(properties2()))
-    release = tmp_path / "releases" / "v9"
-    release.mkdir(parents=True)
-    row = {"system": SYSTEM, "glyph": [petal_tree("unforgeable", "hollow", "not_read")]}
-    board = {"rungs": [{"id": "r", "rows": [row]}]}
-    release.joinpath("board.json").write_text(json.dumps(board))
-    files = [f"systems/{SYSTEM}/properties.yaml", "releases/v9/board.json"]
-    assert g2_glyph(tmp_path, files) == []
+    files = [f"systems/{SYSTEM}/properties.yaml"]
+    assert g2_properties(tmp_path, files) == []
     system.joinpath("system.yaml").write_text(yaml.safe_dump({"upstream": {"commit": "b" * 40}}))
-    release.joinpath("index.json").write_text("{}")
-    assert sorted(f.rule for f in g2_glyph(tmp_path, files)) == ["GLYPH", "PROPERTIES"]
+    assert [f.rule for f in g2_properties(tmp_path, files)] == ["PROPERTIES"]
 
 
 def test_fm_reason_numbers() -> None:

@@ -1,4 +1,4 @@
-"""Fake-system end-to-end runs (RFC-0013 §G10, docs/spec/07 §Fake-system integration).
+"""Fake-system end-to-end runs (STANDARD.md §13: the fake systems end to end).
 
 By default `docker` is the stand-in CLI in harness/tests/fixtures/fake-docker, so this module
 runs anywhere. With IPROOFS_REAL_DOCKER=1 it builds the fake images from systems/*/Dockerfile
@@ -28,7 +28,7 @@ COPY = [
     "schema",
     "systems/fake",
     "systems/fake-broken",
-    "workloads/fake-tiny-ci.yaml",
+    "workloads",
     "reference",
     "levels",
     "uv.lock",
@@ -40,10 +40,12 @@ Image = Callable[..., str]
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A minimal repository holding the fake systems, so a run writes into its results/ (no
-    rung plan: its jobs' systems are not here)."""
+    """A minimal repository holding the fake systems, so a run writes into its results/, and
+    what the level names (its workloads and the other systems' system.yaml), so the level checks
+    (no rung plan: its jobs' systems are not here)."""
     repo = tmp_path / "repo"
-    for rel in COPY:
+    named = [p.relative_to(ROOT).as_posix() for p in ROOT.glob("systems/*/system.yaml")]
+    for rel in [*COPY, *named]:
         src, dst = ROOT / rel, repo / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         rung_plans = shutil.ignore_patterns("*-plan.yaml")
@@ -86,7 +88,7 @@ def image(monkeypatch: pytest.MonkeyPatch) -> Image:
 
 
 def iproofs_run(system: str, image_id: str, repetitions: int, *extra: str) -> int:
-    """`iproofs run` as RFC-0013 E2E-1 writes it, plus the local image."""
+    """`iproofs run` as the end-to-end job writes it, plus the local image."""
     argv = ["run", "--system", system, "--workload", "fake-tiny-ci", "--profile", "ci-cpu"]
     argv += ["--repetitions", str(repetitions), "--results", "results", "--image", image_id]
     return cli.main([*argv, *extra])
@@ -114,7 +116,7 @@ def controls(run_dir: Path) -> dict[str, str]:
 
 
 def test_e2e_fake_and_fake_broken(repo: Path, image: Image) -> None:
-    """E2E-1: three sound runs, one weak-verifier run flagged, every record valid."""
+    """Three sound runs, one weak-verifier run flagged, every record valid."""
     assert iproofs_run("fake", image("fake"), 3, "--control-suite") == 0, why(repo)
     assert iproofs_run("fake-broken", image("fake-broken"), 1, "--control-suite") == 0, why(repo)
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
@@ -136,7 +138,7 @@ def test_e2e_fake_and_fake_broken(repo: Path, image: Image) -> None:
         )
         assert check_derived(d / "run.json", repo) == []  # iproofs derive --check
 
-    # RFC-0008: the suite runs once per configuration, on the first successful repetition
+    # §6.2: the suite runs once per configuration, on the first successful repetition
     assert [(d / "controls.json").exists() for d in fake] == [True, False, False]
     found = controls(fake[0])
     applicable = {k: v for k, v in found.items() if v != "not_applicable"}

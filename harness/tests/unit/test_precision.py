@@ -1,4 +1,4 @@
-"""RFC-0015 §Precision matching: TC-PRECISION-SUBST and PM-1."""
+"""STANDARD.md §4.5 precision rules: substitutions (PM-1, PM-2)."""
 
 import json
 import shutil
@@ -37,8 +37,8 @@ def test_bit_widths_and_order() -> None:
     assert "lower bit width" in str(substitution_problem("W8A16", "W8A8"))
     assert "unknown scheme" in str(substitution_problem("int8", "mxfp4-custom"))
     assert "no substitution to declare" in str(substitution_problem("int8", "W8A8"))
-    assert substitution_problem("W8A8", "fp8") is None  # PM-4: same widths, another format
-    assert substitution_problem("bf16", "fp16") is None  # PM-4: another float format
+    assert substitution_problem("W8A8", "fp8") is None  # same widths, another format
+    assert substitution_problem("bf16", "fp16") is None  # another float format
     assert substituted(ROOT, "no-such-system", "fake-tiny-ci", REGISTRY) is False
 
 
@@ -83,7 +83,7 @@ def rules(r: Path, *files: str) -> list[tuple[str, str]]:
 
 
 def test_precision_subst(tmp_path: Path) -> None:
-    """TC-PRECISION-SUBST: lower bit width rejected; higher accepted and every quantity flagged."""
+    """A lower bit width is rejected; higher accepted and every quantity flagged."""
     lower = repo(tmp_path / "lower", "W4A16", {"reason": "engine lacks int8", "source": DOCS})
     assert rules(lower, "systems/fake-ref/system.yaml") == [
         ("PM-2", "fake-tiny-ci: W4A16 is a lower bit width than the workload's int8")
@@ -102,7 +102,7 @@ def test_precision_subst(tmp_path: Path) -> None:
                                   "IPROOFS_FAKE_UPSTREAM": FAKE_UPSTREAM})  # fmt: skip
     source = Runner(prover, root=higher, registry=REGISTRY, image=image).run(
         JobSpec("fake", "fake-tiny-ci", 1, "ci-cpu", 1, False, str(higher / "results"), "v0.1")
-    )  # a recompute row replays a system run's prompts and claims (RFC-0015 RC-1)
+    )  # a recompute row replays a system run's prompts and claims
     containers = InProcessRunner(higher / "systems/fake-ref/entrypoint", REGISTRY, env=env)
     runner = Runner(containers, root=higher, registry=REGISTRY, image=image,
                     prompts_from=source.name, replay_seed=recorded_seed(source, "fake-tiny-ci", 1),

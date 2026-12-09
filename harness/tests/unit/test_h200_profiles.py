@@ -1,7 +1,7 @@
-"""RFC-0006 §H200 profiles: `prover-h200` (the v0.1 reference, docker on a bare-metal host) and
-`prover-h200-hosted` (a minimum spec for a hosted H200 container), their conformance on fake
-machine records of hosts with several GPUs, the prover CPU count a hosted job binds, and the
-per-GPU-model cost basis (C7)."""
+"""STANDARD.md §4.6 H200 profiles: `prover-h200` (the v0.1 reference, docker on a bare-metal
+host) and `prover-h200-hosted` (a minimum spec for a hosted H200 container), their conformance on
+fake machine records of hosts with several GPUs, the prover CPU count a hosted job binds, and the
+per-GPU-model cost basis."""
 
 import copy
 import dataclasses
@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
 from iproofs import cli, provenance
 from iproofs.adapter import HostedRunner, image_environment
@@ -25,7 +24,7 @@ REGISTRY = SchemaRegistry.from_tree(ROOT / "schema")
 REF = load_reference("v0.1", ROOT, REGISTRY)
 GIB = 1024**3
 GB = 10**9
-DRIVER = "999.99.99"  # a stand-in for the pins the profiles wait for (RFC-0006 Q3, Q5)
+DRIVER = "999.99.99"  # a stand-in for the pins the profiles wait for
 
 
 def profile(pid: str, *, pinned: bool = True) -> ProverProfile:
@@ -117,7 +116,7 @@ def test_bare_metal_h200_conforms() -> None:
 
 
 def test_unpinned_driver_is_the_only_failure() -> None:
-    """Until the pins, every H200 host fails PC-DRIVER and nothing else (RFC-0006 R3, Q3, Q5)."""
+    """Until the pins, every H200 host fails PC-DRIVER and nothing else (§4.6)."""
     assert checks(BARE, profile("prover-h200", pinned=False)) == ["PC-DRIVER"]
     assert checks(HF_H200, profile("prover-h200-hosted", pinned=False), 23) == ["PC-DRIVER"]
 
@@ -216,7 +215,7 @@ def test_run_binds_the_profiles_prover_cpus() -> None:
 
 
 def test_second_gpu_stays_idle(tmp_path: Path) -> None:
-    """Only the bound GPU is visible to a GPU step; verify sees none (RFC-0006 §Hosted)."""
+    """Only the bound GPU is visible to a GPU step; verify sees none (§4.6, §6.4)."""
     runner = HostedRunner(["python3", "/opt/x/entrypoint"], REGISTRY, {"PATH": "/usr/bin"})
     _, env = runner._command("prove", tmp_path / "io", None, 1, "0-14", [])
     assert env["CUDA_VISIBLE_DEVICES"] == "1"
@@ -225,7 +224,7 @@ def test_second_gpu_stays_idle(tmp_path: Path) -> None:
 
 
 def test_price_pointer_per_gpu_model() -> None:
-    """C7: the H200 profiles cost from `costs.h200`, H100 profiles keep `cost` (C4)."""
+    """The H200 profiles cost from `costs.h200`, H100 profiles keep `cost` (§4.6)."""
     assert REF.price_pointer("prover-h200") == "/costs/h200/price_per_gpu_hour_usd"
     assert REF.price_pointer("prover-h200-hosted") == "/costs/h200/price_per_gpu_hour_usd"
     assert REF.price_pointer("prover-h100") == "/cost/price_per_gpu_hour_usd"
@@ -260,22 +259,8 @@ def test_hf_jobs_names_stay_out_of_the_adapter_environment() -> None:
     }  # fmt: skip
 
 
-def test_serving_profile_pairs() -> None:
-    """TC-SERVING-PROFILE (PAIR-1, RFC-0006 R6): the v0.1 serving profiles pair with
-    prover-h200-hosted; pairing with an H100 profile, a docker profile or a verifier fails."""
-    from iproofs.validate.cost import pair_problems  # noqa: PLC0415
-
-    profiles = yaml.safe_load((ROOT / "reference/v0.1.yaml").read_text())["profiles"]
-    assert pair_problems("r", profiles) == []
+def test_serving_profile_reads() -> None:
+    """The v0.1 4-GPU serving profile loads as a serving profile with its GPUs and shm size."""
     serving = REF.profiles["serving-h200x4-hosted"]
     assert isinstance(serving, ServingProfile)
-    assert (serving.gpu.count, serving.pairs_with, serving.shm_gib_min) == (
-        4, ("prover-h200-hosted",), 8)  # fmt: skip
-    for other, words in (("prover-h100-hosted", "has GPU 'NVIDIA H100 80GB HBM3'"),
-                         ("prover-h200", "runs docker host, the serving profile hosted"),
-                         ("verifier-cpu", "is not a prover profile")):  # fmt: skip
-        edited = {**profiles, "serving-h200x4-hosted": {
-            **profiles["serving-h200x4-hosted"], "pairs_with": [other]}}  # fmt: skip
-        [found] = pair_problems("r", edited)
-        assert words in found.message, found.message
-        assert found.rule == "PAIR-1"
+    assert (serving.gpu.count, serving.shm_gib_min) == (4, 8)

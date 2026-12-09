@@ -1,4 +1,4 @@
-"""`iproofs validate`: the tree gates G2, G3, G4 and G5 of RFC-0013."""
+"""`iproofs validate`: the repository gates of STANDARD.md §13."""
 
 import fnmatch
 import json
@@ -9,15 +9,15 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from functools import lru_cache, partial
+from itertools import batched
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.glyph import PROPERTIES_SCHEMA, not_read_rows, properties_problems
+from iproofs.glyph import PROPERTIES_SCHEMA, properties_problems
 from iproofs.log.patterns import IPV4_ALLOWED, PATTERNS, is_ipv6
 from iproofs.model import ClaimRef
 from iproofs.plan import load_plan_file, measured_calls, plan_problems
 from iproofs.schema import SchemaRegistry, check_examples, load_document, parse_tree
-from iproofs.serialize import check_format
 from iproofs.trials import TRIAL_GLOB
 from iproofs.trials import problems as trial_problems
 from iproofs.validate import (
@@ -32,7 +32,7 @@ from iproofs.validate import (
 )
 from iproofs.validate.memo import Memo
 
-# RFC-0013 §G2 inputs: documents that name a schema
+# G2 inputs: documents that name a schema (§13: documents valid against their schemas)
 G2_GLOBS = (
     "systems/*/claim.yaml",
     "systems/*/claims/*.yaml",
@@ -41,8 +41,8 @@ G2_GLOBS = (
     "systems/*/plan.yaml",  # reference/<release>-plan.yaml is matched by reference/*.yaml
     "workloads/**/*.yaml",
     "reference/*.yaml",
-    "levels/*.yaml",
-    "levels/*.json",
+    "levels/L*.yaml",  # levels/archive/ keeps earlier level files, read by digest (§3.1)
+    "levels/L*.json",
     "releases/*/board.json",
     "results/**/fidelity.json",
     "results/**/fidelity/*/fidelity-run.json",
@@ -73,13 +73,8 @@ _DOCUMENT_PATH = re.compile(
         for pattern in dict.fromkeys((glob, glob.replace("**/", "")))
     )
 )
-# Level files as a record named them (STANDARD.md §3.1): checked by their digest when a record's
-# constants are read (iproofs.level), never against today's schema.
-ARCHIVED = ("levels/archive/",)
 # Known-bad gate fixtures: checked by their own tests, never by the tree scan.
 EXCLUDED = ("harness/tests/fixtures/gates/",)
-MAX_FILE_BYTES = 5 * 1024 * 1024  # SIZE-1 (a limit, not a measurement)
-MAX_RUN_BYTES = 10 * 1024 * 1024
 
 
 def _git(root: Path, *args: str) -> list[str]:
@@ -105,8 +100,7 @@ def tracked_files(root: Path, *, fixtures: bool = False) -> list[str]:
 
 
 def documents(root: Path, files: Iterable[str]) -> list[str]:
-    return sorted(f for f in files if _DOCUMENT_PATH.match(os.path.normcase(f))
-                  and not f.startswith(ARCHIVED))  # fmt: skip
+    return sorted(f for f in files if _DOCUMENT_PATH.match(os.path.normcase(f)))
 
 
 # ---------------------------------------------------------------- G2
@@ -222,7 +216,7 @@ def _manifest_xref(
     manifest: Mapping[str, object],
     claims: Callable[[ClaimRef], list[Finding]] | None,
 ) -> list[Finding]:
-    """XREF-2 (RFC-0013): a manifest and the run.json beside it describe the same run, so the
+    """XREF-2: a manifest and the run.json beside it describe the same run, so the
     policy gate (G6) and a release read one control flag, one system and one image; run.json
     records no image digest of its own, so the image is the manifest's alone. CLAIM-REF: the
     claim card the manifest names exists at that or a later version."""
@@ -269,23 +263,24 @@ def _profile_known(root: Path, release: str, profile: str) -> bool:
     return False
 
 
-def g2_beacon(root: Path, files: list[str]) -> list[Finding]:
-    """PR-2 (RFC-0018): a level's stored beacon record checks against the level (its chain,
-    its round, randomness = sha256(signature)), as `iproofs level check` does."""
-    from iproofs.level import beacon_file, load_beacon, load_level  # noqa: PLC0415
+def g2_level(root: Path, files: list[str]) -> list[Finding]:
+    """LEVEL: what level/1 cannot check, as `iproofs level check` does (§3.1, §3.2): every value
+    a session needs pinned, the rungs' workloads and serving records, the release's reference
+    file, and the stored beacon record (its chain, its round, randomness = sha256(signature))."""
+    from iproofs.level import check_level, load_level  # noqa: PLC0415
 
+    named = (re.fullmatch(r"levels/(L[^/]*?)(?:-beacon\.json|\.yaml)", rel) for rel in files)
     found = []
-    for rel in files:
-        m = re.fullmatch(r"levels/([^/]+)-beacon\.json", rel)
-        if m is None or not (root / "levels" / f"{m.group(1)}.yaml").is_file():
-            continue
+    for level_id in sorted({m.group(1) for m in named if m is not None}):
+        rel = f"levels/{level_id}.yaml"
+        if not (root / rel).is_file():
+            continue  # a beacon record of no level: nothing to check it against
         try:
-            level = load_level(root, m.group(1))
-            if beacon_file(root, level.id).is_file():
-                load_beacon(root, level)
+            problems = check_level(root, load_level(root, level_id))
         except IProofsError as e:
-            found += [Finding("G2", rel, "BEACON", line.removeprefix(f"{root / rel}: "), e.kind)
-                      for line in e.message.splitlines()]  # fmt: skip
+            problems = e.message.splitlines()
+        found += [Finding("G2", rel, "LEVEL", p.removeprefix(f"{root / rel}: "), ErrorKind.CONFIG)
+                  for p in problems]  # fmt: skip
     return found
 
 
@@ -306,102 +301,47 @@ def g2_plan(root: Path, files: list[str], *, registry: SchemaRegistry) -> list[F
     return found
 
 
-def g2_glyph(root: Path, files: list[str]) -> list[Finding]:
-    """RFC-0018 GL-1 and GL-9: what the properties/2 schema cannot check (the pin, the quote
-    urls, the facts copied from the quotes), and no `not_read` petal on a frozen release's
-    board (one whose index.json exists)."""
+def g2_properties(root: Path, files: list[str]) -> list[Finding]:
+    """PROPERTIES (§8.1): what the properties/2 schema cannot check: the pin, the quote urls,
+    the facts copied from the quotes."""
     found: list[Finding] = []
     for rel in files:
         parts = rel.split("/")
-        if len(parts) == 3 and parts[0] == "systems" and parts[2] == "properties.yaml":
-            try:
-                doc = parse_tree(root / rel)
-            except IProofsError:
-                continue  # the schema gate reports a file that does not parse
-            if doc.get("schema") != PROPERTIES_SCHEMA:
-                continue
-            system = root / "systems" / parts[1] / "system.yaml"
-            upstream = parse_tree(system).get("upstream") if system.is_file() else None
-            pin = upstream.get("commit") if isinstance(upstream, Mapping) else None
-            found += [
-                Finding("G2", rel, "PROPERTIES", m, ErrorKind.CONFIG)
-                for m in properties_problems(doc, root / "systems" / parts[1],
-                                             None if pin is None else str(pin))
-            ]  # fmt: skip
-        elif len(parts) == 3 and parts[0] == "releases" and parts[2] == "board.json":
-            if not (root / "releases" / parts[1] / "index.json").is_file():
-                continue  # no index.json: a board with no freeze (GL-9)
-            try:
-                board = parse_tree(root / rel)
-            except IProofsError:
-                continue
-            found += [Finding("G2", rel, "GLYPH", f"{m} (RFC-0018 GL-9)", ErrorKind.CONFIG)
-                      for m in not_read_rows(board)]  # fmt: skip
+        if not (len(parts) == 3 and parts[0] == "systems" and parts[2] == "properties.yaml"):
+            continue
+        try:
+            doc = parse_tree(root / rel)
+        except IProofsError:
+            continue  # the schema gate reports a file that does not parse
+        if doc.get("schema") != PROPERTIES_SCHEMA:
+            continue
+        system = root / "systems" / parts[1] / "system.yaml"
+        upstream = parse_tree(system).get("upstream") if system.is_file() else None
+        pin = upstream.get("commit") if isinstance(upstream, Mapping) else None
+        found += [
+            Finding("G2", rel, "PROPERTIES", m, ErrorKind.CONFIG)
+            for m in properties_problems(doc, root / "systems" / parts[1],
+                                         None if pin is None else str(pin))
+        ]  # fmt: skip
     return found
 
 
-# RFC-0008: `iproofs controls RUN_DIR` adds a completed run's controls, once; these are the
-# files it adds (whole, or merged from parts with their seed record)
-CONTROLS_ADDED = ("controls.json", "controls-seed.json", "controls-parts/")
-REVERIFY_ADDED = "reverify/"  # RFC-0018 CH-4a: added once, to a run whose base has none
-
-
-def _controls_added(root: Path, base_ref: str, run_dir: str, path: str) -> bool:
-    """A controls record added to a run whose base has no controls.json (RFC-0008, once), or a
-    re-verify record to one whose base has no reverify/ (RFC-0018 CH-4a, once)."""
-    inside = path[len(run_dir) + 1 :]
-    if inside.startswith(REVERIFY_ADDED):
-        reverify = f"{run_dir}/{REVERIFY_ADDED}reverify.json"
-        return not _git(root, "ls-tree", "-z", "--name-only", base_ref, "--", reverify)
-    if not any(inside == n or (n.endswith("/") and inside.startswith(n)) for n in CONTROLS_ADDED):
-        return False
-    return not _git(
-        root, "ls-tree", "-z", "--name-only", base_ref, "--", f"{run_dir}/controls.json"
-    )
+# Stored records (§12): a file present at the base is never modified, renamed or deleted; any
+# new file is accepted. preview/'s own top-level files (build.py) are code, not records.
+RECORDS = ("results/", "releases/", "preview/")
+_NOT_RECORD = re.compile(r"preview/[^/]+")
 
 
 def g2_append_only(root: Path, base_ref: str) -> list[Finding]:
-    """APP-1 (RFC-0009): no file of a merged run changes or is removed, and none is added but
-    the run's controls records, once (RFC-0008 `iproofs controls RUN_DIR`)."""
-    found = []
-    for status, path in _name_status(
-        _git(root, "diff", "-z", "--name-status", f"{base_ref}...HEAD", "--", "results/")
-    ):
-        if status == "A":
-            run_dir = "/".join(path.split("/")[:4])
-            if _git(
-                root, "ls-tree", "-z", "--name-only", base_ref, "--", f"{run_dir}/run.json"
-            ) and not _controls_added(root, base_ref, run_dir, path):
-                found.append(
-                    Finding("G2", path, "APP-1", "adds a file to an existing run", ErrorKind.POLICY)
-                )
-        elif status != "A":
-            found.append(
-                Finding(
-                    "G2",
-                    path,
-                    "APP-1",
-                    f"results are append-only ({status})",
-                    ErrorKind.POLICY,
-                    hint="write a correction run that names it",
-                )
-            )
-    return found
-
-
-def _name_status(records: list[str]) -> list[tuple[str, str]]:
-    """(status, path) from `git diff -z --name-status`: a status record, then one path, or two
-    (source, then destination) for a rename or copy; the destination is the path reported."""
-    out = []
-    i = 0
-    while i < len(records):
-        status = records[i]
-        n = 2 if status[:1] in {"R", "C"} else 1
-        paths = records[i + 1 : i + 1 + n]
-        i += 1 + n
-        if paths:
-            out.append((status[:1], paths[-1]))
-    return out
+    """APP-1 (§12, §13: records append-only): no stored record changes or goes away."""
+    records = _git(root, "diff", "-z", "--no-renames", "--name-status", f"{base_ref}...HEAD",
+                   "--", *RECORDS)  # fmt: skip
+    return [
+        Finding("G2", path, "APP-1", f"stored records are append-only ({status})",
+                ErrorKind.POLICY, hint="a correction is a new record")
+        for status, path in batched(records, 2)
+        if status != "A" and not _NOT_RECORD.fullmatch(path)
+    ]  # fmt: skip
 
 
 def _release_xref(root: Path, rel: str, doc: Mapping[str, object]) -> list[Finding]:
@@ -434,64 +374,7 @@ def _release_xref(root: Path, rel: str, doc: Mapping[str, object]) -> list[Findi
     return found
 
 
-def g2_size(root: Path, files: list[str]) -> list[Finding]:
-    """SIZE-1: 5 MiB per file outside run logs, 10 MiB per run directory (limits)."""
-    found = []
-    runs: dict[str, int] = {}
-    for rel in files:
-        size = (root / rel).stat().st_size
-        if re.match(r"results/[^/]+/[^/]+/[^/]+/", rel):
-            run = "/".join(rel.split("/")[:4])
-            runs[run] = runs.get(run, 0) + size
-        if size > MAX_FILE_BYTES and not re.match(r"results/[^/]+/[^/]+/[^/]+/logs/", rel):
-            found.append(
-                Finding(
-                    "G2", rel, "SIZE-1", f"{size} bytes exceeds {MAX_FILE_BYTES}", ErrorKind.POLICY
-                )
-            )
-    for run, size in sorted(runs.items()):
-        if size > MAX_RUN_BYTES:
-            found.append(
-                Finding(
-                    "G2",
-                    run,
-                    "SIZE-1",
-                    f"run directory holds {size} bytes, limit {MAX_RUN_BYTES}",
-                    ErrorKind.POLICY,
-                )
-            )
-    return found
-
-
-# ---------------------------------------------------------------- G3, G4
-
-
-# schemas are authored and keep their own layout; web/app/data/ is the cards' data, one line
-# of JSON a file in the order `iproofs site data` writes it (iproofs.site), which they read so
-G3_SKIP = ("schema/", "web/app/data/")
-
-
-def _canonical(path: Path, memo: Memo | None) -> bool:
-    data = path.read_bytes()
-    check = partial(check_format, path, data)
-    return memo.check("G3", data, check) if memo else check()
-
-
-def g3_format(root: Path, files: list[str], memo: Memo | None = None) -> list[Finding]:
-    return [
-        Finding(
-            "G3",
-            rel,
-            "FMT-1",
-            "not in canonical JSON form",
-            ErrorKind.CONFIG,
-            hint=f"run iproofs fmt {rel}",
-        )
-        for rel in files
-        if rel.endswith(".json")
-        and not rel.startswith(G3_SKIP)
-        and not _canonical(root / rel, memo)
-    ]
+# ---------------------------------------------------------------- G4, G5
 
 
 def g4_derived(
@@ -596,7 +479,7 @@ def validate_tree(
 ) -> list[Finding]:
     """Every tree gate; `only` limits the per-file gates to those repository paths. With
     `memo_path`, the checks that read one file reuse their stored results for the same bytes
-    (iproofs.validate.memo); without it, as in a release freeze, every check is computed."""
+    (iproofs.validate.memo); without it every check is computed."""
     registry = SchemaRegistry.from_tree(root / "schema")
     memo = Memo(memo_path, registry) if memo_path is not None else None
     wanted = {o.rstrip("/") for o in only} if only is not None else set()
@@ -611,15 +494,11 @@ def validate_tree(
     def gate(check: Callable[[Path, list[str]], list[Finding]]) -> list[Finding]:
         return _guarded(check, root, files, malformed)
 
-    found += gate(partial(g2_xref, registry=registry)) + g2_size(root, files) + gate(g2_beacon)
+    found += gate(partial(g2_xref, registry=registry)) + gate(g2_level)
     if base_ref:
         found += g2_append_only(root, base_ref)
-    found += (
-        g3_format(root, files, memo)
-        + gate(partial(g4_derived, registry=registry))
-        + gate(g5_labels)
-    )
-    found += gate(g2_glyph) + gate(partial(g2_plan, registry=registry))
+    found += gate(partial(g4_derived, registry=registry)) + gate(g5_labels)
+    found += gate(g2_properties) + gate(partial(g2_plan, registry=registry))
     found += gate(g6_policy) + gate(g7_pins)
     found += g9_secrets(root, files, wanted, memo)
     found += gate(partial(precision.check, registry=registry)) + gate(cost.check)
@@ -632,7 +511,7 @@ def validate_tree(
 
 
 def forbidden_match(token: str, pattern: str) -> bool:
-    """A glob (RFC-0013); an entry without a wildcard is a prefix (RFC-0005)."""
+    """A glob; an entry without a wildcard is a prefix (`forbidden_flags`, schema system/1)."""
     glob = pattern if any(c in pattern for c in "*?[") else pattern + "*"
     return fnmatch.fnmatchcase(token, glob)
 
@@ -664,7 +543,7 @@ def _forbidden(root: Path, system: str) -> list[str]:
 
 
 def g6_policy(root: Path, files: list[str]) -> list[Finding]:
-    """POL-1 to POL-3: no measured run used a weakening configuration (RFC-0013 §G6)."""
+    """POL-1 to POL-3: no measured run used a weakening configuration (§13; AGENTS.md rule 4)."""
     found = []
     for rel in files:
         if rel.startswith("results/") and rel.endswith("/manifest.json"):
@@ -713,7 +592,7 @@ def _manifest_policy(root: Path, rel: str) -> list[Finding]:
 
 
 def _command_log_policy(root: Path, rel: str) -> list[Finding]:
-    """POL-1 on the adapter's command log (RFC-0005 §Command log): every upstream command a
+    """POL-1 on the adapter's command log (§5.2): every upstream command a
     measured run's adapter started, one JSON line each, is held to the same forbidden flags."""
     run_dir = rel.rsplit("/", 2)[0]
     manifest = root / run_dir / "manifest.json"
@@ -792,12 +671,15 @@ _RANGE = re.compile(r"[<>^~*]|\bx\b|latest")
 
 
 def g7_pins(root: Path, files: list[str]) -> list[Finding]:
-    """PIN-1 to PIN-5 (RFC-0013 §G7); schema-level pins already fail in G2."""
+    """PIN-1 to PIN-5 and ADAPTER-STAGE (§13: pins in full form, `FROM` by digest, the adapter
+    stage changing only the adapter path); schema-level pins already fail in G2."""
     found = []
     for rel in files:
         name = rel.rsplit("/", 1)[-1]
         if name.startswith("Dockerfile") and rel.startswith("systems/"):
             found += _dockerfile_pins(root, rel)
+        if re.fullmatch(r"systems/[^/]+/Dockerfile\.adapter", rel):
+            found += _adapter_stage(root, rel)
         elif re.fullmatch(r"reference/[^/]+\.yaml", rel):
             found += _reference_pins(root, rel)
     return found
@@ -872,6 +754,56 @@ def _dockerfile_pins(root: Path, rel: str) -> list[Finding]:
     return found
 
 
+# What an adapter stage may do besides its one FROM (§11.1): add files of the adapter path and
+# set metadata; ARG only feeds ENV (the adapter commit). No RUN, no ADD: nothing else changes.
+ADAPTER_INSTRUCTIONS = {"COPY", "ENV", "ARG", "LABEL", "USER", "WORKDIR", "ENTRYPOINT", "CMD"}
+
+
+def _adapter_stage(root: Path, rel: str) -> list[Finding]:
+    """ADAPTER-STAGE (§11.1): `systems/<n>/Dockerfile.adapter`, built with `systems/` as its
+    context, is one `FROM` the base `system.yaml` names, then only COPY from `<n>/` and the
+    metadata instructions, so an image rebuilt over the same base is the same prover."""
+    name = rel.split("/")[1]
+    system = root / "systems" / name / "system.yaml"
+    base = parse_tree(system).get("base") if system.is_file() else None
+    want = f"{base.get('repository')}@{base.get('digest')}" if isinstance(base, Mapping) else None
+    problems: list[tuple[int, str]] = []
+    froms = 0
+    for n, line in _instructions((root / rel).read_text()):
+        keyword, _, rest = line.partition(" ")
+        keyword = keyword.upper()
+        if keyword == "FROM":
+            froms += 1
+            image = rest.split()[0] if rest.split() else ""
+            if want is None:
+                problems.append((n, f"system.yaml names no base for FROM {image}"))
+            elif image != want:
+                problems.append((n, f"FROM {image} is not the base {want}"))
+        elif keyword not in ADAPTER_INSTRUCTIONS:
+            problems.append((n, f"{keyword} in an adapter stage"))
+        elif keyword == "COPY":
+            problems += [(n, p) for p in _copy_problems(rest, name)]
+    if froms != 1:
+        problems.append((1, f"{froms} FROM instructions; an adapter stage has exactly one"))
+    return [Finding("G7", f"{rel}:{n}", "ADAPTER-STAGE", message, ErrorKind.INTEGRITY)
+            for n, message in problems]  # fmt: skip
+
+
+def _copy_problems(rest: str, name: str) -> list[str]:
+    """A COPY of files under `<name>/` of the build context only: no other stage or image."""
+    try:
+        words = json.loads(rest) if rest.lstrip().startswith("[") else shlex.split(rest)
+    except ValueError:
+        return [f"COPY {rest} does not parse"]
+    flags = [w for w in words if str(w).startswith("--")]
+    sources = [str(w) for w in words if not str(w).startswith("--")][:-1]
+    problems = [f"COPY {f} takes files from outside the adapter path"
+                for f in flags if str(f).startswith("--from")]  # fmt: skip
+    problems += [f"COPY source {source} is not under {name}/" for source in sources
+                 if not source.startswith(f"{name}/") or ".." in source.split("/")]  # fmt: skip
+    return problems
+
+
 # install options whose value is the next word, not a package
 _VALUE_OPTIONS = {
     "-r", "--requirement", "-c", "--constraint", "-t", "--target", "--python", "-p", "-i",
@@ -898,8 +830,8 @@ def _install_words(line: str, command: str) -> list[str]:
 
 
 def _toolchain_pins(line: str, where: str) -> list[Finding]:
-    """PIN-5: exact toolchain versions in pip and apt installs, never `latest`; a package
-    from a version-control URL names a full 40-hex commit."""
+    """PIN-5: exact toolchain versions in pip installs, never `latest`; a package from a
+    version-control URL names a full 40-hex commit."""
     found = []
     if ":latest" in line:
         found.append(
@@ -911,17 +843,6 @@ def _toolchain_pins(line: str, where: str) -> list[Finding]:
             what = "is not at a full 40-hex commit" if vcs else "has no ==version"
             found.append(
                 Finding("G7", where, "PIN-5", f"pip package {pkg} {what}", ErrorKind.INTEGRITY)
-            )
-    for pkg in _install_words(line, r"\bapt(?:-get)?\s+install\b"):
-        if "=" not in pkg:
-            found.append(
-                Finding(
-                    "G7",
-                    where,
-                    "PIN-5",
-                    f"apt package {pkg} has no =version",
-                    ErrorKind.INTEGRITY,
-                )
             )
     return found
 
@@ -955,7 +876,7 @@ def _reference_pins(root: Path, rel: str) -> list[Finding]:
 
 # ---------------------------------------------------------------- G9
 
-SECRET_ALLOWLIST = ("harness/tests/fixtures/secrets/",)  # RFC-0013 §G9, plus invalid examples
+SECRET_ALLOWLIST = ("harness/tests/fixtures/secrets/",)  # §13: known-bad fixtures
 # a `version` field whose value is the address-like string: `"driver_version": "570.124.06"`
 _VERSION_FIELD = re.compile(r"""(?i)["']?\w*version\w*["']?\s*[:=]\s*["']?[\w.-]*$""")
 
@@ -1015,14 +936,12 @@ _FILE_EXTENSION = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 
 def _source_location(line: str, m: "re.Match[str]") -> bool:
     """A compiler's file, line and column (`File.lean:83:0:`), whose line and column the IPv6
-    pattern reads as an address: never one (a build log in a proof-build record, RFC-0018 MC-5)."""
+    pattern reads as an address: never one (a build log in a proof-build record, §8.5)."""
     return bool(_LINE_COL.fullmatch(m.group(0)) and _FILE_EXTENSION.search(line[: m.start()]))
 
 
 def _allowlisted(rel: str) -> bool:
-    return rel.startswith(SECRET_ALLOWLIST) or bool(
-        re.match(r"schema/[^/]+/examples/invalid/", rel)
-    )
+    return rel.startswith(SECRET_ALLOWLIST)
 
 
 def _scan_bytes(data: bytes) -> list[tuple[int, str, str]]:

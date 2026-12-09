@@ -422,7 +422,7 @@ def _repo_path(root: Path, path: Path) -> str:
 
 
 def fmt(args: argparse.Namespace) -> int:
-    """Rewrite JSON files with the canonical writer (hidden; fixes FMT-1)."""
+    """Rewrite JSON files with the canonical writer (hidden)."""
     from iproofs.serialize import write_json  # noqa: PLC0415
 
     for path in args.paths:

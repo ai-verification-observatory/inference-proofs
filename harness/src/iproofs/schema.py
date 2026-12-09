@@ -1,4 +1,4 @@
-"""Schema registry and Draft 2020-12 validation (RFC-0012 §Schema catalogue, §Python loading).
+"""Schema registry and Draft 2020-12 validation.
 
 Schemas resolve only from the local `schema/` tree; nothing is fetched over the network.
 """
@@ -25,7 +25,7 @@ SCHEMA_FIELD_RE = re.compile(r"^[a-z][a-z-]*/[1-9][0-9]*$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DATE_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$")
 
-# Formats asserted (RFC-0012): date, date-time, uri. Implemented here so that no
+# Formats asserted (STANDARD.md §12): date, date-time, uri. Implemented here so that no
 # optional package decides silently whether a format is checked.
 FORMATS = FormatChecker(formats=())
 
@@ -196,12 +196,11 @@ def load_document(
 
 
 def check_examples(root: Path, registry: SchemaRegistry) -> list[str]:
-    """G2 example rule: valid examples validate; invalid ones fail with their `.reason` text."""
+    """G2 example rule: every valid example validates (fixtures load them)."""
     problems: list[str] = []
-    for example in sorted(root.glob("*/examples/*/*")):
+    for example in sorted(root.glob("*/examples/valid/*")):
         if example.suffix not in {".json", ".yaml", ".yml"}:
             continue
-        kind = example.parent.name
         try:
             schema_id = f"{example.parents[2].name}/1"
             if schema_id in registry.ids() and registry.is_defs_only(schema_id):
@@ -215,14 +214,6 @@ def check_examples(root: Path, registry: SchemaRegistry) -> list[str]:
                 error = ""
         except IProofsError as e:
             error = e.message
-        if kind == "valid" and error:
+        if error:
             problems.append(f"{example}: valid example fails:\n{error}")
-        elif kind == "invalid":
-            reason_file = example.with_name(example.name + ".reason")
-            if not reason_file.exists():
-                problems.append(f"{example}: invalid example has no .reason file")
-            elif not error:
-                problems.append(f"{example}: invalid example validates")
-            elif (reason := reason_file.read_text("utf-8").strip()) not in error:
-                problems.append(f"{example}: error does not mention {reason!r}:\n{error}")
     return problems

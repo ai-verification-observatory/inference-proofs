@@ -1,13 +1,14 @@
-"""RFC-0015 §Precision matching for reference systems (rule ids PM-1 and PM-2, gate G2).
+"""STANDARD.md §4.5 precision rules for reference systems (rule ids PM-1 and PM-2, gate G2).
 
 PM-1: a reference that does not use the workload's `precision.served` declares a
 `precision_substitution` with a reason and the engine documentation. PM-2: a substitution
 never goes to a lower bit width than the workload (it would flatter the reference), and every
-quantity of a substituted row carries `quality.precision_substituted: true`. PM-4: the same bit
+quantity of a substituted row carries `quality.precision_substituted: true`. The same bit
 widths in another number format (FP8 for an integer W8A8) is a substitution too. The PM rules
 govern `ref-recompute`; a production-serving system (`reference_role: serve`) serves the
-publisher's release as it is (SRV-6), and its entries follow SRV-3 and SRV-6 instead (rule ids
-SRV-3, SRV-6), as do the serving records under workloads/serving/ (SM-1 and the SRV-6 mapping).
+publisher's release as it is, and its entries follow rules SRV-3 (the engine flags) and SRV-6
+(the release's own precision) instead, as do the serving records under workloads/serving/ (SM-1
+and the SRV-6 mapping).
 """
 
 import json
@@ -34,7 +35,7 @@ def bit_widths(scheme: str) -> tuple[int, int] | None:
 
 def number_format(scheme: str) -> tuple[int, int, str] | None:
     """(weight bits, activation bits, format): every integer scheme of one bit width is one
-    format (W8A8 is int8), each float name its own (bf16 and fp16 differ, PM-4)."""
+    format (W8A8 is int8), each float name its own (bf16 and fp16 differ)."""
     widths = bit_widths(scheme)
     if widths is None:
         return None
@@ -63,7 +64,7 @@ def substitution_problem(served: str, used: str) -> str | None:
 
 def _finding(rel: str, rule: str, message: str, pointer: str = "") -> Finding:
     return Finding("G2", rel, rule, message, ErrorKind.CONFIG, pointer,
-                   hint="RFC-0015 §Precision matching")  # fmt: skip
+                   hint="STANDARD.md §4.5")  # fmt: skip
 
 
 def substituted(root: Path, system: str, workload: str, registry: SchemaRegistry) -> bool:
@@ -89,7 +90,7 @@ SERVE_FLAGS = ("--tensor-parallel-size", "--max-model-len", "--max-num-seqs")
 
 
 def serve_entry_problems(entry: ReferenceWorkload, wl: Workload) -> list[str]:
-    """SRV-1, SRV-3 and SRV-6 on one production-serving entry: flag and value pairs of the
+    """SRV-3 and SRV-6 on one production-serving entry: flag and value pairs of the
     allowlist, each once; `--tensor-parallel-size` is the entry's GPU count; `--max-model-len`
     is prompt plus output tokens; `--max-num-seqs` is the workload's batch size at matched load
     and absent at high load, where `batch_size` names the batch; a matched session runs at least
@@ -110,9 +111,8 @@ def serve_entry_problems(entry: ReferenceWorkload, wl: Workload) -> list[str]:
         run = entry.batches_per_session_run
         if run is not None and run < wl.shape.batches_per_session:
             problems.append(f"{entry.id}: batches_per_session_run {run} is below the "
-                            f"workload's {wl.shape.batches_per_session} (SRV-1: that count, or "
-                            "more)")  # fmt: skip
-    elif entry.load_point == "ladder":  # RFC-0018 CO-4: batches come from the level file
+                            f"workload's {wl.shape.batches_per_session}")  # fmt: skip
+    elif entry.load_point == "ladder":  # §4.5: batches come from the level file
         if entry.batch_size is not None or entry.batches_per_session_run is not None:
             problems.append(f"{entry.id}: a ladder entry takes its batches from the level file")
     elif entry.batch_size is None:

@@ -31,6 +31,10 @@ engine:
 image:
   repository: "ghcr.io/ai-verification-observatory/ref-fidelity"
   digest: "sha256:fe1c5421e0943b4793be8a00ed47251c3c08a4da34ffa98e8b3f832cea0e6c7c"
+# §11.1: the image Dockerfile.adapter builds over (the pinned build the 8B passes ran).
+base:
+  repository: "ghcr.io/ai-verification-observatory/ref-fidelity"
+  digest: "sha256:b91682f5807e1765ad58d6cbe7ed517cf2c9b243be1daef5fc866aae1b889113"
 workloads:
 - id: l1-maverick-p512-o512
   precision_used: BF16

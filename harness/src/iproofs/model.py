@@ -667,7 +667,8 @@ class ProverProfile(Document):
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ServingProfile(ProverProfile):
     """§4.6: a profile of `kind: serving`, binding `gpu.count` GPUs for production
-    serving (§4.5); its rows divide only against the prover profiles it pairs with."""
+    serving (§4.5). `pairs_with` names the prover profiles on its GPU model and tells it from
+    a prover profile when read; multiples are taken in USD (§4.6), so it sets nothing."""
 
     gpu: GpuSpec
     pairs_with: tuple[str, ...]
@@ -861,9 +862,6 @@ class SiteFacts(Document):
     rows: Mapping[str, RowFacts]
 
 
-# ---------------------------------------------------------------- criteria/1 (§8)
-
-
 # ---------------------------------------------------------------- serving-model/1 (§4.5)
 
 
@@ -961,7 +959,6 @@ TREES = frozenset(
         "controls/1",
         "controls-part/1",
         "controls-seed/1",
-        "criteria/1",
         "fidelity/1",
         "level/1",
         "manifest/1",

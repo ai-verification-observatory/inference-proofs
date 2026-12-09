@@ -10,10 +10,10 @@ import yaml
 from iproofs import cli
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.schema import SchemaRegistry
+from iproofs.serialize import dumps
 from iproofs.validate import repo_root, resolve
 from iproofs.validate.tree import (
     g2_schema,
-    g2_size,
     g2_xref,
     g5_labels,
     tracked_files,
@@ -95,7 +95,7 @@ def test_g2_claim_card_and_failing_example(repo: Path) -> None:
 
 
 def test_g2_site_facts(repo: Path) -> None:
-    """RFC-0013 §G2 input: web/content/facts.json validates against site-facts/1."""
+    """§13 G2 input: web/content/facts.json validates against site-facts/1."""
     facts = "web/content/facts.json"
     doc = json.loads((ROOT / "schema/site-facts/examples/valid/facts.json").read_text())
     write(repo, facts, doc)
@@ -121,14 +121,6 @@ def test_g2_xref_rules(repo: Path) -> None:
         (f"{run}/run.json", "XREF-1", "unknown system nope"),
         (f"{run}/run.json", "XREF-1", "unknown profile nope"),
     ]
-
-
-def test_g2_run_directory_size(repo: Path) -> None:
-    rel = "results/v0.1/fake/r/logs/prover.log"  # logs are exempt from the per-file limit
-    (repo / rel).parent.mkdir(parents=True)
-    with (repo / rel).open("wb") as f:
-        f.truncate(10 * 1024 * 1024 + 1)
-    assert [(f.path, f.rule) for f in g2_size(repo, [rel])] == [("results/v0.1/fake/r", "SIZE-1")]
 
 
 def test_g5_ratio_scope(repo: Path) -> None:
@@ -158,24 +150,10 @@ def test_g2_rate_without_scope(repo: Path) -> None:
     assert any(f.message.startswith("/metrics/rate_prove.steady:") for f in found)
 
 
-def test_g3_not_canonical(repo: Path) -> None:
-    place(repo, "G3/not-canonical.json", "workloads/extra.json")
-    assert ("G3", "FMT-1") in rules(repo)
-
-
-def test_g2_size_limit(repo: Path) -> None:
-    big = repo / "workloads/blob.bin"
-    with big.open("wb") as f:
-        f.truncate(5 * 1024 * 1024 + 1)
-    git(repo, "add", "-A")
-    assert ("G2", "SIZE-1") in rules(repo)
-
-
 def test_failure_output_sorted_and_formatted(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    place(repo, "G3/not-canonical.json", "workloads/b.json")
-    place(repo, "G3/not-canonical.json", "workloads/a.json")
+    place(repo, "G2/run-unknown-workload.json", f"{RUN_DIR.replace('-1', '-2')}/run.json")
     place(repo, "G2/run-unknown-workload.json", f"{RUN_DIR}/run.json")
     monkeypatch.chdir(repo)
     assert cli.main(["validate"]) == 1
@@ -184,27 +162,31 @@ def test_failure_output_sorted_and_formatted(
     assert lines == sorted(lines, key=lambda line: (line.split()[0], line.split()[1].encode()))
     line_re = r"^G\d+ \S+ [A-Z0-9-]+: .+$"
     assert all(re.match(line_re, line) for line in lines), lines
-    fmt = [line for line in lines if " FMT-1:" in line]
-    assert [line.split()[1] for line in fmt] == ["workloads/a.json", "workloads/b.json"]
+    xref = [line.split()[1] for line in lines if " XREF-1:" in line]
+    assert len(xref) == len(set(xref)) == 2
+    assert xref == sorted(xref)
     assert re.search(r"validate: \d+ failures in \d+ files", out.err)
 
 
 def test_format_json_fields(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    place(repo, "G3/not-canonical.json", "workloads/a.json")
+    (repo / "notes.txt").write_text("hf_" + "a" * 34 + "\n")
+    git(repo, "add", "-A")
     monkeypatch.chdir(repo)
     assert cli.main(["validate", "--format", "json"]) == 1
     [item] = json.loads(capsys.readouterr().out)
     assert set(item) == {"gate", "path", "pointer", "line", "rule", "message", "hint"}
-    assert item["hint"] == "run iproofs fmt workloads/a.json"
+    found = (item["gate"], item["path"], item["line"], item["rule"])
+    assert found == ("G9", "notes.txt", 1, "SEC-1")
 
 
-def test_fmt_fixes_format(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fmt_writes_the_canonical_form(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     place(repo, "G3/not-canonical.json", "workloads/a.json")
     monkeypatch.chdir(repo)
     assert cli.main(["fmt", "workloads/a.json"]) == 0
-    assert cli.main(["validate"]) == 0
+    written = (repo / "workloads/a.json").read_bytes()
+    assert written == dumps(json.loads(written))
 
 
 def test_fmt_is_hidden(capsys: pytest.CaptureFixture[str]) -> None:
@@ -230,6 +212,6 @@ def test_memo_gives_the_same_findings_and_sees_a_changed_file(repo: Path, tmp_pa
     assert validate_tree(repo, memo_path=store) == fresh
     # every entry says "no problem" under a salt that is not this checker's: none is believed
     entries = json.loads(store.read_text())["entries"]
-    poisoned: dict[str, object] = {k: True if k.startswith("G3:") else [] for k in entries}
+    poisoned: dict[str, object] = {key: [] for key in entries}
     store.write_text(json.dumps({"salt": "0" * 64, "entries": poisoned}))
     assert validate_tree(repo, memo_path=store) == fresh

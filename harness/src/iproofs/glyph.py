@@ -1593,15 +1593,3 @@ def properties_problems(  # noqa: PLR0912, PLR0915 (one branch per offline rule 
         if not first or str(form.get("item")) not in str(first[0].get("text")):
             problems.append(f"form {form.get('item')!r} is not in its first quote")
     return problems
-
-
-def not_read_rows(board: Mapping[str, object]) -> list[str]:
-    """Every petal of the board that is hollow because its properties file is not read."""
-    out = []
-    for rung in board.get("rungs") or ():  # type: ignore[attr-defined]
-        for row in _m(rung).get("rows") or ():  # type: ignore[attr-defined]
-            for p in _m(row).get("glyph") or ():  # type: ignore[attr-defined]
-                if _m(p).get("state") == HOLLOW and _m(p).get("cause") == NOT_READ:
-                    out.append(f"{_m(rung).get('id')}/{_m(row).get('system')}: "
-                               f"{_m(p).get('id')} not read")  # fmt: skip
-    return out
