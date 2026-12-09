@@ -132,7 +132,10 @@
 #                         every position of the stored replies not scored before, with
 #                         IPROOFS_FIDELITY_SLOTS slots. IPROOFS_TOP_TOKEN_SETS=ID[,ID] keeps those
 #                         sets (control ids, row systems, reference), IPROOFS_TOP_TOKEN_LIMIT=N the
-#                         first N keys (the probe of the rate, §10). IPROOFS_TOP_TOKEN_TREE=preview
+#                         first N keys. IPROOFS_RATE_LOAD_S and IPROOFS_RATE_UNIT_S (required, set by
+#                         `launch` from the rung job's rate_check) hold the call to its estimate:
+#                         it stops when its first replies come more than 2 times late (STANDARD.md
+#                         §10, iproofs.rate_check). IPROOFS_TOP_TOKEN_TREE=preview
 #                         reads the rows and earlier top-token runs from the copy preview/build.py
 #                         writes (its development sessions placed as rows), built before any weights
 #   IPROOFS_REVERIFY_AGAIN  reverify only: 1 verifies a run that has reverify/ again, when a row of
@@ -1073,6 +1076,13 @@ if [ "$MODE" = fidelity ]; then  # STANDARD.md §7.1: hf-job.sh fidelity RUNG, i
     ''|*[!0-9]*|0) log "IPROOFS_CALL_LIMIT_S is not a positive number of seconds: launch sets it from the rung job's call_limit_s"; exit 2 ;;
   esac
   CALL_LIMIT_H=$(awk -v s="$IPROOFS_CALL_LIMIT_S" 'BEGIN { printf "%.6f", s / 3600 }')
+  if [ -n "${IPROOFS_TOP_TOKEN:-}" ]; then  # STANDARD.md §10: checked before any weights
+    for rate in "${IPROOFS_RATE_LOAD_S:-}" "${IPROOFS_RATE_UNIT_S:-}"; do
+      case "$rate" in
+        ''|*[!0-9.]*|*.*.*|.) log "IPROOFS_RATE_LOAD_S and IPROOFS_RATE_UNIT_S are not both numbers of seconds: launch sets them from the rung job's rate_check (STANDARD.md §10)"; exit 2 ;;
+      esac
+    done
+  fi
   log "level prompts $RUNG (needs levels/L1-beacon.json at this commit)"
   "$IP" level prompts "$RUNG" --out "$WORK/prompts" || { log "level prompts failed"; exit 3; }
   if [ "${IPROOFS_FIDELITY_PART:-}" = controls ]; then
@@ -1133,13 +1143,14 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
     # STANDARD.md §7.4: the reference's top token on the stored replies of the rung's sets
     gpu_args=()
     [ "$ENGINE" = llama.cpp-cpu ] || gpu_args=(--gpus "${GPUS:-$GPU}")
-    log "top-token run $RUNG in $ENGINE${IPROOFS_TOP_TOKEN_SETS:+ on $IPROOFS_TOP_TOKEN_SETS}${IPROOFS_TOP_TOKEN_LIMIT:+, $IPROOFS_TOP_TOKEN_LIMIT keys}, $SLOTS slots, at most $(left) s"
+    log "top-token run $RUNG in $ENGINE${IPROOFS_TOP_TOKEN_SETS:+ on $IPROOFS_TOP_TOKEN_SETS}${IPROOFS_TOP_TOKEN_LIMIT:+, $IPROOFS_TOP_TOKEN_LIMIT keys}, $SLOTS slots, rate check load $IPROOFS_RATE_LOAD_S s + $IPROOFS_RATE_UNIT_S s a reply, at most $(left) s"
     budgeted env -u HF_TOKEN "$IP" top-token run --level L1 --rung "$RUNG" --timeout-h "$CALL_LIMIT_H" \
       --release "$RELEASE" --prompts-dir "$WORK/prompts" --engine "$ENGINE" --slots "$SLOTS" --hosted \
       --results "$DEV" --work "$WORK/top-token-io" ${gpu_args[@]+"${gpu_args[@]}"} \
       ${fetch_args[@]+"${fetch_args[@]}"} ${tree_args[@]+"${tree_args[@]}"} \
       ${IPROOFS_TOP_TOKEN_SETS:+--sets "$IPROOFS_TOP_TOKEN_SETS"} \
-      ${IPROOFS_TOP_TOKEN_LIMIT:+--limit "$IPROOFS_TOP_TOKEN_LIMIT"}
+      ${IPROOFS_TOP_TOKEN_LIMIT:+--limit "$IPROOFS_TOP_TOKEN_LIMIT"} \
+      --rate-load-s "$IPROOFS_RATE_LOAD_S" --rate-unit-s "$IPROOFS_RATE_UNIT_S"
     rc=$?
     log "top-token run exit $rc"
     exit "$rc"

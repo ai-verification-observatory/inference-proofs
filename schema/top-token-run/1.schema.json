@@ -181,7 +181,7 @@
       "type": "integer"
     },
     "limit": {
-      "$comment": "--limit: the first keys only, a probe of the rate (§10); its scores count",
+      "$comment": "--limit: the first keys only; its scores count",
       "anyOf": [
         {
           "minimum": 1,
@@ -246,10 +246,59 @@
       "type": "object"
     },
     "stopped": {
-      "$comment": "why the run stopped before its call ended (the job's deadline), or null",
+      "$comment": "why the run stopped before its call ended (the job's deadline, the rate check), or null",
       "type": [
         "string",
         "null"
+      ]
+    },
+    "rate_check": {
+      "$comment": "STANDARD.md §10, iproofs.rate_check: the estimate the call was held to and its first two saves (seconds from the call's start, replies saved by then); null without a check. Records made before it have none.",
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "load_s": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "unit_s": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "saves": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "seconds": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "replies": {
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "seconds",
+                  "replies"
+                ],
+                "type": "object"
+              },
+              "maxItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "load_s",
+            "unit_s",
+            "saves"
+          ],
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
       ]
     },
     "calls": {

@@ -21,6 +21,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "reference-4-maverick"
     system: "ref-fidelity"
@@ -39,6 +40,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "ladder-31-8b"
     system: "ref-serve"
@@ -57,6 +59,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "reference-31-8b"
     system: "ref-fidelity"
@@ -75,6 +78,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "ladder-gpt-2"
     system: "ref-serve"
@@ -93,6 +97,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "reference-gpt-2"
     system: "ref-fidelity"
@@ -111,4 +116,5 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null

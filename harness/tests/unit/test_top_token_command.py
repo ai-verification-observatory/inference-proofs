@@ -113,7 +113,7 @@ def args(tree: Tree, prompts: Path, **more: object) -> argparse.Namespace:
                             "reference_dir": None, "sets": None, "limit": None, "slots": 1,
                             "gpus": [], "cpuset": None, "timeout_h": 1.0,
                             "work": tree.root.parent / "work", "tree": None, "results": None,
-                            "name": None,
+                            "name": None, "rate_load_s": None, "rate_unit_s": None,
                             "hosted": False, "image": None, "in_process": False,
                             "quiet": True}  # fmt: skip
     return argparse.Namespace(**{**base, **more})
@@ -226,6 +226,47 @@ def test_the_deadline_stores_what_finished(
     doc = stored(tree, "llama.cpp-cpu-1")
     assert doc["stored"] == 2
     assert doc["stopped"].startswith("stopped by signal")
+    assert doc["calls"][-1]["exit_code"] == 124
+
+
+@pytest.mark.parametrize("saved", [0, 2])
+def test_the_rate_check_stops_a_slow_call_and_keeps_its_lines(
+    rung: tuple[Tree, FakeImage, Path], monkeypatch: pytest.MonkeyPatch, saved: int
+) -> None:
+    """§10: a call that saves nothing by 2 x (load + one reply), or whose second save does not
+    come within 2 x its replies' time, is stopped inside the call; what it saved is stored."""
+    import time  # noqa: PLC0415
+
+    tree, fake, prompts = rung
+    monkeypatch.setattr(cmd, "RATE_POLL_S", 0.01)
+    killed: list[bool] = []
+
+    def slow(*call: Any) -> tuple[dict[str, object], dict[str, object]]:
+        io, job = call[2], call[3]
+        if job["subcommand"] == "info":
+            return fake(*call)
+        requests = [json.loads(x) for x in (io / cmd.REQUESTS).read_text().splitlines()]
+        (io / "top-token").mkdir(parents=True)
+        (io / "top-token" / "scores.jsonl").write_text(
+            "".join(
+                json.dumps({"key": r["key"], "top": [7] * 512}) + "\n" for r in requests[:saved]
+            )
+        )
+        try:
+            time.sleep(30)  # the engine, hung
+        finally:
+            killed.append(True)  # the runner kills the call on the way out
+        raise AssertionError("the call was not stopped")
+
+    monkeypatch.setattr(fid, "_call", slow)
+    before = signal.getsignal(cmd.RATE_SIGNAL)
+    assert cmd.run(args(tree, prompts, sets="q8_0", rate_load_s=0.1, rate_unit_s=0.01)) == 4
+    assert killed == [True]
+    assert signal.getsignal(cmd.RATE_SIGNAL) == before
+    doc = stored(tree, "llama.cpp-cpu-1")
+    assert doc["stopped"].startswith("stopped by the rate check: ")
+    assert doc["stored"] == saved
+    assert [s["replies"] for s in doc["rate_check"]["saves"]] == ([saved] if saved else [])
     assert doc["calls"][-1]["exit_code"] == 124
 
 

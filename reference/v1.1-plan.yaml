@@ -37,6 +37,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "reference-4-maverick"
     system: "ref-fidelity"
@@ -55,6 +56,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "ladder-31-8b"
     system: "ref-serve"
@@ -74,6 +76,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   - id: "reference-31-8b"
     system: "ref-fidelity"
@@ -92,6 +95,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
   # ladder-gpt-2, from the stored ladder (preview/ref-serve/2026-12-04-...-serving-h200x1-hosted-1):
   # its prove call took 173.3 s up to 1,024 (55.1 s of it the engine start, the four batches at
@@ -122,6 +126,7 @@ jobs:
     counted: false
     probe: false
     expected_bytes: 200000000  # twice the stored ladder's bucket folder (90.8 MB, io kept, to 1,024)
+    rate_check: null
     repeats: "baseline engine pin or ladder"  # --dtype float32, and the ladder's top from the KV capacity
   - id: "reference-gpt-2"
     system: "ref-fidelity"
@@ -140,26 +145,26 @@ jobs:
     counted: false
     probe: false
     expected_bytes: null
+    rate_check: null
     repeats: null
-  - id: "top-token-4-maverick-probe"
-    system: "ref-fidelity-vllm"
-    rung: "llama-4-maverick"
-    kind: "top-token"
-    computes: "the reference's top token on the first stored reply of llama-4-maverick not scored before: the probe of the rate (§7.4, §10)"
-    mode: "fidelity"
-    args: ["llama-4-maverick"]
-    env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "vllm", IPROOFS_TOP_TOKEN_LIMIT: "1"}
-    flavor: null
-    profile: "fidelity-h200x8-hosted"
-    image: "ghcr.io/ai-verification-observatory/ref-fidelity-vllm@sha256:eb047b0c425db65bdbaed4593ba38ab02d65f769ea90a47ddb6a8017c821dad2"
-    call_limit_s: null
-    timeout_s: null
-    estimate_s: null
-    saves_partial: true
-    counted: false
-    probe: true
-    expected_bytes: null
-    repeats: null
+  # top-token-4-maverick, from stored records. The call: the reference load in vLLM on 8 H200,
+  # 290.7 s, and 0.1108 s a reply (results/v1.0/teacher-forced/llama-4-maverick/run-vllm.json:
+  # load 290.7 s, the reference pass over 360 replies 39.9 s, both in 32-sequence chunks as the
+  # top-token pass, with 256 listed tokens a position against its 5). It scores 2,500 replies:
+  # the 360 of each of the six controls with replies and of FlashProve's counted sessions (2,520),
+  # identical ones once; the reference's own replies are not a set it scores. 290.7 + 2,500 x
+  # 0.1108 = 567.7 s. Around the call, from the hf-job.sh logs of the 2026-11-13 teacher-forced
+  # job and the 2026-11-12 fidelity job on Maverick, each the slower: 29 s from the
+  # job's start to the weight fetch (probe, harness install, self-test, prompts), 309 s for the
+  # fetch of the 16-bit release, 112 s of the run outside its calls (the release's file
+  # digests), 50 s of upload: 29 + 309 + 112 + 568 + 50 = 1,068 s, 1,070 s held. The timeout
+  # holds the image pull (600 s) and the upload reserve (900 s) besides 3 times that: 4,710 s.
+  # call_limit_s is 3 times the rung's slowest stored fidelity call (10,478.8 s, a Q4_K_M
+  # teacher-forced pass in llama.cpp on 4 GPUs), which validate asks of every fidelity job of
+  # the rung; the job's budget ends this call long before it. The rate check holds the call to
+  # the load and the reply rate above (§10): the first save more than 2 x (290.7 + 0.1108) s
+  # after the call's start, or the second more than 2 x 0.1108 s a reply after the first, stops
+  # it. No preview tree: FlashProve's rows are the stored v1.0 sessions the site shows.
   - id: "top-token-4-maverick"
     system: "ref-fidelity-vllm"
     rung: "llama-4-maverick"
@@ -168,17 +173,18 @@ jobs:
     mode: "fidelity"
     args: ["llama-4-maverick"]
     env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "vllm"}
-    flavor: null
+    flavor: "h200x8"
     profile: "fidelity-h200x8-hosted"
     image: "ghcr.io/ai-verification-observatory/ref-fidelity-vllm@sha256:eb047b0c425db65bdbaed4593ba38ab02d65f769ea90a47ddb6a8017c821dad2"
-    call_limit_s: null
-    timeout_s: null
-    estimate_s: null
+    call_limit_s: 31440
+    timeout_s: 4710
+    estimate_s: 1070
     saves_partial: true
     counted: false
     probe: false
-    expected_bytes: null
-    repeats: null
+    expected_bytes: 100000000  # the run record, 2,500 scores lines of 512 ids (about 9 MB), the logs
+    rate_check: {load_s: 290.7, unit_s: 0.1108}
+    repeats: "no stored work"
   # The 8B top-token jobs run on one H200 (§4.6 fidelity-h200x1-hosted), from the stored 8B
   # teacher-forced run (results/v1.0/teacher-forced/llama-3.1-8b/run-llama.cpp.json, one GPU): the
   # bf16 conversion took 56.3 s and one llama.cpp pass over 15 replies 73.5 s (the slowest
@@ -192,7 +198,9 @@ jobs:
   # hardware for the scoring and before it the harness install, the preview build and the 16 GB
   # fetch: the 8B teacher-forced probe of 2026-11-14 held 2 min 53 s with its fetch, so the probe
   # is taken at 300 s held and the full job at 720 + 280 = 1,000 s. Each timeout holds the image
-  # pull (600 s) and the upload reserve (900 s) besides 3 times its estimate.
+  # pull (600 s) and the upload reserve (900 s) besides 3 times its estimate. Their rate check
+  # (§10), from the stored runs of 2026-12-09 (preview/top-token/llama-3.1-8b): the conversion
+  # took 61.7 s at most, the scoring 378.1 s for 117 replies, 3.23 s each.
   - id: "top-token-31-8b-probe"
     system: "ref-fidelity"
     rung: "llama-3.1-8b"
@@ -211,6 +219,7 @@ jobs:
     counted: false
     probe: true
     expected_bytes: 10000000  # the run record, one scores line and the server log
+    rate_check: {load_s: 61.7, unit_s: 3.23}
     repeats: "no stored work"
   - id: "top-token-31-8b"
     system: "ref-fidelity"
@@ -230,4 +239,5 @@ jobs:
     counted: false
     probe: false
     expected_bytes: 50000000  # the run record, 120 scores lines of 512 ids and the server log
+    rate_check: {load_s: 61.7, unit_s: 3.23}
     repeats: "no stored work"

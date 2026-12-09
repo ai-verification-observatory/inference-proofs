@@ -47,8 +47,9 @@ BOOT_ENGINE = (
 LAUNCH_ENV = frozenset(
     {"IPROOFS_COMMIT", "IPROOFS_JOB_BUDGET_S", "IPROOFS_LABEL", "IPROOFS_PROFILE",
      "IPROOFS_RELEASE", "IPROOFS_UPLOAD_DIR", "IPROOFS_UPLOAD_BUCKET", "IPROOFS_UPLOAD",
-     "IPROOFS_CALL_LIMIT_S"}
+     "IPROOFS_CALL_LIMIT_S", "IPROOFS_RATE_LOAD_S", "IPROOFS_RATE_UNIT_S"}
 )  # fmt: skip
+RATE_KINDS = ("top-token",)  # §10: the rung jobs whose run holds them to their rate_check
 SYSTEM_MODES = ("run", "setup", "seed", "controls", "merge", "reverify")
 
 
@@ -388,6 +389,8 @@ def _job_fields(plan: Plan, job: Mapping[str, Any]) -> dict[str, object]:
     fields = {k: job[k] for k in keys}
     if plan.rung and job["mode"] == "fidelity":
         fields["call_limit_s"] = job["call_limit_s"]
+    if plan.rung and job["kind"] in RATE_KINDS:
+        fields["rate_check"] = job["rate_check"]
     return fields
 
 
@@ -605,6 +608,7 @@ def job_command(
         **({"IPROOFS_RELEASE": plan.release} if plan.release else {}),
         **({"IPROOFS_CALL_LIMIT_S": f"{math.ceil(job['call_limit_s'])}"}
            if plan.rung and job["call_limit_s"] is not None else {}),
+        **(_rate_env(job) if plan.rung else {}),
     }  # fmt: skip
     argv = ["hf", "jobs", "run", "--detach", "--flavor", str(job["flavor"]),
             "--timeout", str(timeout), "--name", f"iproofs-{label}", "--label",
@@ -615,6 +619,15 @@ def job_command(
     boot = BOOT_ENGINE if "IPROOFS_DEV_IMAGE" in env else BOOT
     return [*argv, str(job["image"]), "--", "bash", "-c", boot, "hf-job", str(job["mode"]),
             *map(str, job["args"])]  # fmt: skip
+
+
+def _rate_env(job: Mapping[str, Any]) -> dict[str, str]:
+    """§10: the rate check a rung job's run is held to (hf-job.sh passes it on), when set."""
+    rate = job.get("rate_check") or {}
+    if rate.get("load_s") is None or rate.get("unit_s") is None:
+        return {}
+    return {"IPROOFS_RATE_LOAD_S": f"{rate['load_s']:g}",
+            "IPROOFS_RATE_UNIT_S": f"{rate['unit_s']:g}"}  # fmt: skip
 
 
 def describe_limits(plan: Plan, measured: Mapping[str, Mapping[str, Measured]]) -> list[str]:

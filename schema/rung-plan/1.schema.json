@@ -140,6 +140,46 @@
         "profile": {
           "$ref": "../quantity/1.schema.json#/$defs/profileId"
         },
+        "rate_check": {
+          "$comment": "STANDARD.md §10: a rung job runs one unit first and stops when its rate is more than 2 times below the estimate (iproofs.rate_check): load_s, the seconds from the call's start before the first unit starts (the model load), and unit_s, the seconds of each unit after (a scored reply); a planning number from stored calls. null: no in-job check yet",
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "load_s": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unit_s": {
+                  "anyOf": [
+                    {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "load_s",
+                "unit_s"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "repeats": {
           "$comment": "STANDARD.md §10.3: the row of §11.3 that forces a job to repeat stored work",
           "anyOf": [
@@ -207,6 +247,7 @@
         "mode",
         "probe",
         "profile",
+        "rate_check",
         "repeats",
         "rung",
         "saves_partial",

@@ -10,7 +10,9 @@ before is never sent again, and identical replies to one prompt are sent once (�
 under `results/<release>/top-token/<rung>/` the lines the image finished (`scores-<name>.jsonl`),
 the logs, and its record (`run-<name>.json`, schema `top-token-run/1`), including on the job's
 deadline (SIGTERM), so no finished line is lost (§10.5). `--limit N` sends the first N keys
-only: the probe of the rate before a whole pass (§10); its scores count. `--tree DIR` reads the
+only; its scores count. `--rate-load-s` and `--rate-unit-s` give the rung job's rate check
+(§10, `iproofs.rate_check`): the call's saves are watched as they come, and a call slower than
+2 times the estimate is stopped, its finished lines kept. `--tree DIR` reads the
 replies and the earlier runs from a copy of the checkout (preview/build.py's, which places
 development sessions as rows); the code, the pins and the recorded git state stay the
 checkout's.
@@ -21,12 +23,15 @@ figure, each control's and the reference's own, or why one has none.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
 import signal
 import sys
-from collections.abc import Mapping, Sequence
+import threading
+import time
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -37,10 +42,13 @@ from iproofs.errors import ErrorKind, IProofsError
 
 if TYPE_CHECKING:
     from iproofs.level import Level, Rung
+    from iproofs.rate_check import RateCheck, Save
     from iproofs.schema import SchemaRegistry
 
 REQUESTS = "top-token-requests.jsonl"  # in the job's io directory, outside io/top-token
 SCORES_CAP = 256 << 20  # bytes of scores.jsonl read back from the image
+RATE_POLL_S = 0.25  # how often the rate check reads the call's saves
+RATE_SIGNAL = signal.SIGUSR1  # the rate check's stop, sent to the main thread
 
 
 def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command: Command) -> None:
@@ -78,7 +86,18 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
         help="the sets to score: control ids, row systems, `reference` (the reference's own "
         "replies); default: every control and row with replies",
     )
-    p.add_argument("--limit", type=int, help="the first N keys only: the probe of the rate (§10)")
+    p.add_argument("--limit", type=int, help="the first N keys only")
+    p.add_argument(
+        "--rate-load-s",
+        type=float,
+        help="the rate check (§10): the seconds before the first reply is scored (the load), "
+        "the rung job's rate_check.load_s; with --rate-unit-s",
+    )
+    p.add_argument(
+        "--rate-unit-s",
+        type=float,
+        help="the rate check (§10): the seconds of each scored reply, rate_check.unit_s",
+    )
     p.add_argument("--slots", type=int, default=1, help="llama-server slots (default: 1)")
     p.add_argument(
         "--gpus",
@@ -244,6 +263,93 @@ def _expected_gguf(runs: Sequence[tuple[str, Mapping[str, Any]]], ident: str) ->
     return next(iter(found), None)
 
 
+# ---------------------------------------------------------------- the rate check (§10)
+
+
+class RateStop(Exception):
+    """Raised in the main thread, inside the call, when the rate check stops it: the runner
+    kills the call on the way out, as on its own limit."""
+
+
+def saved_lines(path: Path) -> int:
+    """The finished lines of the call's scores file so far (a line ends with its newline); a
+    link is not read."""
+    if path.is_symlink() or not path.is_file():
+        return 0
+    with path.open("rb") as f:
+        return f.read().count(b"\n")
+
+
+class RateWatch:
+    """§10: reads the call's saves on a thread while the call runs and, when `check` says the
+    call is late, sends the main thread `RATE_SIGNAL`, whose handler (`interrupt`) raises
+    `RateStop` there while the call is under way."""
+
+    def __init__(
+        self,
+        check: "RateCheck",
+        scores: Path,
+        requested: int,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.check, self.scores, self.requested, self.clock = check, scores, requested, clock
+        self.saves: list[Save] = []
+        self.reason: str | None = None
+        self.calling = False
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._watch, daemon=True)
+        self._start = 0.0
+
+    def __enter__(self) -> "RateWatch":
+        self._start = self.clock()
+        self.calling = True
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.calling = False
+        self._done.set()
+        self._thread.join()
+
+    def interrupt(self, signum: int, frame: object) -> None:
+        if self.calling:
+            raise RateStop(self.reason)
+
+    def record(self) -> dict[str, object]:
+        saves = [{"seconds": s.seconds, "replies": s.units} for s in self.saves]
+        return {"load_s": self.check.load_s, "unit_s": self.check.unit_s, "saves": saves}
+
+    def _watch(self) -> None:
+        from iproofs.rate_check import Save  # noqa: PLC0415
+
+        main = threading.main_thread().ident
+        while not self._done.wait(RATE_POLL_S):
+            now = self.clock() - self._start
+            lines = saved_lines(self.scores)
+            if len(self.saves) < 2 and lines > (self.saves[-1].units if self.saves else 0):
+                self.saves.append(Save(now, lines))
+            self.reason = self.check.late(now, self.saves, self.requested)
+            if self.reason is not None:
+                if main is not None:
+                    signal.pthread_kill(main, RATE_SIGNAL)
+                return
+            if self.check.settled(self.saves, self.requested):
+                return
+
+
+def rate_check(args: argparse.Namespace) -> "RateCheck | None":
+    """--rate-load-s and --rate-unit-s, both or neither."""
+    from iproofs.rate_check import RateCheck  # noqa: PLC0415
+
+    load, unit = args.rate_load_s, args.rate_unit_s
+    if load is None and unit is None:
+        return None
+    if load is None or unit is None or load < 0 or unit <= 0:
+        raise IProofsError(ErrorKind.CONFIG, "the rate check takes --rate-load-s (from 0) and "
+                           "--rate-unit-s (above 0) together (§10)")  # fmt: skip
+    return RateCheck(load, unit)
+
+
 # ---------------------------------------------------------------- run
 
 
@@ -332,6 +438,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
 
     if args.limit is not None and args.limit < 1:
         raise IProofsError(ErrorKind.CONFIG, "--limit takes a count from 1")
+    check = rate_check(args)
     started = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     root = fid._root()
     registry = SchemaRegistry.from_tree(root / "schema")
@@ -412,6 +519,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
         "scores": None,
         "logs": {},
         "stopped": None,
+        "rate_check": None,
         "calls": [info],
     }
     if not todo:
@@ -424,9 +532,11 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
     (io / REQUESTS).write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in todo))
     wanted = {str(r["key"]): r for r in todo}
 
-    def finish(stopped: str | None = None) -> int:
+    watch = RateWatch(check, io / "top-token" / "scores.jsonl", len(todo)) if check else None
+
+    def finish(stopped: str | None = None, seconds: float = 0.0) -> int:
         """Stores what the call finished and writes the record; with `stopped`, from the stop
-        signal's handler, so a run cut at a deadline keeps its finished lines."""
+        signal's handler or the rate check, so a cut run keeps its finished lines."""
         lines = finished(io, wanted, positions)
         if lines:
             path = out / f"scores-{name}.jsonl"
@@ -435,11 +545,12 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
                                     for k in wanted if k in lines))  # fmt: skip
             record["scores"] = {"file": path.name, "digest": file_digest(path)}
         if stopped:
-            cut = {"call": "top-token", "step": "prove", "exit_code": 124, "seconds": 0.0,
+            cut = {"call": "top-token", "step": "prove", "exit_code": 124, "seconds": seconds,
                    "stderr_tail": [stopped], "phases": []}  # fmt: skip
             record["calls"].append(cut)
         record.update({"reference_gguf": _converted(io), "stored": len(lines), "stopped": stopped,
-                       "logs": _logs(io, out, name)})  # fmt: skip
+                       "logs": _logs(io, out, name),
+                       "rate_check": watch.record() if watch else None})  # fmt: skip
         print(fid._write_checked(registry, RUN_SCHEMA, out / f"run-{name}.json", record))
         ok = all(c["exit_code"] == 0 for c in record["calls"]) and len(lines) == len(todo)
         return 0 if ok and not stopped else 4
@@ -455,10 +566,18 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
            "dtype": rung.reference.dtype, "requests_file": f"/io/{REQUESTS}", "slots": args.slots,
            **({"expect_reference_gguf": expected} if expected else {})}  # fmt: skip
     previous = signal.signal(signal.SIGTERM, on_stop)
+    before = signal.signal(RATE_SIGNAL, watch.interrupt) if watch else None
+    began = time.monotonic()
     try:
-        call, _ = fid._call(containers, image, io, job, reference_dir, args, "top-token")
+        with watch or contextlib.nullcontext():
+            call, _ = fid._call(containers, image, io, job, reference_dir, args, "top-token")
+    except RateStop as stop:
+        print(f"top-token: the rate check stopped the call: {stop}", file=sys.stderr)
+        return finish(f"stopped by the rate check: {stop}", time.monotonic() - began)
     finally:
         signal.signal(signal.SIGTERM, previous)
+        if watch:
+            signal.signal(RATE_SIGNAL, before)
     record["calls"].append(call)
     return finish()
 
