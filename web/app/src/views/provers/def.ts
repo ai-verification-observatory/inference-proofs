@@ -30,9 +30,9 @@ export const homeMeta = (p: HomeParams): Meta => ({
 });
 
 /* ---------- on two axes ---------- */
-/* the total multiple first: the default axis, the one a row is ranked by (STANDARD.md §9) */
-export const YS = ['total', 'proving', 'proof', 'verify', 'fidelity'] as const;
-export const XS = ['size', 'total', 'proving', 'proof', 'verify', 'fidelity'] as const;
+/* the proving multiple first: the default axis, the one a row is ranked by (STANDARD.md §9) */
+export const YS = ['proving', 'total', 'proof', 'verify', 'fidelity'] as const;
+export const XS = ['size', 'proving', 'total', 'proof', 'verify', 'fidelity'] as const;
 export type Measure = (typeof XS)[number];
 export type YMeasure = (typeof YS)[number];
 /* a measure's name and its caption */
@@ -55,7 +55,7 @@ const isY = (m: string | undefined): m is YMeasure => YS.some((x) => x === m);
 const isX = (m: string | undefined): m is Measure => XS.some((x) => x === m);
 export type AxesParams = { x: Measure; y: YMeasure };
 export function axesParams(x: string | undefined, y: string | undefined): AxesParams {
-  const py = isY(y) ? y : 'total';
+  const py = isY(y) ? y : 'proving';
   let px: Measure = isX(x) ? x : 'size';
   if (px === py) px = 'size';
   return { x: px, y: py };

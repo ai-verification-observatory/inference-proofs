@@ -37,22 +37,22 @@ test('a step this prover has no figure for is passed over; its tab still opens i
 });
 
 test('a turn replaces the address with the side up; Back and Forward keep it', async ({ page, errors }) => {
-  await visit(page, '/learn/writing?prover=flashprove');
+  await visit(page, '/learn/proving?prover=flashprove');
   const n = await historyLength(page);
   const turn = page.locator('#stage .learn-turn');
-  await expect(turn).toHaveAttribute('aria-pressed', 'true');
-  await turn.click();
-  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove&side=front');
   await expect(turn).toHaveAttribute('aria-pressed', 'false');
+  await turn.click();
+  await expect.poll(() => at(page)).toBe('/learn/proving?prover=flashprove&side=back');
+  await expect(turn).toHaveAttribute('aria-pressed', 'true');
   expect(await historyLength(page)).toBe(n);
-  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'front');
+  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'back');
   await page.locator('#stage .learn-next').click();
-  await expect.poll(() => at(page)).toBe('/learn/proving?prover=flashprove');
+  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove');
   await settled(page, 600);
   await page.goBack();
-  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove&side=front');
+  await expect.poll(() => at(page)).toBe('/learn/proving?prover=flashprove&side=back');
   await settled(page, 600);
-  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'front');
+  await expect(page.locator('#stage .learn-cardbox .ipc')).toHaveAttribute('data-side', 'back');
   expect(errors).toEqual([]);
 });
 
@@ -92,15 +92,15 @@ test('a printed part of the card leads to its step', async ({ page, errors }) =>
 });
 
 test('the card is printed part by part: what a step has not reached is not printed', async ({ page, errors }) => {
-  await visit(page, '/learn/writing?prover=flashprove');
+  await visit(page, '/learn/proving?prover=flashprove');
   const card = page.locator('#stage .learn-cardbox .ipc');
-  await expect(card.locator('[data-part="total"]')).not.toHaveClass(/is-unprinted/);
+  await expect(card.locator('[data-part="proving"]')).not.toHaveClass(/is-unprinted/);
   await expect(card.locator('[data-part="proof-size"]')).toHaveClass(/is-unprinted/);
   await page.locator('#stage .learn-next').click();
-  await expect.poll(() => at(page)).toBe('/learn/proving?prover=flashprove');
+  await expect.poll(() => at(page)).toBe('/learn/writing?prover=flashprove');
   await settled(page, 700);
-  await expect(card).toHaveAttribute('data-side', 'front');
-  await expect(card.locator('.ipc-front [data-part="proving"]')).not.toHaveClass(/is-unprinted/);
+  await expect(card).toHaveAttribute('data-side', 'back');
+  await expect(card.locator('.ipc-back [data-part="total"]')).not.toHaveClass(/is-unprinted/);
   await expect(card.locator('.ipc-back [data-part="one-time"]')).toHaveClass(/is-unprinted/);
   expect(errors).toEqual([]);
 });

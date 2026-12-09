@@ -22,8 +22,8 @@ A system passes on a model when all six checks pass. A check that has not run ye
 
 ## The figure
 
-Within a model rung, the ladder ranks systems that passed and hold every required figure by a single number: **cost vs serving**. It divides what one more proved reply costs, generation included, by what serving the same reply without a proof costs.
+Within a model rung, the ladder ranks systems that passed and hold every required figure by a single number: **proving vs serving**. It divides what proving one more reply costs, once its tokens exist, by what serving the same reply without a proof costs. **Cost vs serving**, the whole proved reply with generation included, prints beside it.
 
 :::measured fraction
-Both sides are in USD per reply, at the rental price of the [[held hardware]] each one runs on. On the proving side, we count a [[further reply]]: the held time from the start of the `prove` call to the release of the session's last proof, divided by its replies. Work done once, such as committing to the weights, stands apart as [[one-time work]]. On the serving side, we run the model publisher's own release at full load. Systems on different models are never ranked against each other.
+Both sides are in USD per reply, at the rental price of the [[held hardware]] each one runs on. On the proving side, we count a [[further reply]]: the held time from the start of the `prove` call to the release of the session's last proof, divided by its replies, less the time spent generating the reply's tokens. Work done once, such as committing to the weights, stands apart as [[one-time work]]. On the serving side, we run the model publisher's own release at full load. Systems on different models are never ranked against each other.
 :::

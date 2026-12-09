@@ -1263,6 +1263,7 @@
               "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
               "slot": 1,
+              "proving_multiple": 20.0,
               "total_multiple": 40.0,
               "units": 1,
               "usd_per_reply": 0.02
@@ -1275,6 +1276,7 @@
               "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
               "slot": 2,
+              "proving_multiple": 20.0,
               "total_multiple": 40.0,
               "units": 1,
               "usd_per_reply": 0.02
@@ -1287,6 +1289,7 @@
               "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
               "slot": 3,
+              "proving_multiple": 20.0,
               "total_multiple": 40.0,
               "units": 1,
               "usd_per_reply": 0.02

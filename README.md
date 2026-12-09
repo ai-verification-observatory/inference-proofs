@@ -65,13 +65,13 @@ Several open-source systems can now cryptographically prove that a language mode
 The first three differences can be standardized away. The fourth cannot: two systems proving different statements are doing different work, not simply running faster or slower. Inference Proofs therefore standardizes what it can and **labels what it cannot**. It follows the spirit of [Ethproofs](https://ethproofs.org/) for zkVMs, with one addition for AI inference: the claim card.
 
 > [!IMPORTANT]
-> This project **runs** proof systems and ranks passing systems within each model rung by one measured figure: the cost of a proved reply as a multiple of serving it ([STANDARD.md §9](STANDARD.md#9-ranking)). It does not build or certify provers, and it never ranks systems across models.
+> This project **runs** proof systems and ranks passing systems within each model rung by one measured figure: the cost of proving a reply as a multiple of serving it ([STANDARD.md §9](STANDARD.md#9-ranking)). It does not build or certify provers, and it never ranks systems across models.
 
 ## What gets measured
 
 For one fixed request (512 prompt tokens, then a 512-token greedy reply, every reply token checked) on one open-weights model, [STANDARD.md](STANDARD.md) answers three questions:
 
-1. **Cost.** How many times more a proved reply costs than serving the same reply without a proof, on the hardware each one holds, in USD.
+1. **Cost.** How many times more proving a reply costs than serving the same reply without a proof, on the hardware each one holds, in USD; the whole proved reply, generation included, beside it.
 2. **Checks.** Whether the proof stands up to six tests we run ourselves.
 3. **Fidelity.** How close the proved replies are to the publisher's own model.
 

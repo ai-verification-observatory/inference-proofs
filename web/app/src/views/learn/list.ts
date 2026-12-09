@@ -1,7 +1,8 @@
 /* The 24 steps of Learn in 6 chapters, without their bodies: one request followed until the card is whole. What each
    step lights in the drawing, the part of the card it prints and the side it prints on, and which steps a prover has
    no figure for (nil: its tab stays, Next and Previous pass over it). The cost chapter opens on the headline, the
-   total multiple (STANDARD.md §4.2 #4, on the card's back), then its proving part (on the front). Pure. */
+   proving multiple on the front (STANDARD.md §4.2 #5, the one the order ranks by), then the whole reply, generation
+   included, on the back (#4). Pure. */
 import type { IP } from '../../data/ip';
 import { ALLP, CHECK_DRAW, CHECK_STEP, CRIT_DRAW, CRIT_STEP, has, perProof, type Step, whole } from './kinds';
 
@@ -37,20 +38,6 @@ export function stepList(ip: IP): Step[] {
       born: ['proof', 'verifier'],
     },
     {
-      id: 'writing',
-      ch: 1,
-      title: 'Generating and proving',
-      part: 'total',
-      side: 'back',
-      lit: ['prompt', 'model', 'reply', 'proof'],
-      brk: [
-        ['model', 'reply'],
-        ['proof', 'proof'],
-      ],
-      play: 'write',
-      nil: (c) => !whole(c),
-    },
-    {
       id: 'proving',
       ch: 1,
       title: 'Proving one reply',
@@ -64,6 +51,20 @@ export function stepList(ip: IP): Step[] {
       ],
       nil: (c) => !has(c.s.proving_x),
       ptag: (c) => (c.s.replies_per_proof ? perProof(c.s.replies_per_proof) : ''),
+    },
+    {
+      id: 'writing',
+      ch: 1,
+      title: 'Generating and proving',
+      part: 'total',
+      side: 'back',
+      lit: ['prompt', 'model', 'reply', 'proof'],
+      brk: [
+        ['model', 'reply'],
+        ['proof', 'proof'],
+      ],
+      play: 'write',
+      nil: (c) => !whole(c),
     },
     {
       id: 'one-time-work',

@@ -62,7 +62,7 @@ type OrderDef = {
   fmt: (v: number) => string;
 };
 export const ORDER: Record<Order, OrderDef> = {
-  board: { name: 'Rank', by: null, lead: (s) => val(s.total_x), fmt: fmt.x },
+  board: { name: 'Rank', by: null, lead: (s) => val(s.proving_x), fmt: fmt.x },
   size: { name: 'Proof size', by: (s) => val(s.proof_bytes), lead: null, fmt: fmt.mb },
   verify: { name: 'Verify time', by: (s) => val(s.verify_s), lead: null, fmt: fmt.s },
 };

@@ -95,26 +95,27 @@ NOT_ADOPTED = ("the rung's controls do not separate under top-token agreement (�
 @dataclass(frozen=True, slots=True)
 class RowSummary:
     """What §9 reads of one row: whether it passed the six checks and carries every required
-    figure, its pooled total multiple and each counted session's own."""
+    figure, its pooled proving multiple (§4.2 #5) and each counted session's own."""
 
     system: str
     passed: bool
     complete: bool
-    total: float | None = None
+    multiple: float | None = None
     sessions: tuple[float, ...] = ()
 
     @property
     def ranked(self) -> bool:
         """§4.1, §9: a row that passed the six checks with every figure of §4.2."""
-        return self.passed and self.complete and self.total is not None and bool(self.sessions)
+        return (self.passed and self.complete and self.multiple is not None
+                and bool(self.sessions))  # fmt: skip
 
 
 def placed_above(a: RowSummary, b: RowSummary, margin: float) -> bool:
-    """§9: A above B when A's pooled total multiple is at most (1 - margin) times B's and A's
-    highest session multiple is below B's lowest."""
-    if a.total is None or b.total is None or not a.sessions or not b.sessions:
+    """§9: A above B when A's pooled proving multiple is at most (1 - margin) times B's and
+    A's highest session proving multiple is below B's lowest."""
+    if a.multiple is None or b.multiple is None or not a.sessions or not b.sessions:
         return False
-    return a.total <= (1 - margin) * b.total and max(a.sessions) < min(b.sessions)
+    return a.multiple <= (1 - margin) * b.multiple and max(a.sessions) < min(b.sessions)
 
 
 def positions(rows: Sequence[RowSummary], margin: float) -> dict[str, int]:
@@ -1070,6 +1071,9 @@ class _RowTree:
         out: list[dict[str, object]] = []
         for f in self.row.figures:
             spent = None if f.per_reply is None or rate is None else usd(f.per_reply, rate)
+            # §4.2 #3, #5: the session's proving part, the held seconds less its generation
+            proving = None if rate is None or f.held is None or f.generation is None \
+                else usd((f.held - f.generation) / f.replies, rate)  # fmt: skip
             out.append({
                 "slot": f.session.slot, "run_id": f.session.run_id, "units": f.units,
                 "held_seconds_per_reply": f.per_reply,
@@ -1077,6 +1081,7 @@ class _RowTree:
                 else f.generation / f.replies,
                 "usd_per_reply": spent,
                 "total_multiple": None if spent is None or not b else spent / b,
+                "proving_multiple": None if proving is None or not b else proving / b,
                 "one_time_seconds": f.one_time_seconds,
                 "one_time_usd": f.one_time_usd(self.prices, self.row.profile)
                 if self.row.profile else None,
@@ -1216,9 +1221,9 @@ def _verifier_inputs(figures: Sequence[SessionFigures]) -> list[dict[str, object
 
 
 def _summary(row: _Row, tree: Mapping[str, object]) -> RowSummary:
-    total = tree.get("total_multiple")
-    value = total.get("value") if isinstance(total, Mapping) else None
-    own = [s.get("total_multiple") for s in tree.get("sessions") or ()]  # type: ignore[attr-defined]
+    pooled = tree.get("proving_multiple")
+    value = pooled.get("value") if isinstance(pooled, Mapping) else None
+    own = [s.get("proving_multiple") for s in tree.get("sessions") or ()]  # type: ignore[attr-defined]
     return RowSummary(row.system, row.passed, not tree.get("incomplete"),
                       float(value) if isinstance(value, int | float) else None,
                       tuple(float(v) for v in own if isinstance(v, int | float))

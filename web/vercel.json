@@ -257,17 +257,17 @@
       "source": "/method/"
     },
     {
-      "destination": "/axes/size/total",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/overview"
     },
     {
-      "destination": "/axes/size/total",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/overview.html"
     },
     {
-      "destination": "/axes/size/total",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/overview/"
     },
@@ -347,17 +347,17 @@
       "source": "/sash/"
     },
     {
-      "destination": "/axes/size/total",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/scale"
     },
     {
-      "destination": "/axes/size/total",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/scale.html"
     },
     {
-      "destination": "/axes/size/total",
+      "destination": "/axes/size/proving",
       "permanent": true,
       "source": "/scale/"
     },

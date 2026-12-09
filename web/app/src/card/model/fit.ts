@@ -83,7 +83,7 @@ export function miniWide(ip: IP): number {
     ...ip.rungs
       .flatMap((r) => r.systems)
       .map((s) => {
-        const x = val(s.total_x);
+        const x = val(s.proving_x);
         return x == null ? 0 : miniNeed(sig(x));
       }),
   );

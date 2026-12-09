@@ -8,7 +8,7 @@ This text says what the benchmark measures, why, and how. It is the only source 
 
 A system proves that a reply came from a committed model. For one fixed request on one open-weights model we answer three things:
 
-1. **Cost.** How many times more a proved reply costs than serving the same reply without a proof, on the hardware each one holds.
+1. **Cost.** How many times more proving a reply costs than serving the same reply without a proof, on the hardware each one holds; the whole proved reply, generation included, beside it.
 2. **Checks.** Whether the proof stands up to six tests we run ourselves.
 3. **Fidelity.** How close the proved replies are to the publisher's own model.
 
@@ -94,8 +94,8 @@ All timing comes from the harness monotonic clock. A proof is released when the 
 | 1 | Cost of a further reply `c` | Held-hardware seconds from the start of `prove` to the release of the session's last reply, over its `N` replies. Pooled over sessions: Σ held seconds ÷ Σ replies. Generation included wherever it happens (§4.3). Fixed work inside `prove` (weight or key load) is charged to `c`, so `N` prints with `c`; where the adapter marks it, it moves to `F`. | `gpu_s/request` or `instance_s/request`, and USD/reply; scope `prove.session`; range, `n` | What a provider pays per reply once the one-time work exists |
 | 2 | Generation part | Held seconds spent writing the reply's tokens, per reply (§4.3). | same as 1 | Separates serving from proving |
 | 3 | Proving part | `c` less generation | same as 1 | What proving adds once the tokens exist |
-| 4 | Total multiple | `c_USD / b_USD` (§4.5) | ratio; range over the same `b` | The headline: cost of proof relative to serving |
-| 5 | Proving multiple | proving part in USD ÷ `b_USD` | ratio; range | Cost for a provider who serves elsewhere and proves afterwards |
+| 4 | Total multiple | `c_USD / b_USD` (§4.5) | ratio; range over the same `b` | Cost of a proved reply, generation included, relative to serving; printed beside the ranking figure, it orders nothing |
+| 5 | Proving multiple | proving part in USD ÷ `b_USD` | ratio; range | The headline and the ranking figure (§9): what proving adds once the reply exists, for a provider who serves elsewhere and proves afterwards |
 | 6 | Proving batch | The workload's `shape.batch_size` | count | The proving part depends on it |
 | 7 | One-time work `F` | Held seconds from the start of `commit` to the start of `prove` (the commit call and the harness taking its files). With a stored setup: add the setup job's held seconds priced at its own profile's rate, and the restore time × held units. `info` and `setup` calls of the session are outside. Never divided by `N`. | `gpu_s`, scope `commit`; USD; mean, range, `n` | Work done once per pin and model, reused by every reply |
 | 8 | One-time mark | Fewest replies at which `F` is at most `one_time_share` (0.05) of the total: `ceil((1 − s)/s × F / c)`, `F` the mean over sessions and `c` pooled, both in USD | count | When `F` stops mattering |
@@ -304,8 +304,8 @@ Not stated: Not met. A single-party setup, a hardware key or a trusted key: Not 
 
 ## 9. Ranking
 
-- Rows that pass the six checks and are complete (§4.1) are ranked inside their rung by the total multiple. Nothing is ranked across rungs.
-- A ranks above B when A's pooled total multiple is at most 0.9 × B's and A's highest session multiple is below B's lowest. Why the margin: a position never rests on noise.
+- Rows that pass the six checks and are complete (§4.1) are ranked inside their rung by the proving multiple (§4.2 #5). Nothing is ranked across rungs. Why the proving multiple: it is the cost proving adds once the reply exists, measured the same way for every system, whichever copy writes the tokens; the total multiple (#4) prints beside it and orders nothing.
+- A ranks above B when A's pooled proving multiple is at most 0.9 × B's and A's highest session proving multiple is below B's lowest. Why the margin: a position never rests on noise.
 - Position = 1 + the number of rows above it; ties are allowed.
 - Order on a rung: ranked rows, then rows that have not passed or are incomplete (alphabetical, with their checks and figures and no position).
 - The stated security level (§4.2 #19, or "not stated") and the five criteria print beside every row. They never move a position.

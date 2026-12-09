@@ -52,9 +52,9 @@ MARGIN = 0.10
 STANDARD = "f" * 40  # the commit of STANDARD.md a test board names
 
 
-def row(system: str, total: float | None, sessions: tuple[float, ...] = (), *,
+def row(system: str, multiple: float | None, sessions: tuple[float, ...] = (), *,
         passed: bool = True, complete: bool = True) -> RowSummary:  # fmt: skip
-    return RowSummary(system, passed, complete, total, sessions)
+    return RowSummary(system, passed, complete, multiple, sessions)
 
 
 # ---------------------------------------------------------------- the order rule (§9)
@@ -69,12 +69,12 @@ def test_margin() -> None:
 
 
 def test_margin_boundary_is_inclusive() -> None:
-    """Exactly (1 - margin) times B's total is enough (`at most`)."""
+    """Exactly (1 - margin) times B's multiple is enough (`at most`)."""
     assert placed_above(row("a", 9.0, (8.9, 9.1)), row("b", 10.0, (9.5, 10.5)), MARGIN)
 
 
 def test_spread() -> None:
-    """Totals 40 % apart but A's highest session reaches B's lowest: neither is above."""
+    """Multiples 40 % apart but A's highest session reaches B's lowest: neither is above."""
     a, b = row("a", 6.0, (4.0, 6.0, 10.0)), row("b", 10.0, (10.0, 10.0, 10.0))
     assert not placed_above(a, b, MARGIN)
     assert not placed_above(b, a, MARGIN)
@@ -204,6 +204,7 @@ def test_a_complete_passing_row_is_ranked(tree: Tree, monkeypatch: pytest.Monkey
     assert r["security"]["words"] == "at most 2^-128 per reply"
     assert (r["proved_precision"]["scope"], r["proved_precision"]["bits"]) == ("all", 16)
     assert [s["total_multiple"] for s in r["sessions"]] == [pytest.approx(40.0)] * 3
+    assert [s["proving_multiple"] for s in r["sessions"]] == [pytest.approx(20.0)] * 3
     assert b["date"] == "2026-12-04"
 
 
@@ -345,22 +346,25 @@ def test_verify_time_comes_only_from_a_hosted_cpu_reverify(
     assert (figures(r), r["position"]) == ([13], None)
 
 
-def test_rows_are_ordered_by_their_total_multiples(
+def test_rows_are_ordered_by_their_proving_multiples(
     tree: Tree, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The other system's replies come at 100 to 240 s: (240 - 40) / 5 = 40 GPU-s a reply, a
-    multiple of 80; SASH's 40 is at most 0.9 x 80 and its sessions all below the other's, so
-    SASH holds position 1 and the other 2."""
+    """§9 ranks by the proving multiple, not the total. The other system's replies come at 200
+    to 240 s after generation from 40 to 220 s: (240 - 40) / 5 = 40 GPU-s a reply, a total
+    multiple of 80 (SASH's: 40), of which 180 / 5 = 36 generation, so a proving part of 4 GPU-s,
+    a proving multiple of 0.004 / 0.0005 = 8. 8 is at most 0.9 x SASH's 20 and every session
+    of the other is below SASH's, so the other holds position 1 and SASH 2."""
     complete(tree, monkeypatch, systems=(SYSTEM,))
     tree.add_system(RUNG, "other", "l1-other")
-    three_sessions(tree, system="other", workload="l1-other", generation=(40.0, 90.0),
-                   groups=((100, 1), (150, 1), (200, 1), (220, 1), (240, 1)))  # fmt: skip
+    three_sessions(tree, system="other", workload="l1-other", generation=(40.0, 220.0),
+                   groups=((200, 1), (210, 1), (220, 1), (230, 1), (240, 1)))  # fmt: skip
     tree.workload("l1-other")
     fidelity(tree)
     b = board(tree)
     rows = b["rungs"][1]["rows"]
-    assert [(r["system"], r["position"]) for r in rows] == [(SYSTEM, 1), ("other", 2)]
-    assert math.isclose(value(rows[1]["total_multiple"]), 80.0)
+    assert [(r["system"], r["position"]) for r in rows] == [("other", 1), (SYSTEM, 2)]
+    assert math.isclose(value(rows[0]["total_multiple"]), 80.0)
+    assert math.isclose(value(rows[0]["proving_multiple"]), 8.0)
 
 
 def test_the_multiple_is_a_ratio_of_usd(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:

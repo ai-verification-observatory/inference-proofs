@@ -68,15 +68,15 @@ describe('the steps', () => {
   it('Next and Previous pass over a step a prover has no figure for; its tab stays', () => {
     const fp = d.board.system('flashprove');
     if (!fp) throw new Error('no flashprove');
-    /* flashprove with no total multiple: the headline of the cost has no figure */
+    /* flashprove with no proving multiple: the headline of the cost has no figure */
     const failed = { v: null, unit: 'ratio', n: null, min: null, max: null, reason: 'step_failed' };
-    const c = ctx({ ...fp, total_x: failed });
-    expect(S.isNil(S.index('writing'), c)).toBe(true);
-    expect(S.from(S.index('statement'), 1, c)).toBe(S.index('proving'));
-    expect(S.from(S.index('proving'), -1, c)).toBe(S.index('statement'));
-    expect(S.chapterStart(1, c)).toBe(S.index('proving'));
-    expect(S.chapterStart(1, ctx({ ...fp, total_x: { ...failed, v: 1240, reason: undefined } }))).toBe(
-      S.index('writing'),
+    const c = ctx({ ...fp, proving_x: failed });
+    expect(S.isNil(S.index('proving'), c)).toBe(true);
+    expect(S.from(S.index('statement'), 1, c)).toBe(S.index('writing'));
+    expect(S.from(S.index('writing'), -1, c)).toBe(S.index('statement'));
+    expect(S.chapterStart(1, c)).toBe(S.index('writing'));
+    expect(S.chapterStart(1, ctx({ ...fp, proving_x: { ...failed, v: 40.85, reason: undefined } }))).toBe(
+      S.index('proving'),
     );
   });
   it('name the sixth check apart from the criterion', () => {

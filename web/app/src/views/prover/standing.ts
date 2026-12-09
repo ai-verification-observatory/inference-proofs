@@ -65,10 +65,10 @@ export type HeadView = {
   missing: string[];
   /* the publisher's words on soundness at the pin, or none read (§4.2 #19) */
   security: string | null;
-  /* generating and proving one reply against serving it, the card's own figure and the headline */
+  /* proving one reply against serving it, the card's own figure and the headline, the one the order ranks by (§9) */
   lead: Claim;
-  /* proving one reply against serving it */
-  proving: Claim;
+  /* generating and proving one reply against serving it */
+  total: Claim;
   /* why serving has no figure, under each multiple */
   cause: string | null;
   per: string;
@@ -93,8 +93,8 @@ export function headView(c: Ctx): HeadView {
     rank: rankOf(s),
     missing: s.incomplete.map(missingWords),
     security: s.security?.words ?? null,
-    lead: claimOf(s.total_x),
-    proving: claimOf(s.proving_x),
+    lead: claimOf(s.proving_x),
+    total: claimOf(s.total_x),
     cause: served == null ? r.serving.cause : null,
     per: `${plural(s.replies_per_proof ?? 0, 'reply', 'replies')} per proof`,
     sum: val(s.total_x) == null ? null : parts,
@@ -146,6 +146,6 @@ export function factsOf(c: Ctx): Fact[] {
 
 /* the name strip that rides over the rail under 1180 px: the prover, its model in its first three words, its figure */
 export function stripOf(c: Ctx): { model: string; x: string | null } {
-  const tx = val(c.s.total_x);
-  return { model: c.s.rungRef.model.split(' ').slice(0, 3).join(' '), x: tx == null ? null : sig(tx) };
+  const px = val(c.s.proving_x);
+  return { model: c.s.rungRef.model.split(' ').slice(0, 3).join(' '), x: px == null ? null : sig(px) };
 }

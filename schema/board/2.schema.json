@@ -582,6 +582,14 @@
                   "null"
                 ]
               },
+              "proving_multiple": {
+                "$comment": "STANDARD.md §4.2 #5, §9: the session's own proving multiple, which the order rule compares",
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
               "total_multiple": {
                 "minimum": 0,
                 "type": [
@@ -612,6 +620,7 @@
               "one_time_usd",
               "run_id",
               "slot",
+              "proving_multiple",
               "total_multiple",
               "units",
               "usd_per_reply"

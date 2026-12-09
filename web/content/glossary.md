@@ -216,7 +216,7 @@ The unique polynomial, linear in each individual variable, that agrees with a ta
 
 ### Multiple
 
-The headline ranking metric: a [[further reply]]'s cost in USD divided by the serving baseline's USD per reply at full load. The ladder labels it Cost vs serving and includes generation. A row ranks above another only when its multiple is at most 0.9 times the other's and its highest session is below the other's lowest ([order rule](/checks#order)).
+A cost in USD divided by the serving baseline's USD per reply at full load. Two are printed: Proving vs serving, the proving part of a [[further reply]], which a row is ranked by, and Cost vs serving, the whole further reply with generation included, printed beside it. A row ranks above another only when its proving multiple is at most 0.9 times the other's and its highest session is below the other's lowest ([order rule](/checks#order)).
 
 ### Next step
 
@@ -296,7 +296,7 @@ The software that generates a proof (and, by extension, the party running it). T
 
 ### Proving vs serving
 
-The proving part of a [[further reply]] (the further reply less its generation) in USD, divided by the [[serving baseline]]'s USD per reply. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. Printed beside Cost vs serving ([the cost rule](/checks#multiple)).
+The proving part of a [[further reply]] (the further reply less its generation) in USD, divided by the [[serving baseline]]'s USD per reply. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. The figure a row is ranked by, with Cost vs serving printed beside it ([the cost rule](/checks#multiple)).
 
 ### Publisher
 

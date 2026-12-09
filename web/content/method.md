@@ -38,7 +38,7 @@ The serving engine runs with its default settings and three flags, rather than c
 
 ## Order and the glyph
 
-A row's [position](/checks#order) depends on its total multiple alone: one row ranks above another only when its multiple is at most 0.9 times the other's and its highest session is below the other's lowest, so a position never rests on noise ([ranking](repo:STANDARD.md#9-ranking)). The publisher's stated [[security level]], or "not stated", is printed beside every row and moves no position. Black-box tests cannot distinguish 60 bits of security from 128, and different systems' stated numbers are not directly comparable without recomputing their underlying bounds.
+A row's [position](/checks#order) depends on its proving multiple alone (proving vs serving, the cost proving adds once the reply exists; the whole reply's cost vs serving prints beside it): one row ranks above another only when its proving multiple is at most 0.9 times the other's and its highest session is below the other's lowest, so a position never rests on noise ([ranking](repo:STANDARD.md#9-ranking)). The publisher's stated [[security level]], or "not stated", is printed beside every row and moves no position. Black-box tests cannot distinguish 60 bits of security from 128, and different systems' stated numbers are not directly comparable without recomputing their underlying bounds.
 
 On the [[glyph]], whenever a publisher's documentation is silent on a property, we grade that petal **Not stated**, because users cannot rely on an unstated guarantee. Passing a check never upgrades a petal beyond what the publisher states, since rejecting a few specific edits does not prove soundness. Finally, the glyph never changes a system's ranking position.
 

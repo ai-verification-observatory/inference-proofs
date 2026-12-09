@@ -30,7 +30,7 @@ export function ownEntries(b: Board): FinderEntry[] {
   const places: ReadonlyArray<readonly [string, string, string?]> = [
     ['Provers', ''],
     ['Learn', 'learn'],
-    ['Compare', 'axes/size/total', 'plot versus side by side'],
+    ['Compare', 'axes/size/proving', 'plot versus side by side'],
     ['Who runs it', 'about', 'about who contact contest correction ties mandate run by built by partners'],
     ['Glossary', 'glossary'],
     ['Autoresearch', 'autoresearch'],

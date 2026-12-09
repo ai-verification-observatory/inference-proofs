@@ -77,7 +77,7 @@ export function modelFront(r: Rung): ModelFrontView {
     lead = { at: 'figure', label: 'Serving one reply', numeral, unit, size: fit, after: '' };
   }
   const row = (s: System): ListRow => {
-    const x = val(s.total_x);
+    const x = val(s.proving_x);
     return { id: s.id, name: s.name, value: x == null ? NIL : times(x), nil: x == null };
   };
   /* the provers under their standing's word (Passed, Incomplete, Not passed...), in the order they are shown */

@@ -4,7 +4,7 @@ Instructions for coding agents (and humans) working in this repository. Read thi
 
 ## What this project is
 
-An open benchmark for provable inference. Level 1 (`levels/L1.yaml`) is a ladder of open-weights models. On each rung, every system we can run at a public pin, with no source change of ours, gets one fixed request, six checks we run ourselves and one figure: the cost of a proved reply as a multiple of serving it. Rows that pass the six checks and carry every required figure are ranked by that multiple inside their rung, never across rungs (STANDARD.md §9). It runs provers; it does not build or certify them.
+An open benchmark for provable inference. Level 1 (`levels/L1.yaml`) is a ladder of open-weights models. On each rung, every system we can run at a public pin, with no source change of ours, gets one fixed request, six checks we run ourselves and one figure: the cost of proving a reply as a multiple of serving it. Rows that pass the six checks and carry every required figure are ranked by that multiple inside their rung, never across rungs (STANDARD.md §9). It runs provers; it does not build or certify them.
 
 ## Source of truth
 

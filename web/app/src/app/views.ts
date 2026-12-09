@@ -3,7 +3,7 @@
    back. A view is defined by its routes (app/router.tsx) and its def module (views/<family>/def.ts). */
 
 /* Compare's first address: the plot of proving cost by model size (views/provers/def.ts axesCanon writes it the same) */
-export const COMPARE_HREF = '/axes/size/total';
+export const COMPARE_HREF = '/axes/size/proving';
 
 /* the one thing of the bar that is lit: a place, Who runs it ('about', no place lit), or nothing */
 export type Place = 'provers' | 'compare' | 'learn' | 'about' | null;

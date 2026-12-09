@@ -1,5 +1,6 @@
-/* What the steps of the cost say (Draft, lines.ts): generating and proving one reply (the headline, STANDARD.md §4.2
-   #4), proving one reply (#5), the one-time work (#7), each in USD. Pure; figures through lib/format.ts. */
+/* What the steps of the cost say (Draft, lines.ts): proving one reply (the headline, the figure the order ranks by,
+   STANDARD.md §4.2 #5, §9), generating and proving one reply (#4), the one-time work (#7), each in USD. Pure; figures
+   through lib/format.ts. */
 import { causeOf } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import type { LearnWords } from '../../data/learn';
