@@ -45,7 +45,7 @@ KEPT_TIME = "the trial script's wall clock"
 PETAL_TERM = {
     "unforgeable": "soundness",
     "weights_hidden": "zero knowledge of the weights",
-    "faithful_model": "quantization error, in matched leading tokens",
+    "faithful_model": "quantization error, in top-token agreement at fresh positions",
     "machine_checked": "machine-checked soundness proof",
     "no_trusted_party": "trusted setup or party",
 }
@@ -165,7 +165,7 @@ NEEDS_NO_BAR = (
 NEEDS_TINY = {
     "unforgeable": "a proved bound of 2^-128 for {run}",
     "weights_hidden": "a zero-knowledge theorem for the exact setup we run",
-    "faithful_model": "an average shown above {green} tokens",
+    "faithful_model": "an average shown above {green} % top-token agreement",
     "machine_checked": "a rebuilt formal proof covering {run}",
     "no_trusted_party": "an explicit publisher statement: cryptography only, no setup secret",
 }
@@ -182,7 +182,8 @@ GAP = {
     "program_none": "The stated bound does not name a verifier.",
     "zk_batch": "The theorem covers one request per proof, not our {n}-reply batches.",
     "zk_run": "The theorem does not cover the exact setup we run.",
-    "above": "Our test has not shown an average above {value} matched tokens, as {to} requires.",
+    "above": "Our test has not shown an average above {value} % top-token agreement, as {to} "
+    "requires.",
     "reach_stated": "The formal proof stops at {stated} and does not cover {run}.",
     "reach_none": "No formal proof covers {run}, the verifier we run.",
     "rests_sentence": "No single publisher sentence says checking rests on cryptography alone.",
@@ -207,7 +208,7 @@ NEEDS_SHORT = {
     "unforgeable": "a proved bound of at most 2^-128 on a fake reply passing the verifier we run",
     "weights_hidden": "a theorem proving that proofs of the exact setup we run reveal nothing "
     "about the weights",
-    "faithful_model": "an average shown above {green} matched leading tokens in a one-at-a-time "
+    "faithful_model": "an average shown above {green} % top-token agreement in a one-at-a-time "
     "fidelity run",
     "machine_checked": "a machine-checked theorem, rebuilt by us, proving that the verifier we "
     "run rejects fake replies",

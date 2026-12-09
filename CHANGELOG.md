@@ -11,6 +11,7 @@ Every pull request that changes the public API, a schema, or the methodology add
 - `STANDARD.md` replaces `rfcs/`, `docs/SPEC.md`, `docs/spec/` and `docs/PRD.md`: one text says what is measured, why and how.
 - Every prover row runs on `prover-h200-hosted` (one H200), whatever its publisher measures on (§4.6). The CPU prover profile, its instance-hour price and the probe on each candidate are gone.
 - Cost is held GPU-seconds (§4.2, §4.6): no figure is in USD and no price is read. The multiples are ratios of held GPU-seconds over the baseline's, counted per GPU of its H200 serving profile; the one-time mark is computed from GPU-seconds. A job's cost estimate before launch is its seconds × its flavor's list rate (`docs/runbooks/hf-jobs.md`), a planning number (§10.2).
+- The FIDELITY check and the Fidelity criterion both read top-token agreement over fresh positions (§7.3, §7.4, §8.4): the check against the best damaged copy, the criterion's thresholds at the honest copies' midpoints. Matched leading tokens are a detail (§7.2).
 
 ### Changed
 

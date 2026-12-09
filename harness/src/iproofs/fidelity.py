@@ -1,5 +1,5 @@
-"""The FIDELITY check of a rung (STANDARD.md §7.1 to §7.3), matched leading tokens (§7.2, a
-detail) and the steps of §8.4, CPU only.
+"""The FIDELITY check of a rung (STANDARD.md §7.1 to §7.3), the steps of §8.4 and matched
+leading tokens (§7.2, a detail), CPU only.
 
 `iproofs fidelity run` stores the reference's and the controls' greedy replies and llama.cpp's
 KL logs under `results/<release>/fidelity/<rung>/` (systems/ref-fidelity); `iproofs top-token run`
@@ -9,7 +9,7 @@ counted sessions against them, every time, in memory: nothing derived from them 
 change of the counted sessions changes the state with no record rewritten (§12).
 
 - §7.2: a reply's matched leading tokens, the number of leading tokens equal to the reference
-  reply (0 to 512): a detail (§4.8), and the score of §8.4's steps.
+  reply (0 to 512): a detail (§4.8).
 - §7.3: "A scores above B" is a paired one-sided sign-flip test on the per-prompt score
   differences A - B, statistic the mean difference, p < alpha. The p-value convention:
   p = #{sign vectors s : sum(s_i d_i) >= sum(d_i)} / #{sign vectors counted}, ties counted as
@@ -31,15 +31,16 @@ change of the counted sessions changes the state with no record rewritten (§12)
   agreement scores above the bar's, paired by prompt, `failed` when the bar's scores above the
   row's, else `undecided`, `not resolved`; a row whose replies are not all scored is
   `undecided`, `not run`, with the cause.
-- §8.4: T_green is the midpoint of the reference rerun's and Q8_0's mean matched leading
-  tokens, T_upper of Q8_0's and Q4_K_M's. A row is shown above a threshold
-  T = (S_a + S_b) / (2n), S the two controls' score sums over the n prompts, when the paired
-  test on the per-prompt differences d_i = 2 s_i - (a_i + b_i) gives p < alpha, a_i and b_i
-  the two controls' scores on prompt i: the row's score against the two controls' midpoint on
-  the same prompt, doubled so the differences stay integers (exact count, no float rounding).
-  The mean of d is 2 (mean(s) - T), so the statistic is the row's distance to T; pairing by
-  prompt removes the prompt-to-prompt spread the row and the controls share. Seeds:
-  `pair_seed(randomness, system, "T_green" or "T_upper")`.
+- §8.4: the scores are §7.3's, each reply's own top-token agreement, an exact fraction.
+  T_green is the midpoint of the reference rerun's and Q8_0's mean score over the n prompts,
+  T_upper of Q8_0's and Q4_K_M's: T = (S_a + S_b) / (2n), S the two controls' score sums. A
+  row is shown above T when the paired test on the per-prompt differences
+  d_i = 2 s_i - (a_i + b_i) gives p < alpha, a_i and b_i the two controls' scores on prompt i:
+  the row's score against the two controls' midpoint on the same prompt, doubled, then scaled
+  to integers by `integer_diffs` (exact count, no float rounding). The mean of d is
+  2 (mean(s) - T), so the statistic is the row's distance to T; pairing by prompt removes the
+  prompt-to-prompt spread the row and the controls share. Seeds:
+  `pair_seed(randomness, system, "T_green" or "T_upper")`. T and the means print in percent.
 - §4.8: each control's KL figure is a `quantity/1` value in nats per token, measured by
   llama.cpp (`Mean    KLD:` of `llama-perplexity --kl-divergence`), never gating.
 """
@@ -75,6 +76,7 @@ KL_UNIT = Unit.NAT_PER_TOKEN.value  # §4.8: mean KL divergence per token, in na
 KL_NOTE = "measured by llama.cpp on the control's own file over the rung's KL windows"
 NOT_RESOLVED = "not resolved"
 NOT_RUN = "not run"
+NO_SCORES = "not scored: no top-token scores stored for the rung"
 RUN_RECORD = "fidelity-run.json"
 # The constants a fidelity record used and must share with the level to count (§3.1)
 FIDELITY_CONSTANTS = ("request", "prompts", "fidelity")
@@ -236,10 +238,16 @@ def mean(scores: Sequence[int]) -> float | None:
     return sum(scores) / len(scores) if scores else None
 
 
+def mean_percent(scores: Sequence[Fraction]) -> float | None:
+    """§8.4: the mean of per-reply agreements, in percent."""
+    return float(sum(scores, Fraction(0)) / len(scores) * 100) if scores else None
+
+
 @dataclass(frozen=True, slots=True)
 class ControlResult:
     """One control of §7.1 as run: its matched leading tokens against the reference (§7.2, a
-    detail and §8.4's scale), or why it has none."""
+    detail), its replies' top-token agreement (§7.3, §8.4's scale) or why it has none, or why
+    it has no replies."""
 
     id: str
     kind: Literal["honest", "damaged"]
@@ -248,10 +256,16 @@ class ControlResult:
     scores: tuple[int, ...] = ()
     cause: str | None = None
     kl: Mapping[str, object] | None = None
+    agreement: tuple[Fraction, ...] = ()
+    agreement_cause: str | None = None
 
     @property
     def mean_prefix(self) -> float | None:
         return mean(self.scores) if self.status == "ok" else None
+
+    @property
+    def mean_agreement(self) -> float | None:
+        return mean_percent(self.agreement)
 
     def record(self) -> dict[str, object]:
         return {
@@ -262,6 +276,7 @@ class ControlResult:
             "cause": self.cause,
             "scores": list(self.scores),
             "mean_prefix": self.mean_prefix,
+            "mean_agreement": self.mean_agreement,
             "kl": dict(self.kl) if self.kl else None,
         }
 
@@ -269,12 +284,10 @@ class ControlResult:
 @dataclass(frozen=True, slots=True)
 class Bar:
     """§7.3: the damaged control with the highest top-token agreement on the rung, with its
-    replies' scores in prompt order and the rung's stored scores they were read from, which
-    score the rows too."""
+    replies' scores in prompt order."""
 
     control: str
     scores: tuple[ReplyScore, ...]
-    rung: RungScores
 
     @property
     def percent(self) -> float:
@@ -311,30 +324,28 @@ def choose_bar(
         found = scored.figure(ident, replies)
         if found.cause is not None:
             return NoBar(NOT_RUN, f"{ident} is {found.cause}")
-        bars.append(Bar(ident, found.scores, scored))
+        bars.append(Bar(ident, found.scores))
     # max returns the first of equal values: a tie goes to the control listed first
     return max(bars, key=lambda b: pooled(b.scores))
 
 
 @dataclass(frozen=True, slots=True)
 class Threshold:
-    """One step threshold (§8.4): the two controls it is the midpoint of, their score
-    sums a_i + b_i on each of the `n` prompts, in prompt order, or the cause it has none."""
+    """One step threshold (§8.4): the two controls it is the midpoint of, their top-token
+    agreement sums a_i + b_i on each of the `n` prompts, in prompt order, or the cause it has
+    none."""
 
     name: str  # T_green or T_upper
     controls: tuple[str, ...]
     n: int
-    sums: tuple[int, ...] | None
+    sums: tuple[Fraction, ...] | None
     cause: str | None
 
     @property
-    def total(self) -> int | None:
-        """S_a + S_b over the n prompts."""
-        return None if self.sums is None else sum(self.sums)
-
-    @property
     def value(self) -> float | None:
-        return None if self.sums is None else sum(self.sums) / (2 * self.n)
+        """T in percent: (S_a + S_b) / (2n)."""
+        return None if self.sums is None else float(sum(self.sums, Fraction(0)) / (2 * self.n)
+                                                    * 100)  # fmt: skip
 
     def record(self) -> dict[str, object]:
         return {"controls": list(self.controls), "value": self.value, "cause": self.cause}
@@ -361,13 +372,15 @@ def _threshold(name: str, named: Sequence[tuple[ControlResult | None, str]], n: 
             cause = f"no {label} control on this rung"
         elif found.status != "ok":
             cause = f"{found.id} failed"
-        elif len(found.scores) != n:
-            cause = f"{found.id} has {len(found.scores)} scores for {n} prompts"
+        elif found.agreement_cause is not None:
+            cause = f"{found.id} is {found.agreement_cause}"
+        elif len(found.agreement) != n:
+            cause = f"{found.id} has {len(found.agreement)} scores for {n} prompts"
         if cause:
             break
     if cause is not None:
         return Threshold(name, ids, n, None, cause)
-    a, b = (c.scores for c, _ in named if c is not None)
+    a, b = (c.agreement for c, _ in named if c is not None)
     return Threshold(name, ids, n, tuple(x + y for x, y in zip(a, b, strict=True)), None)
 
 
@@ -385,12 +398,13 @@ def thresholds(
     }
 
 
-def step_diffs(scores: Sequence[int], sums: Sequence[int]) -> list[int]:
-    """§8.4: the paired differences d_i = 2 s_i - (a_i + b_i) of the row's score on prompt
-    i against the midpoint of the two controls' scores on that prompt, doubled to stay integers."""
+def step_diffs(scores: Sequence[Fraction], sums: Sequence[Fraction]) -> list[int]:
+    """§8.4: the paired differences d_i = 2 s_i - (a_i + b_i) of the row's score on prompt i
+    against the midpoint of the two controls' scores on that prompt, doubled, as integers in the
+    same ratios (`integer_diffs`)."""
     if len(scores) != len(sums):
         raise ValueError(f"{len(scores)} scores for {len(sums)} control sums")
-    return [2 * s - c for s, c in zip(scores, sums, strict=True)]
+    return integer_diffs([2 * s for s in scores], sums)
 
 
 @dataclass(frozen=True, slots=True)
@@ -417,11 +431,12 @@ class StepTest:
 
 def step_tests(
     system: str,
-    scores: Sequence[int],
+    scores: Sequence[Fraction],
     steps: Mapping[str, Threshold],
     rule: SignFlipRule,
 ) -> dict[str, StepTest | None]:
-    """The row's test over each threshold; None where the threshold has no value."""
+    """The row's test over each threshold on its replies' top-token agreement in prompt order;
+    None where the threshold has no value."""
     out: dict[str, StepTest | None] = {}
     for key, t in steps.items():
         n = len(scores)
@@ -441,7 +456,8 @@ def step_tests(
 @dataclass(frozen=True, slots=True)
 class RowResult:
     """A row's FIDELITY state (§7.3) with its cause and why, its matched leading tokens (§7.2, a
-    detail), its two tests against the bar and its tests over §8.4's thresholds."""
+    detail), its replies' top-token agreement, its two tests against the bar and its tests over
+    §8.4's thresholds."""
 
     system: str
     state: State
@@ -451,16 +467,22 @@ class RowResult:
     p_above_bar: float | None = None
     p_below_bar: float | None = None
     tests: tuple[PairTest, ...] = field(default=())
-    step_tests: Mapping[str, StepTest | None] | None = None  # None: the row has no scores
+    agreement: tuple[Fraction, ...] = ()
+    step_tests: Mapping[str, StepTest | None] | None = None  # None: the row is not scored
 
     @property
     def mean_prefix(self) -> float | None:
         return mean(self.scores)
 
+    @property
+    def mean_agreement(self) -> float | None:
+        return mean_percent(self.agreement)
+
     def record(self) -> dict[str, object]:
         return {
             "scores": list(self.scores),
             "mean_prefix": self.mean_prefix,
+            "mean_agreement": self.mean_agreement,
             "p_above_bar": self.p_above_bar,
             "p_below_bar": self.p_below_bar,
             "state": self.state,
@@ -473,12 +495,11 @@ class RowResult:
 
 
 def against_bar(
-    system: str, row: Sequence[ReplyScore], bar: Bar, rule: SignFlipRule
+    system: str, mine: Sequence[Fraction], bar: Bar, rule: SignFlipRule
 ) -> tuple[State, PairTest, PairTest]:
     """§7.3: the row's state from its replies' top-token agreement against the bar's, paired by
     prompt: held when the row scores above the bar, failed when the bar scores above the row,
     else undecided; and the two tests."""
-    mine = [reply_agreement(s) for s in row]
     theirs = [reply_agreement(s) for s in bar.scores]
     above = beats(system, mine, bar.control, theirs, rule)
     below = beats(bar.control, theirs, system, mine, rule)
@@ -584,11 +605,26 @@ StoredControl = tuple[
 ]
 
 
+def with_agreement(
+    control: ControlResult, replies: Sequence[Sequence[int]] | None, scored: RungScores | None
+) -> ControlResult:
+    """A control that ran, with its replies' top-token agreement from the rung's stored scores
+    (§7.3), or why it has none."""
+    if control.status != "ok" or replies is None:
+        return control
+    if scored is None:
+        return dataclasses.replace(control, agreement_cause=NO_SCORES)
+    found = scored.figure(control.id, replies)
+    if found.cause is not None:
+        return dataclasses.replace(control, agreement_cause=found.cause)
+    return dataclasses.replace(control, agreement=tuple(reply_agreement(s) for s in found.scores))
+
+
 @dataclass(frozen=True, slots=True)
 class RungFidelity:
-    """A rung's controls, the bar of §7.3 and the stored top-token scores every row is tested
-    against, and its controls' matched leading tokens (§7.2) with the two step thresholds of
-    §8.4."""
+    """A rung's controls with their matched leading tokens (§7.2) and top-token agreement, the
+    bar of §7.3, the two step thresholds of §8.4 and the stored top-token scores every row is
+    scored by (None when none are stored)."""
 
     rule: SignFlipRule
     reference: tuple[tuple[int, ...], ...]
@@ -596,6 +632,7 @@ class RungFidelity:
     bar: Bar | NoBar
     steps: Mapping[str, Threshold]
     engine: Mapping[str, object]
+    scored: RungScores | None
 
     @classmethod
     def score(
@@ -607,35 +644,40 @@ class RungFidelity:
         scored: RungScores | None,
     ) -> "RungFidelity":
         """`controls` in level-file order; `scored` the rung's stored top-token scores."""
-        results = [(spec, score_control(spec, replies, reference, cause=cause, kl=kl))
+        results = [(spec, with_agreement(score_control(spec, replies, reference, cause=cause,
+                                                       kl=kl), replies, scored))
                    for spec, replies, cause, kl in controls]  # fmt: skip
         damaged = [(c.id, replies) for (_, replies, _, _), (_, c) in zip(controls, results,
                    strict=True) if c.kind == "damaged" and c.status == "ok"
                    and replies is not None]  # fmt: skip
         return cls(rule, tuple(tuple(r) for r in reference), tuple(results),
                    choose_bar(damaged, scored), thresholds(results, len(reference)),
-                   dict(engine))  # fmt: skip
+                   dict(engine), scored)  # fmt: skip
 
     def row(
         self, system: str, replies: Sequence[Sequence[int]] | None, missing_cause: str = NOT_RUN
     ) -> RowResult:
         """The row's state from its replies in prompt order (None without its counted sessions:
-        `undecided` with `missing_cause`), its matched leading tokens and its test over each
-        step threshold."""
+        `undecided` with `missing_cause`), its matched leading tokens, its replies' top-token
+        agreement and its test over each step threshold."""
         if replies is None:
             return RowResult(system, "undecided", missing_cause, NO_ROW)
         if len(replies) != len(self.reference):
             raise ValueError(f"{system}: {len(replies)} replies for {len(self.reference)} prompts")
         scores = tuple(matched_prefix(r, ref) for r, ref in zip(replies, self.reference,
                                                                  strict=True))  # fmt: skip
-        found = RowResult(system, "undecided", NOT_RESOLVED, None, scores,
-                          step_tests=step_tests(system, scores, self.steps, self.rule))  # fmt: skip
+        found = RowResult(system, "undecided", NOT_RESOLVED, None, scores)
+        figure = None if self.scored is None else self.scored.figure(system, replies)
+        if figure is not None and figure.cause is None:
+            mine = tuple(reply_agreement(s) for s in figure.scores)
+            tests = step_tests(system, mine, self.steps, self.rule)
+            found = dataclasses.replace(found, agreement=mine, step_tests=tests)
         if isinstance(self.bar, NoBar):
             return dataclasses.replace(found, cause=self.bar.cause, note=self.bar.why)
-        figure = self.bar.rung.figure(system, replies)
-        if figure.cause is not None:
-            return dataclasses.replace(found, cause=NOT_RUN, note=f"the row is {figure.cause}")
-        state, above, below = against_bar(system, figure.scores, self.bar, self.rule)
+        if figure is None or figure.cause is not None:
+            why = NO_SCORES if figure is None else figure.cause
+            return dataclasses.replace(found, cause=NOT_RUN, note=f"the row is {why}")
+        state, above, below = against_bar(system, found.agreement, self.bar, self.rule)
         return dataclasses.replace(
             found, state=state, cause=None if state != "undecided" else NOT_RESOLVED,
             p_above_bar=above.p, p_below_bar=below.p, tests=(above, below))  # fmt: skip

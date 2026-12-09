@@ -238,7 +238,7 @@ An accepted C1, C2, C3 or P1 trial prints `failed` once upstream's own command, 
 
 ### 7.2 Matched leading tokens (detail)
 
-Per reply, the count of leading tokens equal to the reference reply (0 to 512). The row's replies are the claimed replies of its accepted proofs over its 3 counted sessions (`n = 3·N`). The row's mean prints one step down (§4.8) and scores the Fidelity criterion's steps (§8.4); no check reads it. Why it left the check: one prompt on which every copy, honest or damaged, writes the reference's 512 tokens adds the same amount to every mean, and on GPT-2 it held every mean within a few tokens of the bar, so the test separated nothing.
+Per reply, the count of leading tokens equal to the reference reply (0 to 512). The row's replies are the claimed replies of its accepted proofs over its 3 counted sessions (`n = 3·N`). The row's mean prints one step down (§4.8); no check or criterion reads it. Why it left the check: one prompt on which every copy, honest or damaged, writes the reference's 512 tokens adds the same amount to every mean, and on GPT-2 it held every mean within a few tokens of the bar, so the test separated nothing.
 
 ### 7.3 The bar and the test
 
@@ -290,9 +290,10 @@ Not met if the verifier gets the weights or the publisher says the weights are n
 
 ### 8.4 Fidelity: closeness to the original model (our test)
 
-- Thresholds from honest controls' matched leading tokens (§7.2) on the same prompts: `T_green = (mean(rerun) + mean(Q8_0)) / 2`, `T_upper = (mean(Q8_0) + mean(Q4_K_M)) / 2`.
-- "Shown above `T`": the sign-flip test of §7.3 on `d_i = 2·s_i − (a_i + b_i)` gives `p < 0.05` (`s_i` the row's matched leading tokens (§7.2), `a_i`, `b_i` the two anchors').
+- Thresholds from the honest controls' top-token agreement (§7.4) on the same prompts: `T_green = (mean(rerun) + mean(Q8_0)) / 2`, `T_upper = (mean(Q8_0) + mean(Q4_K_M)) / 2`, each mean over the control's replies of its per-reply agreement (§7.3's score).
+- "Shown above `T`": the sign-flip test of §7.3 on `d_i = 2·s_i − (a_i + b_i)` gives `p < 0.05` (`s_i` the row's per-reply agreement on prompt `i`, an exact fraction as in §7.3, `a_i`, `b_i` the two anchors' per-reply agreement on the same prompt). A threshold whose control is not scored at the rung's identity (§7.4) is missing.
 - Failed if FIDELITY failed. Not decided if FIDELITY is undecided. Partly met if the claim policy is not exact match, or a threshold's control is missing. Met if shown above `T_green`. Mostly met if shown above `T_upper`. Otherwise Partly met.
+- Why: the criterion grades the measure the check tests (§7.3); matched leading tokens separated nothing on GPT-2 (§7.2).
 
 ### 8.5 Formally verified: how far a machine-checked soundness proof reaches
 

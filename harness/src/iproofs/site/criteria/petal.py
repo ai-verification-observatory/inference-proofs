@@ -359,9 +359,9 @@ def has_short(p: Any, row: Any, petals: Any) -> Any:  # noqa: PLR0911, PLR0912 (
             return p["reason"]
         c = f["controls"]
         return (
-            f"replies match the original's for their first {tenth(f['display'])} tokens on "
-            f"average, against {tenth(c['q8_0']['display'])} for our 8-bit copy and "
-            f"{tenth(c['q4_k_m']['display'])} for our 4-bit copy"
+            f"the original picks the proved token at {tenth(f['display'])} % of fresh positions "
+            f"on average, against {tenth(c['q8_0']['display'])} % for our 8-bit copy and "
+            f"{tenth(c['q4_k_m']['display'])} % for our 4-bit copy"
         )
     if pid == "machine_checked":
         formal = p.get("formal") or {}
@@ -639,9 +639,9 @@ def item_long(it: Any, p: Any, row: Any, petals: Any, mixed: Any) -> str:  # noq
             "green": ("a second run of the original", "our 8-bit copy"),
         }[it["key"]]
         said = (
-            f"An average shown above {tenth(t['display'])} tokens, halfway between {names[0]} "
-            f"({sig(a['mean'])}) and {names[1]} ({sig(b['mean'])}). Today the average is "
-            f"{sig(fd['mean'])} tokens, which is not shown above that threshold."
+            f"An average top-token agreement shown above {tenth(t['display'])} %, halfway "
+            f"between {names[0]} ({sig(a['mean'])} %) and {names[1]} ({sig(b['mean'])} %). "
+            f"Today the average is {sig(fd['mean'])} %, which is not shown above that threshold."
         )
         if it is first_above(p):
             said += (
@@ -704,8 +704,8 @@ def item_long(it: Any, p: Any, row: Any, petals: Any, mixed: Any) -> str:  # noq
 
 
 def fidelity_figures(p: Any) -> Any:
-    """Fidelity's row in numbers: the row's mean matched leading tokens and the 8-bit and 4-bit
-    copies' means at four significant digits, as the Fidelity check prints its mean, and the first
+    """Fidelity's row in numbers: the row's mean top-token agreement and the 8-bit and 4-bit
+    copies' means at four significant digits, in percent, and the first
     threshold missing for Met with the step it reaches, at one decimal, as the board stores it
     (None at Met); None where the petal has no fidelity facts."""
     f = facts_of(p)
@@ -780,9 +780,10 @@ def has_tiny(p: Any, row: Any, petals: Any, charted: Any = False) -> Any:  # noq
         return "a zero-knowledge theorem for the method"
     if pid == "faithful_model" and f:
         if charted:
-            return f"{sig(f['mean'])} matched tokens"
+            return f"{sig(f['mean'])} % top-token agreement"
         fig = fidelity_figures(p)
-        return f"{fig['own']} matched tokens (8-bit copy {fig['q8']}, 4-bit copy {fig['q4']})"
+        return (f"{fig['own']} % top-token agreement (8-bit copy {fig['q8']} %, 4-bit copy "
+                f"{fig['q4']} %)")  # fmt: skip
     if pid == "machine_checked":
         formal = p.get("formal") or {}
         tool = str(formal.get("tool") or "").split(" ")[0]
@@ -1197,45 +1198,37 @@ def has_faithful(p: Any, row: Any, petals: Any) -> list[str]:
     c = f["controls"]
     bits = {"bf16": "16-bit", "f16": "16-bit", "f32": "32-bit"}.get(rung.get("reference_dtype"), "")
     model = f"{rung['model']}, {bits}" if bits else rung["model"]
-    tokens = (
-        S.V.get("request", {}).get("output_tokens")
-        if isinstance(S.V.get("request"), dict)
-        else None
-    )
-    most = f" ({tokens} at most)" if tokens else ""
     out.append(
         p_(
             e(
-                f"We sent {f['n']:,} prompts to {name} and to the original model ({model}). On "
-                f"average, {name}'s replies match the original's for their first "
-                f"{sig(f['mean'])} tokens, up to the first difference{most}."
+                f"We sent {f['n']:,} prompts to {name} and asked the original model ({model}), "
+                f"at each fresh position of {name}'s replies, for its top token after the prompt "
+                f"and the proved tokens before. On average over the replies, it picks {name}'s "
+                f"token at {sig(f['mean'])} % of those positions."
             )
         )
     )
     rerun = c[f["rerun"]]["mean"] if f.get("rerun") in c else None
-    every = (
-        f" (every token, since {tokens} is the most a reply has)"
-        if rerun is not None and tokens and rerun == tokens
-        else ""
-    )
+    every = " (every position)" if rerun == 100 else ""
     bar = f.get("bar") or {}
     m = re.match(r"q(\d)", str(bar.get("control") or ""))
     bar_bits = f" ({m.group(1)}-bit)" if m else ""
     scale = []  # (who, what it scores): the first takes the verb, the others share it
     if rerun is not None:
-        scale.append(("the original model run a second time", f"{sig(rerun)}{every}"))
+        scale.append(("the original model run a second time", f"{sig(rerun)} %{every}"))
     scale += [
-        ("our 8-bit copy", sig(c["q8_0"]["mean"])),
-        ("our 4-bit copy", sig(c["q4_k_m"]["mean"])),
+        ("our 8-bit copy", f"{sig(c['q8_0']['mean'])} %"),
+        ("our 4-bit copy", f"{sig(c['q4_k_m']['mean'])} %"),
     ]
     damaged = (c.get(bar.get("control")) or {}).get("mean")
     if damaged is not None:
-        scale.append((f"a copy we damaged on purpose{bar_bits}", sig(damaged)))
+        scale.append((f"a copy we damaged on purpose{bar_bits}", f"{sig(damaged)} %"))
     said = and_list([f"{scale[0][0]} scores {scale[0][1]}", *(f"{w} {v}" for w, v in scale[1:])])
     out.append(p_(e(f"For scale, we scored other runs on the same prompts: {said}.")))
     if damaged is not None and bar.get("display") is not None:
-        out.append(p_(e(f"That damaged copy's top-token agreement, {sig(bar['display'])} %, is "
-                        "the pass bar of the Fidelity check every system must beat.")))  # fmt: skip
+        out.append(p_(e(f"That damaged copy's top-token agreement, pooled over its replies, "
+                        f"{sig(bar['display'])} %, is the pass bar of the Fidelity check every "
+                        "system must beat.")))  # fmt: skip
     out.append(p_(e(proved_sentence(row, f))))
     return out
 
@@ -1736,9 +1729,9 @@ def terms_html(p: Any, row: Any, petals: Any) -> str:  # noqa: PLR0912, PLR0915 
         alpha = f.get("alpha")
         u, g = f["upper"], f["green"]
         out.append(
-            f"Above T_upper, {tenth(u['display'])} (Mostly met): "
+            f"Above T_upper, {tenth(u['display'])} % (Mostly met): "
             f"{'shown' if u['shown'] else 'not shown'}. Above T_green, "
-            f"{tenth(g['display'])} (Met): {'shown' if g['shown'] else 'not shown'}. "
+            f"{tenth(g['display'])} % (Met): {'shown' if g['shown'] else 'not shown'}. "
             f"Test: paired sign-flip per prompt{method}, alpha {alpha}."
         )
         pw = proved_words(row)
@@ -1834,16 +1827,9 @@ def step_items(p: Any, row: Any) -> list[list[str]]:
 
 
 def has_fidelity_chart(p: Any) -> bool:
-    """The short Has line accompanies a chart when all compared means fit the reply length."""
-    f, req = facts_of(p), S.V.get("request")
-    top = req.get("output_tokens") if isinstance(req, dict) else None
-    if (
-        p["id"] != "faithful_model"
-        or not isinstance(top, int)
-        or top <= 0
-        or not isinstance(f.get("mean"), int | float)
-        or not f.get("n")
-    ):
+    """The short Has line accompanies a chart when the row and the compared means are percents."""
+    f = facts_of(p)
+    if p["id"] != "faithful_model" or not isinstance(f.get("mean"), int | float) or not f.get("n"):
         return False
     values = [f["mean"]]
     controls = {(f.get("bar") or {}).get("control")}
@@ -1856,7 +1842,7 @@ def has_fidelity_chart(p: Any) -> bool:
         mean = ((f.get("controls") or {}).get(cid) or {}).get("mean")
         if isinstance(mean, int | float):
             values.append(mean)
-    return len(values) > 1 and all(0 <= v <= top for v in values)
+    return len(values) > 1 and all(0 <= v <= 100 for v in values)
 
 
 POWER = re.compile(r"(?<=[0-9q])\^(-?)(\d+)")  # 2^-128, 2^24 as the data writes them

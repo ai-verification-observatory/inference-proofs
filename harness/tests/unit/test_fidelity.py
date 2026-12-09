@@ -1,15 +1,18 @@
 """STANDARD.md §7.2, §7.3 and §8.4: matched leading tokens, the sign-flip test, the bar on
-top-token agreement, the row states and the step tests, from hand-built replies and scores and
-from the stored fidelity runs."""
+top-token agreement, the row states, and the thresholds and step tests on top-token agreement,
+from hand-built replies and scores and from the stored fidelity runs."""
 
+import dataclasses
 import hashlib
 import itertools
 import json
 from fractions import Fraction
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
+from fixtures.tops import IDENTITY, Tops
 from iproofs.fidelity import (
     NOT_RESOLVED,
     NOT_RUN,
@@ -28,9 +31,9 @@ from iproofs.fidelity import (
     matched_prefix,
     pair_seed,
     parse_kl,
+    read_replies,
     row_replies,
     rung_bar,
-    score_control,
     session_replies,
     sign_flip_p,
     step_tests,
@@ -38,7 +41,7 @@ from iproofs.fidelity import (
     thresholds,
 )
 from iproofs.level import load_level
-from iproofs.top_token import RungScores, score_key
+from iproofs.top_token import rung_scores
 
 ROOT = Path(__file__).resolve().parents[3]
 RANDOMNESS = "ab" * 32
@@ -50,33 +53,6 @@ REFERENCE = [[1000 * i + j for j in range(512)] for i in range(N)]
 def replies(prefixes: list[int]) -> list[list[int]]:
     """Replies whose matched prefix against REFERENCE is each of `prefixes`."""
     return [ref[:k] + [-1 - t for t in ref[k:]] for ref, k in zip(REFERENCE, prefixes, strict=True)]
-
-
-IDENTITY = "sha256:" + "1" * 64
-PROMPTS = "sha256:" + "2" * 64
-
-
-class Tops:
-    """Top-token scores built by hand (§7.4): `add` gives a set's replies, each of 512 distinct
-    tokens (every position fresh), with the reference's top token equal to the reply's on its
-    first k positions and another token after, so the reply's agreement is k / 512."""
-
-    def __init__(self) -> None:
-        self.scores: dict[str, tuple[int, ...]] = {}
-        self.sets = 0
-
-    def add(self, agree: list[int]) -> list[list[int]]:
-        self.sets += 1
-        out = []
-        for i, k in enumerate(agree):
-            reply = [10**7 * self.sets + 1000 * i + j for j in range(512)]
-            top = tuple(t if j < k else t + 1 for j, t in enumerate(reply))
-            self.scores[score_key(IDENTITY, PROMPTS, i, reply)] = top
-            out.append(reply)
-        return out
-
-    def rung(self) -> RungScores:
-        return RungScores(("run-1.json",), {}, IDENTITY, PROMPTS, 512, self.scores)
 
 
 def test_matched_prefix() -> None:
@@ -133,14 +109,6 @@ def test_pair_seed_rule() -> None:
     assert pair_seed(RANDOMNESS, "q8_0", "q2_k") != pair_seed(RANDOMNESS, "q2_k", "q8_0")
     with pytest.raises(ValueError, match="64 lowercase hex"):
         pair_seed("AB" * 32, "a", "b")
-
-
-def scored(
-    spec: dict[str, str], prefixes: list[int] | None, cause: str | None = None
-) -> ControlResult:
-    return score_control(
-        spec, None if prefixes is None else replies(prefixes), REFERENCE, cause=cause
-    )
 
 
 def test_integer_diffs_hand_computed() -> None:
@@ -253,40 +221,44 @@ def test_parse_kl_reads_llama_perplexity_mean() -> None:
 
 
 def test_step_test_scaling_hand_counted() -> None:
-    """Controls scoring 3 and 3 on each of n = 3 prompts: sums a_i + b_i = 6, T = 18 / 6 = 3.
-    Scores [3, 4, 2] give d = 2 s - 6 = [0, 2, -2], observed 0; the sums of 0 +-2 +-2 are 4, 0,
-    0, -4, three reach 0 and the zero doubles each vector: p = 6 / 8. Scores [5, 6, 7] give
-    d = [4, 6, 8]: only the observed vector reaches 18, p = 1 / 8."""
-    t = {"green": Threshold("T_green", ("a", "b"), 3, (6, 6, 6), None)}
-    found = step_tests("sash", [3, 4, 2], t, RULE)["green"]
+    """Controls agreeing at 1/2 and 1/2 on each of n = 3 prompts: sums a_i + b_i = 1,
+    T = 3 / 6 = 1/2, 50 %. Agreements (1/2, 3/4, 1/4) give d = 2 s - 1 = (0, 1/2, -1/2), as
+    integers (0, 1, -1), observed 0; the sums of 0 +-1 +-1 are 2, 0, 0, -2, three reach 0 and
+    the zero doubles each vector: p = 6 / 8. Agreements (5/8, 3/4, 7/8) give d = (1/4, 1/2, 3/4),
+    as integers (1, 2, 3): only the observed vector reaches 6, p = 1 / 8."""
+    f = Fraction
+    t = {"green": Threshold("T_green", ("a", "b"), 3, (f(1),) * 3, None)}
+    found = step_tests("sash", [f(1, 2), f(3, 4), f(1, 4)], t, RULE)["green"]
     assert found is not None
-    assert (found.value, found.p, found.method, found.seed) == (3.0, 0.75, "exact", None)
-    above = step_tests("sash", [5, 6, 7], t, RULE)["green"]
+    assert (found.value, found.p, found.method, found.seed) == (50.0, 0.75, "exact", None)
+    above = step_tests("sash", [f(5, 8), f(3, 4), f(7, 8)], t, RULE)["green"]
     assert above is not None
     assert above.p == 1 / 8
-    assert step_tests("sash", [5, 6, 7], {"green": Threshold("T_green", (), 3, None, "x")},
+    assert step_tests("sash", [f(1)] * 3, {"green": Threshold("T_green", (), 3, None, "x")},
                       RULE) == {"green": None}  # fmt: skip
 
 
 def test_step_test_is_paired_by_prompt() -> None:
-    """§7.3 pairs by prompt (L1.yaml `paired-sign-flip`). Controls a = b = [10, 0, 4]: sums
-    [20, 0, 8], T = 28 / 6. The row [11, 1, 5] is one token above both controls on every
-    prompt: d = 2 s - (a + b) = [2, 2, 2], only the observed vector reaches 6, p = 1 / 8. The
-    unpaired test against the fixed T (d = 6 s - 28 = [38, -22, 2], observed 18) counts the
-    subsets of {38, 22, 2} with sum at most (62 - 18) / 2 = 22, namely {}, {22}, {2}: p = 3 / 8,
-    which the paired test must not give."""
-    t = {"upper": Threshold("T_upper", ("a", "b"), 3, (20, 0, 8), None)}
-    found = step_tests("sash", [11, 1, 5], t, RULE)["upper"]
+    """§7.3 pairs by prompt (L1.yaml `paired-sign-flip`). Controls a = b = (10, 0, 4) / 16: sums
+    (20, 0, 8) / 16, T = 28 / 96. The row (11, 1, 5) / 16 is 1/16 above both controls on every
+    prompt: d = 2 s - (a + b) = (2, 2, 2) / 16, only the observed vector reaches the sum,
+    p = 1 / 8. The unpaired test against the fixed T (in 16ths, d = 6 s - 28 = (38, -22, 2),
+    observed 18) counts the subsets of {38, 22, 2} with sum at most (62 - 18) / 2 = 22, namely
+    {}, {22}, {2}: p = 3 / 8, which the paired test must not give."""
+    f = Fraction
+    t = {"upper": Threshold("T_upper", ("a", "b"), 3, (f(20, 16), f(0), f(8, 16)), None)}
+    found = step_tests("sash", [f(11, 16), f(1, 16), f(5, 16)], t, RULE)["upper"]
     assert found is not None
-    assert (found.value, found.p) == (28 / 6, 1 / 8)
+    assert (found.value, found.p) == (float(Fraction(28, 96) * 100), 1 / 8)
     assert sign_flip_p([38, -22, 2], exact_up_to=20, resamples=1, seed=0) == 3 / 8
 
 
 def test_step_test_monte_carlo_seed() -> None:
     """n = 25 > exact_up_to: the draws are seeded by pair_seed(randomness, system, T_...)."""
-    t = {"green": Threshold("T_green", ("a", "b"), 25, (20,) * 25, None),
-         "upper": Threshold("T_upper", ("b", "c"), 25, (16,) * 25, None)}  # fmt: skip
-    found = step_tests("flashprove", [10] * 25, t, RULE)
+    f = Fraction
+    t = {"green": Threshold("T_green", ("a", "b"), 25, (f(20, 16),) * 25, None),
+         "upper": Threshold("T_upper", ("b", "c"), 25, (f(1),) * 25, None)}  # fmt: skip
+    found = step_tests("flashprove", [f(10, 16)] * 25, t, RULE)
     green, upper = found["green"], found["upper"]
     assert green is not None
     assert upper is not None
@@ -296,54 +268,62 @@ def test_step_test_monte_carlo_seed() -> None:
 
 
 def test_thresholds_name_the_level_controls() -> None:
-    """The rerun by recipe, Q8_0 and Q4_K_M by recipe quantize and their type: T_green =
-    (15 * 512 + 15 * 480) / 30 = 496, T_upper = (15 * 480 + 15 * 400) / 30 = 440. A failed
-    Q8_0 leaves both without a value."""
+    """The rerun by recipe, Q8_0 and Q4_K_M by recipe quantize and their type, each on its
+    replies' top-token agreement: rerun 1, Q8_0 15/16, Q4_K_M 13/16 on every prompt, so
+    T_green = (1 + 15/16) / 2 = 31/32, 96.875 %, and T_upper = (15/16 + 13/16) / 2 = 7/8,
+    87.5 %. A failed Q8_0, or one not scored at the rung's reference, leaves both without a
+    value, with why."""
+    f = Fraction
     specs = [
         {"id": "q4_k_m", "kind": "honest", "recipe": "quantize", "type": "Q4_K_M"},
         {"id": "reference-2", "kind": "honest", "recipe": "rerun"},
         {"id": "q8_0", "kind": "honest", "recipe": "quantize", "type": "Q8_0"},
         {"id": "q3_k_s", "kind": "damaged", "recipe": "quantize", "type": "Q3_K_S"},
     ]
-    prefixes = {"q4_k_m": [400] * N, "reference-2": [512] * N, "q8_0": [480] * N,
-                "q3_k_s": [100] * N}  # fmt: skip
-    pairs = [(s, scored(s, prefixes[s["id"]])) for s in specs]
+    agree = {"q4_k_m": f(13, 16), "reference-2": f(1), "q8_0": f(15, 16), "q3_k_s": f(1, 4)}
+
+    def result(spec: dict[str, str], **kw: object) -> ControlResult:
+        kind: Literal["honest", "damaged"] = "honest" if spec["kind"] == "honest" else "damaged"
+        found = ControlResult(spec["id"], kind, spec["recipe"], "ok", (0,) * N,
+                              agreement=(agree[spec["id"]],) * N)  # fmt: skip
+        return dataclasses.replace(found, **kw)  # type: ignore[arg-type]
+
+    pairs = [(s, result(s)) for s in specs]
     found = thresholds(pairs, N)
-    assert (found["green"].controls, found["green"].value) == (("reference-2", "q8_0"), 496.0)
-    assert (found["upper"].controls, found["upper"].value) == (("q8_0", "q4_k_m"), 440.0)
-    pairs[2] = (specs[2], scored(specs[2], None, "llama-server exited 1"))
+    assert (found["green"].controls, found["green"].value) == (("reference-2", "q8_0"), 96.875)
+    assert (found["upper"].controls, found["upper"].value) == (("q8_0", "q4_k_m"), 87.5)
+    pairs[2] = (specs[2], result(specs[2], status="failed", scores=(), agreement=()))
     failed = thresholds(pairs, N)
     assert (failed["green"].value, failed["green"].cause) == (None, "q8_0 failed")
     assert (failed["upper"].value, failed["upper"].cause) == (None, "q8_0 failed")
+    pairs[2] = (specs[2], result(specs[2], agreement=(), agreement_cause="not scored"))
+    assert thresholds(pairs, N)["green"].cause == "q8_0 is not scored"
     none = thresholds(pairs[:2], N)  # no Q8_0 named by the level
     assert none["green"].controls == ("reference-2",)
     assert none["green"].value is None
 
 
 def test_document_carries_the_states() -> None:
-    """Matched leading tokens score the controls and the row's steps; top-token scores set the
-    bar (the damaged q2_k: 64 of 512 on every reply, 12.5 %) and the row's state."""
+    """Top-token scores set the bar (the damaged q2_k: 64 of 512 on every reply, 12.5 %), the
+    row's state and the steps: rerun 512, Q8_0 480 and the row 500 of 512 on every reply, so
+    T_green = (512 + 480) / 2 = 496 of 512, 96.875 %, and d = 2 * 500 - 992 = 8 > 0 on every
+    prompt, p = 1 / 2^15; no Q4_K_M on this rung: no T_upper. Matched leading tokens stay a
+    detail."""
     tops = Tops()
-    scored_replies = {"reference-2": replies([512] * N), "q8_0": replies([480] * N),
-                      "q2_k": replies([10] * N), "sash": replies([512] * N)}  # fmt: skip
-    for ident, agree in (("q2_k", 64), ("sash", 500)):
-        for i, reply in enumerate(scored_replies[ident]):
-            top = tuple(t if j < agree else t + 1 for j, t in enumerate(reply))
-            tops.scores[score_key(IDENTITY, PROMPTS, i, reply)] = top
     specs = [
-        ({"id": "reference-2", "kind": "honest", "recipe": "rerun"}, scored_replies["reference-2"]),
+        ({"id": "reference-2", "kind": "honest", "recipe": "rerun"}, tops.add([512] * N)),
         (
             {"id": "q8_0", "kind": "honest", "recipe": "quantize", "type": "Q8_0"},
-            scored_replies["q8_0"],
+            tops.add([480] * N),
         ),
-        ({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, scored_replies["q2_k"]),
+        ({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, tops.add([64] * N)),
         ({"id": "smaller-model", "kind": "damaged", "recipe": "other_model"}, None),
     ]
     doc = build_fidelity(
         RULE,
         REFERENCE,
         [(spec, r, None if r else "no replies", None) for spec, r in specs],
-        {"sash": scored_replies["sash"], "flashprove": None},
+        {"sash": tops.add([500] * N), "flashprove": None},
         engine={"tool": "llama.cpp"},
         scored=tops.rung(),
         missing_cause={"flashprove": NOT_RUN},
@@ -355,11 +335,11 @@ def test_document_carries_the_states() -> None:
     controls = doc["controls"]
     assert isinstance(controls, list)
     assert [c["status"] for c in controls] == ["ok", "ok", "ok", "failed"]
-    # T_green = (512 + 480) / 2 = 496; no Q4_K_M on this rung: no T_upper
-    assert doc["steps"]["green"]["value"] == 496.0  # type: ignore[index]
+    assert [c["mean_agreement"] for c in controls] == [100.0, 93.75, 12.5, None]
+    assert doc["steps"]["green"]["value"] == 96.875  # type: ignore[index]
     assert doc["steps"]["upper"]["value"] is None  # type: ignore[index]
     tests = rows["sash"]["step_tests"]
-    assert (tests["green"]["p"], tests["upper"]) == (1 / 2**15, None)  # d = 32 on every prompt
+    assert (tests["green"]["p"], tests["upper"]) == (1 / 2**15, None)
     assert rows["flashprove"]["step_tests"] is None
 
 
@@ -432,21 +412,22 @@ def test_the_8b_records_give_the_stored_controls() -> None:
         None, NoBar(NOT_RUN, "no top-token scores stored for the rung"))  # fmt: skip
 
 
-def test_honest_q8_0_is_shown_above_t_upper_on_the_8b_rung() -> None:
-    """The stored 8B record (n = 15, exact count): the honest Q8_0 copy's own replies, scored as
-    a row, are shown above T_upper, the Q8_0 and Q4_K_M midpoint. Paired by prompt, d_i =
-    q8_i - q4_i and p = 8 / 2^15; the unpaired test against a fixed T gave p = 0.21, so an
-    honest 8-bit copy could not reach amber in part."""
-    stored = rung_bar(ROOT, "v1.0", load_level(ROOT, "L1"), "llama-3.1-8b")
-    assert stored.fidelity is not None
-    scores = {c.id: c.scores for _, c in stored.fidelity.controls}
-    specs = [
-        {"id": "reference-2", "kind": "honest", "recipe": "rerun"},
-        {"id": "q8_0", "kind": "honest", "recipe": "quantize", "type": "Q8_0"},
-        {"id": "q4_k_m", "kind": "honest", "recipe": "quantize", "type": "Q4_K_M"},
-    ]
-    pairs = [(s, ControlResult(s["id"], "honest", s["recipe"], "ok", scores[s["id"]]))
-             for s in specs]  # fmt: skip
-    found = step_tests("q8_0", scores["q8_0"], thresholds(pairs, 15), RULE)["upper"]
-    assert found is not None
-    assert (found.method, found.p) == ("exact", 8 / 2**15)
+def test_honest_copies_reach_their_steps_on_the_8b_rung() -> None:
+    """The stored 8B fidelity run and its top-token scores (preview/top-token/llama-3.1-8b,
+    n = 15, exact count): the honest Q8_0 copy's own replies, scored as a row, are shown above
+    T_upper, the Q8_0 and Q4_K_M midpoint (Mostly met), and the rerun's above T_green (Met):
+    an honest copy reaches the step its precision is placed at."""
+    base = ROOT / "results/v1.0/fidelity/llama-3.1-8b"
+    level = load_level(ROOT, "L1")
+    rung = next(r for r in level.rungs if r.id == "llama-3.1-8b")
+    record = json.loads((base / "fidelity-run.json").read_text())
+    controls = stored_controls(base, rung.controls, "x", record["not_run"] or {})
+    scored = rung_scores(ROOT / "preview/top-token/llama-3.1-8b", 512, record["prompts_digest"])
+    fid = RungFidelity.score(RULE, read_replies(base / "reference.jsonl"), controls, {}, scored)
+    agreement = {c.id: c.agreement for _, c in fid.controls}
+    q8 = step_tests("q8_0", agreement["q8_0"], fid.steps, RULE)
+    rerun = step_tests("reference-2", agreement["reference-2"], fid.steps, RULE)
+    assert [(t.method, t.p < RULE.alpha) for t in (q8["green"], q8["upper"]) if t] == [
+        ("exact", False), ("exact", True)]  # fmt: skip
+    assert rerun["green"] is not None
+    assert rerun["green"].p < RULE.alpha

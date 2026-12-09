@@ -88,7 +88,7 @@ The Fiat-Shamir transform turns an interactive proof into a non-interactive one 
 
 ### Fidelity
 
-Fidelity measures how closely the quantized copy a system proves matches the replies of the original released model. The site uses three distinct terms: the [[Fidelity check]] tests the top-token agreement the [[Fidelity figure]] reports, while the Fidelity [petal](/checks#faithful_model) measures [[matched leading tokens]]. Every fidelity figure is shown next to the [[quantization]] the system proves.
+Fidelity measures how closely the quantized copy a system proves matches the replies of the original released model. The site uses three distinct terms, all on the same measure, top-token agreement: the [[Fidelity check]] tests it against the [[bar]], the [[Fidelity figure]] reports it, and the Fidelity [petal](/checks#faithful_model) grades it against the honest copies' [[halfway point]]s. Every fidelity figure is shown next to the [[quantization]] the system proves.
 
 ### Fidelity check
 
@@ -132,7 +132,7 @@ Greedy decoding picks the highest-scoring token at every position. With exact ar
 
 ### Halfway point
 
-The arithmetic midpoint between two reference copies' mean scores. A system is shown above a halfway point when our paired sign-flip test gives p < 0.05. The Fidelity petal uses the halfway points between the original rerun, the 8-bit copy, and the 4-bit copy.
+The arithmetic midpoint between two honest copies' mean top-token agreement, each mean taken over the copy's replies on the same prompts. A system is shown above a halfway point when our paired sign-flip test, each reply paired with the two copies' replies to the same prompt, gives p < 0.05. The Fidelity petal uses the halfway points between the original rerun and the 8-bit copy (Met), and between the 8-bit and the 4-bit copies (Mostly met).
 
 ### Hash query
 
@@ -196,7 +196,7 @@ The three positive grades on a glyph petal: Met is the top grade, Mostly met is 
 
 ### Matched leading tokens
 
-The number of consecutive tokens at the beginning of a reply that match the original model's reply before the first difference occurs. It is shown one step below the [[Fidelity figure]] and scores the Fidelity [petal](/checks#faithful_model)'s steps; no check reads it.
+The number of consecutive tokens at the beginning of a reply that match the original model's reply before the first difference occurs. It is shown one step below the [[Fidelity figure]]; no check or petal reads it.
 
 ### Missing for Met
 

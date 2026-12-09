@@ -23,6 +23,7 @@ from fixtures.board import (
     three_sessions,
     top_token,
 )
+from fixtures.tops import Tops
 from iproofs.board import build_board
 from iproofs.fidelity import SignFlipRule, StoredControl, build_fidelity
 from iproofs.glyph import (
@@ -34,9 +35,9 @@ from iproofs.glyph import (
     load_properties,
     machine_checked,
     no_trusted_party,
+    percent,
     properties_problems,
     statement_petals,
-    tokens,
     unforgeable,
     weights_hidden,
 )
@@ -529,38 +530,36 @@ def reference(n: int) -> list[list[int]]:
     return [[1000 * i + j for j in range(512)] for i in range(n)]
 
 
-def replies(prefixes: list[int]) -> list[list[int]]:
-    """Replies matching the reference on their first `prefixes[i]` tokens."""
-    ref = reference(len(prefixes))
-    return [r[:k] + [-1 - t for t in r[k:]] for r, k in zip(ref, prefixes, strict=True)]
-
-
-def control(cid: str, kind: str, recipe: str, kind_type: str | None, scores: list[int] | None,
-            cause: str | None = None) -> StoredControl:  # fmt: skip
+def control(tops: Tops, cid: str, kind: str, recipe: str, kind_type: str | None,
+            agree: list[int] | None, cause: str | None = None) -> StoredControl:  # fmt: skip
+    """A control whose replies agree with the reference's top token at `agree[i]` of 512 fresh
+    positions (`Tops`), or that failed with `cause`."""
     spec = {"id": cid, "kind": kind, "recipe": recipe, "type": kind_type}
-    return spec, None if scores is None else replies(scores), cause, None
+    return spec, None if agree is None else tops.add(agree), cause, None
 
 
 def fdoc(row: list[int], *, q8: str = "ok", q4: str = "ok",
          scores: tuple[int, int, int] = (6, 4, 2)) -> dict[str, object]:  # fmt: skip
-    """The rung's fidelity as `iproofs.fidelity` computes it, n = 5, exact. By default rerun
-    [6]*5, q8_0 [4]*5, q4_k_m [2]*5 (`scores`), so T_green = (6 + 4) / 2 = 5 and T_upper = 3;
-    q2_k [0]*5 sets the bar. `q4` is ok, failed or none (no Q4_K_M control). The step tests' p
-    by hand: d_i = 2 s_i - (a_i + b_i), all five equal; d > 0 gives p = 1/32 (only the observed
-    sign vector reaches the sum), d <= 0 gives p = 1 (every vector reaches it). The check's
-    state is given to the petal: no top-token scores are needed here."""
+    """The rung's fidelity as `iproofs.fidelity` computes it, n = 5, exact, every score a top-token
+    agreement k / 512. By default rerun 6, q8_0 4, q4_k_m 2 on every prompt (`scores`), so
+    T_green = (6 + 4) / 2 = 5 and T_upper = 3, in 512ths; q2_k 0 sets the bar. `q4` is ok, failed
+    or none (no Q4_K_M control). The step tests' p by hand: d_i = 2 s_i - (a_i + b_i), all five
+    equal; d > 0 gives p = 1/32 (only the observed sign vector reaches the sum), d <= 0 gives
+    p = 1 (every vector reaches it). The check's state is given to the petal."""
+    tops = Tops()
     r, a, b = scores
     n = len(row)
     specs = [
-        control("reference-2", "honest", "rerun", None, [r] * n),
-        control("q8_0", "honest", "quantize", "Q8_0", [a] * n if q8 == "ok" else None,
+        control(tops, "reference-2", "honest", "rerun", None, [r] * n),
+        control(tops, "q8_0", "honest", "quantize", "Q8_0", [a] * n if q8 == "ok" else None,
                 None if q8 == "ok" else "the build failed"),
-        *([control("q4_k_m", "honest", "quantize", "Q4_K_M", [b] * n if q4 == "ok" else None,
-                   None if q4 == "ok" else "the build failed")] if q4 != "none" else []),
-        control("q2_k", "damaged", "quantize", "Q2_K", [0] * n),
+        *([control(tops, "q4_k_m", "honest", "quantize", "Q4_K_M",
+                   [b] * n if q4 == "ok" else None, None if q4 == "ok" else "the build failed")]
+          if q4 != "none" else []),
+        control(tops, "q2_k", "damaged", "quantize", "Q2_K", [0] * n),
     ]  # fmt: skip
-    return build_fidelity(RULE, reference(n), specs, {SYSTEM: replies(row)}, engine=ENGINE,
-                          scored=None)  # fmt: skip
+    return build_fidelity(RULE, reference(n), specs, {SYSTEM: tops.add(row)}, engine=ENGINE,
+                          scored=tops.rung())  # fmt: skip
 
 
 def fm(doc: dict[str, object] | None, state: str = "held", policy: str | None = "exact_match",
@@ -611,34 +610,44 @@ def test_fm4_a_missing_rerun_is_named_by_its_recipe() -> None:
 
 
 def test_fm_steps_hand_counted() -> None:
-    """§8.4. [7]*5: d_green = 14 - 10 = 4, p = 1/32 < 0.05: Met. [5]*5: d_green = 0, p = 1;
-    d_upper = 10 - 6 = 4, p = 1/32: Mostly met. [3]*5: d_upper = 0, p = 1: Partly met. With
-    T_upper above T_green (rerun 2, q8_0 4, q4_k_m 8: T_green 3, T_upper 6), [5]*5 is shown
-    above T_green (d = 10 - 6 = 4) and not above T_upper (d = 10 - 12 < 0): Met."""
+    """§8.4, in 512ths. 7 on every prompt: d_green = 14 - 10 = 4, p = 1/32 < 0.05: Met. 5:
+    d_green = 0, p = 1; d_upper = 10 - 6 = 4, p = 1/32: Mostly met. 3: d_upper = 0, p = 1: Partly
+    met. With T_upper above T_green (rerun 2, q8_0 4, q4_k_m 8: T_green 3, T_upper 6), 5 is
+    shown above T_green (d = 10 - 6 = 4) and not above T_upper (d = 10 - 12 < 0): Met."""
     assert fm(fdoc([7] * 5)) == ("green", None, "test", ())
     assert fm(fdoc([5] * 5)) == amber_upper("test")
     assert fm(fdoc([3] * 5)) == amber_lower("test")
     assert fm(fdoc([5] * 5, scores=(2, 4, 8))) == ("green", None, "test", ())
 
 
-def test_four_of_fifteen_diverging_at_the_first_token_is_not_green() -> None:
-    """An exact rerun (512 on every prompt), Q8_0 at 480 and Q4_K_M at 300 on every prompt:
-    T_green = (512 + 480) / 2 = 496, T_upper = (480 + 300) / 2 = 390. The row matches on 11
-    prompts and diverges at the first token on 4 (score 0, mean 375.5). With the check held,
-    d_green = 2 s - 992 sums to 11 * 32 - 4 * 992 < 0 and d_upper = 2 s - 780 to
-    11 * 244 - 4 * 780 < 0, so neither threshold is shown: not green."""
+def test_fm_thresholds_in_percent_hand_computed() -> None:
+    """T_green = (6/512 + 4/512) / 2 * 100 = 0.9765625 %, T_upper = (4/512 + 2/512) / 2 * 100
+    = 0.5859375 %; the row's mean, 7/512 * 100 = 1.3671875 %."""
+    doc = fdoc([7] * 5)
+    assert doc["steps"]["green"]["value"] == 0.9765625  # type: ignore[index]
+    assert doc["steps"]["upper"]["value"] == 0.5859375  # type: ignore[index]
+    assert doc["rows"][SYSTEM]["mean_agreement"] == 1.3671875  # type: ignore[index]
+
+
+def test_four_of_fifteen_far_below_is_not_green() -> None:
+    """A rerun agreeing at all 512 positions on every prompt, Q8_0 at 480 and Q4_K_M at 300:
+    T_green = (512 + 480) / 2 = 496, T_upper = (480 + 300) / 2 = 390, in 512ths. The row agrees at
+    512 on 11 prompts and at 0 on 4 (mean 375.5). With the check held, d_green = 2 s - 992 sums
+    to 11 * 32 - 4 * 992 < 0 and d_upper = 2 s - 780 to 11 * 244 - 4 * 780 < 0, so neither
+    threshold is shown: not green."""
     n = 15
+    tops = Tops()
     specs = [
-        control("reference-2", "honest", "rerun", None, [512] * n),
-        control("q8_0", "honest", "quantize", "Q8_0", [480] * n),
-        control("q4_k_m", "honest", "quantize", "Q4_K_M", [300] * n),
-        control("q2_k", "damaged", "quantize", "Q2_K", [10] * n),
+        control(tops, "reference-2", "honest", "rerun", None, [512] * n),
+        control(tops, "q8_0", "honest", "quantize", "Q8_0", [480] * n),
+        control(tops, "q4_k_m", "honest", "quantize", "Q4_K_M", [300] * n),
+        control(tops, "q2_k", "damaged", "quantize", "Q2_K", [10] * n),
     ]
-    doc = build_fidelity(RULE, reference(n), specs, {SYSTEM: replies([512] * 11 + [0] * 4)},
-                         engine=ENGINE, scored=None)  # fmt: skip
+    doc = build_fidelity(RULE, reference(n), specs, {SYSTEM: tops.add([512] * 11 + [0] * 4)},
+                         engine=ENGINE, scored=tops.rung())  # fmt: skip
     row = doc["rows"][SYSTEM]  # type: ignore[index]
-    assert doc["steps"]["green"]["value"] == 496.0  # type: ignore[index]
-    assert doc["steps"]["upper"]["value"] == 390.0  # type: ignore[index]
+    assert doc["steps"]["green"]["value"] == 496 / 512 * 100  # type: ignore[index]
+    assert doc["steps"]["upper"]["value"] == 390 / 512 * 100  # type: ignore[index]
     assert row["step_tests"]["green"]["p"] >= 0.5
     petal = faithful_model("held", None, json.loads(json.dumps(doc)), SYSTEM, "exact_match")
     assert got(petal) == amber_lower("test")
@@ -691,9 +700,9 @@ def test_properties_problems() -> None:
 def test_board_glyph(tmp_path: Path) -> None:
     """The 8B row with a properties/2 file (proved [130, 128] per proof, no_trusted_party not
     stated), one reply per proof (granularity request, batch 1), an exact-match claim card, and
-    the rung's fidelity records and top-token scores (FIDELITY held): rerun 510, Q8_0 480,
-    Q4_K_M 450 matched leading tokens on all 15 prompts, T_green = (510 + 480) / 2 = 495; the
-    row's 512s give d_green = 34 on each prompt, p = 1 / 2^15."""
+    the rung's fidelity records and top-token scores (FIDELITY held): every control agrees at 4
+    of its 8 fresh positions, so T_green = (1/2 + 1/2) / 2 = 50 %; each of the row's replies at
+    3 of 4, d_green = 3/2 - 1 = 1/2 on each prompt, p = 1 / 2^15."""
     tree = Tree(tmp_path)
     system = tmp_path / "systems" / SYSTEM
     card = {"system": SYSTEM, "configuration": "default", "card_version": 1,
@@ -740,16 +749,14 @@ def test_validate_runs_the_offline_checks(tmp_path: Path) -> None:
 
 
 def test_fm_reason_numbers() -> None:
-    """The reason's means are computed from the stored scores and
-    printed at three significant digits below 100, whole above: 29.66 is 29.7, a midpoint of
-    47.997 is 48.0, 106.1 is 106, 5.267 is 5.27."""
-    assert [tokens(x) for x in (29.658333, 47.99722, 106.1, 5.2667, 1.4)] == [
-        "29.7", "48.0", "106", "5.27", "1.4"]  # fmt: skip
-    doc = {"controls": [{"id": "reference-2", "recipe": "rerun", "scores": [500, 501]},
-                        {"id": "q8_0", "recipe": "quantize", "scores": [65, 66, 67]},
-                        {"id": "q2_k", "recipe": "quantize", "scores": []}]}  # fmt: skip
-    assert control_means(doc) == {"reference-2": ("the original run again", 500.5),
-                                   "q8_0": ("the 8-bit copy", 66.0)}  # fmt: skip
+    """The reason's means are the stored controls' mean agreement, printed to one decimal in
+    percent; a control without one is left out."""
+    assert [percent(x) for x in (85.2349, 47.95, 100.0)] == ["85.2 %", "48.0 %", "100.0 %"]
+    doc = {"controls": [{"id": "reference-2", "recipe": "rerun", "mean_agreement": 97.5},
+                        {"id": "q8_0", "recipe": "quantize", "mean_agreement": 90.25},
+                        {"id": "q2_k", "recipe": "quantize", "mean_agreement": None}]}  # fmt: skip
+    assert control_means(doc) == {"reference-2": ("the original run again", 97.5),
+                                   "q8_0": ("the 8-bit copy", 90.25)}  # fmt: skip
 
 
 # ---------------------------------------------------------------- the next step

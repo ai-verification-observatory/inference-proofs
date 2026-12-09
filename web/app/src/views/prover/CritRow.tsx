@@ -14,7 +14,7 @@ import type { Ctx } from './ctx';
 import { Fold } from './Fold';
 import type { CritView, Step } from './grading';
 import { useLit } from './Sec';
-import { TokenBars } from './TokenBars';
+import { AgreementBars } from './AgreementBars';
 
 function Track({ v }: { v: CritView }) {
   return (
@@ -88,7 +88,7 @@ function Body({ c, v }: { c: Ctx; v: CritView }) {
         </p>
       ) : null}
       {x?.extra ? <X h={x.extra} id={s.id} /> : null}
-      {v.c.id === 'faithful_model' ? <TokenBars c={c} g={g} /> : null}
+      {v.c.id === 'faithful_model' ? <AgreementBars c={c} g={g} /> : null}
       {x?.evidence ? (
         <Fold
           at={`criteria/${v.slug}-evidence`}

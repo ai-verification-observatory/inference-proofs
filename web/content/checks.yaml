@@ -67,11 +67,11 @@ criteria:
       - ["red check_failed", "Our Verify without weights check failed."]
       - ["none", "We have not yet read the publisher's documentation at the commit we run."]
   faithful_model:
-    lead: "Does the proved model behave like the publisher's original release? Because provers usually run a quantized copy with fewer bits per number, Fidelity compares the proved replies against the original using standard 8-bit and 4-bit copies as yardsticks. It protects the customer. Met requires scoring closer to a rerun of the original than to the 8-bit copy."
+    lead: "Does the proved model behave like the publisher's original release? Because provers usually run a quantized copy with fewer bits per number, Fidelity scores how often the original model picks the proved token (top-token agreement, the measure of the Fidelity check) and compares it with standard 8-bit and 4-bit copies as yardsticks. It protects the customer. Met requires scoring closer to a rerun of the original than to the 8-bit copy."
     steps:
-      - ["green", "Replies score significantly above the midpoint between a rerun of the original and the 8-bit copy."]
-      - ["amber_upper", "Replies score significantly above the midpoint between the 8-bit and 4-bit copies."]
-      - ["amber_lower", ["The Fidelity check passed, but replies are not shown above the midpoint between the 8-bit and 4-bit copies.", "Or no claim card exists, or its decoding policy accepts tokens other than the model's top token.", "Or a reference copy needed for a midpoint did not run, failed, or was scored on a different number of replies."]]
+      - ["green", "Replies' top-token agreement is significantly above the midpoint between a rerun of the original and the 8-bit copy."]
+      - ["amber_upper", "Replies' top-token agreement is significantly above the midpoint between the 8-bit and 4-bit copies."]
+      - ["amber_lower", ["The Fidelity check passed, but replies are not shown above the midpoint between the 8-bit and 4-bit copies.", "Or no claim card exists, or its decoding policy accepts tokens other than the model's top token.", "Or a reference copy needed for a midpoint did not run, failed, was not scored by the original model, or was scored on a different number of replies."]]
       - ["red check_failed", "The Fidelity check failed: the pass bar (a damaged copy) scores above the system's replies."]
       - ["none", "The Fidelity check is not decided, or no fidelity record is stored."]
   machine_checked:

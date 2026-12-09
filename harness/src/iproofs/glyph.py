@@ -1285,11 +1285,11 @@ def read_as(p: Petal) -> Petal:
 # ---------------------------------------------------------------- Fidelity (§8.4)
 
 
-def _scores(found: object) -> list[int] | None:
-    scores = _m(found).get("scores")
-    if not isinstance(scores, list) or not scores or not all(isinstance(s, int) for s in scores):
-        return None
-    return [int(s) for s in scores]
+def _agreement(found: object) -> float | None:
+    """A row's or a control's mean top-token agreement in percent (§8.4), None when it has
+    none."""
+    value = _m(found).get("mean_agreement")
+    return float(value) if isinstance(value, int | float) else None
 
 
 _THRESHOLD_NAMES = (("green", "T_green"), ("upper", "T_upper"))
@@ -1303,14 +1303,9 @@ _THRESHOLD_PAIRS = {"green": ("the original run again", "the 8-bit copy"),
 _REFERENCE_WORDS = {"bf16": "16-bit", "f16": "16-bit", "f32": "32-bit"}
 
 
-def tokens(x: float) -> str:
-    """A mean count of leading tokens as a reason prints it: three significant digits below 100,
-    whole above (29.7, 5.27, 106), never a gratuitous second decimal."""
-    if abs(x) >= 100:
-        return f"{x:,.0f}"
-    if abs(x) >= 10:
-        return f"{x:.1f}"
-    return f"{x:.3g}"
+def percent(x: float) -> str:
+    """A mean agreement or a threshold as a reason prints it, to one decimal: 85.2 %."""
+    return f"{x:.1f} %"
 
 
 def control_word(doc: Mapping[str, object], cid: str) -> str:
@@ -1323,16 +1318,16 @@ def control_word(doc: Mapping[str, object], cid: str) -> str:
 
 
 def control_means(doc: Mapping[str, object]) -> dict[str, tuple[str, float]]:
-    """Each stored control with scores: its words (`_CONTROL_WORDS`, by recipe for the rerun)
-    and its mean score, by id."""
+    """Each stored control with top-token scores: its words (`_CONTROL_WORDS`, by recipe for
+    the rerun) and its mean agreement in percent, by id."""
     out: dict[str, tuple[str, float]] = {}
     for c in doc.get("controls") or ():  # type: ignore[attr-defined]
-        found = _scores(c)
+        found = _agreement(c)
         if found is None:
             continue
         cid = str(_m(c).get("id"))
         key = "rerun" if _m(c).get("recipe") == "rerun" else cid
-        out[cid] = (_CONTROL_WORDS.get(key, cid), sum(found) / len(found))
+        out[cid] = (_CONTROL_WORDS.get(key, cid), found)
     return out
 
 
@@ -1369,9 +1364,9 @@ def faithful_model(  # noqa: PLR0911 (one return per line of the table)
         return petal(None, f"the Fidelity check is not decided: {fidelity_cause or 'no cause'}",
                      NOT_DECIDED, decide)  # fmt: skip
     row = _m(_m(doc.get("rows")).get(system))
-    scores = _scores(row)
-    if scores is None:
-        return petal(None, "no fidelity scores for the row", NOT_DECIDED, decide)
+    mean = _agreement(row)
+    if mean is None:
+        return petal(None, "no top-token scores for the row", NOT_DECIDED, decide)
     if policy != EXACT_MATCH:  # a claim policy other than exact match: Partly met
         return petal(
             AMBER_LOWER,
@@ -1383,9 +1378,8 @@ def faithful_model(  # noqa: PLR0911 (one return per line of the table)
         )
     steps, tests = _m(doc.get("steps")), _m(row.get("step_tests"))
     # the verdict on each halfway point first, each point with its two controls' means, in
-    # matched leading tokens (§7.2), then the row's own mean; p, alpha and n stay in the record
+    # top-token agreement (§7.3), then the row's own mean; p, alpha and n stay in the record
     means = control_means(doc)
-    ran = {str(_m(c).get("id")) for c in doc.get("controls") or () if _scores(c) is not None}  # type: ignore[attr-defined]
 
     def ids(key: str) -> list[str]:
         found = _m(steps.get(key)).get("controls")
@@ -1396,14 +1390,14 @@ def faithful_model(  # noqa: PLR0911 (one return per line of the table)
         for i in ids(key):
             m = means.get(i)
             words = m[0] if m else control_word(doc, i)
-            said.append(f"{words} ({tokens(m[1])})" if m and with_means else words)
+            said.append(f"{words} ({percent(m[1])})" if m and with_means else words)
         return " and ".join(said or _THRESHOLD_PAIRS[key])
 
     for key, _ in _THRESHOLD_NAMES:  # a threshold's control missing or failed: Partly met
         threshold = _m(steps.get(key))
         if threshold.get("value") is None:
             cause = threshold.get("cause") or "no value"
-            missing = [i for i in ids(key) if i not in ran] or ids(key)
+            missing = [i for i in ids(key) if i not in means] or ids(key)
             needs = ([(f"{control_word(doc, i)} run and scored", US) for i in missing]
                      or [(f"{w} run and scored", US) for w in _THRESHOLD_PAIRS[key]])  # fmt: skip
             return petal(AMBER_LOWER, f"the halfway point between {between(key, False)} has no "
@@ -1414,14 +1408,14 @@ def faithful_model(  # noqa: PLR0911 (one return per line of the table)
     pu, vu = float(u["p"]), float(u["value"])  # type: ignore[arg-type]
     original = f"the {_REFERENCE_WORDS[reference]} original" if reference in _REFERENCE_WORDS \
         else "the original"  # fmt: skip
-    mean = tokens(sum(scores) / len(scores))
-    tail = f"this row matches {mean} leading tokens of {original}'s replies, on average"
+    tail = (f"this row's proved tokens are {original}'s top choice at {percent(mean)} of fresh "
+            "positions, on average over its replies")  # fmt: skip
 
     def half(key: str, value: float) -> str:
-        return f"{tokens(value)}, halfway between {between(key)}"
+        return f"{percent(value)}, halfway between {between(key)}"
 
     green_shown, upper_shown = pg < alpha, pu < alpha
-    facts = fidelity_facts(doc, scores, ids("upper"), ids("green"), upper_shown, green_shown,
+    facts = fidelity_facts(doc, mean, ids("upper"), ids("green"), upper_shown, green_shown,
                            policy, weight_bits)  # fmt: skip
     facts.update(alpha=alpha, method=g.get("method"))
     above = {k: _item("above", PUBLISHER, key=k, value=facts[k]["display"])  # type: ignore[index]
@@ -1432,11 +1426,11 @@ def faithful_model(  # noqa: PLR0911 (one return per line of the table)
 
     if green_shown:  # Met
         return counted(petal(GREEN, f"shown above {half('green', vg)}; {tail}"))
-    green_need: Need = (f"replies shown above {tokens(vg)}, halfway between "
+    green_need: Need = (f"replies shown above {percent(vg)}, halfway between "
                         f"{between('green', False)}", PUBLISHER)  # fmt: skip
-    upper_need: Need = (f"replies shown above {tokens(vu)} leading tokens on average, halfway "
-                        f"between {between('upper', False)}; this row has {mean}",
-                        PUBLISHER)  # fmt: skip
+    upper_need: Need = (f"replies shown above {percent(vu)} top-token agreement on average, "
+                        f"halfway between {between('upper', False)}; this row has "
+                        f"{percent(mean)}", PUBLISHER)  # fmt: skip
     if upper_shown:  # Mostly met
         return counted(petal(AMBER_UPPER, f"shown above {half('upper', vu)}; not shown above "
                              f"{half('green', vg)}; {tail}", None, green_need),
@@ -1455,7 +1449,7 @@ def tenth(x: float) -> float:
 
 def fidelity_facts(
     doc: Mapping[str, object],
-    scores: Sequence[int],
+    mean: float,
     upper_ids: Sequence[str],
     green_ids: Sequence[str],
     upper_shown: bool,
@@ -1463,14 +1457,13 @@ def fidelity_facts(
     policy: str | None,
     weight_bits: float | None,
 ) -> dict[str, object]:
-    """The Fidelity petal's facts as the page words them: the row's mean, each control's and
-    each threshold's, unrounded and to one decimal; whether each threshold is shown; the engine
-    the original runs in; whether the claim's policy caps the step (§8.4); and whether the copy
-    proved at 8 bits or more scores below the 8-bit copy (`below_own_width`). They set
-    nothing."""
+    """The Fidelity petal's facts as the page words them: the row's mean top-token agreement
+    over the rung's `n` replies, each control's and each threshold's, in percent, unrounded and
+    to one decimal; whether each threshold is shown; the engine the original runs in; whether the
+    claim's policy caps the step (§8.4); and whether the copy proved at 8 bits or more scores
+    below the 8-bit copy (`below_own_width`). They set nothing."""
     steps = _m(doc.get("steps"))
     means = control_means(doc)
-    mean = sum(scores) / len(scores)
     controls = {cid: {"words": w, "mean": m, "display": tenth(m)} for cid, (w, m) in means.items()}
 
     def threshold(key: str, found: Sequence[str], shown: bool) -> dict[str, object]:
@@ -1485,7 +1478,7 @@ def fidelity_facts(
                   if c.get("recipe") == "rerun"), None)  # fmt: skip
     below = weight_bits is not None and weight_bits >= 8 and q8 is not None and mean < q8[1]
     return {
-        "n": len(scores),
+        "n": doc.get("n"),
         "mean": mean,
         "display": tenth(mean),
         "controls": controls,

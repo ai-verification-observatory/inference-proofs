@@ -1,15 +1,15 @@
-/* The drawing under Fidelity's criterion (grading.ts tokenBars): matched leading tokens, the prover among the copies
-   and the two thresholds, longest first, on the reply's length. */
+/* The drawing under Fidelity's criterion (grading.ts agreementBars): top-token agreement at fresh positions, the prover
+   among the copies and the two thresholds, highest first, on 0 to 100 %. */
 
 import { cx } from '../../lib/cx';
 import { Svg, T, Term } from './bits';
 import type { Ctx, VGlyph } from './ctx';
 import { count, sig } from './figures';
-import { tokenBars } from './grading';
+import { agreementBars } from './grading';
 import { pc } from './scale';
 
-export function TokenBars({ c, g }: { c: Ctx; g: VGlyph }) {
-  const m = tokenBars(c, g);
+export function AgreementBars({ c, g }: { c: Ctx; g: VGlyph }) {
+  const m = agreementBars(c, g);
   if (!m) return null;
   return (
     <figure className="prover-bars">
@@ -27,8 +27,8 @@ export function TokenBars({ c, g }: { c: Ctx; g: VGlyph }) {
                 </>
               ) : null}
             </span>
-            <span className="prover-bar-v data">{sig(r.v)}</span>
-            <Svg h={16} label={`${sig(r.v)} of ${m.max} tokens`}>
+            <span className="prover-bar-v data">{sig(r.v)} %</span>
+            <Svg h={16} label={`${sig(r.v)} %`}>
               {r.kind === 'need' ? (
                 <>
                   <line className="prover-need" x1={v} x2={v} y1="0" y2="16" />
@@ -43,7 +43,7 @@ export function TokenBars({ c, g }: { c: Ctx; g: VGlyph }) {
       })}
       <p className="prover-bars-ends data">
         <span>0</span>
-        <span>{T(`${count(m.max)} tokens`)}</span>
+        <span>{T(`${count(m.max)} %`)}</span>
       </p>
     </figure>
   );

@@ -93,7 +93,10 @@ export const viewGlyph = {
       expression: opt(str),
       upper: opt(z.object({ value: num })),
       green: opt(z.object({ value: num })),
+      /* Fidelity (STANDARD.md §8.4): the row's and each control's mean top-token agreement, in percent, over n replies */
       mean: opt(num),
+      n: opt(num),
+      controls: opt(z.record(z.string(), z.object({ mean: num }))),
     }),
   ),
   quotes: opt(z.array(z.unknown())),
