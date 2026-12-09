@@ -16,6 +16,12 @@ image:
 base:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
   digest: "sha256:d8a5673e6399e0a12038302b9ae9f8129de74dae8469703ae65fbb2471da4333"
+# the row's prover identity, `iproofs identity` of its 2026-12-08 sessions (preview/deepprove/slot-1)
+identity:
+  session: "legacy:sha256:e017df5ff3321d36698ae83b43ff8a12ad596852eaf00136cbed02c1f852dd62"
+# the W' model digest `perturb` reaches with the level's model change (§6.2): the perturbed
+# commitment of the stored control suite (preview/deepprove/slot-1/controls.json)
+w_prime: "sha256:70fbfbb52da37db4f14e3fb62f10bf26cd1a9ad7ac28ff0b51e3fd4d281878f6"
 # l1-gpt2-p512-o512 (STANDARD.md §3.1): 512 + 512 on GPT-2 124M, five requests a session, one
 # setup in commit, one worker call and one proof per request. README.md §Level 1 has the route.
 workloads: ["l1-gpt2-p512-o512"]
