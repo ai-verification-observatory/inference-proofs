@@ -1,5 +1,4 @@
-"""A criterion on a system page (RFC-0018 SI-3, GL-11, amended 2026-11-17 and 2026-11-22, owner
-decisions).
+"""A criterion on a system page (STANDARD.md §8, §12).
 
 Each criterion (a petal of the glyph, which the system page no longer draws) answers four
 questions in the owner's order: what full marks (Met) need, what the system has, what it misses
@@ -97,7 +96,7 @@ FITTED = "fitted_to_weights"  # the one kind of visible value that sets Weights 
 
 def forms_html(forms: Any) -> str:
     """Weights hidden: the forms of the proved zero knowledge, each the publisher's words linked
-    to its quote (amended 2026-11-15). They set no step."""
+    to its quote. They set no step."""
     if not forms:
         return ""
     items = "".join(
@@ -110,7 +109,7 @@ def forms_html(forms: Any) -> str:
 def visible_html(visible: Any, at_least: Any = False) -> str:
     """Weights hidden: what the publisher lists as visible, each item linked to its quote, in two
     groups: those whose words say they depend on the weights (the only kind that sets the step,
-    WH-5, WH-6), then the others, each with its kind. The second group's head says "others", not
+    §8.3), then the others, each with its kind. The second group's head says "others", not
     "independent of the weights": an item is untagged when its quote does not say it depends on
     them, which does not show that it does not (AGENTS.md rule 9)."""
     if not visible:
@@ -260,7 +259,7 @@ def came_from(p: Any) -> str:
 
 
 def read_sets_grade(p: Any) -> bool:
-    """Whether a reading of ours is among what the grade comes from (GL-5 `sources`, GL-10): the
+    """Whether a reading of ours is among what the grade comes from (`sources`, §4.4): the
     row marks it beside the grade."""
     return str(p.get("came_from") or "").endswith("reading")
 
@@ -444,9 +443,6 @@ def item_short(it: Any, p: Any, row: Any) -> Any:  # noqa: PLR0911 (one phrase p
         return f"every part of the limit at most 2^-{it['floor']}"
     if need == "above":
         return f"an average shown above {tenth(it['value'])} tokens"
-    if need == "one_at_a_time":
-        engine = it.get("engine")
-        return "our whole run one request at a time" + (f" in {engine}" if engine else "")
     if need == "fitted":
         return f"no visible item that depends on the weights ({it['k']:,} today)"
     return SHORT.get(need, need)
@@ -652,24 +648,6 @@ def item_long(it: Any, p: Any, row: Any, petals: Any, mixed: Any) -> str:  # noq
                 f" Because the publisher chooses the number format of the copy {name_of(row)} "
                 "proves, this item is for the publisher."
             )
-    elif need == "one_at_a_time":
-        fid = rung_of(row).get("fidelity") or {}
-        engine = it.get("engine")
-        said = (
-            "Running our full fidelity evaluation on this model one request at a time"
-            + (f" in {engine}, as the rule requires" if engine else "")
-            + ". Today "
-            + runs_words(fid)
-            + "."
-        )
-        rerun = (f.get("controls") or {}).get(f.get("rerun") or "")
-        tokens = (S.V.get("request") or {}).get("output_tokens")
-        if rerun and f.get("rerun_engine") == "vllm" and tokens and rerun["mean"] < tokens:
-            said += (
-                f" A second run of the original model in vLLM scores {sig(rerun['mean'])} "
-                f"rather than {tokens}, and the {tenth(f['green']['display'])} threshold is "
-                "computed from that score."
-            )
     elif need == "named_theorem":
         said = (
             "A named theorem, checked by a proof assistant such as Lean with a pinned version, "
@@ -759,20 +737,7 @@ def first_above(p: Any) -> Any:
     return None
 
 
-def runs_words(fid: Any) -> str:
-    """How our fidelity run sent its prompts, part by part (FI-9): "the original and its second
-    run got every prompt in one call, in vLLM; our copies ran 16 at a time, in llama.cpp"."""
-    parts = []
-    for r in fid.get("runs") or ():
-        who = "the original and its second run" if r.get("part") is None else "our copies"
-        if r.get("engine") == "vllm":
-            parts.append(f"{who} got every prompt in one call, in vLLM")
-        elif r.get("slots") is not None:
-            parts.append(f"{who} ran {r['slots']} at a time, in {r.get('engine')}")
-    return ", and ".join(parts) if parts else "no slot count is recorded"
-
-
-# --------------------------------------------------------- the row's words (amended 2026-11-17)
+# --------------------------------------------------------------------------- the row's words
 
 
 def needs_tiny(p: Any, row: Any, petals: Any) -> str:
@@ -902,7 +867,7 @@ def today_html(p: Any, row: Any, petals: Any) -> str:
 
 
 def trial_of(row: Any) -> Any:
-    """The stored trial of another of the publisher's verifiers (TR-1), printed under Formally
+    """The stored trial of another of the publisher's verifiers (§4.8), printed under Formally
     verified; None where none is stored."""
     return next((t for t in row.get("trials_kept") or () if t["place"] == "machine_checked"), None)
 
@@ -1055,8 +1020,8 @@ def has_unforgeable(p: Any, row: Any, petals: Any) -> list[str]:  # noqa: PLR091
 
 
 def why_html(p: Any, row: Any, petals: Any) -> str:
-    """The Why block on UF-9, WH-6 and MC-6 (amended 2026-11-17): the condition that set the
-    step and the one that stops the next. No state reads it."""
+    """The Why block on Integrity, Confidentiality and Formally verified (§8.2, §8.3, §8.5): the
+    condition that set the step and the one that stops the next. No state reads it."""
     w = p.get("why")
     if not w:
         return ""
@@ -1274,8 +1239,6 @@ def has_faithful(p: Any, row: Any, petals: Any) -> list[str]:
     said = and_list([f"{scale[0][0]} scores {scale[0][1]}", *(f"{w} {v}" for w, v in scale[1:])])
     out.append(p_(e(f"For scale, we scored other runs on the same prompts: {said}.")))
     out.append(p_(e(proved_sentence(row, f))))
-    if f.get("slots") == 1:
-        out.append(p_(e("Our run sent one request at a time, as Met needs.")))
     return out
 
 
@@ -1656,8 +1619,8 @@ TRIAL_CHANGE = {
 
 
 def trial_words(t: Any) -> str:
-    """TR-1's trial in plain words, as HTML: what it accepted, what it refused, its times. It sets
-    no grade."""
+    """A kept verifier trial in plain words, as HTML: what it accepted, what it refused, its
+    times. It sets no grade."""
     n = t["honest"]
     said = (
         f"we ran {t['verifier']} on {count(n, 'honest proof')} from our runs, at the files we run"
@@ -1788,20 +1751,6 @@ def terms_html(p: Any, row: Any, petals: Any) -> str:  # noqa: PLR0912, PLR0915 
             if f.get("policy_cap")
             else "Decoding: exact match (only the model's top token)."
         )
-        fid = rung_of(row).get("fidelity") or {}
-        slots = []
-        for run in fid.get("runs") or ():
-            who = (
-                ("the copies" if run.get("part") else "the original and its rerun")
-                if len(fid.get("runs") or ()) > 1
-                else "the whole run"
-            )
-            slots.append(
-                f"no count for {who} (vLLM, one call)"
-                if run.get("engine") == "vllm"
-                else f"{run.get('slots')} for {who} ({run.get('engine')})"
-            )
-        out.append(f"Requests at a time (slots): {and_list(slots) or yes_no(None)}.")
     elif pid == "machine_checked":
         formal = p.get("formal") or {}
         if formal.get("tool") or formal.get("theorem"):
@@ -1845,7 +1794,7 @@ def terms_html(p: Any, row: Any, petals: Any) -> str:  # noqa: PLR0912, PLR0915 
     return block("terms", p_(html, "ptm"))
 
 
-# --------------------------------------- a criterion's row (amended 2026-11-22, owner decision)
+# --------------------------------------------------------------------------- a criterion's row
 
 
 def block(key: Any, body: Any) -> str:
@@ -1974,7 +1923,7 @@ def nobreak(html: Any, row: Any) -> str:
 
 
 def scope_card_html(formal: Any) -> str:
-    """The scope card (MC-6, amended 2026-11-15): for soundness, zero knowledge and completeness,
+    """The scope card (§8.5): for soundness, zero knowledge and completeness,
     the publisher's bound verbatim and linked, then what it states of the protocol, the verifier
     run and the prover run, each word linked to its first quote. The two cells that ask a
     property of the wrong party print "does not apply". It sets no state."""
@@ -2029,7 +1978,7 @@ def scope_details(row: Any) -> tuple[str, str] | None:
         words = quoted(sec["words"])
         words = f'<a href="{e(safe_href(url))}">{words}</a>' if url else words
         notion = (row.get("statement") or {}).get("notion") or []
-        if notion:  # the publisher's own name for the notion, verbatim (SI-3)
+        if notion:  # the publisher's own name for the notion, verbatim (§4.4)
             words += f" {e(NOTION_HEAD)}: " + quote_links(notion)
         security = f"<div><dt>{e(STATED_SECURITY)}</dt><dd>{words}</dd></div>"
     formal = {p["id"]: p for p in row["glyph"]}["machine_checked"]["formal"]

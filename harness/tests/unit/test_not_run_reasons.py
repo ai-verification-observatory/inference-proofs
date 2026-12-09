@@ -1,5 +1,5 @@
-"""RFC-0018 SI-4b: a system not run carries the source of its reason, and the stored facts follow
-the rule's order where they were filed apart before 2026-11-15."""
+"""STANDARD.md §1.4, §12: a system not run carries the source of its reason, and the stored facts
+follow the rule's order where they were filed apart before 2026-11-15."""
 
 import json
 from pathlib import Path

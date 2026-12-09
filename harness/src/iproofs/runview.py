@@ -54,15 +54,6 @@ REASONS = {
     "manifest_invalid": "the manifest fails manifest/1 (a pin is not in full form)",
     "base_not_public": "the prover base image is a local build, not a public digest",
 }
-# the words of codes a stored board made before STANDARD.md lists (§11.4); no run is kept out
-# for them now
-STORED_REASONS = {
-    **REASONS,
-    "self_test_failed": "the host's calibration self-test did not pass",
-    "claim_card_not_listed": "the run's claim card is not the one the release lists",
-    "harness_dirty": "the harness tree was dirty",
-    "adapter_dirty": "the adapter tree was dirty or unknown",
-}
 
 
 def ineligible(run: RunView, release: str, registry: SchemaRegistry) -> list[str]:

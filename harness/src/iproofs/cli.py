@@ -335,8 +335,8 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
     p = command("data", "write the data the site is built from", site_sub, "site data")
     p.add_argument("--out", type=Path, default=None,
                    help="output folder (default: the repository's web/app/data/)")  # fmt: skip
-    p.add_argument("--board", type=Path, default=None,
-                   help="board file (default: the newest Level 1 release's)")  # fmt: skip
+    p.add_argument("--board", type=Path, required=True,
+                   help="the board file (board/2) the data is written from")  # fmt: skip
     p.add_argument("--note", choices=("none", "preview"), default="none",
                    help="what the site prints about its data: nothing (a release's), or the "
                    "preview's words (records that are not results)")  # fmt: skip
@@ -968,10 +968,9 @@ def prompts_build(args: argparse.Namespace) -> int:
 
 
 def site_data(args: argparse.Namespace) -> int:
-    """`iproofs site data [--out DIR] [--board PATH] [--note none|preview]`: the data the site is
-    built from (§12), from the newest Level 1 release's board file or the one `--board`
-    names (a preview), into the repository's `web/app/data/` unless `--out` names another folder;
-    prints the files written."""
+    """`iproofs site data --board PATH [--out DIR] [--note none|preview]`: the data the site is
+    built from (§12), from the board file `--board` names (a release's or a preview's), into the
+    repository's `web/app/data/` unless `--out` names another folder; prints the files written."""
     from iproofs.site import DATA, data  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
 
@@ -979,9 +978,7 @@ def site_data(args: argparse.Namespace) -> int:
     out = root / DATA if args.out is None else args.out
     if not out.is_absolute():
         out = Path.cwd() / out
-    board = args.board
-    if board is not None and not board.is_absolute():
-        board = Path.cwd() / board
+    board = args.board if args.board.is_absolute() else Path.cwd() / args.board
     for path in data(root, out, board, args.note):
         print(path)
     return 0

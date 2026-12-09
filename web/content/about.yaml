@@ -6,8 +6,7 @@
 #
 # Slots, filled by the harness from the records (iproofs.site.view): {lead} and {builder}, the
 # facts file's names as links (web/content/facts.json `credit`); {level} and {level_path}, the level
-# file's name and path; {se3a} and {se3b}, the board's replaced and ineligible sessions in words
-# (`sessions` below). A slot the harness does not know stops the build.
+# file's name and path. A slot the harness does not know stops the build.
 #
 # Two rows are drawn from the data, not written here: `partners`, the facts file's members with
 # their marks, and `models`, the level's models with their publishers and sizes.
@@ -15,16 +14,6 @@ title: About
 belief: >-
   We believe any claim about which AI model produced a reply should come with evidence anyone can
   afford to check.
-
-# the board's replaced (SE-3a) and ineligible (SE-3b) sessions in words: one clause per row that
-# has any (`row`, its {n}, {name} and {slot} or {session}), joined by ", and "; with none, `none`
-sessions:
-  se3a:
-    row: "{n} {name} {slot} moved to a later session"
-    none: no slot moved to a later session
-  se3b:
-    row: "{n} {name} {session} ran on a host that failed its self-test and no longer counts"
-    none: no session was dropped
 
 parts:
   - id: who-runs-it
@@ -57,19 +46,6 @@ parts:
           owner and remains unmerged upstream (a SASH maintainer has since pushed additional
           commits to the PR). At upstream's own commit eb95bfa, SASH refused one of Level 1's
           prompts.
-      - k: After the freeze
-        src:
-          - ["RFC-0018, CH-1a", "repo:rfcs/0018-level-1-ladder.md#the-six-checks"]
-          - [SE-3a, "repo:rfcs/0018-level-1-ladder.md#sessions-and-what-is-recorded"]
-          - [SE-3b, "repo:rfcs/0018-level-1-ladder.md#sessions-and-what-is-recorded"]
-          - [SI-4a, "repo:rfcs/0018-level-1-ladder.md#site"]
-        text: >-
-          Four rules added to RFC-0018 after the level freeze affected published rows. Under
-          CH-1a, FlashProve passed the Model check when its prover answered “failed”. Under SE-3a,
-          {se3a}. Under SE-3b, {se3b}. Under SI-4a, ranking a passing row requires a recorded
-          publisher statement (or our reading of one) that an accepted proof represents the
-          committed model's greedy reply. Going forward, rule changes of this kind belong in a new
-          level (LV-1).
 
   - id: what-we-do
     title: What we do
