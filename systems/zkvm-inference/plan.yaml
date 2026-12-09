@@ -22,7 +22,7 @@ configuration:
   - choice: "prover"
     offered: "cpu (default), cuda, mock"
     taken: "cuda"
-    why: "every prover row runs on one H200 (STANDARD.md §4.6), and upstream's own figures use the GPU (L40S)"
+    why: "upstream documents a GPU backend, and the row holds the H200 either way (STANDARD.md §4.6, §4.7)"
     source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/crates/README.md#L383-L384"
   - choice: "proof kind"
     offered: "compressed (default), core"

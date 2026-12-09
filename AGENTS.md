@@ -49,7 +49,7 @@ A preference, not a gate: plain, dense, active voice, short sentences. Define a 
 | `schema/` | JSON Schemas with valid examples |
 | `harness/` | the `iproofs` package and its tests |
 | `systems/<name>/` | one adapter per system, with its plan (`plan.yaml`, §10) |
-| `workloads/`, `reference/` | inputs; hardware profiles, prices and rung plans (`reference/<release>-plan.yaml`) |
+| `workloads/`, `reference/` | inputs; hardware profiles and rung plans (`reference/<release>-plan.yaml`) |
 | `results/`, `releases/` | run records, frozen releases (never edited) |
 | `docs/` | `REPRODUCE.md` and runbooks (`docs/runbooks/hf-job.sh` launches every paid job) |
 | `web/` | the site: `app/` the application (prerendered, served at `/` by Vercel from `vercel.json`), `app/data/` its data written by `iproofs site data` (committed), `content/` the authored words |
