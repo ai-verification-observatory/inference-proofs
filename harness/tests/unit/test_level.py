@@ -118,14 +118,15 @@ def stored_level_blocks() -> list[tuple[str, str, dict[str, object]]]:
 
 
 def test_a_record_before_constants_counts_through_the_archive() -> None:
-    """Every stored record names only the sha256 of the level file it ran under; the archived
-    copy of that file gives the constants it used, and they are the level file's today: no
-    session, serving run or fidelity record stops counting."""
+    """Every stored record made before the constants names only the sha256 of the level file
+    it ran under; the archived copy of that file gives the constants it used. A record made
+    since names its constants. Either way they are the level file's today: no session, serving
+    run, fidelity or top-token record stops counting."""
     level = load_level(ROOT)
     blocks = stored_level_blocks()
-    assert len(blocks) == 44  # 33 under results/, 11 under preview/
+    before = [path for path, _, block in blocks if "constants" not in block]
+    assert len(before) == 44  # 33 under results/, 11 under preview/
     for path, rung, block in blocks:
-        assert "constants" not in block, path
         assert constants_match(ROOT, level, rung, block, CONSTANT_GROUPS) == [], path
 
 

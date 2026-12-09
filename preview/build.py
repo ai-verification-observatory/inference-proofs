@@ -14,8 +14,12 @@ slot-3, the 2026-12-04 jobs: slot-1 carries the merged control suite, every slot
 re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a run directory as its
 job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung's fidelity run
 (the reference's replies, the controls' and the KL logs, §7). `preview/teacher-forced/gpt-2/`
-holds the rung's top-token passes (§7.4): each run's record, the top token at every position of
-every prompt, and the KL values measured from the passes' lists.
+holds the rung's top-token passes by the old definition (§7.4: the controls' engines on the
+reference reply): each run's record, the top token at every position of every prompt, and the KL
+values measured from the passes' lists. `preview/top-token/gpt-2/` holds the rung's scores by the
+new definition (`iproofs top-token run` on the CPU reference image: the reference's top token at
+each position of each control's and row's own replies) and `preview/teacher-forced-cpu/gpt-2/`
+the old definition run on the same CPU build: together, §7.4's adoption check.
 
 1. Copies the tree (PATH, default this repository) to OUT/tree, excluding dependencies,
    caches, site build and browser test output, and other Git worktrees nested in the checkout.
@@ -30,6 +34,8 @@ every prompt, and the KL values measured from the passes' lists.
    the copy against it when it is built (§7.2, §7.3). Each rung directory of
    `preview/teacher-forced` goes to results/v1.0/teacher-forced/ and is scored the same way
    (`iproofs fidelity score --part teacher-forced`, which writes its teacher-forced.json).
+   Each rung directory of `preview/top-token` goes to results/v1.0/top-token/, where
+   `iproofs top-token report` reads it.
 3. Builds the board (`iproofs release board v1.0 --standard COMMIT`, the checkout's last commit of
    STANDARD.md, written to OUT/tree/releases/v1.0/board.json), prints each row's figures of §4.2
    as the board stores them and the figures an incomplete row lacks, and writes the site's data
@@ -150,6 +156,16 @@ def score_teacher_forced(tree: Path, iproofs: Any) -> list[str]:
     return done
 
 
+def copy_top_token(tree: Path) -> list[str]:
+    """Each rung of preview/top-token: its runs and scores into the copy's
+    results/v1.0/top-token (§7.4)."""
+    done = []
+    for src in sorted(p for p in (HERE / "top-token").iterdir() if p.is_dir()):
+        shutil.copytree(src, tree / "results" / "v1.0" / "top-token" / src.name)
+        done.append(src.name)
+    return done
+
+
 def summary(board: dict) -> None:  # type: ignore[type-arg]
     print(f"board: STANDARD.md at {board['standard']}")
     for rung in board["rungs"]:
@@ -192,6 +208,7 @@ def main() -> None:
     print("runs imported:", ", ".join(import_runs(tree, iproofs)))
     print("fidelity runs copied:", ", ".join(copy_fidelity(tree)))
     print("teacher-forced scored:", ", ".join(score_teacher_forced(tree, iproofs)))
+    print("top-token runs copied:", ", ".join(copy_top_token(tree)))
     standard = subprocess.check_output(
         ["git", "-C", str(src), "log", "-1", "--format=%H", "--", "STANDARD.md"], text=True
     ).strip()
