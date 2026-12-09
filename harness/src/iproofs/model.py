@@ -467,12 +467,6 @@ class AdapterOut(Document):
     kernels: Mapping[str, object] | None = None  # commit and prove: a device-kernel store
 
 
-# Default wall limits per step, in seconds (targets, not measurements).
-DEFAULT_TIMEOUTS_S = {"info": 60.0, "setup": 3600.0, "commit": 14400.0, "prove": 43200.0,
-                      "verify": 3600.0, "logprobs": 43200.0, "perturb": 14400.0,
-                      "mutate_reply": 3600.0, "score": 43200.0}  # fmt: skip
-
-
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class FailedAnswer(Document):
     """§6.2: a prove that exits 0 and answers the request "failed", as the system
@@ -562,15 +556,6 @@ class ProofsSpec(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Timeouts(Document):
-    info: float | None = None
-    setup: float | None = None
-    commit: float | None = None
-    prove: float | None = None
-    verify: float | None = None
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class System(Document):
     schema: str
     name: str
@@ -590,12 +575,6 @@ class System(Document):
     max_proof_parts: int | None = None
     max_proof_bytes: int | None = None
     proofs: ProofsSpec | None = None
-    timeouts_s: Timeouts | None = None
-
-    def timeout(self, step: str) -> float:
-        """Wall limit for a step: the declared value, else the default."""
-        declared = getattr(self.timeouts_s, step, None) if self.timeouts_s else None
-        return float(declared) if declared is not None else DEFAULT_TIMEOUTS_S[step]
 
     def workload_ids(self) -> tuple[str, ...]:
         return tuple(w if isinstance(w, str) else w.id for w in self.workloads)
@@ -978,9 +957,11 @@ TREES = frozenset(
         "fidelity/1",
         "level/1",
         "manifest/1",
+        "plan/1",
         "refusal/1",
         "release-index/1",
         "reverify/1",
+        "rung-plan/1",
         "run/1",
         "setup/1",
         "teacher-forced/1",
@@ -1043,7 +1024,6 @@ MODELS: dict[tuple[str, str], type[Any]] = {
         "#/properties/workloads/items/anyOf/1/properties/precision_substitution/anyOf/1",
     ): PrecisionSubstitution,
     ("system/1", "#/properties/proofs"): ProofsSpec,
-    ("system/1", "#/properties/timeouts_s"): Timeouts,
     ("system-controls/1", "#"): SystemControls,
     ("system-controls/1", "#/$defs/control"): SystemControl,
     ("reference/1", "#"): ReferenceFile,

@@ -12,4 +12,3 @@ deterministic_proofs: true
 incremental_proofs: true
 proofs: {granularity: "request", tokens_covered: "window", steady_boundary: "first_proof", steady_approximate: false}
 forbidden_flags: ["--unsound-skip-"]
-timeouts_s: {info: 30, setup: 30, commit: 30, prove: 60, verify: 30}

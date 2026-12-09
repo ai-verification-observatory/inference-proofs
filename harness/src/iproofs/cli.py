@@ -1327,7 +1327,11 @@ def _release(root: Path, level: str | None = None) -> str:
             raise IProofsError(ErrorKind.CONFIG, f"level {level!r} names no price reference")
         return owned[level]
     versions = sorted(
-        (p.stem for p in (root / "reference").glob("v*.yaml") if p.stem not in owned.values()),
+        (
+            p.stem
+            for p in (root / "reference").glob("v*.yaml")
+            if re.fullmatch(r"v\d+\.\d+", p.stem) and p.stem not in owned.values()
+        ),
         key=lambda v: tuple(int(x) for x in v[1:].split(".")),
     )
     if not versions:

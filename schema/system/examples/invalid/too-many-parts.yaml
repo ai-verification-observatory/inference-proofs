@@ -14,4 +14,3 @@ incremental_proofs: true
 proofs: {granularity: "request", tokens_covered: "window", steady_boundary: "first_proof", steady_approximate: false}
 forbidden_flags: []
 max_proof_parts: 20000
-timeouts_s: {prove: 60}

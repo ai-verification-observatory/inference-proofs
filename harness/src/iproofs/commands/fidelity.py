@@ -168,7 +168,12 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
         help="with --teacher-forced: the run record's name (default: the system, the part or "
         "the engine)",
     )
-    p.add_argument("--timeout-h", type=float, default=48.0, help="per call (default: 48)")
+    p.add_argument(
+        "--timeout-h",
+        type=float,
+        required=True,
+        help="each call's limit, the rung job's call_limit_s (STANDARD.md §10.2)",
+    )
     p.add_argument("--hosted", action="store_true", help="this container is the pinned image")
     p.add_argument("--image", metavar="IMAGE_ID", help="a locally built image by ID")
     p.add_argument("--in-process", action="store_true", help=argparse.SUPPRESS)  # tests only

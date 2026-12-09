@@ -40,12 +40,14 @@ Image = Callable[..., str]
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A minimal repository holding the fake systems, so a run writes into its results/."""
+    """A minimal repository holding the fake systems, so a run writes into its results/ (no
+    rung plan: its jobs' systems are not here)."""
     repo = tmp_path / "repo"
     for rel in COPY:
         src, dst = ROOT / rel, repo / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)
+        rung_plans = shutil.ignore_patterns("*-plan.yaml")
+        shutil.copytree(src, dst, ignore=rung_plans) if src.is_dir() else shutil.copy(src, dst)
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run([*git, "init", "-q"], check=True)
     subprocess.run([*git, "add", "-A"], check=True)

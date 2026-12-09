@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 import yaml
 
+from fixtures.plans import write_plan
 from iproofs.adapter import InProcessRunner
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.measure import ManyGpus, NullCgroupReader, Sampler
@@ -74,6 +75,9 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
               "deterministic_proofs": True, "incremental_proofs": True,
               "forbidden_flags": []}  # fmt: skip
     (ref / "system.yaml").write_text(json.dumps(system))  # JSON is YAML, with no anchors
+    profiles = ["ci-cpu", "ci-gpu", "ci-serving-x2", "ci-serving-x4", "serving-h200x4-hosted"]
+    write_plan(repo, "fake-ref", "reference", profiles)
+    write_plan(repo, "fake", "test", profiles)
     ci = repo / "reference/ci.yaml"
     doc = yaml.safe_load(ci.read_text())
     doc["profiles"]["ci-gpu"] = {**doc["profiles"]["ci-cpu"], "gpu": {**GPU, "count": 1}}

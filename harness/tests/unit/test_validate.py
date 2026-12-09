@@ -31,7 +31,8 @@ def git(repo: Path, *args: str) -> None:
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    """A minimal repository: the schemas, the fake system and its workload, the reference files."""
+    """A minimal repository: the schemas, the fake system and its workload, the reference files
+    (no rung plan: its jobs' systems are not here)."""
     for rel in [
         "schema",
         "systems/fake",
@@ -41,7 +42,8 @@ def repo(tmp_path: Path) -> Path:
     ]:
         src, dst = ROOT / rel, tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)
+        rung_plans = shutil.ignore_patterns("*-plan.yaml")
+        shutil.copytree(src, dst, ignore=rung_plans) if src.is_dir() else shutil.copy(src, dst)
     git(tmp_path, "init", "-q")
     git(tmp_path, "add", "-A")
     git(tmp_path, "-c", "user.email=ci@example.org", "-c", "user.name=ci", "commit", "-qm", "base")

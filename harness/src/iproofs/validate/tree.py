@@ -15,6 +15,7 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.glyph import PROPERTIES_SCHEMA, not_read_rows, properties_problems
 from iproofs.log.patterns import IPV4_ALLOWED, PATTERNS, is_ipv6
 from iproofs.model import ClaimRef
+from iproofs.plan import load_plan_file, measured_calls, plan_problems
 from iproofs.schema import SchemaRegistry, check_examples, load_document, parse_tree
 from iproofs.serialize import check_format
 from iproofs.trials import TRIAL_GLOB
@@ -38,6 +39,7 @@ G2_GLOBS = (
     "systems/*/system.yaml",
     "systems/*/controls.yaml",
     "systems/*/properties.yaml",
+    "systems/*/plan.yaml",  # reference/<release>-plan.yaml is matched by reference/*.yaml
     "workloads/**/*.yaml",
     "reference/*.yaml",
     "levels/*.yaml",
@@ -285,6 +287,23 @@ def g2_beacon(root: Path, files: list[str]) -> list[Finding]:
         except IProofsError as e:
             found += [Finding("G2", rel, "BEACON", line.removeprefix(f"{root / rel}: "), e.kind)
                       for line in e.message.splitlines()]  # fmt: skip
+    return found
+
+
+def g2_plan(root: Path, files: list[str], *, registry: SchemaRegistry) -> list[Finding]:
+    """PLAN (STANDARD.md §10): what plan/1 and rung-plan/1 cannot check: a system plan in its
+    system's directory and of its kind, every limit at least 3 times the slowest stored call of
+    its profile (§10.2), job ids unique, a rung job's system with a plan."""
+    pattern = r"systems/[^/]+/plan\.yaml|reference/[^/]+-plan\.yaml"
+    plans = [f for f in files if re.fullmatch(pattern, f)]
+    if not plans:
+        return []
+    measured = measured_calls(root)
+    found = []
+    for rel in plans:
+        plan = load_plan_file(root, rel, registry)
+        found += [Finding("G2", rel, "PLAN", m, ErrorKind.CONFIG)
+                  for m in plan_problems(plan, root, registry, measured=measured)]  # fmt: skip
     return found
 
 
@@ -612,7 +631,8 @@ def validate_tree(
         + gate(partial(g4_derived, registry=registry))
         + gate(g5_labels)
     )
-    found += gate(g2_glyph) + gate(g6_policy) + gate(g7_pins)
+    found += gate(g2_glyph) + gate(partial(g2_plan, registry=registry))
+    found += gate(g6_policy) + gate(g7_pins)
     found += g9_secrets(root, files, wanted, memo)
     found += gate(partial(precision.check, registry=registry)) + gate(cost.check)
     if memo is not None:

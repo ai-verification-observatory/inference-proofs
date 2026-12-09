@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from fixtures.plans import write_plan
 from iproofs.adapter import InProcessRunner
 from iproofs.runner import JobSpec, Runner, recorded_claims, recorded_seed
 from iproofs.schema import SchemaRegistry
@@ -69,6 +70,7 @@ def repo(tmp_path: Path, used: str, substitution: dict[str, str] | None) -> Path
         "deterministic_proofs": True, "incremental_proofs": True, "forbidden_flags": [],
     }  # fmt: skip
     (ref / "system.yaml").write_text(yaml.safe_dump(system))
+    write_plan(r, "fake-ref", "reference", ["ci-cpu"])
     git = ["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run([*git, "init", "-q"], check=True)
     subprocess.run([*git, "add", "-A"], check=True)

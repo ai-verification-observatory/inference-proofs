@@ -115,6 +115,7 @@ from iproofs.model import (
     load,
     load_reference,
 )
+from iproofs.plan import VERIFIER_PROFILE, Plan, call_limit, load_plan
 from iproofs.provenance import (
     ConformanceFailure,
     CpuBinding,
@@ -623,6 +624,7 @@ class Job:
     events: EventLog = field(default_factory=EventLog)
     # resolved inputs
     system: System | None = None
+    plan: Plan | None = None  # systems/<system>/plan.yaml: every call's limit (STANDARD.md §10.2)
     workload: Workload | None = None
     reference: ReferenceFile | None = None
     reference_file: str = ""
@@ -839,8 +841,8 @@ class Runner:
         if job.failure is None:
             return True
         if job.failure.kind is ErrorKind.TIMEOUT:
-            timeout = job.system.timeout(state) if job.system else None
-            log.log(Event.STEP_TIMEOUT, job=job.run_id, step=state, timeout_s=timeout)
+            limit = self._limit_of(job, job.failure.step or state)
+            log.log(Event.STEP_TIMEOUT, job=job.run_id, step=state, timeout_s=limit)
         elif job.failure.kind is ErrorKind.RESOURCE:
             log.log(Event.STEP_OOM, job=job.run_id, step=state)
         log.log(
@@ -925,6 +927,7 @@ class Runner:
         image. No prompt is drawn or written (a setup exists before any session)."""
         self._resolve_inputs(job, log)
         self._image(job)
+        self._require_limits(job, ("info", "setup", "commit"))
         if _reference(job) or _serve(job):
             raise IProofsError(ErrorKind.CONFIG, f"{job.spec.system} makes no commitment "
                                "(RFC-0015): it has no setup")  # fmt: skip
@@ -1177,6 +1180,8 @@ class Runner:
         assert job.workload is not None
         assert job.models is not None
         self._image(job)  # named before anything below can fail
+        self._require_limits(job, ("info", "setup", "prove") if _reference(job)
+                             else ("info", "setup", "commit", "prove", "verify"))  # fmt: skip
         if _reference(job) and self._coverage(job) is None:
             raise IProofsError(
                 ErrorKind.CONFIG,
@@ -1316,6 +1321,7 @@ class Runner:
             spec.workload, spec.workload_version, root=self.root, registry=self.registry
         )
         check_card_class(self.root, self.registry, system, wl)
+        job.plan = load_plan(self.root, system.name, self.registry)
         job.reference, job.reference_file = self._reference(spec)
         profile = job.reference.profiles[spec.profile]
         count = profile_gpu_count(profile, spec.profile)  # INV-DERIVE-8
@@ -1678,7 +1684,7 @@ class Runner:
         sinks = [job.logs.setdefault(f"{job.log_prefix}{sub}.{s}", Capture())
                  for s in ("stdout", "stderr")]  # fmt: skip
         models = job.models if sub not in NO_GPU_CALLS else None
-        timeout = job.system.timeout(sub)
+        timeout = self._limit(job, sub)
         # passed only when set: the call of every run before RFC-0018 has neither
         optional: dict[str, Any] = {}
         if trace_dir is not None:
@@ -1688,6 +1694,28 @@ class Runner:
         return self.containers.run(job.image, sub, io, models_dir=models, gpu=self._gpu_arg(sub),
                                    cpuset=cpuset, mems=mems, memory=None, timeout_s=timeout,
                                    ro_mounts=ro_mounts, log_sinks=sinks, **optional)  # fmt: skip
+
+    def _call_profile(self, job: Job) -> str:
+        """The profile a call runs on: the job's, or the verifier profile on a verifier host
+        (STANDARD.md §6.4)."""
+        return VERIFIER_PROFILE if isinstance(self.env, VerifierEnvironment) else job.spec.profile
+
+    def _limit(self, job: Job, sub: str) -> float:
+        """The call's wall limit from the system's plan; refused when it names none (§10.2)."""
+        assert job.plan is not None
+        return call_limit(job.plan, self._call_profile(job), sub)
+
+    def _limit_of(self, job: Job, sub: str) -> float | None:
+        try:
+            return self._limit(job, sub) if job.plan is not None else None
+        except IProofsError:
+            return None
+
+    def _require_limits(self, job: Job, calls: Sequence[str]) -> None:
+        """Refused before any container when the plan names no limit for a call the job makes
+        (§10.2, §13)."""
+        for sub in calls:
+            self._limit(job, sub)
 
     def _gpu_arg(self, sub: str) -> int | str | None:
         """The container runner's GPU: the one bound index, or a serving job's list
@@ -1768,6 +1796,9 @@ class Runner:
         ]
         job.adapter_build = (out.adapter_commit, out.adapter_dirty)  # baked in at build (B6)
         job.optional_subcommands = tuple(out.optional_subcommands or ())
+        if job.spec.control_suite:  # the suite's calls, before the first of them runs
+            self._require_limits(job, tuple(c for c in ("perturb", "mutate_reply")
+                                            if c in job.optional_subcommands))  # fmt: skip
         pinned = job.system.upstream.commit if job.system.upstream else None
         if pinned is not None and out.upstream_commit != pinned:
             raise IProofsError(
@@ -3698,6 +3729,7 @@ def reverify_run(  # noqa: PLR0912, PLR0915 (one refusal per missing record)
         (staging / sub).mkdir()
     try:
         job = _reverify_job(runner, spec, doc, manifest, staging)
+        runner._require_limits(job, ("verify",))
         assert job.proofs is not None
         entries = {e.proof_id: e for e in job.proofs.proofs or ()}
         rows: list[dict[str, object]] = []

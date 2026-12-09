@@ -378,32 +378,6 @@
     "schema": {
       "const": "system/1"
     },
-    "timeouts_s": {
-      "additionalProperties": false,
-      "properties": {
-        "commit": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "info": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "prove": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "setup": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "verify": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
     "upstream": {
       "additionalProperties": false,
       "properties": {

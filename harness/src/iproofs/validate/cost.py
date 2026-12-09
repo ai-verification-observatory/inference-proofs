@@ -51,8 +51,8 @@ def _problem(cost: dict[str, Any]) -> str | None:
 def check(root: Path, files: Iterable[str]) -> list[Finding]:
     found = []
     for rel in files:
-        if not re.fullmatch(r"reference/[^/]+\.yaml", rel):
-            continue
+        if not re.fullmatch(r"reference/[^/]+\.yaml", rel) or rel.endswith("-plan.yaml"):
+            continue  # a rung plan prices nothing (STANDARD.md §10)
         doc = yaml.safe_load((root / rel).read_text()) or {}
         for where, cost in bases(doc):
             if (problem := _problem(cost)) is not None:

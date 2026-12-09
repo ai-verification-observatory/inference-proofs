@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 import yaml
 
+from fixtures.plans import write_plan
 from iproofs import cli
 from iproofs.adapter import (
     STRACE_ARGS,
@@ -40,6 +41,7 @@ from iproofs.errors import ErrorKind, IProofsError
 from iproofs.level import CONSTANT_GROUPS
 from iproofs.measure import NullCgroupReader, Sampler, parse_strace, reduce_strace
 from iproofs.model import AdapterOut, ProofEntry, System, load
+from iproofs.plan import load_plan
 from iproofs.runner import CpuOnlyEnvironment, Job, JobSpec, LevelRun, Runner
 from iproofs.schema import SchemaRegistry
 from iproofs.workloads import load_workload, materialise_prompts, model_dir
@@ -434,6 +436,7 @@ def logprobs_job(tmp_path: Path, supported: bool) -> Job:
                                     "prover_files": ()}))  # fmt: skip
     (tmp_path / "logs").mkdir(parents=True)
     return Job(spec(tmp_path), "r", tmp_path, system=system, workload=wl, commit=commit,
+               plan=load_plan(ROOT, "fake", REGISTRY),
                commitment_record={"commitment_id": "c", "verifier_files": [],
                                   "prover_files": []}, image=IMAGE,
                optional_subcommands=("logprobs",) if supported else ())  # fmt: skip
@@ -480,6 +483,8 @@ def ladder_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
               "deterministic_proofs": True, "incremental_proofs": True,
               "forbidden_flags": []}  # fmt: skip
     (ref / "system.yaml").write_text(json.dumps(system))
+    write_plan(repo, "fake-ref", "reference", ["ci-cpu", "ci-gpu", "ci-serving-x2"])
+    write_plan(repo, "fake", "test", ["ci-cpu", "ci-gpu", "ci-serving-x2"])
     ci = repo / "reference/ci.yaml"
     doc = yaml.safe_load(ci.read_text())
     gpu = {"model": "CI fake GPU", "form_factor": "none", "memory_mib_min": 1, "count": 2}

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from fixtures.plans import write_plan
 from iproofs import cli
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -66,6 +67,7 @@ def reference_system(repo: Path, name: str, role: str) -> None:
         "forbidden_flags": [],
     }  # fmt: skip
     (ref / "system.yaml").write_text(yaml.safe_dump(system))
+    write_plan(repo, name, "reference", ["ci-cpu"])
 
 
 def run(system: str, results: Path, *extra: str) -> int:
