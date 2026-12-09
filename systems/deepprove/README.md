@@ -218,7 +218,7 @@ Choices made here:
 - `verify_reads: all`: the verifier reads `proof.bin` whole.
 - `forbidden_flags: ["--kzg-trapdoor-file"]` ([`srs.rs` L134-L137][U-trap]). The adapter never passes it.
 - `image`: `ghcr.io/ai-verification-observatory/deepprove`, at the manifest digest the `images` workflow emits.
-- `base`: the build `Dockerfile.adapter` layers this adapter over (`d8a5673e…`, STANDARD.md §11.1); `identity`: the legacy prover identity of the 2026-12-08 sessions (§11.4); `w_prime`: the W' digest of their control suite (§6.2); `generation_phase: generate` ([§The steps of a prove call](#the-steps-of-a-prove-call)).
+- `base`: the image the 2026-12-08 sessions ran (`837aa45b…`), which `Dockerfile.adapter` layers this checkout's adapter files over (STANDARD.md §11.1, §11.4); `identity`: the legacy prover identity of the 2026-12-08 sessions (§11.4); `w_prime`: the W' digest of their control suite (§6.2); `generation_phase: generate` ([§The steps of a prove call](#the-steps-of-a-prove-call)).
 - Time limits: DeepProve has no `plan.yaml` yet, and the harness has no default call limit, so the runner refuses its calls until one gives each call a limit per profile (STANDARD.md §10.2), from the 2026-12-08 runs' times ([§Machine](#machine)).
 
 [U-iopmod]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/iop/mod.rs#L64-L80

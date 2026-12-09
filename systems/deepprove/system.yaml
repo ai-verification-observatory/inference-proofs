@@ -12,10 +12,11 @@ upstream:
 image:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
   digest: "sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
-# STANDARD.md §11.1: the prover base, the build Dockerfile.adapter layers this adapter over
+# STANDARD.md §11.1: the prover base, the image its stored records ran, so they keep
+# counting together (§11.4); Dockerfile.adapter layers this checkout's adapter files over it
 base:
   repository: "ghcr.io/ai-verification-observatory/deepprove"
-  digest: "sha256:d8a5673e6399e0a12038302b9ae9f8129de74dae8469703ae65fbb2471da4333"
+  digest: "sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
 # the row's prover identity, `iproofs identity` of its 2026-12-08 sessions (preview/deepprove/slot-1)
 identity:
   session: "legacy:sha256:e017df5ff3321d36698ae83b43ff8a12ad596852eaf00136cbed02c1f852dd62"
