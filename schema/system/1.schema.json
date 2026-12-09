@@ -91,7 +91,7 @@
               "properties": {
                 "engine_args": {
                   "items": {
-                    "pattern": "^(--tensor-parallel-size|--max-model-len|--max-num-seqs|[1-9][0-9]*)$"
+                    "pattern": "^(--tensor-parallel-size|--max-model-len|--max-num-seqs|--dtype|bfloat16|float16|float32|[1-9][0-9]*)$"
                   }
                 },
                 "precision_substitution": {

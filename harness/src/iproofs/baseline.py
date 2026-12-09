@@ -1,17 +1,21 @@
 """The Level 1 serving baseline at full load (STANDARD.md §4.5), from a stored `ref-serve` run.
 
 A ladder run (`manifest.json` `workload.load_point: ladder`) serves the rung's ladder prompts
-(`baseline.prompts`) at each concurrency c of the level's `baseline.ladder`:
-`baseline.warmup_batches` warm-up batches, then `baseline.timed_batches` timed batches of c
-distinct prompts, one after another, each output released with an id that names its
-concurrency, batch and whether it is a warm-up (`systems/ref-serve/entrypoint`, `proof_id`).
+(`baseline.prompts`) at each concurrency c of its ladder: the level's `baseline.ladder` up to the
+run's top, then doubling to it (`run_ladder`). The top is the `--max-num-seqs` of the last
+`vllm serve` command in the run's `logs/commands.jsonl`, the engine that served; a run whose
+command does not set it (records made before the adapter set it) ran at the engine's default,
+the list's top (1,024). At each c: `baseline.warmup_batches` warm-up batches, then
+`baseline.timed_batches` timed batches of c distinct prompts, one after another, each output
+released with an id that names its concurrency, batch and whether it is a warm-up
+(`systems/ref-serve/entrypoint`, `proof_id`).
 
 For each c, the timed span runs from the last warm-up release to the last timed release, and
 the rate is r_c = timed replies / (span x GPUs), the GPUs being those the run bound
 (`manifest.json` `machine.gpu.bound_indices`). Full load is the lowest c with
 r_c >= (1 - `baseline.plateau`) x max r; the baseline's GPU-seconds per reply is 1 / r there.
 A rung whose outputs are not the plan's (a failed request, a missing batch) is recorded failed
-and skipped. Pure: it reads the two files and returns values.
+and skipped. Pure: it reads the run's files and returns values.
 """
 
 import json
@@ -114,6 +118,37 @@ def _plan_problem(outputs: Sequence[_Output], c: int, rule: BaselineRule) -> str
     return None
 
 
+def run_ladder(ladder: Sequence[int], top: int) -> tuple[int, ...]:
+    """§4.5: the level's list up to the run's top, then doubling past its last entry up to the
+    top (`served_ladder` in the adapter)."""
+    served = [c for c in ladder if c <= top]
+    while served and served[-1] * 2 <= top:
+        served.append(served[-1] * 2)
+    return tuple(served)
+
+
+def _top(run_dir: Path, ladder: Sequence[int]) -> int | str:
+    """The `--max-num-seqs` of the last `vllm serve` command in `logs/commands.jsonl`, the
+    list's top when it sets none or no command is stored, or why it is unreadable."""
+    path = run_dir / "logs" / "commands.jsonl"
+    argv: list[object] = []
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                return f"{_record_path(run_dir, 'logs/commands.jsonl')}: a line is not JSON"
+            got = doc.get("argv") if isinstance(doc, dict) else None
+            if isinstance(got, list) and got[:2] == ["vllm", "serve"]:
+                argv = got
+    if "--max-num-seqs" not in argv:
+        return max(ladder)
+    value = argv[argv.index("--max-num-seqs") + 1 :][:1]
+    if not value or not isinstance(value[0], str) or not value[0].isdigit():
+        return f"the engine command sets --max-num-seqs {value}, not a count"
+    return int(value[0])
+
+
 @dataclass(frozen=True)
 class _Records:
     run_id: str
@@ -121,6 +156,7 @@ class _Records:
     gpus: int
     gpus_field: str  # the manifest field the count is read from
     profile: str
+    ladder: tuple[int, ...]  # the run's ladder (run_ladder)
     outputs: dict[int, list[_Output]]  # by concurrency
 
 
@@ -153,6 +189,9 @@ def _read(run_dir: Path, level: LevelLike) -> _Records | str:  # noqa: PLR0911 (
     profile = (manifest.get("profile") or {}).get("prover")
     if not isinstance(profile, str) or not profile:
         return f"run {run_id} records no profile"
+    top = _top(run_dir, level.baseline.ladder)
+    if isinstance(top, str):
+        return f"run {run_id}: {top}"
     by_c: dict[int, list[_Output]] = {}
     for proof in run.get("proofs") or []:
         m = _ID.match(str(proof.get("proof_id")))
@@ -161,7 +200,8 @@ def _read(run_dir: Path, level: LevelLike) -> _Records | str:  # noqa: PLR0911 (
         out = _Output(m.group(2) == "w", int(m.group(3)), int(m.group(4)),
                       proof.get("request_index"), int(proof["release_mono_ns"]))  # fmt: skip
         by_c.setdefault(int(m.group(1)), []).append(out)
-    return _Records(run_id, rung, len(bound), field, profile, by_c)
+    ladder = run_ladder(level.baseline.ladder, top)
+    return _Records(run_id, rung, len(bound), field, profile, ladder, by_c)
 
 
 def full_load(run_dir: Path, level: LevelLike) -> FullLoad | str:
@@ -176,7 +216,7 @@ def full_load(run_dir: Path, level: LevelLike) -> FullLoad | str:
     ladder: list[tuple[int, QuantityTree]] = []
     parts: dict[int, list[Input]] = {}
     failed: list[tuple[int, str]] = []
-    for c in level.baseline.ladder:
+    for c in records.ladder:
         outputs = records.outputs.get(c, [])
         cause = _plan_problem(outputs, c, level.baseline) if outputs else "no reply released"
         if cause is None:

@@ -30,7 +30,7 @@ from iproofs.serving import (
     shape_of,
     sm1_problems,
 )
-from iproofs.validate.precision import serve_entry_problems
+from iproofs.validate.precision import release_dtype, serve_entry_problems
 
 ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = SchemaRegistry.from_tree(ROOT / "schema")
@@ -264,25 +264,43 @@ def test_shape_kv_dtype_follows_the_cache_scheme() -> None:
 
 
 def test_serve_entry_rules() -> None:
-    """SRV-3: the allowlist as pairs, TP = GPUs, max model length = prompt + output, and the
-    batch at matched load only."""
+    """SRV-3: the allowlist as pairs, TP = GPUs, max model length = prompt + output, the batch
+    at matched load only, and --dtype the release's own."""
     system = load(ROOT / "systems/ref-serve/system.yaml", REGISTRY)
     entries = [w for w in system.workloads if not isinstance(w, str)]  # type: ignore[attr-defined]
     for entry in entries:
-        assert serve_entry_problems(entry, workload(entry.id)) == []
+        named = record_for(ROOT, REGISTRY, entry.id)
+        assert named is not None
+        assert serve_entry_problems(entry, workload(entry.id), release_dtype(named)) == []
     matched = next(
         e for e in entries if e.id == "fp-maverick-w1024-b24" and e.load_point == "matched"
     )
     wl = workload(matched.id)
     wrong_tp = dataclasses.replace(matched, gpus=8)
-    assert "differ from" in serve_entry_problems(wrong_tp, wl)[0]
+    assert "differ from" in serve_entry_problems(wrong_tp, wl, "bfloat16")[0]
     odd = dataclasses.replace(matched, engine_args=("--tensor-parallel-size",))
-    assert "not flag and value pairs" in serve_entry_problems(odd, wl)[0]
+    assert "not flag and value pairs" in serve_entry_problems(odd, wl, "bfloat16")[0]
     high = next(e for e in entries if e.id == matched.id and e.load_point == "high")
     assert "names its batch_size" in serve_entry_problems(
-        dataclasses.replace(high, batch_size=None), wl)[0]  # fmt: skip
+        dataclasses.replace(high, batch_size=None), wl, "bfloat16")[0]  # fmt: skip
     with_seqs = dataclasses.replace(high, engine_args=(*high.engine_args, "--max-num-seqs", "24"))
-    assert "differ from" in serve_entry_problems(with_seqs, wl)[0]
+    assert "differ from" in serve_entry_problems(with_seqs, wl, "bfloat16")[0]
+    assert "differ from" in serve_entry_problems(matched, wl, "float32")[0]
+    assert len(serve_entry_problems(matched, wl, None)) == 2  # no dtype stated, --dtype given
+
+
+def test_release_dtype_from_the_record() -> None:
+    """§4.5: the release's dtype is its config.json torch_dtype as the record states it:
+    bfloat16 for the BF16 8B and the FP8 Maverick (its unquantized layers), float32 for GPT-2;
+    none for a release that quantizes its KV cache."""
+    assert release_dtype(record(LLAMA)) == "bfloat16"
+    assert release_dtype(record(MAVERICK)) == "bfloat16"
+    assert release_dtype(record("gpt2-fp32")) == "float32"
+    maverick = record(MAVERICK)
+    shape = dataclasses.replace(maverick.model.shape, kv_dtype="fp8")
+    model = dataclasses.replace(maverick.model, shape=shape)
+    cached = dataclasses.replace(maverick, model=model)
+    assert release_dtype(cached) is None
 
 
 def test_records_validate_in_the_tree(tmp_path: Path) -> None:
@@ -308,9 +326,9 @@ def test_serve_entry_load_point_fields() -> None:
     high = next(e for e in entries if e.load_point == "high")
     wl = workload(matched.id)
     assert "runs the workload's batch size" in serve_entry_problems(
-        dataclasses.replace(matched, batch_size=1024), wl)[0]  # fmt: skip
+        dataclasses.replace(matched, batch_size=1024), wl, "bfloat16")[0]  # fmt: skip
     assert "max(batches_per_session, 2)" in serve_entry_problems(
-        dataclasses.replace(high, batches_per_session_run=9), wl)[0]  # fmt: skip
+        dataclasses.replace(high, batches_per_session_run=9), wl, "bfloat16")[0]  # fmt: skip
 
 
 def copied_tree(tmp_path: Path) -> Path:

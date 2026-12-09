@@ -10,9 +10,10 @@ the system.yaml entry of the job's workload, load point and GPU count (§4.5, SR
 the engine environment against the image's own ENV and the bound GPU count against the
 tensor-parallel size (SRV-3), then starts the pinned engine's OpenAI-compatible server,
 `vllm serve /models --host 127.0.0.1 --port <free> <engine_args>`, with the engine's defaults
-and the allowlisted options only. It records the command, the engine
-environment, the engine's resolved-configuration line and its KV-capacity line in
-`/io/commands.jsonl`, refuses a KV cache below the matched load (`resource`), sends each batch
+and the allowlisted options only, `--dtype` the release's own dtype. It records the command,
+the engine environment, the engine's resolved-configuration line and its KV-capacity line in
+`/io/commands.jsonl`, refuses a resolved dtype other than `--dtype` (`config`), refuses a KV
+cache below the matched load (`resource`), sends each batch
 whole as one completions request of token-id prompts with greedy decoding, `max_tokens` equal
 to the workload's output tokens and `ignore_eos` (§4.5), checks every output length, and
 after each batch releases one directory per request, `/io/proofs/req-<i>/outputs.json`, by
@@ -27,9 +28,14 @@ every claimed position from the engine's prompt log-probabilities. It
 releases `/io/proofs/req-<i>/outputs.json` with those argmax tokens; the harness compares
 them with the claims.
 
-Under a level (§4.5), an entry with `load_point: ladder` serves the level's
-concurrency ladder in one `prove` call (`prove_ladder`): for each concurrency c of the job's
-`ladder`, `warmup_batches` warm-up batches and then `timed_batches` timed batches of c
+Under a level (§4.5), an entry with `load_point: ladder` serves the concurrency ladder in one
+`prove` call (`serve_ladder`). The engine starts with `--max-num-seqs` the largest c of the job's
+`ladder` (the level's list) before the entry's options; its KV capacity in requests, read from
+its startup line, gives the top, the first power of two at or above it (`ladder_top`). A top
+other than the running `--max-num-seqs` restarts the engine at the top, and a capacity read
+again that gives another top is refused (`config`), as is a top above the ladder prompts. The
+served ladder is the job's list up to the top, then doubling to it (`served_ladder`). For each
+concurrency c, `warmup_batches` warm-up batches and then `timed_batches` timed batches of c
 distinct prompts from the rung's ladder prompts (the prompts file), each sent
 whole as one completions request, with every output released as above and its id naming its
 concurrency, batch and whether it is a warm-up (`ladder_plan`, `proof_id`).
@@ -62,7 +68,7 @@ INPUTS = Path("/opt/iproofs/inputs.json")  # written at build time (§11.1)
 IMAGE_ENV = Path(os.environ.get("IPROOFS_IMAGE_ENV", "/opt/iproofs/image_env.json"))
 ENV_PREFIXES = ("VLLM_", "NCCL_", "CUDA_", "TORCH_")
 BINDING_ENV = ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER")  # set by the harness (§4.6)
-SERVE_FLAGS = ("--tensor-parallel-size", "--max-model-len", "--max-num-seqs")  # SRV-3
+SERVE_FLAGS = ("--tensor-parallel-size", "--max-model-len", "--max-num-seqs", "--dtype")  # SRV-3
 # vLLM v0.32.0 log lines: vllm/v1/engine/core.py L134 and vllm/v1/core/kv_cache_utils.py L2328
 CONFIG_LINE = re.compile(r"Initializing a V1 LLM engine \(v[^)]*\) with config: (.*)$")
 KV_LINE = re.compile(r"KV cache size: ([\d,]+) tokens, Maximum concurrency for ([\d,]+) "
@@ -78,11 +84,6 @@ OOM_LINES = (
     re.compile(r"larger than the available KV cache memory"),
 )
 START_TIMEOUT_S = float(os.environ.get("IPROOFS_ENGINE_START_S", "3600"))
-# The pinned engine's default max_num_seqs for `vllm serve` on a GPU of 70 GiB to 160 GiB other
-# than an A100, the H200 among them (vllm/engine/arg_utils.py `get_batch_defaults` at v0.32.0,
-# OPENAI_API_SERVER: 1024). A ladder entry leaves --max-num-seqs at this default, so the
-# ladder's largest concurrency must not exceed it.
-ENGINE_DEFAULT_MAX_NUM_SEQS = 1024
 
 
 class RequestFailed(RuntimeError):
@@ -196,12 +197,13 @@ def resolved_fields(line: str) -> dict[str, str]:
     return out
 
 
-# the resolved-configuration fields the three allowlisted options set (vllm/config/vllm.py)
-ALLOWED_RESOLVED = {"tensor_parallel_size", "max_seq_len"}
+# the resolved-configuration fields the allowlisted options set (vllm/config/vllm.py; max_num_seqs
+# is in the scheduler config, which the line does not print)
+ALLOWED_RESOLVED = {"tensor_parallel_size", "max_seq_len", "dtype"}
 # the fields the serving record's own files set: the model path and served name, and the
-# precision its config.json states (dtype, quantization and its config; vllm/config/vllm.py
+# quantization its config.json states (quantization and its config; vllm/config/vllm.py
 # L2713 to L2724 at v0.32.0), so the publisher's precision is never read as a deviation
-MODEL_RESOLVED = {"model", "tokenizer", "served_model_name", "dtype", "quantization",
+MODEL_RESOLVED = {"model", "tokenizer", "served_model_name", "quantization",
                   "quantization_config"}  # fmt: skip
 
 
@@ -227,6 +229,45 @@ def resolved_problems(line: str, default: str, expected: dict[str, str] | None =
                       for k, v in sorted((expected or {}).items()) if ours.get(k) != v]  # fmt: skip
 
 
+def dtype_problem(resolved: str | None, dtype: str) -> str | None:
+    """§4.5: the engine serves the release at its own precision; `--dtype bfloat16` resolves to
+    `dtype=torch.bfloat16` on the resolved-configuration line (vllm/config/vllm.py L2713 to
+    L2724 at v0.32.0). None when it does, else why not."""
+    if resolved is None:
+        return f"the engine logged no resolved configuration: --dtype {dtype} is unchecked (§4.5)"
+    got = resolved_fields(resolved).get("dtype")
+    if got != f"torch.{dtype}":
+        return f"--dtype {dtype}, the engine resolved dtype {got} (§4.5)"
+    return None
+
+
+def ladder_top(kv: tuple[int, str] | None, count: int) -> int:
+    """§4.5: the first power of two at or above the engine's KV capacity in requests, the
+    `Maximum concurrency for N tokens per request: Zx` of its startup line; refused (`config`)
+    without that line, or above the `count` ladder prompts (a batch holds c distinct prompts)."""
+    m = KV_LINE.search(kv[1]) if kv is not None else None
+    if m is None:
+        raise Refused("config", "the engine logged no KV-capacity line: the ladder's top is "
+                      "unread (§4.5)")  # fmt: skip
+    requests, top = float(m.group(3)), 1
+    while top < requests:
+        top *= 2
+    if top > count:
+        raise Refused("config", f"ladder top {top} (KV capacity {m.group(3)} requests) above "
+                      f"the {count} ladder prompts: a batch holds c distinct prompts (§4.5)",
+                      [m.group(0)])  # fmt: skip
+    return top
+
+
+def served_ladder(ladder: list[int], top: int) -> list[int]:
+    """§4.5: the job's ladder (the level's list) up to the top, then doubling past its last
+    entry up to the top (iproofs.baseline reads the same ladder back)."""
+    served = [c for c in ladder if c <= top]
+    while served and served[-1] * 2 <= top:
+        served.append(served[-1] * 2)
+    return served
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -245,8 +286,11 @@ class ServeEngine:
         self.model, self.port = model, free_port()
         self.argv = ["vllm", "serve", model, "--host", "127.0.0.1", "--port", str(self.port),
                      *args]  # fmt: skip
+        # one log for every start of a job (a ladder restarts the engine at its top); this
+        # start's lines begin at `offset`
         self.log_path = host("/io/engine.log")
-        self.log = self.log_path.open("w")
+        self.log = self.log_path.open("a")
+        self.offset = self.log.tell()
         self.proc = subprocess.Popen(self.argv, stdout=self.log, stderr=subprocess.STDOUT)  # noqa: S603
         try:
             self.wait_ready()
@@ -255,7 +299,9 @@ class ServeEngine:
             raise
 
     def lines(self) -> list[str]:
-        return self.log_path.read_text(errors="replace").splitlines()
+        with self.log_path.open("rb") as f:
+            f.seek(self.offset)
+            return f.read().decode(errors="replace").splitlines()
 
     def wait_ready(self) -> None:
         deadline = time.monotonic() + START_TIMEOUT_S
@@ -456,6 +502,13 @@ def prove_serving(job: dict) -> dict:
     if given.get("--tensor-parallel-size") != str(len(gpus)):
         raise Refused("config", f"{len(gpus)} visible GPU(s) {gpus}, --tensor-parallel-size "
                       f"{given.get('--tensor-parallel-size')} (SRV-6)")  # fmt: skip
+    dtype = given.get("--dtype")
+    if dtype is None:
+        raise Refused("config", f"engine_args {args} name no --dtype: the engine serves the "
+                      "release at its own precision (§4.5)")  # fmt: skip
+    if load_point == "ladder" and "--max-num-seqs" in given:
+        raise Refused("config", f"engine_args {args} set --max-num-seqs: a ladder sets it to "
+                      "its top (§4.5)")  # fmt: skip
     environ = engine_env(dict(os.environ))
     if bad := env_problems(dict(os.environ), image_env()):
         raise Refused("config", f"engine environment not set by the image's ENV: {bad} "
@@ -465,22 +518,11 @@ def prove_serving(job: dict) -> dict:
     if len(prompts) < size * batches:
         raise SystemExit(f"ref-serve: {len(prompts)} prompts for {batches} batches of {size}")
     if load_point == "ladder":
-        ladder, warmup, timed = ladder_job(job, given, size * batches)
-    started = time.monotonic_ns()
-    # the model directory as this process sees it: /models in a container, the cache directory
-    # the hosted runner names in IPROOFS_MODELS (§4.6)
-    engine = make_serve_engine(str(host(job["model_dir"])), args)
+        ladder, warmup, timed = ladder_job(job, size * batches)
+        return serve_ladder(job, args, environ, prompts[: size * batches], ladder, warmup, timed)
+    engine = start_engine(job, args, environ)
     try:
-        resolved, kv = engine.resolved_config(), engine.kv_capacity()
-        record = {"argv": engine.argv, "cwd": "/io", "started_mono_ns": started,
-                  "exit_code": 0, "environment": environ, "resolved_config": resolved,
-                  "kv_capacity": None if kv is None else kv[1],
-                  "engine_observed": observed(engine)}  # fmt: skip
-        with host("/io/commands.jsonl").open("a") as f:
-            f.write(json.dumps(record, sort_keys=True) + "\n")
-        if load_point == "ladder":
-            plan = ladder_plan(size * batches, ladder, warmup, timed)
-            return prove_ladder(job, engine, prompts[: size * batches], plan, kv)
+        kv = engine.kv_capacity()
         need = size * (job["shape"]["prompt_tokens"] + job["shape"]["output_tokens"])
         warnings = []
         if kv is not None and kv[0] < need:
@@ -495,6 +537,64 @@ def prove_serving(job: dict) -> dict:
     finally:
         engine.stop()
     return {**base("prove"), "proofs": proofs, "warnings": warnings}
+
+
+def start_engine(job: dict, args: list[str], environ: dict[str, str]) -> ServeEngine:
+    """Starts the engine and appends its command, environment, resolved-configuration line and
+    KV-capacity line to /io/commands.jsonl (one record per start); refuses (`config`) and stops
+    an engine whose resolved dtype is not the `--dtype` of `args` (§4.5)."""
+    started = time.monotonic_ns()
+    # the model directory as this process sees it: /models in a container, the cache directory
+    # the hosted runner names in IPROOFS_MODELS (§4.6)
+    engine = make_serve_engine(str(host(job["model_dir"])), args)
+    try:
+        resolved, kv = engine.resolved_config(), engine.kv_capacity()
+        record = {"argv": engine.argv, "cwd": "/io", "started_mono_ns": started,
+                  "exit_code": 0, "environment": environ, "resolved_config": resolved,
+                  "kv_capacity": None if kv is None else kv[1],
+                  "engine_observed": observed(engine)}  # fmt: skip
+        with host("/io/commands.jsonl").open("a") as f:
+            f.write(json.dumps(record, sort_keys=True) + "\n")
+        if problem := dtype_problem(resolved, args[args.index("--dtype") + 1]):
+            raise Refused("config", problem)
+    except BaseException:
+        engine.stop()
+        raise
+    return engine
+
+
+def ladder_engine(job: dict, args: list[str], environ: dict[str, str], seqs: int,
+                  count: int) -> tuple[ServeEngine, int]:  # fmt: skip
+    """The engine started at `--max-num-seqs seqs` before the entry's options (the runner
+    checks the command ends with them), and the ladder top its KV capacity gives."""
+    engine = start_engine(job, ["--max-num-seqs", str(seqs), *args], environ)
+    try:
+        return engine, ladder_top(engine.kv_capacity(), count)
+    except BaseException:
+        engine.stop()
+        raise
+
+
+def serve_ladder(job: dict, args: list[str], environ: dict[str, str], prompts: list[list[int]],
+                 ladder: list[int], warmup: int, timed: int) -> dict:  # fmt: skip
+    """§4.5: `--max-num-seqs` at the ladder's top, the first power of two at or above the KV
+    capacity in requests. The first start runs at the job's largest c; a top other than that
+    restarts the engine at the top, and the capacity read again must give the same top."""
+    first = max(ladder)
+    engine, top = ladder_engine(job, args, environ, first, len(prompts))
+    if top != first:
+        engine.stop()
+        engine, again = ladder_engine(job, args, environ, top, len(prompts))
+        if again != top:
+            engine.stop()
+            raise Refused("config", f"KV capacity at --max-num-seqs {first} gave the top {top}, "
+                          f"at --max-num-seqs {top} the top {again}: the capacity moves with "
+                          "the top it sets (§4.5)")  # fmt: skip
+    try:
+        plan = ladder_plan(len(prompts), served_ladder(ladder, top), warmup, timed)
+        return prove_ladder(job, engine, prompts, plan, engine.kv_capacity())
+    finally:
+        engine.stop()
 
 
 def recompute(job: dict, engine: object, prompts: list[list[int]], proofs_dir: Path) -> list:
@@ -538,10 +638,10 @@ def serve(job: dict, engine: object, prompts: list[list[int]], proofs_dir: Path)
     return proofs
 
 
-def ladder_job(job: dict, given: dict[str, str], count: int) -> tuple[list[int], int, int]:
-    """§4.5: the ladder, warm-up and timed batch counts the runner copies from the
-    level file. A ladder entry leaves --max-num-seqs at the engine's default, which must hold the
-    largest c, and a batch of c distinct prompts needs c <= the `count` ladder prompts."""
+def ladder_job(job: dict, count: int) -> tuple[list[int], int, int]:
+    """§4.5: the ladder (the level's list), warm-up and timed batch counts the runner copies
+    from the level file. The engine first starts at the list's largest c, so a batch of c
+    distinct prompts needs c <= the `count` ladder prompts."""
     ladder, warmup = job.get("ladder"), job.get("warmup_batches")
     timed = job.get("timed_batches")
     if (not isinstance(ladder, list) or not ladder
@@ -559,10 +659,6 @@ def ladder_job(job: dict, given: dict[str, str], count: int) -> tuple[list[int],
     if max(ladder) > count:
         raise Refused("config", f"ladder concurrency {max(ladder)} above the {count} ladder "
                       "prompts: a batch holds c distinct prompts (§4.5)")  # fmt: skip
-    seqs = int(given.get("--max-num-seqs", ENGINE_DEFAULT_MAX_NUM_SEQS))
-    if max(ladder) > seqs:
-        raise Refused("config", f"ladder concurrency {max(ladder)} above the engine's max_num_seqs"
-                      f" {seqs} (§4.5)")  # fmt: skip
     return ladder, warmup, timed
 
 

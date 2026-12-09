@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from iproofs.errors import ErrorKind
-from iproofs.model import ReferenceWorkload, System, Workload, load
+from iproofs.model import ReferenceWorkload, ServingModel, System, Workload, load
 from iproofs.schema import SchemaRegistry
 from iproofs.validate import Finding
 
@@ -86,24 +86,38 @@ def check(root: Path, files: Iterable[str], registry: SchemaRegistry) -> list[Fi
     return found
 
 
-SERVE_FLAGS = ("--tensor-parallel-size", "--max-model-len", "--max-num-seqs")
+SERVE_FLAGS = ("--tensor-parallel-size", "--max-model-len", "--max-num-seqs", "--dtype")
+DTYPES = ("bfloat16", "float16", "float32")  # `--dtype` values a release's torch_dtype names
 
 
-def serve_entry_problems(entry: ReferenceWorkload, wl: Workload) -> list[str]:
+def release_dtype(record: ServingModel) -> str | None:
+    """§4.5: the dtype the engine serves the release at: its config.json `torch_dtype`
+    (float32 when absent), which `iproofs serving pin` writes as `shape.kv_dtype` unless the
+    release quantizes its KV cache (iproofs.serving.shape_of); None then, the record does not
+    state it. For Meta's FP8 Maverick it is bfloat16, the dtype of its unquantized layers."""
+    kv = record.model.shape.kv_dtype
+    return kv if kv in DTYPES else None
+
+
+def serve_entry_problems(entry: ReferenceWorkload, wl: Workload, dtype: str | None) -> list[str]:
     """SRV-3 and SRV-6 on one production-serving entry: flag and value pairs of the
     allowlist, each once; `--tensor-parallel-size` is the entry's GPU count; `--max-model-len`
-    is prompt plus output tokens; `--max-num-seqs` is the workload's batch size at matched load
-    and absent at high load, where `batch_size` names the batch; a matched session runs at least
-    the workload's batches."""
+    is prompt plus output tokens; `--dtype` is the release's dtype (`release_dtype`);
+    `--max-num-seqs` is the workload's batch size at matched load and absent at high load,
+    where `batch_size` names the batch, and on a ladder, whose top the adapter sets (§4.5); a
+    matched session runs at least the workload's batches."""
     args = list(entry.engine_args)
     flags = [a for i, a in enumerate(args) if i % 2 == 0]
     values = [a for i, a in enumerate(args) if i % 2 == 1]
     problems = []
     if len(args) % 2 or any(f not in SERVE_FLAGS for f in flags) or len(set(flags)) != len(flags):
         return [f"{entry.id}: engine_args {args} are not flag and value pairs of {SERVE_FLAGS}"]
+    if dtype is None:
+        problems.append(f"{entry.id}: the serving record states no dtype for --dtype")
     given = dict(zip(flags, values, strict=True))
     want = {"--tensor-parallel-size": str(entry.gpus),
-            "--max-model-len": str(wl.shape.prompt_tokens + wl.shape.output_tokens)}  # fmt: skip
+            "--max-model-len": str(wl.shape.prompt_tokens + wl.shape.output_tokens),
+            **({"--dtype": dtype} if dtype is not None else {})}  # fmt: skip
     if entry.load_point == "matched":
         want["--max-num-seqs"] = str(wl.shape.batch_size)
         if entry.batch_size is not None:
@@ -171,8 +185,9 @@ def _serving(root: Path, registry: SchemaRegistry) -> list[Finding]:  # noqa: PL
                                       f"{entry.precision_used} is not the serving record's "
                                       f"{named.precision.name}", f"/workloads/{i}"))  # fmt: skip
             if entry.id in workloads:
-                found += [_finding(rel, "SRV-3", line, f"/workloads/{i}")
-                          for line in serve_entry_problems(entry, workloads[entry.id])]  # fmt: skip
+                dtype = release_dtype(named) if named is not None else None
+                lines = serve_entry_problems(entry, workloads[entry.id], dtype)
+                found += [_finding(rel, "SRV-3", line, f"/workloads/{i}") for line in lines]
     return found
 
 

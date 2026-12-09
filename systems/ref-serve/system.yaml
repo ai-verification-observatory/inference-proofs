@@ -1,8 +1,12 @@
 # STANDARD.md §4.5 reference system: production serving (STANDARD.md §4.5, owner decision of 2026-11-09).
 # Engine pin: (#136). Each entry is one serving configuration, keyed by workload, load
 # point and GPU count; engine_args are the SRV-3 allowlist only (the engine's defaults otherwise),
-# and the weights are the serving record that names the workload (workloads/serving/). Options and
-# their documentation links: systems/ref-serve/README.md.
+# and the weights are the serving record that names the workload (workloads/serving/). --dtype is
+# the release's own dtype, its config.json torch_dtype as the serving record's shape.kv_dtype
+# states it (G2 SRV-3 checks it): bfloat16 for Meta's BF16 8B and for Meta's FP8 Maverick (its
+# unquantized layers and activations), float32 for GPT-2, which dtype auto would serve at
+# bfloat16. The adapter refuses an engine that resolves another dtype. Options and their
+# documentation links: systems/ref-serve/README.md.
 schema: system/1
 name: ref-serve
 kind: reference
@@ -35,6 +39,8 @@ workloads:
   - '4608'
   - --max-num-seqs
   - '1'
+  - --dtype
+  - bfloat16
 - id: sash-l31-8b-c4096
   load_point: high
   gpus: 1
@@ -46,6 +52,8 @@ workloads:
   - '1'
   - --max-model-len
   - '4608'
+  - --dtype
+  - bfloat16
 - id: sash-l31-8b-c1024
   load_point: matched
   gpus: 1
@@ -63,6 +71,8 @@ workloads:
   - '1088'
   - --max-num-seqs
   - '1'
+  - --dtype
+  - bfloat16
 - id: sash-l31-8b-c1024
   load_point: high
   gpus: 1
@@ -74,6 +84,8 @@ workloads:
   - '1'
   - --max-model-len
   - '1088'
+  - --dtype
+  - bfloat16
 - id: fp-maverick-w1024-b1
   load_point: matched
   gpus: 4
@@ -87,6 +99,8 @@ workloads:
   - '1025'
   - --max-num-seqs
   - '1'
+  - --dtype
+  - bfloat16
 - id: fp-maverick-w1024-b1
   load_point: high
   gpus: 4
@@ -98,6 +112,8 @@ workloads:
   - '4'
   - --max-model-len
   - '1025'
+  - --dtype
+  - bfloat16
 - id: fp-maverick-w1024-b24
   load_point: matched
   gpus: 4
@@ -114,6 +130,8 @@ workloads:
   - '1025'
   - --max-num-seqs
   - '24'
+  - --dtype
+  - bfloat16
 - id: fp-maverick-w1024-b24
   load_point: high
   gpus: 4
@@ -125,12 +143,15 @@ workloads:
   - '4'
   - --max-model-len
   - '1025'
+  - --dtype
+  - bfloat16
 # §4.5: the Level 1 baseline. One prove call serves the level's concurrency ladder
 # (levels/L1.yaml baseline: ladder, warmup_batches, timed_batches, copied into job.json by the
 # runner) on the rung's ladder prompts (baseline.prompts, iproofs.level.baseline_prompts).
-# --max-num-seqs stays at the engine's default, 1,024 for `vllm serve` on an H200
-# (vllm/engine/arg_utils.py get_batch_defaults at v0.32.0), above the ladder's largest
-# concurrency (256); the adapter refuses a ladder above it.
+# No entry sets --max-num-seqs: the adapter sets it to the ladder's top, the first power of two at
+# or above the KV capacity in requests the engine logs at start, restarting the engine once when
+# the top is not the list's largest concurrency (1,024). The served ladder is the list up to the
+# top, then doubling to it.
 - id: l1-maverick-p512-o512
   load_point: ladder
   gpus: 4
@@ -141,6 +162,8 @@ workloads:
   - '4'
   - --max-model-len
   - '1024'
+  - --dtype
+  - bfloat16
 - id: l1-l31-8b-p512-o512
   load_point: ladder
   gpus: 1
@@ -151,6 +174,8 @@ workloads:
   - '1'
   - --max-model-len
   - '1024'
+  - --dtype
+  - bfloat16
 - id: l1-gpt2-p512-o512
   load_point: ladder
   gpus: 1
@@ -161,6 +186,8 @@ workloads:
   - '1'
   - --max-model-len
   - '1024'
+  - --dtype
+  - float32
 deterministic_proofs: false
 incremental_proofs: true
 forbidden_flags: []

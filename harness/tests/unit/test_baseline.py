@@ -217,3 +217,40 @@ def test_not_a_ladder_run(tmp_path: Path) -> None:
     run |= {"status": "failed", "failure": {"kind": "adapter", "message": "boom"}}
     (run_dir / "run.json").write_text(json.dumps(run))
     assert full_load(run_dir, level((1,))) == "run r failed: adapter: boom"
+
+
+def commands(run_dir: Path, *seqs: int | None) -> None:
+    """The run's logs/commands.jsonl: one `vllm serve` start per entry of `seqs`, each at that
+    --max-num-seqs (None: the option absent, as before the adapter set it)."""
+    lines = []
+    for n in seqs:
+        option = ["--max-num-seqs", str(n)] if n is not None else []
+        argv = ["vllm", "serve", "/models", "--port", "1", *option, "--max-model-len", "1024"]
+        lines.append(json.dumps({"argv": argv, "exit_code": 0}) + "\n")
+    (run_dir / "logs").mkdir()
+    (run_dir / "logs/commands.jsonl").write_text("".join(lines))
+
+
+def test_ladder_read_to_the_runs_top(tmp_path: Path) -> None:
+    """§4.5: the level lists 1 to 8; the engine restarted from --max-num-seqs 8 to 32, so the
+    run's ladder is 1 to 8, then 16 and 32, and full load is c = 8 (60 >= 0.95 x 61.5). Read to
+    the list's top alone, 8 is the top rung: not saturated."""
+    listed = level((1, 2, 4, 8))
+    run_dir = ladder_run(tmp_path, RATES, 1)
+    assert str(full_load(run_dir, listed)).startswith("not saturated")
+    commands(run_dir, 8, 32)
+    got = full_load(run_dir, listed)
+    assert isinstance(got, FullLoad)
+    assert [c for c, _ in got.ladder] == [1, 2, 4, 8, 16, 32]
+    assert (got.concurrency, got.failed) == (8, ())
+    assert got.gpu_seconds_per_reply["value"] == pytest.approx(1 / 60, rel=1e-6)
+    # a command without --max-num-seqs ran at the engine default, the list's top
+    other = ladder_run(tmp_path / "default", RATES, 1)
+    commands(other, None)
+    assert str(full_load(other, listed)).startswith("not saturated")
+    # a top the run did not serve to is a failed rung
+    short = ladder_run(tmp_path / "short", {c: RATES[c] for c in (1, 2, 4, 8, 16)}, 1)
+    commands(short, 32)
+    failed = full_load(short, listed)
+    assert isinstance(failed, FullLoad)
+    assert failed.failed == ((32, "no reply released"),)
