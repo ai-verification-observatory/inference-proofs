@@ -1504,7 +1504,8 @@ class Runner:
         assert job.reference is not None
         profile = job.reference.profiles[job.spec.profile]
         gpu = isinstance(profile, ProverProfile) and profile.gpu is not None
-        # null readers only without a GPU; never a fallback
+        # §4.2 #12: hosted jobs read their cgroup on every profile; null readers only for a
+        # local profile without a GPU, never a fallback
         self.readers = select_readers(gpu_profile=gpu, hosted=self.hosted)
 
     def _call(  # noqa: PLR0913 (keyword-only options of one call)

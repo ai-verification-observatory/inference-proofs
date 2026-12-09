@@ -198,18 +198,22 @@ def test_entrypoint_argv() -> None:
 
 
 def test_select_readers_hosted(tmp_path: Path) -> None:
+    """§4.2 #12: a hosted job reads its cgroup on every profile, a CPU one included."""
     yes = lambda: True  # noqa: E731
-    assert isinstance(select_readers(gpu_profile=False, hosted=True), NullCgroupReader)
-    with pytest.raises(IProofsError, match="no cgroup v2 counters"):
-        select_readers(gpu_profile=True, hosted=True, nvml=yes, cgroup_root=tmp_path)
+    for gpu in (True, False):
+        with pytest.raises(IProofsError, match="no cgroup v2 counters"):
+            select_readers(gpu_profile=gpu, hosted=True, nvml=yes, cgroup_root=tmp_path)
     (tmp_path / "cpu.stat").write_text("usage_usec 2500000\n")
     (tmp_path / "memory.stat").write_text("anon 4096\n")
     (tmp_path / "memory.events").write_text("oom_kill 0\n")
     (tmp_path / "memory.peak").write_text("9999\n")
-    reader = select_readers(gpu_profile=True, hosted=True, nvml=yes, cgroup_root=tmp_path)
-    assert isinstance(reader, ContainerCgroupReader)
-    assert (reader.cpu_usage_usec(), reader.memory_anon(), reader.oom_kills()) == (2500000, 4096, 0)
-    assert reader.memory_peak() is None  # the container's peak since it started, not a step's
+    for gpu in (True, False):
+        reader = select_readers(gpu_profile=gpu, hosted=True, nvml=yes, cgroup_root=tmp_path)
+        assert isinstance(reader, ContainerCgroupReader)
+        got = (reader.cpu_usage_usec(), reader.memory_anon(), reader.oom_kills())
+        assert got == (2500000, 4096, 0)
+        assert reader.memory_peak() is None  # the container's peak since it started
+    assert isinstance(select_readers(gpu_profile=False), NullCgroupReader)
     with pytest.raises(IProofsError, match="not implemented"):
         select_readers(gpu_profile=True, nvml=yes)
 

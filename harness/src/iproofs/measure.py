@@ -150,12 +150,11 @@ def select_readers(
     nvml: Callable[[], bool] = nvml_available,
     cgroup_root: Path = Path("/sys/fs/cgroup"),
 ) -> CgroupReader:
-    """Null readers only for a profile without a GPU (`ci-cpu`). A GPU profile never falls
-    back to them: without NVML it is an `environment` failure before any timed step. Hosted
-    execution reads its own container's cgroup (§4.6)."""
-    if not gpu_profile:
-        return NullCgroupReader()
-    if not nvml():
+    """Hosted execution reads its own container's cgroup on every profile, with a GPU or
+    without one (§4.2 #12, §4.6). Null readers only for a local profile without a GPU
+    (`ci-cpu`). A GPU profile never falls back to them: without NVML it is an `environment`
+    failure before any timed step."""
+    if gpu_profile and not nvml():
         raise IProofsError(
             ErrorKind.ENVIRONMENT,
             "the profile needs a GPU but NVML is unavailable on this host (§4.2 #12)",
@@ -164,6 +163,8 @@ def select_readers(
         if not (cgroup_root / "cpu.stat").is_file():
             raise IProofsError(ErrorKind.ENVIRONMENT, f"no cgroup v2 counters at {cgroup_root}")
         return ContainerCgroupReader(cgroup_root)
+    if not gpu_profile:
+        return NullCgroupReader()
     raise IProofsError(
         ErrorKind.ENVIRONMENT,
         "GPU and cgroup sampling are not implemented yet (issues #114, #115)",
@@ -457,7 +458,7 @@ def summarize(
 class Sampler:
     """S-1 to S-3: one thread per call on absolute deadlines `t0 + i * period`; a missed
     deadline is skipped, not caught up, so a stall shows as a gap (S-2). The cgroup `anon`
-    is read every second sample (10 Hz at 20 Hz)."""
+    is read at every sample, with or without a GPU (§4.2 #12: 20 Hz during the call)."""
 
     def __init__(
         self,
@@ -504,7 +505,7 @@ class Sampler:
             self.lateness_ns.append(now - deadline)
             i = (now - t0) // period + 1  # S-2: skip missed deadlines
             try:
-                self._read(now, i)
+                self._read(now)
             except Exception:  # a failed read is skipped and shows as a gap
                 self.errors += 1
                 if self.errors >= MAX_SAMPLE_ERRORS:
@@ -513,10 +514,10 @@ class Sampler:
             else:
                 self.errors = 0
 
-    def _read(self, now: int, i: int) -> None:
+    def _read(self, now: int) -> None:
         if self.gpu is not None:
             self.samples.append(GpuSample(now, self.gpu.memory_used_mib(), self.gpu.util_pct()))
-        if i % 2 == 0 and (anon := self.cgroup.memory_anon()) is not None:
+        if (anon := self.cgroup.memory_anon()) is not None:
             self.anon.append(anon)
 
     def stop(self, start_ns: int, end_ns: int) -> SamplerSummary:
