@@ -150,21 +150,7 @@
       "$ref": "../quantity/1.schema.json#/$defs/digest"
     },
     "level": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "$ref": "../quantity/1.schema.json#/$defs/digest"
-        },
-        "id": {
-          "pattern": "^L[1-9][0-9]*$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "digest"
-      ],
-      "type": "object"
+      "$ref": "../quantity/1.schema.json#/$defs/levelRef"
     },
     "not_run": {
       "$comment": "control id -> why the run did not run it",

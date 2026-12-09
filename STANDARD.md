@@ -65,7 +65,7 @@ Why: `systems/fake` (a keyed hash over the loaded weights) passes all six checks
 
 - A rung uses an open-weights release (§2) chosen by us, never by an entrant, and only models whose context fits the request (GPT-2's is exactly 1,024).
 - A system commits to the copy its publisher documents for the model: a file named by digest, or its own conversion of the release by its pinned tools. We never quantize, convert or tune a copy for a system.
-- `levels/L1.yaml` is the machine copy of the constants in §3 to §9. No record is checked against the digest of the whole file. Each record stores the digests of the constants it used (prompt set, request shape, baseline ladder, fidelity controls and test) and counts while they equal the file's; the file's own sha256 is recorded, never compared. Keys this text does not name (`security.stated`, `cap_usd`, `steady`, `fidelity.score`, `kl`) are read by nothing and are removed.
+- `levels/L1.yaml` is the machine copy of the constants in §3 to §9. No record is checked against the digest of the whole file. Each record stores the digests of the constants it used (prompt set, request shape, baseline ladder, fidelity controls and test) and counts while they equal the file's; the file's own sha256 is recorded, never compared. Keys this text does not name (`security`, `cap_usd`, `steady`, `fidelity.score`, `price`, `frozen`) are removed. `kl` stays: it places the 64 KL windows in the prompt stream (§3.2). A record made before this rule names only the file's sha256; its constants are read from the copy of that file kept in `levels/archive/` under its digest.
 
 ### 3.2 Prompts
 
@@ -129,7 +129,7 @@ Figures 18 to 20 and the claim card are copied from the publisher's documents at
 
 - Engine: vLLM at the pinned image digest, on the release at its own precision (the rung's serving record), on the fewest H200 that hold it. Defaults plus three flags only: `--tensor-parallel-size`, `--max-model-len`, `--max-num-seqs`. A precision substitution is declared, flagged on every figure, and never lower than the release.
 - Concurrency ladder `1, 2, 4, …` up to the first power of two at or above the engine's KV capacity in requests, read from its startup log; `--max-num-seqs` is set to that top. Per concurrency `c`: 1 warm-up batch, then 3 timed batches of `c` distinct prompts from the rung's 4,096 serving prompts, each batch submitted whole, greedy, `ignore_eos`, with a per-batch cache salt so no prefix cache carries across batches.
-- A batch's time runs from its submission to its last reply, on the harness clock. Engine start-up and the warm-up batch are excluded. `r_c` = 3·`c` replies ÷ (Σ timed batch seconds × GPUs). Full load is the lowest `c` with `r_c ≥ 0.95 × max r`. If that is the top of the ladder, the rate was still rising: the rung has no baseline ("not saturated") until the ladder grows. `b = 1 / r` at full load.
+- Batches run one after another, each submitted when the previous one's last reply arrives; the timed span runs from the last warm-up reply to the last timed reply, on the harness clock. Engine start-up and the warm-up batch are excluded. `r_c` = 3·`c` replies ÷ (timed span × GPUs). Full load is the lowest `c` with `r_c ≥ 0.95 × max r`. If that is the top of the ladder, the rate was still rising: the rung has no baseline ("not saturated") until the ladder grows. `b = 1 / r` at full load.
 - Why: the multiple compares against an engine a provider would actually run, at the load where it is cheapest per reply.
 
 ### 4.6 Price and the hardware a row runs on

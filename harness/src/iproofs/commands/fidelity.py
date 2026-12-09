@@ -338,7 +338,7 @@ def _control_job(control: object) -> dict[str, object]:
 def fidelity_run(args: argparse.Namespace) -> int:
     """`iproofs fidelity run`: FI-1, FI-2 and FI-7. Prints the record's path; exit 4 when the
     reference call failed (nothing can be scored), 0 otherwise (a failed control is recorded)."""
-    from iproofs.level import level_digest, level_file, load_level, rung_prompts  # noqa: PLC0415
+    from iproofs.level import load_level, record_level, rung_prompts  # noqa: PLC0415
     from iproofs.provenance import git_state  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.serialize import write_jsonl  # noqa: PLC0415
@@ -394,7 +394,7 @@ def fidelity_run(args: argparse.Namespace) -> int:
     run_record = {
         "schema": "fidelity-run/1",
         **({"part": args.part} if args.part else {}),
-        "level": {"id": level.id, "digest": level_digest(level_file(root, level.id))},
+        "level": record_level(root, level, rung.id),
         "rung": rung.id,
         "release": args.release,
         "engine": {
@@ -685,7 +685,6 @@ def _rows(
     registry: "SchemaRegistry",
     base: Path,
     ref: str,
-    digest: str,
     no_kl: str | None = None,
 ) -> tuple[dict[str, list[list[int]] | None], dict[str, tuple[dict[str, object] | None, str]]]:
     """FI-6: each row's replies from its counted sessions (None without all three) and its KL
@@ -699,7 +698,7 @@ def _rows(
     row_kl: dict[str, tuple[dict[str, object] | None, str]] = {}
     root = _root()
     for system, workload_id in sorted(rung.workloads.items()):
-        sessions = row_sessions(root, args.release, level, rung.id, system, digest)
+        sessions = row_sessions(root, args.release, level, rung.id, system)
         by_slot = {}
         for slot, session in sessions.counted.items():
             found = session_replies(session.run.run)
@@ -722,8 +721,9 @@ def _rows(
 
 def fidelity_score(args: argparse.Namespace) -> int:
     """`iproofs fidelity score`: FI-3 to FI-6 from stored records; prints fidelity.json's path."""
+    from iproofs.checks import FIDELITY_CONSTANTS  # noqa: PLC0415
     from iproofs.fidelity import Header, SignFlipRule, build_fidelity, run_slots  # noqa: PLC0415
-    from iproofs.level import level_digest, level_file, load_beacon, load_level  # noqa: PLC0415
+    from iproofs.level import constants_match, load_beacon, load_level, record_level  # noqa: PLC0415
     from iproofs.provenance import file_digest  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.serialize import write_json  # noqa: PLC0415
@@ -742,15 +742,14 @@ def fidelity_score(args: argparse.Namespace) -> int:
     if not record_path.is_file():
         raise IProofsError(ErrorKind.CONFIG, f"no {record_path}: run `iproofs fidelity run`")
     record = json.loads(record_path.read_text())
-    digest = level_digest(level_file(root, level.id))
     parts: list[dict[str, object]] = []
     for path in [record_path, *sorted(base.glob("fidelity-run-*.json"))]:
         part = json.loads(path.read_text())
         parts.append(part)
-        if part["level"]["digest"] != digest:
-            ran = part["level"]["digest"]
-            raise IProofsError(ErrorKind.CONFIG, f"{path} ran under level digest {ran}, the "
-                               f"level file is {digest}")  # fmt: skip
+        other = constants_match(root, level, rung.id, part["level"], FIDELITY_CONSTANTS)
+        if other:  # §3.1: a part counts while the constants it used are the level's
+            raise IProofsError(ErrorKind.CONFIG, f"{path} ran under other level constants "
+                               f"({', '.join(other)})")  # fmt: skip
         if part["prompts_digest"] != record["prompts_digest"]:
             raise IProofsError(ErrorKind.INTEGRITY, f"{path}: other prompts than {record_path}")
     beacon = load_beacon(root, level, registry=registry)
@@ -762,9 +761,9 @@ def fidelity_score(args: argparse.Namespace) -> int:
         raise IProofsError(ErrorKind.INTEGRITY, f"{reference_path}: {len(reference)} replies")
     controls = _controls(rung, base, ref, record)
     no_kl = FI9_NO_KL if record["engine"].get("tool") == "vllm" else None
-    rows, row_kl = _rows(args, level, rung, registry, base, ref, digest, no_kl)
+    rows, row_kl = _rows(args, level, rung, registry, base, ref, no_kl)
     engine = dict(record["engine"])
-    header = Header(level.id, digest, rung.id, str(record["prompts_digest"]),
+    header = Header(record_level(root, level, rung.id), rung.id, str(record["prompts_digest"]),
                     {k: engine.get(k) for k in ("tool", "repo", "commit", "image")},
                     f"{ref}/reference.jsonl", file_digest(reference_path),
                     *run_slots(parts))  # fmt: skip

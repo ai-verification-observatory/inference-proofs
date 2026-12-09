@@ -31,18 +31,23 @@ def run_record(name: str, ids: list[str], prompts: int = 3, **more: object) -> d
     }
 
 
+def other_level(block: object) -> bool:
+    """The test's level: a run's `level` block names `D`."""
+    return block != {"digest": D}
+
+
 def test_a_pass_is_read_only_from_a_run_of_every_prompt(tmp_path: Path) -> None:
     (tmp_path / "top").mkdir()
     (tmp_path / "top/sash.jsonl").write_text('[1,2]\n{"failed":"refused"}\n[3,4]\n')
     trial = ("run-trial.json", run_record("trial", ["sash"], prompts=1))
     full = ("run-sash.json", run_record("sash", ["sash"]))
-    found, made = cmd._pass_of("sash", tmp_path, [trial], "ref", 3, D, D, D)
+    found, made = cmd._pass_of("sash", tmp_path, [trial], "ref", 3, other_level, D, D)
     assert found.tops is None
     assert found.cause == (
         "not run on every prompt: of 3, the stored runs cover run-trial.json prompts 0 to 0"
     )
     assert made == ()
-    found, made = cmd._pass_of("sash", tmp_path, [trial, full], "ref", 3, D, D, D)
+    found, made = cmd._pass_of("sash", tmp_path, [trial, full], "ref", 3, other_level, D, D)
     assert found.tops == ((1, 2), None, (3, 4))
     assert found.causes == {1: "refused"}
     assert made == ("ref/run-sash.json",)
@@ -59,17 +64,19 @@ def test_shards_that_cover_every_prompt_once_make_one_pass(tmp_path: Path) -> No
          run_record(f"controls-q8_0-{lo}", ["q8_0"], prompts=1, offset=lo))
         for lo in (2, 0, 1)
     ]  # fmt: skip
-    found, made = cmd._pass_of("q8_0", tmp_path, shard, "ref", 3, D, D, D)
+    found, made = cmd._pass_of("q8_0", tmp_path, shard, "ref", 3, other_level, D, D)
     assert found.tops == ((1, 2), (3, 4), (5, 6))
     assert made == tuple(f"ref/run-controls-q8_0-{lo}.json" for lo in (0, 1, 2))
     joined = (tmp_path / "top" / "q8_0.jsonl").read_text().splitlines()
     assert [json.loads(x) for x in joined] == [[1, 2], [3, 4], [5, 6]]
     (tmp_path / "top" / "q8_0.jsonl").unlink()
-    found, made = cmd._pass_of("q8_0", tmp_path, shard[:2], "ref", 3, D, D, D)  # prompt 1 missing
+    found, made = cmd._pass_of(
+        "q8_0", tmp_path, shard[:2], "ref", 3, other_level, D, D
+    )  # prompt 1 missing
     assert (found.tops, made) == (None, ())
     assert found.cause.startswith("not run on every prompt: of 3, the stored runs cover")
     twice = [*shard, ("run-again.json", run_record("again", ["q8_0"], prompts=1, offset=1))]
-    found, _ = cmd._pass_of("q8_0", tmp_path, twice, "ref", 3, D, D, D)
+    found, _ = cmd._pass_of("q8_0", tmp_path, twice, "ref", 3, other_level, D, D)
     assert found.tops is None
 
 
@@ -77,21 +84,21 @@ def test_a_run_of_other_prompts_or_another_reference_is_refused(tmp_path: Path) 
     other = "sha256:" + "22" * 32
     bad = ("run-x.json", run_record("x", ["q8_0"], reference={"digest": other}))
     with pytest.raises(IProofsError, match="other reference replies"):
-        cmd._pass_of("q8_0", tmp_path, [bad], "ref", 3, D, D, D)
+        cmd._pass_of("q8_0", tmp_path, [bad], "ref", 3, other_level, D, D)
 
 
 def test_a_control_not_run_keeps_its_cause(tmp_path: Path) -> None:
     why = "not run: left out of this job (--only)"
     left_out = ("run-controls.json", run_record("controls", [], not_run={"q2_k": why}))
-    found, _ = cmd._pass_of("q2_k", tmp_path, [left_out], "ref", 3, D, D, D)
+    found, _ = cmd._pass_of("q2_k", tmp_path, [left_out], "ref", 3, other_level, D, D)
     assert found.cause == why
     # the vLLM run of the rung leaves it to the controls part; the part's own word stays
     other = ("run-vllm.json", run_record("vllm", [], not_run={"q2_k": "run in llama.cpp"}))
-    found, _ = cmd._pass_of("q2_k", tmp_path, [left_out, other], "ref", 3, D, D, D)
+    found, _ = cmd._pass_of("q2_k", tmp_path, [left_out, other], "ref", 3, other_level, D, D)
     assert found.cause == why
     status = {"controls": {"q8_0": {"status": "failed", "cause": "llama-quantize exited 1"}}}
     (tmp_path / "status-controls.json").write_text(json.dumps(status))
-    found, _ = cmd._pass_of("q8_0", tmp_path, [left_out], "ref", 3, D, D, D)
+    found, _ = cmd._pass_of("q8_0", tmp_path, [left_out], "ref", 3, other_level, D, D)
     assert found.cause == "llama-quantize exited 1"
 
 

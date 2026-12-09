@@ -37,6 +37,7 @@ from iproofs.controls import (
     seeded_index,
 )
 from iproofs.errors import ErrorKind, IProofsError
+from iproofs.level import CONSTANT_GROUPS
 from iproofs.measure import NullCgroupReader, Sampler, parse_strace, reduce_strace
 from iproofs.model import AdapterOut, ProofEntry, System, load
 from iproofs.runner import CpuOnlyEnvironment, Job, JobSpec, LevelRun, Runner
@@ -50,7 +51,8 @@ ENV = {"IPROOFS_FAKE_UPSTREAM": "64168df9fd0706dfd955b6795fa6f535872dff78",
 IMAGE = "local/x@sha256:" + "0" * 64
 SEED = "0x0123456789abcdef"
 # The fake workload as a level would ask for it: 8 + 1 tokens, 6 requests a session.
-LEVEL = LevelRun("L1", "sha256:" + "b" * 64, "fake-rung", 2, 3, 6, 8, 1)
+CONSTANTS = {group: "sha256:" + str(i) * 64 for i, group in enumerate(CONSTANT_GROUPS)}
+LEVEL = LevelRun("L1", "sha256:" + "b" * 64, CONSTANTS, "fake-rung", 2, 3, 6, 8, 1)
 
 # A captured-style `strace -f -o FILE` output: pid prefixes, a failed open, a call another thread
 # interrupted and its resumed end, openat2's struct argument, an escaped path, a signal and an
@@ -276,7 +278,8 @@ def test_level_session_records_level_slot_traces_and_level_controls(tmp_path: Pa
     run, manifest = read(run_dir, "run.json"), read(run_dir, "manifest.json")
     assert run["status"] == "completed", run["failure"]
     assert "repetitions_below_minimum" not in run["warnings"]  # one run is one session
-    assert manifest["level"] == {"id": "L1", "digest": LEVEL.digest}
+    assert manifest["level"] == {"id": "L1", "digest": LEVEL.digest, "rung": "fake-rung",
+                                 "constants": CONSTANTS}  # fmt: skip
     assert manifest["session"] == {"slot": 2, "rung": "fake-rung", "requests": 6, "beacon": None}
     assert REGISTRY.errors("manifest/1", manifest) == []
     # prove got slot 2: prompts [6, 12) of the seed's stream
@@ -501,7 +504,8 @@ class TwoGpus(CpuOnlyEnvironment):
 
 
 def test_ladder_run_serves_the_ladder_prompts_in_one_batch(ladder_repo: Path) -> None:
-    lv = LevelRun("L1", "sha256:" + "b" * 64, "fake-rung", None, 3, 6, 8, 1, None, (1, 2), 1, 1, 4)
+    lv = LevelRun("L1", "sha256:" + "b" * 64, CONSTANTS, "fake-rung", None, 3, 6, 8, 1, None,
+                  (1, 2), 1, 1, 4)  # fmt: skip
     containers = InProcessRunner(ladder_repo / "systems/fake-ref/entrypoint", REGISTRY,
                                  env={"IPROOFS_FAKE_NAME": "fake-ref"})  # fmt: skip
     runner = Runner(containers, root=ladder_repo, registry=REGISTRY, image=IMAGE, env=TwoGpus(),

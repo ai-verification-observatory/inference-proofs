@@ -42,8 +42,7 @@ The table below lists all schemas from the RFC-0012 catalogue that are currently
 | `perturbed-commitment/1` | `results/<release>/<system>/_controls/<workload>/perturbed.json` | `PerturbedCommitmentRecord` |
 | `site-facts/1` | `web/content/facts.json` | `SiteFacts`, `SiteInfo`, `ModelFacts`, `RowFacts`, `LicenceFacts`, `StatusFacts` |
 | `criteria/1` | `web/_data/criteria.json` (deleted on 2026-11-15; it stored RFC-0016's vocabulary, such as Formally verified "yes" from documents, which no page uses anymore; the v0.1 record remains in git history at `b9dfa3e`) | none (read as a tree) |
-| `level/1` | `levels/L<k>.yaml` (RFC-0018) | none (read by `iproofs.level`) |
-| `level-systems/1` | `levels/L<k>-systems.yaml`, the systems that joined a level after its freeze: a workload on a rung and the entry `level/1` gives a system (RFC-0018 LV-1a) | none (read by `iproofs.level`) |
+| `level/1` | `levels/L<k>.yaml`, the constants of STANDARD.md §3 to §9 (§3.1); `levels/archive/` keeps earlier level files by digest, read only to compute a record's constants | none (read by `iproofs.level`) |
 | `beacon/1` | `levels/L<k>-beacon.json`, the drand round used to draw prompts (RFC-0018 PR-2) | none (read as a tree) |
 | `verify-trace/1` | `<run-dir>/verify-trace/<proof-id>.json`, recording the file opens from a single verify call (RFC-0018 CH-4) | none (read as a tree) |
 | `fidelity/1` | `results/<release>/fidelity/<rung>/fidelity.json` (RFC-0018 FI-8), including the run's slot count, the two step thresholds for the Fidelity petal, and each row's tests against them (optional, added 2026-11-13) | none (read as a tree) |

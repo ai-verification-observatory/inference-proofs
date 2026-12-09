@@ -72,6 +72,9 @@ _DOCUMENT_PATH = re.compile(
         for pattern in dict.fromkeys((glob, glob.replace("**/", "")))
     )
 )
+# Level files as a record named them (STANDARD.md §3.1): checked by their digest when a record's
+# constants are read (iproofs.level), never against today's schema.
+ARCHIVED = ("levels/archive/",)
 # Known-bad gate fixtures: checked by their own tests, never by the tree scan.
 EXCLUDED = ("harness/tests/fixtures/gates/",)
 MAX_FILE_BYTES = 5 * 1024 * 1024  # SIZE-1 (a limit, not a measurement)
@@ -101,7 +104,8 @@ def tracked_files(root: Path, *, fixtures: bool = False) -> list[str]:
 
 
 def documents(root: Path, files: Iterable[str]) -> list[str]:
-    return sorted(f for f in files if _DOCUMENT_PATH.match(os.path.normcase(f)))
+    return sorted(f for f in files if _DOCUMENT_PATH.match(os.path.normcase(f))
+                  and not f.startswith(ARCHIVED))  # fmt: skip
 
 
 # ---------------------------------------------------------------- G2

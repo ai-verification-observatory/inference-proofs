@@ -219,4 +219,4 @@ project, and it does not count.
 
 `uv run pytest systems/zkvm-inference/tests` runs on a CPU: every upstream process is `tests/zkvm_stub.py`, and
 `tests/fixtures/verifier` holds the real verifier's own output (see [Verdict mapping](#verdict-mapping)).
-`uv run iproofs level check` passes, also with `--frozen`.
+`uv run iproofs level check` passes.

@@ -477,21 +477,7 @@
       "type": "object"
     },
     "level": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "$ref": "../quantity/1.schema.json#/$defs/digest"
-        },
-        "id": {
-          "pattern": "^L[1-9][0-9]*$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "digest"
-      ],
-      "type": "object"
+      "$ref": "../quantity/1.schema.json#/$defs/levelRef"
     },
     "n": {
       "$comment": "the rung's 3 N prompts",

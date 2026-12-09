@@ -223,13 +223,15 @@ class JobSpec:
 
 @dataclass(frozen=True, slots=True)
 class LevelRun:
-    """A session of a level (RFC-0018 §Sessions): the level file by digest, the rung whose
-    workload the system runs, the slot k (1 to `slots`) whose N prompts prove gets, and the
-    request every reply must meet. `beacon` is the level's stored beacon record (`beacon/1`),
-    the seed of a `beacon-window/1` workload; None while no round is stored."""
+    """A session of a level (STANDARD.md §5.1): the level file by digest and the digests of the
+    constants the run uses (§3.1), the rung whose workload the system runs, the slot k (1 to
+    `slots`) whose N prompts prove gets, and the request every reply must meet. `beacon` is the
+    level's stored beacon record (`beacon/1`), the seed of a `beacon-window/1` workload; None
+    while no round is stored."""
 
     id: str
     digest: str
+    constants: Mapping[str, str]
     rung: str
     slot: int | None  # None: the serving baseline's ladder run (CO-4), which proves no slot
     slots: int
@@ -244,6 +246,11 @@ class LevelRun:
     # RFC-0018 CO-10 (proposed 2026-11-27): the rung's request A, served on the ladder only, its
     # reply one token (`output_tokens` above is then 1); it is no session of the rung
     prompt_side: bool = False
+
+    def block(self) -> dict[str, object]:
+        """The `level` block a record of this run stores (schema `levelRef`)."""
+        return {"id": self.id, "digest": self.digest, "rung": self.rung,
+                "constants": dict(self.constants)}  # fmt: skip
 
 
 def level_run(
@@ -262,6 +269,7 @@ def level_run(
     from iproofs.level import (  # noqa: PLC0415 (Level 1 only)
         PROMPT_SIDE_OUTPUT_TOKENS,
         beacon_file,
+        constant_digests,
         level_digest,
         level_file,
         load_beacon,
@@ -303,7 +311,8 @@ def level_run(
     )
     b = level.baseline
     reply = PROMPT_SIDE_OUTPUT_TOKENS if side is not None else level.request.output_tokens
-    return LevelRun(level.id, level_digest(level_file(root, level.id)), rung.id, slot,
+    return LevelRun(level.id, level_digest(level_file(root, level.id)),
+                    constant_digests(root, level, rung.id), rung.id, slot,
                     level.sessions.slots, rung.requests_per_session,
                     level.request.prompt_tokens, reply, beacon,
                     tuple(b.ladder), b.warmup_batches, b.timed_batches, b.prompts,
@@ -743,7 +752,7 @@ class Runner:
         run_id, staging = allocate_run_id(results, spec, date)
         job = Job(spec, run_id, staging, events=EventLog(clock=self.clock))
         if self.level is not None:
-            job.level = {"id": self.level.id, "digest": self.level.digest}
+            job.level = self.level.block()
         seed = self.replay_seed if seed is None else seed
         job.seed = int.from_bytes(os.urandom(8), "big") if seed is None else seed
         if below_minimum:
@@ -856,7 +865,7 @@ class Runner:
         setup_id, staging = allocate_setup_id(Path(spec.results_root), spec, date)
         job = Job(spec, setup_id, staging, events=EventLog(clock=self.clock))
         if self.level is not None:
-            job.level = {"id": self.level.id, "digest": self.level.digest}
+            job.level = self.level.block()
         (staging / "logs").mkdir()
         try:  # RFC-0006 §Profile conformance: recorded, never refused
             self._conform(spec)
@@ -1031,8 +1040,8 @@ class Runner:
                      for name, c in sorted(job.logs.items()) if c.total],
             "warnings": list(job.warnings),
         }  # fmt: skip
-        if job.level is not None and self.level is not None:
-            doc["level"] = {**job.level, "rung": self.level.rung}
+        if job.level is not None:
+            doc["level"] = dict(job.level)
         return doc
 
     def _setup_workload(self, job: Job) -> dict[str, object]:

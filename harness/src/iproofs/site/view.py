@@ -559,7 +559,6 @@ def site_view(root: Path, board: Path | None = None) -> dict[str, Any]:
         "level": {
             "id": level["id"],
             "name": level["name"],
-            "frozen": level.get("frozen"),
             "path": inputs.LEVEL,
             "digest": level_digest,
         },
@@ -653,7 +652,6 @@ def _learn(
         "builder": f"[{c.builder.name}]({c.builder.url})",
         "level": str(level["name"]),
         "level_path": inputs.LEVEL,
-        "frozen": str(level.get("frozen")),
         "se3a": by_row("se3a", "replaced", "slot"),
         "se3b": by_row("se3b", "ineligible", "session"),
     }

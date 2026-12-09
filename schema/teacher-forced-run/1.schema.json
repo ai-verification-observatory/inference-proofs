@@ -175,21 +175,7 @@
       ]
     },
     "level": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "pattern": "^sha256:[0-9a-f]{64}$",
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "digest"
-      ],
-      "type": "object"
+      "$ref": "../quantity/1.schema.json#/$defs/levelRef"
     },
     "lists": {
       "$comment": "per id, its files of most probable tokens (kept outside the repository) and the digest that names them",

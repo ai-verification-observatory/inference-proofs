@@ -6,9 +6,8 @@
 #
 # Slots, filled by the harness from the records (iproofs.site.view): {lead} and {builder}, the
 # facts file's names as links (web/content/facts.json `credit`); {level} and {level_path}, the level
-# file's name and path; {frozen}, the date it was frozen; {se3a} and {se3b}, the board's replaced
-# and ineligible sessions in words (`sessions` below). A slot the harness does not know stops the
-# build.
+# file's name and path; {se3a} and {se3b}, the board's replaced and ineligible sessions in words
+# (`sessions` below). A slot the harness does not know stops the build.
 #
 # Two rows are drawn from the data, not written here: `partners`, the facts file's members with
 # their marks, and `models`, the level's models with their publishers and sizes.
@@ -160,11 +159,10 @@ parts:
         src:
           - ["{level_path}", "repo:{level_path}"]
         text: >-
-          Frozen {frozen}. One file fixes all models, request dimensions, prompt corpus, beacon
-          seed, and cost, fidelity, and ranking constants. We froze it three times on 2026-11-11
-          before any counted runs, drawing a fresh beacon round each time, and have not touched it
-          since. Rule changes are meant to start a new level, though several RFC-0018 amendments
-          added after the freeze [decided rows](/method#judgement-and-changes).
+          One file fixes all models, request dimensions, prompt corpus, beacon seed, and cost,
+          fidelity, and ranking constants. Each record stores the digests of the constants it
+          used and counts while they still match the file's, so a comment or a new system never
+          voids a run, and a changed constant voids only the records that used it.
       - k: Models
         id: models
 

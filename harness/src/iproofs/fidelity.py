@@ -729,8 +729,7 @@ def row_replies(
 class Header:
     """What `fidelity.json` names besides the results: level, rung, prompts and engine."""
 
-    level_id: str
-    level_digest: str
+    level: Mapping[str, object]  # the record's `level` block (`levelRef`, STANDARD.md §3.1)
     rung: str
     prompts_digest: str
     engine: Mapping[str, object]
@@ -753,7 +752,7 @@ def fidelity_document(
     """`fidelity.json` (schema `fidelity/1`) from the scored controls and rows."""
     return {
         "schema": SCHEMA,
-        "level": {"id": header.level_id, "digest": header.level_digest},
+        "level": dict(header.level),
         "rung": header.rung,
         "n": len(reference),
         "prompts_digest": header.prompts_digest,

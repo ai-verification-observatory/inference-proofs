@@ -977,7 +977,6 @@ TREES = frozenset(
         "criteria/1",
         "fidelity/1",
         "level/1",
-        "level-systems/1",
         "manifest/1",
         "refusal/1",
         "release-index/1",

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
+from iproofs.level import constants_match
 from iproofs.model import card_path
 from iproofs.provenance import file_digest
 from iproofs.runview import RunView, ineligible
@@ -122,13 +123,6 @@ def rung_workload(level: object, rung: str, system: str) -> str | None:
     workloads = field_of(rung_of(level, rung), "workloads") or {}
     found = field_of(workloads, system)
     return None if found is None else str(found)
-
-
-def level_digest(root: Path, level: object) -> str:
-    """The digest a counted run's manifest names for this level (RFC-0018 §The level file)."""
-    from iproofs.level import level_digest as digest  # noqa: PLC0415
-
-    return digest(root / "levels" / f"{level_id(level)}.yaml")
 
 
 def release_run_dirs(root: Path, release: str) -> list[Path]:
@@ -270,16 +264,18 @@ def eligibility_reasons(root: Path, release: str, run: RunView) -> tuple[str, ..
     return tuple(ineligible(run, release, cards, _registry(root / "schema")))
 
 
-def row_sessions(
-    root: Path, release: str, level: object, rung: str, system: str, digest: str | None = None
-) -> RowSessions:
+# The constants a session used and must share with the level to count (STANDARD.md §3.1)
+SESSION_CONSTANTS = ("request", "prompts")
+
+
+def row_sessions(root: Path, release: str, level: object, rung: str, system: str) -> RowSessions:
     """The row's sessions among the release's runs: the system's runs of the rung's workload
-    whose manifest names this level by digest, controls excluded, ordered by start time. A run
-    RFC-0014 makes ineligible for the release is kept apart with its reasons (SE-3b): it is never
-    counted, never an incomplete attempt, never a replacement and never a control run."""
+    whose manifest's level used the level's request and prompts (§3.1), controls excluded,
+    ordered by start time. A run ineligible for the release is kept apart with its reasons
+    (§5.1): it is never counted, never an incomplete attempt, never a replacement and never a
+    control run."""
     workload = rung_workload(level, rung, system)
     n = int_of(rung_of(level, rung), "requests_per_session", 0)
-    digest = digest or level_digest(root, level)
     slots = int_of(field_of(level, "sessions"), "slots", 3)
     found = []
     controls: list[Session] = []
@@ -288,7 +284,8 @@ def row_sessions(
         run = RunView.read(path)
         if (run.run.get("system") != system
                 or run.get("manifest", "workload", "id") != workload
-                or run.get("manifest", "level", "digest") != digest):  # fmt: skip
+                or constants_match(root, level, rung, run.get("manifest", "level"),
+                                   SESSION_CONSTANTS)):  # fmt: skip
             continue
         slot = run.get("manifest", "session", "slot")
         # a slot is one of the level's, 1 to `sessions.slots`; a bool is no slot
@@ -864,16 +861,19 @@ def fidelity_path(root: Path, release: str, rung: str) -> Path:
     return root / "results" / release / "fidelity" / rung / "fidelity.json"
 
 
-def fidelity_state(root: Path, release: str, rung: str, system: str, digest: str) -> CheckState:
+# The constants a fidelity record used and must share with the level to count (§3.1)
+FIDELITY_CONSTANTS = ("request", "prompts", "fidelity")
+
+
+def fidelity_state(root: Path, release: str, level: object, rung: str, system: str) -> CheckState:
     """FIDELITY: the row's state as the rung's `fidelity.json` computed it."""
     path = fidelity_path(root, release, rung)
     if not path.is_file():
         return _undecided(NOT_RUN, (), "no fidelity.json for the rung")
     doc = json.loads(path.read_text())
     where = (rel(root, path),)
-    level = doc.get("level")
-    if not isinstance(level, dict) or level.get("digest") != digest:
-        return _undecided(NOT_RUN, where, "fidelity.json names another level digest")
+    if constants_match(root, level, rung, doc.get("level"), FIDELITY_CONSTANTS):
+        return _undecided(NOT_RUN, where, "fidelity.json used other level constants")
     row = (doc.get("rows") or {}).get(system)
     if not isinstance(row, dict):
         return _undecided(NOT_RUN, where, "fidelity.json has no row for the system")
@@ -903,10 +903,9 @@ def _limit(level: object, system: str, check: str) -> CheckState | None:
 def row_checks(
     root: Path, release: str, level: object, rung: str, system: str
 ) -> dict[str, CheckState]:
-    """The six checks of one row, in table order (CH-7)."""
-    digest = level_digest(root, level)
-    sessions = row_sessions(root, release, level, rung, system, digest)
-    return checks_from(root, release, level, rung, system, sessions, digest)
+    """The six checks of one row, in table order (§6.1)."""
+    sessions = row_sessions(root, release, level, rung, system)
+    return checks_from(root, release, level, rung, system, sessions)
 
 
 def checks_from(
@@ -916,7 +915,6 @@ def checks_from(
     rung: str,
     system: str,
     sessions: RowSessions,
-    digest: str,
 ) -> dict[str, CheckState]:
     """`row_checks` over sessions already read."""
     output = int_of(field_of(level, "request"), "output_tokens", 0)
@@ -952,7 +950,7 @@ def checks_from(
         ),
         "reply": reply,
         "no_weight_file": no_weight_file_state(sessions),
-        "fidelity": fidelity_state(root, release, rung, system, digest),
+        "fidelity": fidelity_state(root, release, level, rung, system),
     }
     if not sessions.counted:  # CH-1: the checks run against counted sessions' proofs
         for name in ("model", "prompt", "reply", "no_weight_file"):

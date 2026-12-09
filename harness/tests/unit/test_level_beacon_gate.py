@@ -1,6 +1,5 @@
-"""PR-2 (RFC-0018): a frozen level with no stored beacon record fails `level check --frozen`
-whether or not its file names the round, and `validate` checks a stored record against the
-level."""
+"""STANDARD.md §3.2: a level with no stored beacon record fails `level check`, and `validate`
+checks a stored record against the level."""
 
 import json
 import shutil
@@ -15,15 +14,10 @@ from iproofs.validate.tree import g2_beacon
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_frozen_level_without_its_beacon_fails(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_level_without_its_beacon_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     level = load_level(ROOT)
-    assert level.prompts.beacon.round is None  # L1 names no round: the record holds it
     monkeypatch.setattr(level_module, "beacon_file", lambda root, lid="L1": tmp_path / "none.json")
-    assert "no none.json: fetch the round with `iproofs level beacon`" in check_level(
-        ROOT, level, frozen=True
-    )
+    assert check_level(ROOT, level) == ["no none.json: fetch the round with `iproofs level beacon`"]
 
 
 def test_tampered_beacon_record_fails_validate(tmp_path: Path) -> None:

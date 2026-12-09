@@ -123,9 +123,19 @@ def test_first_complete_session_by_start_time_counts(tree: Tree) -> None:
     assert sessions.incomplete[0].incomplete_tree()["cause"] == "cap"
 
 
-def test_other_level_digest_is_not_a_session(tree: Tree) -> None:
-    three_sessions(tree, digest="sha256:" + "00" * 32)
+def test_other_prompt_constants_are_not_a_session(tree: Tree) -> None:
+    """§3.1: a session counts while the request and prompt constants it used are the level's,
+    whatever the bytes of the level file it names."""
+    block = tree.level_block()
+    constants = dict(block["constants"])  # type: ignore[call-overload]
+    other = {**block, "constants": {**constants, "prompts": "sha256:" + "00" * 32}}
+    paths = three_sessions(tree, level=other)
     assert not row_sessions(tree.root, RELEASE, tree.level, RUNG, SYSTEM).all
+    for path in paths:  # the same constants under another file's digest still count
+        manifest = json.loads((path / "manifest.json").read_text())
+        manifest["level"] = {**block, "digest": "sha256:" + "11" * 32}
+        (path / "manifest.json").write_text(json.dumps(manifest))
+    assert len(row_sessions(tree.root, RELEASE, tree.level, RUNG, SYSTEM).counted) == 3
 
 
 def test_missing_request_makes_a_session_incomplete(tree: Tree) -> None:

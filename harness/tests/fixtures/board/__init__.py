@@ -1,12 +1,12 @@
-"""Synthetic Level 1 records for the checks and board tests (RFC-0018). Not results.
+"""Synthetic Level 1 records for the checks and board tests (STANDARD.md). Not results.
 
 `Tree(root)` copies `levels/L1.yaml` and the schema tree into `root`, writes a price file,
 the systems' forbidden flags and a claim card per system, and holds the level as the tree read
 from the file. `session(...)` writes one session's run directory in the shape the runner
-workstream records under a level (`manifest.level`, `manifest.session.slot`,
-`verify-trace/<proof_id>.json`), its manifest a valid `manifest/1` that RFC-0014 makes eligible
-for the release unless the test edits it (`manifest_edit`); `controls(...)` builds a
-`controls.json` whose C1, C2, C3 and P1 trials the test chooses.
+workstream records under a level (`manifest.level` with the constants it used (§3.1),
+`manifest.session.slot`, `verify-trace/<proof_id>.json`), its manifest a valid `manifest/1`
+eligible for the release (§5.1) unless the test edits it (`manifest_edit`); `controls(...)`
+builds a `controls.json` whose C1, C2, C3 and P1 trials the test chooses.
 """
 
 import copy
@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 
 from iproofs.controls import seeded_index
+from iproofs.level import constant_digests
 from iproofs.provenance import file_digest
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -59,6 +60,11 @@ class Tree:
         self.level: dict[str, object] = yaml.safe_load((root / "levels/L1.yaml").read_text())
         self.digest = file_digest(root / "levels/L1.yaml")
 
+    def level_block(self, rung: str = RUNG) -> dict[str, object]:
+        """The `level` block a record made on `rung` under this level stores (§3.1)."""
+        return {"id": "L1", "digest": self.digest, "rung": rung,
+                "constants": constant_digests(self.root, self.level, rung)}  # fmt: skip
+
     def add_system(self, rung: str, system: str, workload: str, stated: bool = True) -> None:
         """Put `system` on `rung` in the level tree (the file and its digest are unchanged)."""
         for r in self.level["rungs"]:  # type: ignore[attr-defined]
@@ -70,7 +76,7 @@ class Tree:
                            "model_change": "c"}  # fmt: skip
 
     def claim_card(self, system: str) -> str:
-        """The digest of `systems/<system>/claim.yaml`, written when missing (RFC-0014: the
+        """The digest of `systems/<system>/claim.yaml`, written when missing (§5.1: the
         card a session names is the one in force)."""
         path = self.root / "systems" / system / "claim.yaml"
         if not path.is_file():
@@ -81,7 +87,7 @@ class Tree:
         return file_digest(path)
 
     def properties(self, system: str, doc: dict[str, object] | None) -> None:
-        """`systems/<system>/properties.yaml`: `doc` with the Level 1 statement (SI-4a) unless
+        """`systems/<system>/properties.yaml`: `doc` with the Level 1 statement unless
         it holds its own; None removes the file."""
         path = self.root / "systems" / system / "properties.yaml"
         if doc is None:
@@ -109,7 +115,7 @@ def trial(
 
 
 def interior(k: int) -> int:
-    """CH-3: trial k's interior reply position."""
+    """§6.2: trial k's interior reply position."""
     return seeded_index(SEED, "C1-interior", k, OUTPUT - 2) + 1
 
 
@@ -183,7 +189,7 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
     control_doc: dict[str, object] | None = None,
     traces: dict[str, object] | None = None,
     argv: Sequence[str] = (),
-    digest: str | None = None,
+    level: Mapping[str, object] | None = None,
     day: int = 1,
     generation: tuple[float, float] | None = None,
     manifest_edit: Callable[[dict[str, Any]], None] | None = None,
@@ -193,7 +199,7 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
 ) -> Path:
     """One session's run directory; `groups` lists (release second, replies) per group,
     requests numbered in release order, 1 ms apart inside a group. `prove_start` adds the
-    `prove.start` event (RFC-0018 CO-9 times a further reply from it); `run_edit` edits run.json
+    `prove.start` event (§4.2 times a further reply from it); `run_edit` edits run.json
     before it is written (adapter phases, a reused setup)."""
     run_id = f"2026-12-{day:02d}-{system}-{workload}-prover-h200-hosted-{k}"
     path = tree.run_dir(system, run_id)
@@ -222,7 +228,7 @@ def session(  # noqa: PLR0913 (one keyword per recorded field a test varies)
         ]
     manifest = copy.deepcopy(MANIFEST)
     manifest.update({"run_id": run_id, "release": RELEASE,
-                     "level": {"id": "L1", "digest": digest or tree.digest},
+                     "level": dict(level or tree.level_block()),
                      "session": {**manifest["session"], "slot": slot},
                      "workload": {**manifest["workload"], "id": workload},
                      "claim": {"system": system, "configuration": "default", "card_version": 1},
@@ -271,7 +277,7 @@ def fidelity(
     path = tree.root / "results" / RELEASE / "fidelity" / RUNG / "fidelity.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     doc: dict[str, object] = {
-           "schema": "fidelity/1", "level": {"id": "L1", "digest": tree.digest}, "rung": RUNG,
+           "schema": "fidelity/1", "level": tree.level_block(), "rung": RUNG,
            "controls": [{"id": "q8_0", "kind": "honest", "mean_prefix": 480.0, "status": "ok",
                          "scores": [], "kl": None},
                         {"id": "q3_k_s", "kind": "damaged", "mean_prefix": 200.0, "status": "ok",
@@ -295,7 +301,7 @@ def fidelity_row(state: str = "held", cause: str | None = None) -> dict[str, obj
             "kl_note": "not measured"}  # fmt: skip
 
 
-# ---------------------------------------------------------------- properties/2 (RFC-0018 GL-1)
+# ---------------------------------------------------------------- properties/2 (§8.1)
 
 PIN = "a" * 40  # the manifests' system.upstream.commit
 TOOLCHAIN = {"name": "coq", "version": "8.20.0"}  # formal.toolchain of the invented file
@@ -327,8 +333,8 @@ def _group(
 
 
 def level_statement(value: bool = True, commit: str = PIN) -> dict[str, object]:
-    """An invented SI-4a fact: the publisher states that an accept is the committed model's own
-    greedy reply to the prompt (`value` false: the file says it does not)."""
+    """An invented Level 1 statement: the publisher states that an accept is the committed
+    model's own greedy reply to the prompt (`value` false: the file says it does not)."""
     text = "An accepted proof shows each reply token is the committed model's greedy choice."
     return {"sources_read": ["README.md"],
             "accept_is_model_reply": {"value": value, "quotes": [quote(text, commit)]}}  # fmt: skip

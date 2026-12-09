@@ -13,10 +13,9 @@ from typing import Any
 from urllib.parse import urlparse
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.level import with_joined
 from iproofs.model import SiteFacts, load
 from iproofs.provenance import file_digest
-from iproofs.schema import SchemaRegistry, parse_tree
+from iproofs.schema import SchemaRegistry, load_document, parse_tree
 from iproofs.serialize import load_yaml
 
 REPOSITORY = "https://github.com/ai-verification-observatory/inference-proofs"
@@ -49,12 +48,15 @@ def read_yaml(path: Path) -> dict[str, Any]:
 
 
 def level(root: Path, registry: SchemaRegistry) -> tuple[dict[str, Any], str]:
-    """The level file (`levels/L1.yaml`, schema `level/1`) with the systems that joined after
-    its freeze (RFC-0018 LV-1a), and the digest of the level file's own bytes."""
+    """The level file (`levels/L1.yaml`, schema `level/1`) and the digest of its bytes, printed
+    as a record, never compared (STANDARD.md §3.1)."""
     path = root / LEVEL
     if not path.is_file():
         raise config(f"no level file at {LEVEL}")
-    return with_joined(root, path.stem, read_yaml(path), registry), file_digest(path)
+    schema_id, tree = load_document(path, registry)
+    if schema_id != "level/1":
+        raise config(f"{LEVEL} is not a level document ({schema_id})")
+    return tree, file_digest(path)
 
 
 def newest_board(root: Path) -> Path | None:

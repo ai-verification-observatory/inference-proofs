@@ -79,15 +79,18 @@ def test_shards_past_the_last_prompt_are_not_a_pass(tmp_path: Path) -> None:
                       "level": {"digest": "L"}, "prompts_digest": "P",
                       "reference": {"digest": "R"}}  # fmt: skip
 
+    def other_level(block: object) -> bool:
+        return block != {"digest": "L"}
+
     (tf := tmp_path / "tf").mkdir()
     (tf / "top").mkdir()
     runs = [shard("run-0", 0, 2), shard("run-2", 2, 2), shard("run-9", 9, 1)]
-    found, read = _pass_of("q8", tf, runs, "ref", 4, "L", "P", "R")
+    found, read = _pass_of("q8", tf, runs, "ref", 4, other_level, "P", "R")
     assert (found.tops, read) == (None, ())
     assert "not run on every prompt" in str(found.cause)
     for lo, tops in ((0, [[1], [2]]), (2, [[3], [4]])):
         (tf / "top" / f"q8@{lo}.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tops))
-    found, read = _pass_of("q8", tf, runs[:2], "ref", 4, "L", "P", "R")
+    found, read = _pass_of("q8", tf, runs[:2], "ref", 4, other_level, "P", "R")
     assert found.tops == ((1,), (2,), (3,), (4,))
 
 

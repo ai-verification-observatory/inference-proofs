@@ -191,7 +191,7 @@ def test_board_multiple_and_unsteady_rows(tree: Tree, monkeypatch: pytest.Monkey
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.level_block())
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())
@@ -269,7 +269,7 @@ def test_board_split_multiples(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> N
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.level_block())
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())
@@ -302,7 +302,7 @@ def test_board_session_split_without_steady_state(
         run_id, concurrency, gpus, gpu_seconds_per_reply, ladder = "r", 64, 1, base, ()
 
     serve = tree.run_dir("ref-serve", "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1")
-    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.digest)
+    serving_baseline_run(tree.root, serve, "llama-3.1-8b-instruct-bf16", tree.level_block())
     import iproofs.baseline  # noqa: PLC0415
 
     monkeypatch.setattr(iproofs.baseline, "full_load", lambda run_dir, level: Load())

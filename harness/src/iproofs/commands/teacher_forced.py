@@ -19,7 +19,7 @@ import json
 import os
 import shutil
 import signal
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -71,12 +71,12 @@ def _stored_reference(root: Path, args: argparse.Namespace, level: "Level", rung
 
 
 def _sessions_pin(root: Path, args: argparse.Namespace, level: "Level", rung: "Rung",
-                  system: str, digest: str) -> dict[str, Any]:  # fmt: skip
+                  system: str) -> dict[str, Any]:  # fmt: skip
     """What the row's counted sessions ran, and the prover files their commitments record."""
     from iproofs.checks import row_sessions  # noqa: PLC0415
     from iproofs.fidelity import session_replies  # noqa: PLC0415
 
-    sessions = row_sessions(root, args.release, level, rung.id, system, digest)
+    sessions = row_sessions(root, args.release, level, rung.id, system)
     runs = []
     files: dict[str, set[str]] = {}
     for slot, s in sorted(sessions.counted.items()):
@@ -151,7 +151,7 @@ def _system_runner(root: Path, args: argparse.Namespace, registry: "SchemaRegist
 
 def _system_calls(  # noqa: PLR0913, PLR0915, PLR0917 (one adapter flow, read top to bottom)
     args: argparse.Namespace, root: Path, registry: "SchemaRegistry", level: "Level",
-    rung: "Rung", io: Path, digest: str, requests: Sequence[Mapping[str, object]],
+    rung: "Rung", io: Path, requests: Sequence[Mapping[str, object]],
     part: dict[str, Any], first_prompt: Sequence[int],
 ) -> None:  # fmt: skip
     """AD-7: `info`, the steps `score` needs (`--before`), then `score`. Fills `part` with the
@@ -166,7 +166,7 @@ def _system_calls(  # noqa: PLR0913, PLR0915, PLR0917 (one adapter flow, read to
     system = args.system
     if system not in rung.workloads:
         raise IProofsError(ErrorKind.CONFIG, f"rung {rung.id} runs no {system!r}")
-    pin = _sessions_pin(root, args, level, rung, system, digest)
+    pin = _sessions_pin(root, args, level, rung, system)
     wl = load_workload(rung.workloads[system], root=root, registry=registry)
     models = ensure_model(wl, default_cache(), retry=lambda op: retry_fetch(op, f"model {wl.id}"),
                           token=None)  # fmt: skip
@@ -382,7 +382,7 @@ def _only(calls: list[fid.Call], not_run: dict[str, str], only: set[str] | None)
 def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in order)
     """`iproofs fidelity run --teacher-forced`. Prints the record's path; exit 4 when the pass
     did not run (a failed call), 0 otherwise (a failed control or prompt is recorded)."""
-    from iproofs.level import level_digest, level_file, load_level, rung_prompts  # noqa: PLC0415
+    from iproofs.level import load_level, record_level, rung_prompts  # noqa: PLC0415
     from iproofs.provenance import file_digest, git_state  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.serialize import write_jsonl  # noqa: PLC0415
@@ -392,7 +392,6 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
     registry = SchemaRegistry.from_tree(root / "schema")
     level = load_level(root, args.level, registry=registry)
     rung = level.rung(args.rung)
-    digest = level_digest(level_file(root, level.id))
     stream = fid._read_jsonl(args.prompts_dir / "prompts.jsonl")
     prompts = rung_prompts(stream, level, rung)
     reference_path, replies = _stored_reference(root, args, level, rung)
@@ -420,7 +419,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
     record: dict[str, Any] = {
         "schema": RUN_SCHEMA,
         "name": name,
-        "level": {"id": level.id, "digest": digest},
+        "level": record_level(root, level, rung.id),
         "rung": rung.id,
         "release": args.release,
         "prompts_digest": prompts_digest,
@@ -498,7 +497,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
 
     signal.signal(signal.SIGTERM, on_stop)
     if args.system:
-        _system_calls(args, root, registry, level, rung, io, digest,
+        _system_calls(args, root, registry, level, rung, io,
                       [{"prompt": p, "reply": r} for p, r in
                        zip(prompts_run, replies_run, strict=True)], part,
                       prompts[0])  # fmt: skip
@@ -559,13 +558,14 @@ def _tops(path: Path) -> tuple[tuple[tuple[int, ...] | None, ...], dict[int, str
 
 def _pass_of(  # noqa: PLR0912 (each way a pass can be stored, in order)
     ident: str, tf: Path, runs: Sequence[tuple[str, dict[str, Any]]], ref: str, n: int,
-    level_digest: str, prompts_digest: str, reference_digest: str,
+    other_level: Callable[[object], bool], prompts_digest: str, reference_digest: str,
 ) -> tuple[Any, tuple[str, ...]]:  # fmt: skip
     """The stored pass of one id (its top tokens and the records of the runs that made them),
     or the cause it has none. A pass is one run of every prompt, or several runs (shards, or a
     stopped run and the run that finished it) that together cover every prompt once, in which
-    case their top tokens are joined into `top/<id>.jsonl`. A run of other prompts, another
-    level or another reference reply file is refused; runs that leave prompts out are trials."""
+    case their top tokens are joined into `top/<id>.jsonl`. A run of other prompts, other level
+    constants (`other_level` of its `level` block) or another reference reply file is refused;
+    runs that leave prompts out are trials."""
     from iproofs.teacher_forced import Pass  # noqa: PLC0415
 
     cause, failed = "not run", False
@@ -586,13 +586,12 @@ def _pass_of(  # noqa: PLR0912 (each way a pass can be stored, in order)
             if isinstance(found, dict) and found.get("cause"):
                 cause, failed = str(found["cause"]), True  # the run tried it and it failed
             continue
-        if (run["level"]["digest"], run["prompts_digest"], run["reference"]["digest"]) != (
-            level_digest,
+        if other_level(run["level"]) or (run["prompts_digest"], run["reference"]["digest"]) != (
             prompts_digest,
             reference_digest,
         ):
-            raise IProofsError(ErrorKind.INTEGRITY, f"{name}: another level, other prompts or "
-                               "other reference replies than this rung's")  # fmt: skip
+            raise IProofsError(ErrorKind.INTEGRITY, f"{name}: other level constants, other "
+                               "prompts or other reference replies than this rung's")  # fmt: skip
         parts.append((int(run.get("offset", 0)), int(run["prompts"]), name))
     whole = [name for lo, count, name in parts if lo == 0 and count == n]
     if whole:
@@ -664,8 +663,9 @@ def _scoring_files(tf: Path, args: argparse.Namespace) -> tuple[Path, Path, Path
 
 def score(args: argparse.Namespace) -> int:
     """`iproofs fidelity score --part teacher-forced [--raw DIR]`: prints the document's path."""
+    from iproofs.checks import FIDELITY_CONSTANTS  # noqa: PLC0415
     from iproofs.fidelity import SignFlipRule  # noqa: PLC0415
-    from iproofs.level import level_digest, level_file, load_beacon, load_level  # noqa: PLC0415
+    from iproofs.level import constants_match, load_beacon, load_level, record_level  # noqa: PLC0415
     from iproofs.provenance import file_digest  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.serialize import write_json  # noqa: PLC0415
@@ -682,7 +682,6 @@ def score(args: argparse.Namespace) -> int:
     if not runs:
         raise IProofsError(ErrorKind.CONFIG, f"no run record under {tf}: run `iproofs fidelity "
                            "run --teacher-forced`")  # fmt: skip
-    digest = level_digest(level_file(root, level.id))
     stored = json.loads((base / fid.RUN_RECORD).read_text())
     reference = fid._read_jsonl(base / "reference.jsonl")
     reference_digest = file_digest(base / "reference.jsonl")
@@ -694,9 +693,12 @@ def score(args: argparse.Namespace) -> int:
     kl: dict[str, Any] = json.loads(values.read_text()) if values.is_file() \
         else {"engines": {}}  # fmt: skip
 
+    def other_level(block: object) -> bool:  # §3.1: a pass counts under the same constants
+        return bool(constants_match(root, level, rung.id, block, FIDELITY_CONSTANTS))
+
     def entry(ident: str, spec: Mapping[str, object], system: bool) -> Entry:
-        found, made = _pass_of(ident, tf, runs, ref, n, digest, str(stored["prompts_digest"]),
-                               reference_digest)  # fmt: skip
+        found, made = _pass_of(ident, tf, runs, ref, n, other_level,
+                               str(stored["prompts_digest"]), reference_digest)  # fmt: skip
         return Entry(spec, score_pass(found, reference, system=system),
                      made[0] if made else None, kl["engines"].get(ident), made)  # fmt: skip
 
@@ -709,7 +711,7 @@ def score(args: argparse.Namespace) -> int:
     rows = [entry(s, {"id": s}, True) for s in sorted(rung.workloads)]
     own = entry("reference", {"id": "reference"}, False)
     header = {
-        "level": {"id": level.id, "digest": digest},
+        "level": record_level(root, level, rung.id),
         "rung": rung.id,
         "n": n,
         "positions": level.request.output_tokens,

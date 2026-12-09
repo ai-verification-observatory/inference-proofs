@@ -551,22 +551,8 @@
       "type": "object"
     },
     "level": {
-      "$comment": "RFC-0018: a level session names the level file by the sha256 of its bytes; absent on a run outside a level",
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "$ref": "../quantity/1.schema.json#/$defs/digest"
-        },
-        "id": {
-          "pattern": "^L[1-9][0-9]*$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "digest"
-      ],
-      "type": "object"
+      "$comment": "STANDARD.md §3.1: a level session's level and the constants it used; absent on a run outside a level",
+      "$ref": "../quantity/1.schema.json#/$defs/levelRef"
     },
     "machine": {
       "$ref": "#/$defs/machine"

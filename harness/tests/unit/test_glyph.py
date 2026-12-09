@@ -700,7 +700,8 @@ def test_four_of_fifteen_diverging_at_the_first_token_is_not_green() -> None:
         ({"id": "q4_k_m", "kind": "honest", "recipe": "quantize", "type": "Q4_K_M"}, [300] * N),
         ({"id": "q2_k", "kind": "damaged", "recipe": "quantize", "type": "Q2_K"}, [10] * N),
     ]
-    header = Header("L1", "sha256:" + "1" * 64, "llama-3.1-8b", "sha256:" + "2" * 64, {},
+    header = Header({"id": "L1", "digest": "sha256:" + "1" * 64}, "llama-3.1-8b",
+                    "sha256:" + "2" * 64, {},
                     "results/v1.0/fidelity/llama-3.1-8b/reference.jsonl", "sha256:" + "4" * 64,
                     1)  # fmt: skip
     rule = SignFlipRule(0.05, 20, 1000, "ab" * 32)

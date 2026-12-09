@@ -188,11 +188,11 @@ def test_a_reproduction_of_this_row_fails_model(tree: Tree) -> None:
     assert (found.state, found.cause) == ("failed", None)
 
 
-# ---------------------------------------------------------------- FI-6: the level digest
+# ---------------------------------------------------------------- the level constants
 
 
 @pytest.mark.parametrize("level", [None, {"id": "L1"}, {"id": "L1", "digest": None}])
-def test_a_fidelity_file_without_the_level_digest_decides_nothing(
+def test_a_fidelity_file_without_the_level_constants_decides_nothing(
     tree: Tree, level: object
 ) -> None:
     three_sessions(tree)

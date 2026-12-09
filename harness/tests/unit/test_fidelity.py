@@ -265,8 +265,7 @@ def test_document_validates_and_carries_the_states() -> None:
         ({"id": "smaller-model", "kind": "damaged", "recipe": "other_model"}, None),
     ]
     header = Header(
-        "L1",
-        "sha256:" + "1" * 64,
+        {"id": "L1", "digest": "sha256:" + "1" * 64},
         "llama-3.1-8b",
         "sha256:" + "2" * 64,
         {

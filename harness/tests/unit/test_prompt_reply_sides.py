@@ -163,8 +163,8 @@ def serving(tree: Tree, monkeypatch: pytest.MonkeyPatch, s_b: float = 0.5,
         runs.append(("2026-12-03-ref-serve-l1-l31-8b-p512-o1-serving-1", A))
     for run_id, workload in runs:
         extra = {"workload": {"id": workload, "load_point": "ladder"}} if workload else {}
-        serving_baseline_run(tree.root, tree.run_dir("ref-serve", run_id), SERVING, tree.digest,
-                             **extra)  # fmt: skip
+        serving_baseline_run(tree.root, tree.run_dir("ref-serve", run_id), SERVING,
+                             tree.level_block(), **extra)  # fmt: skip
     import iproofs.baseline  # noqa: PLC0415
 
     def stub(run_dir: Path, level: object, workloads: object = None) -> object:

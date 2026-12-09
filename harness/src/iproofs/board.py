@@ -23,7 +23,6 @@ from iproofs.checks import (
     fidelity_path,
     field_of,
     int_of,
-    level_digest,
     level_id,
     rel,
     release_run_dirs,
@@ -67,7 +66,13 @@ from iproofs.glyph import (
     load_properties,
     statement_petals,
 )
-from iproofs.level import PROMPT_SIDE_OUTPUT_TOKENS, prompt_side_workload
+from iproofs.level import (
+    PROMPT_SIDE_OUTPUT_TOKENS,
+    constants_match,
+    level_digest,
+    level_file,
+    prompt_side_workload,
+)
 from iproofs.model import card_path
 from iproofs.proof_build import record_path
 from iproofs.provenance import file_digest
@@ -76,6 +81,9 @@ from iproofs.runview import RunView
 from iproofs.serialize import load_yaml
 from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
 
+# The constants a serving run used and must share with the level to be the baseline
+# (STANDARD.md §3.1)
+BASELINE_CONSTANTS = ("request", "prompts", "baseline")
 NO_SECURITY_LEVEL = "publisher states no security level"  # OR-2
 NO_LEVEL_STATEMENT = "publisher states no Level 1 statement"  # SI-4a
 
@@ -596,8 +604,8 @@ def _baseline_ok(root: Path, run: RunView, serving: str) -> bool:
 
 
 def _baseline(
-    root: Path, runs: Sequence[RunView], level: object, rung: object, digest: str, index: str,
-    price: Input, tokens: int = 0,
+    root: Path, runs: Sequence[RunView], level: object, rung: object, index: str, price: Input,
+    tokens: int = 0,
 ) -> tuple[dict[str, object], Input, list[RunView]]:  # fmt: skip
     """The rung's baseline block, its GPU-seconds per reply as a formula input, and the runs
     read. The first run by start time of the rung's serving record under this level that has a
@@ -611,8 +619,9 @@ def _baseline(
                                                       "prompt_tokens", 0))  # fmt: skip
     mine = [r for r in runs
             if r.get("manifest", "serving_model", "id") == serving
-            and r.get("manifest", "level", "digest") == digest
             and (side is None or r.get("manifest", "workload", "id") != side)
+            and not constants_match(root, level, str(field_of(rung, "id")),
+                                    r.get("manifest", "level"), BASELINE_CONSTANTS)
             and _baseline_ok(root, r, serving)]  # fmt: skip
     mine.sort(key=lambda r: (started_at(r), r.run_id))
     ref = f"{index}/baseline/gpu_seconds_per_reply"
@@ -680,8 +689,7 @@ class SideBaseline:
 
 
 def _sides_baseline(
-    root: Path, runs: Sequence[RunView], level: object, rung: object, digest: str, index: str,
-    whole: Input,
+    root: Path, runs: Sequence[RunView], level: object, rung: object, index: str, whole: Input,
 ) -> tuple[dict[str, object] | None, SideBaseline | None, list[RunView]]:  # fmt: skip
     """CO-10: the rung's serving baseline on the prompt side (request A by CO-4's rule, the first
     run by start time of the rung's serving record under this level with a full load) and on
@@ -692,8 +700,9 @@ def _sides_baseline(
     wid = prompt_side_workload(root, serving, prompt_tokens)
     mine = [r for r in runs
             if wid is not None and r.get("manifest", "serving_model", "id") == serving
-            and r.get("manifest", "level", "digest") == digest
             and r.get("manifest", "workload", "id") == wid
+            and not constants_match(root, level, str(field_of(rung, "id")),
+                                    r.get("manifest", "level"), BASELINE_CONSTANTS)
             and _baseline_ok(root, r, serving)]  # fmt: skip
     if not mine:
         return None, None, []
@@ -1571,7 +1580,6 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
     a preview)."""
     rule = cost_rule(release, rule)
     level = _load_level(root, level)
-    digest = level_digest(root, level)
     price_block, price = price_of(root, level)
     margin = field_of(field_of(level, "order"), "margin")
     if not isinstance(margin, int | float):
@@ -1588,11 +1596,11 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
         rung_id = str(field_of(rung, "id"))
         n = int_of(rung, "requests_per_session", 0)
         base = f"releases/{release}/board.json#/rungs/{ri}"
-        baseline_block, baseline, read = _baseline(root, runs, level, rung, digest, base, price,
+        baseline_block, baseline, read = _baseline(root, runs, level, rung, base, price,
                                                    reply_tokens)  # fmt: skip
         sides: SideBaseline | None = None
         if rule == FURTHER_REPLY:  # CO-10: only where a run of the rung's request A is stored
-            sides_block, sides, read_a = _sides_baseline(root, runs, level, rung, digest, base,
+            sides_block, sides, read_a = _sides_baseline(root, runs, level, rung, base,
                                                          baseline)  # fmt: skip
             if sides_block is not None:
                 baseline_block["sides"] = sides_block
@@ -1604,12 +1612,12 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
         fidelity_rows = fidelity_rows if isinstance(fidelity_rows, dict) else {}
         rows = []
         for system, workload in sorted(_workloads(rung).items()):
-            sessions = row_sessions(root, release, level, rung_id, system, digest)
+            sessions = row_sessions(root, release, level, rung_id, system)
             kept_out = [s for s, _ in sessions.ineligible]
             if not sessions.all and not kept_out:
                 continue  # not run: no row (RFC-0018 §The board file)
             dates |= {s.run_id[:10] for s in (*sessions.all, *kept_out)}
-            states = checks_from(root, release, level, rung_id, system, sessions, digest)
+            states = checks_from(root, release, level, rung_id, system, sessions)
             security, stated = _security(level, system)
             first = (sessions.counted_in_order() or sessions.all or kept_out)[0]
             commit = first.run.get("manifest", "system", "upstream", "commit")
@@ -1676,7 +1684,7 @@ def build_board(  # noqa: PLR0915 (one statement per block of the board)
     return ({"cost_rule": rule} if rule == FURTHER_REPLY else {}) | {
         "schema": "board/1",
         "level": level_id(level),
-        "level_digest": digest,
+        "level_digest": level_digest(level_file(root, level_id(level))),
         "release": release,
         "date": max(dates) if dates else None,
         "price": price_block,

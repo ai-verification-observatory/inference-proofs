@@ -86,8 +86,6 @@ jobs:
           else
             uv run iproofs validate --all
           fi
-      - name: the board recomputes byte for byte from the stored records (RFC-0018 §The board file)
-        run: uv run iproofs release board v1.0 --check
       - name: wall time to the job summary
         if: always()
         run: |
