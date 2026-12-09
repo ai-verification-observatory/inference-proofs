@@ -1,4 +1,4 @@
-"""RFC-0018 CO-4: the baseline at full load from a synthetic ladder record (iproofs.baseline)."""
+"""§4.5: the baseline at full load from a synthetic ladder record (iproofs.baseline)."""
 
 import json
 from dataclasses import dataclass
@@ -69,6 +69,7 @@ def ladder_run(tmp_path: Path, rates: dict[int, float], gpus: int, count: int = 
                       for p in proofs]}  # fmt: skip
     (run_dir / "run.json").write_text(json.dumps(run))
     manifest = {"workload": {"id": WORKLOAD, "load_point": "ladder"},
+                "profile": {"prover": "serving-h200x1-hosted"},
                 "machine": {"gpu": {"bound_indices": list(range(gpus))}}}  # fmt: skip
     (run_dir / "manifest.json").write_text(json.dumps(manifest))
     return run_dir
@@ -82,14 +83,23 @@ def test_full_load_plateau(tmp_path: Path) -> None:
     not the maximum's c = 32; GPU-seconds per reply 1 / 60."""
     got = full_load(ladder_run(tmp_path, RATES, 1), level(tuple(RATES)))
     assert isinstance(got, FullLoad)
-    assert (got.concurrency, got.gpus, got.failed) == (8, 1, ())
+    assert (got.concurrency, got.gpus, got.failed, got.profile) == (
+        8,
+        1,
+        (),
+        "serving-h200x1-hosted",
+    )
     assert [c for c, _ in got.ladder] == list(RATES)
     for (c, q), rate in zip(got.ladder, RATES.values(), strict=True):
         assert q["value"] == pytest.approx(rate, rel=1e-6), c
-        assert (q["unit"], q["scope"], q["grade"]) == ("request/gpu_s", "prove.steady", "derived")
+        assert (q["unit"], q["scope"], q["grade"]) == (
+            "request/gpu_s",
+            "serve.full_load",
+            "derived",
+        )
     q = got.gpu_seconds_per_reply
     assert q["value"] == pytest.approx(1 / 60, rel=1e-6)
-    assert (q["unit"], q["grade"], q["tier"]) == ("gpu_s/request", "derived", "reported")
+    assert (q["unit"], q["scope"], q["grade"]) == ("gpu_s/request", "serve.full_load", "derived")
     assert q["source"] == {"kind": "derivation", "ref": f"derive:D-L1-BASELINE@{__version__}",
                            "inputs": ["results/v1.0/ref-serve/r/run.json#/proofs",
                                       "results/v1.0/ref-serve/r/manifest.json#/machine/gpu/"
@@ -185,6 +195,16 @@ def test_batch_off_plan_failed(tmp_path: Path) -> None:
     assert isinstance(got, FullLoad)
     assert got.failed == ((2, "timed replies differ from the plan of 3 batch(es) of 2"),)
     assert got.concurrency == 1
+
+
+def test_a_ladder_without_a_profile_has_no_price(tmp_path: Path) -> None:
+    """§4.6: the baseline is priced at its profile's rate; a ladder that names none is no
+    baseline."""
+    run_dir = ladder_run(tmp_path, RATES, 1)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    del manifest["profile"]
+    (run_dir / "manifest.json").write_text(json.dumps(manifest))
+    assert full_load(run_dir, level(tuple(RATES))) == "run r records no profile"
 
 
 def test_not_a_ladder_run(tmp_path: Path) -> None:

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Literal, Self, Union, get_args, get_origin, get_type_hints
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.quantity import Grade, NullReason, Scope, SourceKind, Tier, Unit
+from iproofs.quantity import Grade, NullReason, Scope, SourceKind, Unit
 from iproofs.schema import SchemaRegistry, load_document
 
 
@@ -113,12 +113,12 @@ class Quantity(Document):
     unit: Unit
     scope: Scope | None
     grade: Grade
-    tier: Tier
     source: Source
     null_reason: NullReason | None
     quality: Quality | None = None
     note: str | None = None
     pairs: Pairs | None = None  # overheads only (v0.1's index)
+    tier: str | None = None  # records stored before STANDARD.md only; nothing writes it (§12)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -186,6 +186,16 @@ class Security(Document):
     level: str
     model: SecurityModel
     setup: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class StatedPrecision(Document):
+    """§4.2 #20: the proved precision the publisher states at the pin."""
+
+    scope: str  # "all" (weights and activations) or "part" (weights only)
+    bits: float
+    quote: str
+    source: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -262,6 +272,8 @@ class ClaimCard(Document):
     assumptions_not_stated: bool | None = None
     quality_gap: tuple[QualityGap, ...] | None = None
     forbidden_flags: tuple[str, ...] | None = None
+    # §4.2 #20: what the publisher states at the pin, or "not stated"; absent while not read
+    precision: StatedPrecision | str | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -459,8 +471,8 @@ class AdapterOut(Document):
     seconds: float | None = None
     adapter_commit: str | None = None  # info, §11.1
     adapter_dirty: bool | None = None
-    optional_subcommands: tuple[str, ...] | None = None  # info, RFC-0018 AD-2
-    logprobs_files: tuple[str, ...] | None = None  # logprobs, RFC-0018 AD-2
+    optional_subcommands: tuple[str, ...] | None = None  # info
+    logprobs_files: tuple[str, ...] | None = None  # the files `logprobs` writes
     perturbation: Mapping[str, object] | None = None  # perturb, §6.2
     mutated: Mapping[str, object] | None = None  # mutate_reply, §6.2
     scores: Mapping[str, object] | None = None  # score, §7.4
@@ -550,8 +562,6 @@ class VerifyReads(Document):
 class ProofsSpec(Document):
     granularity: str
     tokens_covered: str
-    steady_boundary: str
-    steady_approximate: bool
     verify_reads: str | VerifyReads | None = None  # "all", or absent: every part is read
 
 
@@ -585,6 +595,7 @@ class System(Document):
     base: ImageSpec | None = None  # the prover base image (§11.1)
     identity: SystemIdentity | None = None
     w_prime: str | None = None  # the W' model digest `perturb` must reach (§6.2)
+    generation_phase: str | None = None  # the prove phase that generates the reply (§4.3)
 
     @property
     def base_ref(self) -> str | None:
@@ -947,6 +958,7 @@ TREES = frozenset(
         "properties/2",
         "proof-build/1",
         "board/1",
+        "board/2",
         "controls/1",
         "controls-part/1",
         "controls-seed/1",

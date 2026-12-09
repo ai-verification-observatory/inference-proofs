@@ -355,7 +355,6 @@ def kl_figure(
         "unit": KL_UNIT,
         "scope": None,
         "grade": "measured",
-        "tier": "reported",
         "source": {"kind": "adapter", "ref": source_ref},
         "null_reason": None,
         "note": note,

@@ -27,7 +27,7 @@ ONCE = {"gpu_s": "one_time_gpu_seconds", "mark_replies": "one_time_mark_replies"
 @pytest.fixture(scope="module")
 def further(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], dict[str, Any]]:
     """v1.0's stored records boarded by the further-reply rule (RFC-0018 CO-9), and its cards."""
-    board = build_board(ROOT, "v1.0", "L1", "further-reply")
+    board = build_board(ROOT, "v1.0", "L1", standard="f" * 40)
     path = tmp_path_factory.mktemp("further") / "board.json"
     path.write_text(json.dumps(board))
     return board, cards.summary(site_view(ROOT, path), names(ROOT))

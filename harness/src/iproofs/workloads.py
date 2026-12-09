@@ -32,7 +32,7 @@ from iproofs.provenance import (
     model_digest,
     prompt_set_digest,
 )
-from iproofs.quantity import Grade, NullReason, SourceKind, Tier, Unit
+from iproofs.quantity import Grade, NullReason, SourceKind, Unit
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import write_jsonl
 
@@ -223,7 +223,6 @@ def asserted_inputs(wl: Workload) -> dict[str, QuantityTree]:
             "unit": str(unit),
             "scope": None,
             "grade": str(Grade.ASSERTED),
-            "tier": str(Tier.REPORTED),
             "source": {"kind": str(SourceKind.REFERENCE_FILE), "ref": ref + pointer},
             "null_reason": None if value is not None else str(NullReason.MISSING_INPUT),
         }

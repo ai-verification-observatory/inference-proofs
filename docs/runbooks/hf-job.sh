@@ -37,18 +37,14 @@
 # `keep-proofs` (as keep-io, but the upload keeps of io/ only the proofs, the prompts and the
 # commit and prove outputs, and of the commitment store only its verifier side: what `reverify`
 # and verifier-side `controls` read, and nothing of the prover's state, STANDARD.md §10.5),
-# `high` (a production-serving job at high load, §4.5), `sizing=N` (a matched
-# production-serving sizing capture of N batches while system.yaml's batches_per_session_run is
-# null, for `iproofs serving size-session`; it joins no overhead, §4.5) and `from=DIR`
-# (replay the prompts of the run directory DIR, relative to the mounted bucket, §3.2),
-# for example `fp-maverick-w1024-b1:2:controls`, `sash-l31-8b-c1024:1:keep-io`,
-# `fp-maverick-w1024-b24:1:high:from=runs/X/dev-results/v0.1/flashprove/R` or
-# `sash-l31-8b-c1024:1:sizing=50:from=runs/X/dev-results/v0.1/sash/R`. The ladder (STANDARD.md,
+# `high` (a production-serving job at high load, §4.5) and `from=DIR` (replay the prompts of
+# the run directory DIR, relative to the mounted bucket, §3.2), for example
+# `fp-maverick-w1024-b1:2:controls`, `sash-l31-8b-c1024:1:keep-io` or
+# `fp-maverick-w1024-b24:1:high:from=runs/X/dev-results/v0.1/flashprove/R`. The ladder (STANDARD.md,
 # docs/runbooks/level-1.md) adds `level=L1` (the run is one session of the level; REPETITIONS
 # must be 1), `session=K` (its slot, 1 to 3) and `ladder` (a production-serving ladder run), for
 # example `l1-l31-8b-p512-o512:1:level=L1:session=1:keep-proofs` or
-# `l1-l31-8b-p512-o512:1:level=L1:ladder` (a rung's request A, the same way:
-# `l1-l31-8b-p512-o1:1:level=L1:ladder`; two steps of one job fetch the weights once);
+# `l1-l31-8b-p512-o512:1:level=L1:ladder`;
 # `perturbed` first commits the level's changed weights
 # on this host for the Model check (C3, P1), so a full session with its controls is
 # `l1-maverick-p512-o512:1:level=L1:session=1:perturbed:controls`. `setup=PATH` reuses a setup
@@ -1155,7 +1151,7 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
   exit "$rc"
 fi
 if { [ "$MODE" != run ] && [ "$MODE" != setup ]; } || [ $# -lt 2 ]; then
-  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:sizing=N][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:setup=PATH]..."
+  log "usage: hf-job.sh probe | hf-job.sh run SYSTEM WORKLOAD:REPETITIONS[:controls][:keep-io][:high][:from=DIR][:level=L1][:session=K][:ladder][:perturbed][:setup=PATH]..."
   log "       hf-job.sh setup SYSTEM WORKLOAD[:level=ID]"
   log "       hf-job.sh seed|merge SYSTEM RUN_PATH | hf-job.sh controls SYSTEM RUN_PATH ID[,ID...]"
   exit 2
@@ -1230,7 +1226,6 @@ for step in "$@"; do
       controls) extra+=(--control-suite) ;;
       keep-io|keep-proofs) extra+=(--keep-io) ;;  # keep-proofs: pruned after the run
       high) extra+=(--load high) ;;
-      sizing=*) extra+=(--sizing-batches "${flag#sizing=}") ;;
       from=*) extra+=(--prompts-from "${IPROOFS_UPLOAD_DIR:-/upload}/${flag#from=}") ;;
       level=*) extra+=(--level "${flag#level=}"); level_step=1; RELEASE=v1.0 ;;
       session=*) extra+=(--session "${flag#session=}") ;;

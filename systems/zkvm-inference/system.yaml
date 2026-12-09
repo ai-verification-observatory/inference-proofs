@@ -31,8 +31,6 @@ incremental_proofs: true
 proofs:
   granularity: "request"
   tokens_covered: "prompt_plus_output"
-  steady_boundary: "first_proof"
-  steady_approximate: false
   # the verifier reads the one part, reply.proof, whole
   verify_reads: "all"
 # options that exist only for the verifier's own tests (crates/README.md L392-L394 at the pin); the

@@ -152,7 +152,7 @@ def test_a_comment_or_a_system_entry_changes_no_constant() -> None:
     level = load_level(ROOT)
     tree = level_tree()
     edited = copy.deepcopy(tree)
-    edited["systems"]["sash"]["security"]["words"] = "other words"  # type: ignore[index]
+    edited["systems"]["sash"]["model_change"] = "other words"  # type: ignore[index]
     edited["rungs"][2]["model"] = "GPT-2 small"  # type: ignore[index]
     edited["rungs"][2]["workloads"] = {}  # type: ignore[index]
     for rung in level.rungs:

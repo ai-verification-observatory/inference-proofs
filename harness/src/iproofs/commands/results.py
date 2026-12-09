@@ -161,7 +161,7 @@ ADDED_LATER = ("controls.json", "controls-seed.json", "controls-parts", "reverif
 
 
 def add_records(source: Path, target: Path) -> list[Path]:
-    """The records a merged run may gain once (RFC-0008 controls, RFC-0018 CH-4a reverify/),
+    """The records a merged run may gain once (the controls of §6.2, the re-verify of §6.4),
     copied from the job's copy of the run into the imported one, the job's run id rewritten to
     the imported id as `import_run` does. Refused when the target already has one of them."""
     old = str(json.loads((source / "run.json").read_text())["run_id"])

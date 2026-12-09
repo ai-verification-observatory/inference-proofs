@@ -117,15 +117,13 @@ def test_event_log_recomputes_every_scope() -> None:
         log.record(name)
     run = {"events": log.events}
     events = EventLog(events=run["events"])  # only the stored list is needed
-    out = scope_seconds(events.first(), events.releases(), observable=True, run_json="r/run.json")
+    out = scope_seconds(events.first(), events.releases(), run_json="r/run.json")
     assert {k: v["value"] for k, v in out.items()} == {
         "info_seconds": 1.0,
         "setup_seconds": 1.0,
         "commit_seconds": 1.0,
         "prove_call_seconds": 4.0,
         "prove_session_seconds": 3.0,
-        "whole_wall_seconds": 5.0,
-        "prove_steady_seconds": 2.0,
     }
 
 

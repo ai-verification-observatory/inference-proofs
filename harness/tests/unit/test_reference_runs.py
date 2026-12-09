@@ -42,7 +42,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "fixture", "--no-gpg-sign"], check=True)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("IPROOFS_FAKE_DELAY_S", "0.02")  # releases apart, so steady is observable
+    monkeypatch.setenv("IPROOFS_FAKE_DELAY_S", "0.02")  # releases apart
     monkeypatch.setenv("IPROOFS_FAKE_UPSTREAM", "64168df9fd0706dfd955b6795fa6f535872dff78")
     return repo
 
@@ -95,10 +95,9 @@ def test_reference_skips_commit_and_verify(repo: Path, monkeypatch: pytest.Monke
     skipped = [e["to"] for e in events if e["event"] == "job.state" and e.get("skipped")]
     assert skipped == ["commit", "verify"]
     m = doc["metrics"]
-    for metric in ("commit_seconds", "whole_wall_seconds"):
-        assert (m[metric]["value"], m[metric]["null_reason"]) == (None, "not_applicable")
+    assert (m["commit_seconds"]["value"], m["commit_seconds"]["null_reason"]) == (
+        None, "not_applicable")  # fmt: skip
     assert m["prove_session_seconds"]["value"] > 0
-    assert m["prove_steady_seconds"]["value"] > 0
     assert "proof_bytes" not in m  # outputs, not proofs
     assert "verify_seconds" not in m
     assert m["tokens_covered_total"]["value"] == 48  # fake's window rule: 8 per release, 6
@@ -248,24 +247,3 @@ def test_engine_command_problem(tmp_path: Path) -> None:
     stale = [*args[:3], "24", *args[4:]]
     assert "recorded: " in str(engine_command_problem(tmp_path, stale, required=False))
     assert engine_command_problem(tmp_path, ["x", *args], required=True) is not None
-
-
-def test_serving_replay_needs_the_steady_rule(
-    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """INV-SCOPE-5 and INV-DERIVE-2 (f): at batch size 2 (fake-tiny-ci), a production-
-    serving job that replays a run recorded without `workload.steady_rule` is refused (config)
-    before any step, since that run joins no overhead; a run with the rule replays."""
-    monkeypatch.setattr("iproofs.cli._containers", _in_process_any)
-    assert run("fake", repo / "results") == 0
-    source = only_run(repo / "results", "fake")
-    before = tmp_path / "before"
-    shutil.copytree(source, before)
-    manifest = json.loads((before / "manifest.json").read_text())
-    del manifest["workload"]["steady_rule"]
-    (before / "manifest.json").write_text(json.dumps(manifest))
-    args = ("--allow-nonconforming", "--prompts-from")
-    assert run("fake-ref", repo / "old", *args, str(before)) == 2
-    assert "recorded without workload.steady_rule" in capsys.readouterr().err
-    assert not (repo / "old").exists()
-    assert run("fake-ref", repo / "new", *args, str(source)) == 0

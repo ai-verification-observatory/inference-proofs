@@ -30,7 +30,6 @@ def example(name: str) -> dict[str, object]:
         (qty.Unit, "unit"),
         (qty.Scope, "scope"),
         (qty.Grade, "grade"),
-        (qty.Tier, "tier"),
         (qty.NullReason, "null_reason"),
     ],
 )

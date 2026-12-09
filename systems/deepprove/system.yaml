@@ -28,8 +28,6 @@ incremental_proofs: true
 proofs:
   granularity: "request"
   tokens_covered: "prompt_plus_output"
-  steady_boundary: "first_proof"
-  steady_approximate: false
   # the verifier reads the one part, proof.bin, whole
   verify_reads: "all"
 # no upstream option weakens the statement; the adapter refuses every control flag

@@ -6,17 +6,16 @@ of the tree.
 `preview/sash/` holds three SASH development sessions that load one setup (slot-1 to slot-3, each
 a run directory as its job wrote it, the 2026-11-27 campaign on the frozen setup: slot-1 carries
 the merged control suite, every slot its CPU re-verify) and that setup's record. They are not
-results: no release counts them, and nothing here is copied into `results/` (RFC-0018 SE-3: v1.0's
-slots are filled).
+results: no release counts them, and nothing here is copied into `results/` (v1.0's slots are
+filled, STANDARD.md §5.1).
 
 `preview/zkvm-inference/` holds zkvm-inference's three sessions on the GPT-2 rung (slot-1 to
 slot-3, the 2026-12-04 jobs: slot-1 carries the merged control suite, every slot its CPU
 re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a run directory as its
 job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung's fidelity run
-(the reference's replies, the controls' and the KL logs, RFC-0018 FI-1, FI-2, FI-7, FI-9a).
-`preview/teacher-forced/gpt-2/` holds the rung's teacher-forced passes (RFC-0018 FI-10 to FI-15):
-each run's record, the top token at every position of every prompt, and the KL values measured
-from the passes' lists.
+(the reference's replies, the controls' and the KL logs, §7). `preview/teacher-forced/gpt-2/`
+holds the rung's top-token passes (§7.4): each run's record, the top token at every position of
+every prompt, and the KL values measured from the passes' lists.
 
 1. Copies the tree (PATH, default this repository) to OUT/tree, excluding dependencies,
    caches, site build and browser test output, and other Git worktrees nested in the checkout.
@@ -31,10 +30,11 @@ from the passes' lists.
    in the copy (`iproofs fidelity score`, which writes its fidelity.json). Each rung directory of
    `preview/teacher-forced` goes to results/v1.0/teacher-forced/ and is scored the same way
    (`iproofs fidelity score --part teacher-forced`, which writes its teacher-forced.json).
-3. Builds the board by the further-reply rule (RFC-0018 CO-9: `iproofs release board v1.0
-   --cost-rule further-reply`, written to OUT/tree/releases/v1.0/board.json), prints each row's
-   CO-9 figures as the board stores them, and writes the site's data from it (`iproofs site data`)
-   into DIR, default this checkout's web/app/data: the committed copy the site is built from.
+3. Builds the board (`iproofs release board v1.0 --standard COMMIT`, the checkout's last commit of
+   STANDARD.md, written to OUT/tree/releases/v1.0/board.json), prints each row's figures of §4.2
+   as the board stores them and the figures an incomplete row lacks, and writes the site's data
+   from it (`iproofs site data`) into DIR, default this checkout's web/app/data: the committed copy
+   the site is built from.
 
 Nothing else outside OUT changes. The copy is still labelled v1.0: this is a rule and its figures
 on records that are not a release's. Each check shows what ran.
@@ -54,10 +54,10 @@ HERE = Path(__file__).resolve().parent
 SKIP = (".git", ".venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
         ".ruff_cache", ".hypothesis")  # fmt: skip
 SASH = "results/v1.0/sash"
-FIGURES = ("further_reply_multiple", "further_reply_proving_multiple",
-           "further_reply_gpu_seconds", "further_reply_generation_gpu_seconds",
-           "further_reply_proving_gpu_seconds", "one_time_gpu_seconds",
-           "one_time_mark_replies")  # fmt: skip
+FIGURES = ("total_multiple", "proving_multiple", "held_seconds_per_reply", "usd_per_reply",
+           "generation_seconds_per_reply", "proving_seconds_per_reply", "one_time_usd",
+           "one_time_seconds", "one_time_mark_replies", "proved_tokens_per_second",
+           "verify_seconds_per_reply")  # fmt: skip
 
 
 def copy_tree(src: Path, tree: Path) -> None:
@@ -95,7 +95,7 @@ def place_sessions(tree: Path) -> list[str]:
         dst = where / run_id
         shutil.copytree(src, dst)
         # every record of the session that names its run id: the run, its manifest, and the
-        # re-verify of its proofs (CH-4a reads a re-verify only under the session's own id)
+        # re-verify of its proofs (§6.4 reads a re-verify only under the session's own id)
         old = json.dumps(run["run_id"])
         for name in ("run.json", "manifest.json", "reverify/reverify.json"):
             if not (dst / name).is_file():
@@ -129,7 +129,7 @@ def import_runs(tree: Path, iproofs: Any) -> list[str]:
 
 def score_fidelity(tree: Path, iproofs: Any) -> list[str]:
     """Each rung of preview/fidelity: its run records into the copy's results/v1.0/fidelity,
-    then FI-3 to FI-6 from them and the sessions the copy holds."""
+    then the scores of §7 from them and the sessions the copy holds."""
     done = []
     for src in sorted(p for p in (HERE / "fidelity").iterdir() if p.is_dir()):
         shutil.copytree(src, tree / "results" / "v1.0" / "fidelity" / src.name)
@@ -140,8 +140,8 @@ def score_fidelity(tree: Path, iproofs: Any) -> list[str]:
 
 def score_teacher_forced(tree: Path, iproofs: Any) -> list[str]:
     """Each rung of preview/teacher-forced: its passes' records into the copy's
-    results/v1.0/teacher-forced, then FI-10 to FI-15 from them, the rung's stored reference
-    replies and the sessions the copy holds. The KL values are the stored kl.json's."""
+    results/v1.0/teacher-forced, then §7.4 from them, the rung's stored reference replies and
+    the sessions the copy holds. The KL values are the stored kl.json's."""
     done = []
     for src in sorted(p for p in (HERE / "teacher-forced").iterdir() if p.is_dir()):
         shutil.copytree(src, tree / "results" / "v1.0" / "teacher-forced" / src.name)
@@ -152,10 +152,13 @@ def score_teacher_forced(tree: Path, iproofs: Any) -> list[str]:
 
 
 def summary(board: dict) -> None:  # type: ignore[type-arg]
-    print(f"board: cost rule {board.get('cost_rule')}")
+    print(f"board: STANDARD.md at {board['standard']}")
     for rung in board["rungs"]:
         for row in rung["rows"]:
-            print(f"  {rung['id']} {row['system']}: {len(row['sessions'])} sessions")
+            print(f"  {rung['id']} {row['system']}: {len(row['sessions'])} sessions, position "
+                  f"{row['position']}")  # fmt: skip
+            for gap in row["incomplete"]:
+                print(f"    incomplete: #{gap['figure']} {gap['name']}: {gap['reason']}")
             for key in FIGURES:
                 q = row.get(key) or {}
                 stats = q.get("stats") or {}
@@ -190,7 +193,10 @@ def main() -> None:
     print("runs imported:", ", ".join(import_runs(tree, iproofs)))
     print("fidelity scored:", ", ".join(score_fidelity(tree, iproofs)))
     print("teacher-forced scored:", ", ".join(score_teacher_forced(tree, iproofs)))
-    iproofs("release", "board", "v1.0", "--cost-rule", "further-reply")
+    standard = subprocess.check_output(
+        ["git", "-C", str(src), "log", "-1", "--format=%H", "--", "STANDARD.md"], text=True
+    ).strip()
+    iproofs("release", "board", "v1.0", "--standard", standard)
     board = tree / "releases" / "v1.0" / "board.json"
     summary(json.loads(board.read_text()))
     iproofs("site", "data", "--board", str(board), "--out", str(data), "--note", a.note)

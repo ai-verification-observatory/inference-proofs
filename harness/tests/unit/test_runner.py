@@ -56,7 +56,7 @@ def test_state_machine_happy_path(tmp_path: Path) -> None:
     assert REGISTRY.errors("run/1", doc) == []
     metrics = doc["metrics"]
     assert isinstance(metrics, dict)
-    assert metrics["prove_steady_seconds"]["value"] > 0
+    assert metrics["prove_session_seconds"]["value"] > 0
     assert metrics["tokens_covered_total"]["value"] == 48  # 6 proofs of 8 tokens
     assert metrics["verdicts_accept_count"]["value"] == 6
     stored = doc["events"]
@@ -334,9 +334,7 @@ def test_adapter_phases_recorded_per_step(tmp_path: Path) -> None:
         "prove": {"witness": 0.5, "prove": 1.5},
     }
     witness = phases["prove"]["witness"]
-    assert (witness["unit"], witness["scope"], witness["grade"], witness["tier"]) == (
-        "s", "primitive", "measured", "reported"
-    )  # fmt: skip
+    assert (witness["unit"], witness["scope"], witness["grade"]) == ("s", "primitive", "measured")
     assert witness["source"]["kind"] == "adapter"
     assert witness["source"]["ref"].endswith(
         f"{run_dir.name}/run.json#/adapter_phases/prove/witness"

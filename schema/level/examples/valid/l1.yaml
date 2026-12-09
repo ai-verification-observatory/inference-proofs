@@ -24,10 +24,6 @@ prompts:
 sessions:
   slots: 3
   attempts_per_slot: 5
-steady:
-  group_gap_s: 1.0
-  min_later_groups: 3
-  tolerance: 0.05
 baseline:
   ladder: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
   plateau: 0.05
@@ -36,6 +32,8 @@ baseline:
   prompts: 4096
 order:
   margin: 0.10
+one_time_share: 0.05  # §4.2 #8: the share of the total the one-time work stops mattering at
+release: "v1.0"  # the release runs under this level belong to; reference/<release>.yaml prices them (§4.6)
 fidelity:
   test: "paired-sign-flip"
   alpha: 0.05
@@ -45,7 +43,6 @@ fidelity:
 kl:
   texts: 64
   tokens: 512
-price: {reference: "reference/v1.0.yaml", cost: "h200"}
 # Rungs, largest model first (§3.1). A rung's workloads name the systems run on it.
 rungs:
   - id: "llama-4-maverick"
@@ -124,32 +121,13 @@ rungs:
         recipe: "other_model"
         model: "DistilGPT2"
         source: {hub: "huggingface", repo: "distilbert/distilgpt2", revision: "2290a62682d06624634c1f46a6ad5be0f47f38aa"}  # vocabulary 50,257 as GPT-2
-# Per system: the publisher's stated security level (§4.2 #19), and the MODEL check's weight
-# change (§6.2). Security words are the publisher's, from its claim card at the pin; `stated` is
-# true when the publisher states a numeric level for the system's proofs at the pin, for any
-# verifier it ships.
+# Per system: the MODEL check's weight change (§6.2).
 systems:
   flashprove:
-    security:
-      stated: true
-      words: "For the Lean verifier: a false claim is accepted with probability at most about q/2^124 + 2^-101 after q hash queries. Not claimed for cp_verify, which this row runs: \"The C++ programs' printed bits are their own accounting, not a theorem\"."
-      source: "systems/flashprove/claim.yaml#security.level"
     model_change: "one Q4_K block scale of one dense attention tensor of block 0, raised by one step, in the committed GGUF file"
   sash:
-    security:
-      stated: true
-      words: "100 conjectured bits for each segment proof, by stwo's conjectured-soundness accounting (blowup 2, 100 FRI queries, no grinding). A level for the whole grid of segments is not stated."
-      source: "systems/sash/claim.yaml#security.level"
     model_change: "the smallest change to one BF16 weight of a block-0 projection other than q_proj (q_proj is rescaled before quantization) that moves its int8 code and not its channel's scale, from systems/sash/weight_change.py"
   deepprove:
-    security:
-      stated: false
-      words: "No soundness level is stated in the repository's README or its book (docs/src) at the pinned commit. The book names Basefold and the Fiat-Shamir transform; the programs at the pin commit with HyperKZG over BN254 (zkml immediate.rs); neither states a level."
-      source: "https://github.com/Lagrange-Labs/deep-prove/blob/9d1a53e2ef49ffa2c902b8689cd3c58057a4e662/docs/src/commitments.md"
     model_change: "one quantized weight of a block-0 dense layer changed by one step in DeepProve's own quantized representation (systems/deepprove; perturb not built yet)"
   zkvm-inference:
-    security:
-      stated: false
-      words: "No soundness level is stated at the pinned commit: \"Research code: two models proved end to end; no security claim yet.\" (README.md L8); SPEC-0001 §5 lists what a release would have to state, and none states it."
-      source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/README.md#L8"
     model_change: "one F32 weight of h.0.attn.c_attn.weight, row 0 of block 0's integer attention matrix, moved toward zero by the fewest F32 steps that change its int8 code by one and not its row's scale, checked by upstream's converter: exactly one int8 of the committed integer weights file differs (systems/zkvm-inference/entrypoint, perturb)"

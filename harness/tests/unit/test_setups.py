@@ -156,11 +156,10 @@ def test_a_session_with_a_setup_restores_it_and_makes_nothing(tmp_path: Path) ->
                                                                              "harness")  # fmt: skip
     assert restore["value"] > 0
     assert doc["metrics"]["verdicts_accept_count"]["value"] == 6  # the reused commitment verifies
-    # commit only checked the setup's state: no commit or whole-wall time is given for it
-    for name, scope in (("commit_seconds", "commit"), ("whole_wall_seconds", "whole_wall")):
-        q = doc["metrics"][name]
-        assert (q["value"], q["null_reason"], q["scope"]) == (None, "setup_reused", scope)
-        assert q["source"]["ref"].endswith("run.json#/setup")
+    # commit only checked the setup's state: no commit time is given for it
+    q = doc["metrics"]["commit_seconds"]
+    assert (q["value"], q["null_reason"], q["scope"]) == (None, "setup_reused", "commit")
+    assert q["source"]["ref"].endswith("run.json#/setup")
     assert doc["metrics"]["prove_session_seconds"]["value"] > 0
     assert named["build_key"] is None  # the fake compiles no kernels
     assert "kernels" not in doc
@@ -170,7 +169,6 @@ def test_a_session_without_a_setup_times_its_commit(tmp_path: Path) -> None:
     run_dir = runner(Recording()).run(spec(tmp_path))
     metrics = json.loads((run_dir / "run.json").read_text())["metrics"]
     assert metrics["commit_seconds"]["value"] >= 0
-    assert metrics["whole_wall_seconds"]["value"] > 0
 
 
 def test_run_json_keeps_each_steps_kernel_store(tmp_path: Path) -> None:

@@ -72,13 +72,6 @@ class Sessions(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Steady(Document):
-    group_gap_s: float
-    min_later_groups: int
-    tolerance: float
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Baseline(Document):
     ladder: tuple[int, ...]
     plateau: float
@@ -112,12 +105,6 @@ class Fidelity(Document):
 class Kl(Document):
     texts: int
     tokens: int
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Price(Document):
-    reference: str
-    cost: str
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -171,13 +158,6 @@ class Rung(Document):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Security(Document):
-    stated: bool
-    words: str
-    source: str
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Limit(Document):
     """§6.1: a check the system's own design makes impossible, in the publisher's words."""
 
@@ -187,7 +167,6 @@ class Limit(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class LevelSystem(Document):
-    security: Security
     model_change: str
     limits: Mapping[str, Limit] = dataclasses.field(default_factory=dict)
 
@@ -202,12 +181,12 @@ class Level(Document):
     request: Request
     prompts: Prompts
     sessions: Sessions
-    steady: Steady
     baseline: Baseline
     order: Order
+    one_time_share: float  # §4.2 #8
+    release: str  # its runs' release; reference/<release>.yaml prices them (§4.6)
     fidelity: Fidelity
     kl: Kl
-    price: Price
     rungs: tuple[Rung, ...]
     systems: Mapping[str, LevelSystem]
 
@@ -685,14 +664,8 @@ def check_level(root: Path, level: Level, *, registry: SchemaRegistry | None = N
     b = level.baseline
     if b.prompts < (b.warmup_batches + b.timed_batches) * max(b.ladder):
         problems.append("baseline.prompts is below (warmup + timed) x the largest rung (§4.5)")
-    reference = root / level.price.reference
-    if not reference.is_file():
-        problems.append(f"price.reference: no {level.price.reference}")
-    else:
-        _, ref_tree = load_document(reference, reg)
-        costs = ref_tree.get("costs")
-        if not isinstance(costs, dict) or level.price.cost not in costs:
-            problems.append(f"price.cost: {level.price.reference} has no costs.{level.price.cost}")
+    if not (root / "reference" / f"{level.release}.yaml").is_file():
+        problems.append(f"release: no reference/{level.release}.yaml prices the level's runs")
     for rung in level.rungs:
         problems += _rung_problems(root, level, rung, reg)
     path = beacon_file(root, level.id)
@@ -731,79 +704,6 @@ def _rung_problems(root: Path, level: Level, rung: Rung, registry: SchemaRegistr
         tokenizers.add(_tokenizer_sha(wl))
     if len(tokenizers) > 1:
         problems.append(f"rung {rung.id}: its workloads name different tokenizer files")
-    return problems + _prompt_side_problems(root, level, rung, registry)
-
-
-# ---------------------------------------------------------------- request A
-
-# A rung's diagnostic request A is the level's prompt with a one-token greedy reply, its
-# workload's phase `prefill`. The level file names no such workload: the rung's serving record
-# lists it beside the rung's own.
-PROMPT_SIDE_PHASE = "prefill"
-PROMPT_SIDE_OUTPUT_TOKENS = 1
-
-
-def _yaml(path: Path) -> object:
-    import yaml  # noqa: PLC0415
-
-    return yaml.safe_load(path.read_text()) if path.is_file() else None
-
-
-def prompt_side_workload(root: Path, serving: str, prompt_tokens: int) -> str | None:
-    """The id of the rung's request A: the one workload its serving record
-    (`workloads/serving/<serving>.yaml` `workloads`) lists with the level's prompt tokens, a
-    one-token reply and phase `prefill`; None when the record lists none. Read as written (YAML,
-    no schema), so the board and the runner find the same one; `check_level` validates it."""
-    record = _yaml(root / "workloads" / "serving" / f"{serving}.yaml")
-    listed = record.get("workloads") if isinstance(record, dict) else None
-    found = []
-    for wid in listed if isinstance(listed, list) else []:
-        doc = _yaml(root / "workloads" / f"{wid}.yaml")
-        shape = doc.get("shape") if isinstance(doc, dict) else None
-        if (isinstance(doc, dict) and isinstance(shape, dict)
-                and doc.get("phase") == PROMPT_SIDE_PHASE
-                and shape.get("prompt_tokens") == prompt_tokens
-                and shape.get("output_tokens") == PROMPT_SIDE_OUTPUT_TOKENS):  # fmt: skip
-            found.append(str(wid))
-    if len(found) > 1:
-        raise IProofsError(ErrorKind.CONFIG, f"{serving} lists {len(found)} request A workloads "
-                           f"({', '.join(found)}); a rung takes one")  # fmt: skip
-    return found[0] if found else None
-
-
-def _prompt_side_problems(root: Path, level: Level, rung: Rung,
-                          registry: SchemaRegistry) -> list[str]:  # fmt: skip
-    """Request A, where the rung's serving record lists one, is the rung's request with a
-    one-token reply: the level's prompts, decoding and tokens, the rung's tokenizer, and a
-    proving system of the rung beside ref-serve."""
-    try:
-        wid = prompt_side_workload(root, rung.serving, level.request.prompt_tokens)
-    except IProofsError as e:
-        return [f"rung {rung.id}: {e.message}"]
-    if wid is None:
-        return []
-    try:
-        wl = load_workload(wid, root=root, registry=registry)
-    except IProofsError as e:
-        return [f"rung {rung.id}, request A: {e.message}"]
-    where = f"rung {rung.id}, request A {wid}"
-    pairs = [
-        ("prompts.generator", wl.prompts.generator, level.prompts.generator),
-        ("prompts.corpus_digest", wl.prompts.corpus_digest, level.prompts.corpus_digest),
-        ("prompts.count", wl.prompts.count, rung.requests_per_session),
-        ("decoding.rule", wl.decoding.rule, level.request.decoding),
-        ("shape.context_window", wl.shape.context_window,
-         level.request.prompt_tokens + PROMPT_SIDE_OUTPUT_TOKENS),
-    ]  # fmt: skip
-    problems = [f"{where}: {f} {got!r} != {want!r}" for f, got, want in pairs if got != want]
-    if wid in rung.workloads.values():
-        problems.append(f"{where}: a rung's own workload is never its request A")
-    if not set(rung.workloads) & set(wl.systems):
-        problems.append(f"{where}: systems names no proving system of the rung")
-    if rung.workloads:
-        own = load_workload(sorted(rung.workloads.values())[0], root=root, registry=registry)
-        if _tokenizer_sha(wl) != _tokenizer_sha(own):
-            problems.append(f"{where}: its tokenizer file is not the rung's")
     return problems
 
 

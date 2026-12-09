@@ -24,7 +24,7 @@ SKIP = (".git", ".venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_
 def board(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """v1.0's stored records boarded by the further-reply rule, written outside the tree."""
     path = tmp_path_factory.mktemp("board") / "board.json"
-    path.write_text(json.dumps(build_board(ROOT, "v1.0", "L1", "further-reply")))
+    path.write_text(json.dumps(build_board(ROOT, "v1.0", "L1", standard="f" * 40)))
     return path
 
 

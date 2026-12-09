@@ -201,6 +201,44 @@
       "type": "array",
       "uniqueItems": true
     },
+    "precision": {
+      "$comment": "STANDARD.md §4.2 #20, §4.4: the proved precision as the publisher states it at the pin; absent when it is silent; \"not stated\" records its silence",
+      "anyOf": [
+        {
+          "const": "not stated"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bits": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "quote": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "scope": {
+              "$comment": "all: weights and activations; part: weights only",
+              "enum": [
+                "all",
+                "part"
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/sourceRef"
+            }
+          },
+          "required": [
+            "scope",
+            "bits",
+            "quote",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "quality_gap": {
       "items": {
         "additionalProperties": false,
@@ -434,6 +472,6 @@
     "sources",
     "reviewed_by"
   ],
-  "title": "Claim card: systems/<name>/claim.yaml or systems/<name>/claims/<configuration>.yaml (RFC-0002 §Fields)",
+  "title": "Claim card: systems/<name>/claim.yaml or systems/<name>/claims/<configuration>.yaml (STANDARD.md §4.4)",
   "type": "object"
 }

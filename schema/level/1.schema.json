@@ -299,34 +299,10 @@
           "$comment": "STANDARD.md §6.2: the one weight change the MODEL check commits as W'",
           "minLength": 1,
           "type": "string"
-        },
-        "security": {
-          "$comment": "STANDARD.md §4.2 #19: the publisher's own words at the pin",
-          "additionalProperties": false,
-          "properties": {
-            "source": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "stated": {
-              "type": "boolean"
-            },
-            "words": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "stated",
-            "words",
-            "source"
-          ],
-          "type": "object"
         }
       },
       "required": [
-        "model_change",
-        "security"
+        "model_change"
       ],
       "type": "object"
     }
@@ -462,6 +438,12 @@
       "minLength": 1,
       "type": "string"
     },
+    "one_time_share": {
+      "$comment": "STANDARD.md §4.2 #8: the share of the total at or below which the one-time work stops mattering",
+      "exclusiveMaximum": 1,
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
     "order": {
       "$comment": "STANDARD.md §9",
       "additionalProperties": false,
@@ -474,25 +456,6 @@
       },
       "required": [
         "margin"
-      ],
-      "type": "object"
-    },
-    "price": {
-      "$comment": "a key of `costs` in the named reference file (STANDARD.md §4.6)",
-      "additionalProperties": false,
-      "properties": {
-        "cost": {
-          "pattern": "^[a-z0-9][a-z0-9-]*$",
-          "type": "string"
-        },
-        "reference": {
-          "pattern": "^reference/[A-Za-z0-9._-]+\\.yaml$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "cost",
-        "reference"
       ],
       "type": "object"
     },
@@ -556,6 +519,11 @@
       ],
       "type": "object"
     },
+    "release": {
+      "$comment": "the release runs under this level belong to; reference/<release>.yaml holds the prices and profiles of its rows (STANDARD.md §4.6)",
+      "pattern": "^v[0-9]+\\.[0-9]+$",
+      "type": "string"
+    },
     "request": {
       "additionalProperties": false,
       "properties": {
@@ -615,31 +583,6 @@
       ],
       "type": "object"
     },
-    "steady": {
-      "$comment": "read by the steady-state figures, which STANDARD.md §4.8 drops",
-      "additionalProperties": false,
-      "properties": {
-        "group_gap_s": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "min_later_groups": {
-          "minimum": 1,
-          "type": "integer"
-        },
-        "tolerance": {
-          "exclusiveMaximum": 1,
-          "exclusiveMinimum": 0,
-          "type": "number"
-        }
-      },
-      "required": [
-        "group_gap_s",
-        "min_later_groups",
-        "tolerance"
-      ],
-      "type": "object"
-    },
     "systems": {
       "additionalProperties": {
         "$ref": "#/$defs/system"
@@ -656,14 +599,14 @@
     "id",
     "kl",
     "name",
+    "one_time_share",
     "order",
-    "price",
     "prompts",
+    "release",
     "request",
     "rungs",
     "schema",
     "sessions",
-    "steady",
     "systems"
   ],
   "title": "Level: levels/L<k>.yaml (STANDARD.md §3.1)",

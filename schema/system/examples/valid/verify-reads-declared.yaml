@@ -20,8 +20,6 @@ max_proof_bytes: 68719476736
 proofs:
   granularity: "request"
   tokens_covered: "window"
-  steady_boundary: "first_proof"
-  steady_approximate: false
   verify_reads:
     read: ["response.proof"]
     not_read:

@@ -32,13 +32,14 @@ workloads: ["sash-l31-8b-c4096", "sash-l31-8b-c1024", "l1-l31-8b-p512-o512"]
 profile: "prover-h100"
 deterministic_proofs: true
 # a job proves its requests one after another and releases each grid as it completes: 5 proofs
-# a job at Level 1, one at v0.1 (where one release leaves the steady scope unobservable anyway)
+# a job at Level 1, one at v0.1
 incremental_proofs: true
+# STANDARD.md §4.3: SASH generates inside prove; its adapter reports the greedy continuation its
+# integer model decodes before the witness as the prove phase `ids` (entrypoint, `ids`)
+generation_phase: "ids"
 proofs:
   granularity: "segment_grid"
   tokens_covered: "prompt_plus_output"
-  steady_boundary: "first_proof"
-  steady_approximate: false
   # STANDARD.md §6.2, the parts the verifier reads: boundary-grid reads plan.txt and every
   # segment's three files (README.md §Values for system.yaml)
   verify_reads: "all"

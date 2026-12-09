@@ -29,10 +29,20 @@ def serving_baseline_run(
     doc: dict[str, Any] = {
         "serving_model": {"id": serving, "digest": digest},
         "level": dict(level),
-        "self_test": {"passed": True},
-        "harness": {"git_dirty": False},
-        "system": {"adapter_dirty": False},
+        "profile": {"prover": "serving-h200x1-hosted"},
         **manifest,
     }
     (run_dir / "manifest.json").write_text(json.dumps(doc))
     return run_dir
+
+
+def full_load_of(seconds: float, profile: str = "serving-h200x1-hosted") -> Any:
+    """A `FullLoad` of `seconds` GPU-seconds per reply on one GPU at concurrency 64 (§4.5),
+    for a test to return in place of `iproofs.baseline.full_load`'s reading of the ladder."""
+    from iproofs.baseline import FullLoad  # noqa: PLC0415
+
+    q = {"value": seconds, "unit": "gpu_s/request", "scope": "serve.full_load",
+         "grade": "derived", "null_reason": None,
+         "source": {"kind": "derivation", "ref": "derive:D-L1-BASELINE@0.1.0",
+                    "inputs": ["x#/proofs"]}}  # fmt: skip
+    return FullLoad("r", "llama-3.1-8b", 64, 1, profile, q, (), ())

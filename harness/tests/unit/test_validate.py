@@ -131,21 +131,19 @@ def test_g2_run_directory_size(repo: Path) -> None:
     assert [(f.path, f.rule) for f in g2_size(repo, [rel])] == [("results/v0.1/fake/r", "SIZE-1")]
 
 
-def test_g5_ratio_scope_and_tier(repo: Path) -> None:
+def test_g5_ratio_scope(repo: Path) -> None:
     rel = "results/v0.1/fake/r/run.json"
-    q = {"value": 1.0, "unit": "ratio", "grade": "derived", "tier": "reported"}
+    q = {"value": 1.0, "unit": "ratio", "grade": "derived"}
     rate = f"{rel}#/metrics/rate"
     metrics = {
         "rate": {**q, "unit": "token/s", "grade": "measured", "scope": "steady"},
         "ratio_bad": {**q, "scope": "end_to_end", "source": {"inputs": [rate]}},
         "ratio_ok": {**q, "scope": "steady", "source": {"inputs": [rate]}},
         "ratio_bare": {**q, "source": {"inputs": []}},
-        "verified": {**q, "unit": "s", "tier": "verified"},
     }
     write(repo, rel, {"metrics": metrics})
     assert [(f.rule, f.pointer, f.message) for f in g5_labels(repo, [rel])] == [
         ("LBL-1", "/metrics/ratio_bad/scope", "scope must be steady"),
-        ("LBL-3", "/metrics/verified/tier", "tier must be reported in run.json"),
     ]
 
 

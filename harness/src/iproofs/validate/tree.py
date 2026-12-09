@@ -517,24 +517,13 @@ def g4_derived(
 
 
 def g5_labels(root: Path, files: list[str]) -> list[Finding]:
-    """LBL-1 and LBL-3; LBL-2 and LBL-5 are enforced by G4's full recompute."""
+    """LBL-1; LBL-2 and LBL-5 are enforced by G4's full recompute."""
     found = []
     for rel in files:
         if not (rel.startswith("results/") and rel.endswith("/run.json")):
             continue
         doc = json.loads((root / rel).read_text())
         for key, q in doc.get("metrics", {}).items():
-            if q.get("tier") != "reported":
-                found.append(
-                    Finding(
-                        "G5",
-                        rel,
-                        "LBL-3",
-                        "tier must be reported in run.json",
-                        ErrorKind.CONFIG,
-                        f"/metrics/{key}/tier",
-                    )
-                )
             if q.get("unit") == "ratio" and q.get("grade") == "derived":
                 found += _ratio_scope(root, rel, key, q)
     return found

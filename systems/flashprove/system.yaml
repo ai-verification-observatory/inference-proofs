@@ -33,8 +33,6 @@ incremental_proofs: true
 proofs:
   granularity: "request"
   tokens_covered: "window"
-  steady_boundary: "first_proof"
-  steady_approximate: true
   # RFC-0008 §Parts the verifier reads; why: README.md §Values for system.yaml
   verify_reads:
     read: ["response.proof"]

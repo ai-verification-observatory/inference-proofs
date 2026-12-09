@@ -251,7 +251,7 @@ def _as_input(value: object) -> Mapping[str, object] | None:
     if isinstance(value, Mapping) and "value" in value:
         return value
     if isinstance(value, int | float) and not isinstance(value, bool):
-        return {"value": value, "tier": "reported", "source": {"kind": "harness", "ref": ""}}
+        return {"value": value, "source": {"kind": "harness", "ref": ""}}
     return None
 
 
@@ -363,7 +363,8 @@ def _check_quantities(
             continue
         if substituted:  # RFC-0015 PM-2 flags every quantity of the row, inputs or not
             fresh["quality"] = {**(fresh.get("quality") or {}), "precision_substituted": True}  # type: ignore[dict-item]
-        if fresh != q:
+        # a record made before STANDARD.md carries `tier`, which no formula writes (§12)
+        if fresh != {k: v for k, v in q.items() if k != "tier"}:
             formula = str(source.get("ref")) if isinstance(source, Mapping) else ""
             stored, computed = repr(q.get("value")), repr(fresh.get("value"))
             if run is not None:

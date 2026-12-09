@@ -11,6 +11,6 @@ workloads: ["fake-tiny-ci"]
 profile: "ci-cpu"
 deterministic_proofs: true
 incremental_proofs: true
-proofs: {granularity: "request", tokens_covered: "window", steady_boundary: "first_proof", steady_approximate: false}
+proofs: {granularity: "request", tokens_covered: "window"}
 forbidden_flags: []
 max_proof_parts: 20000

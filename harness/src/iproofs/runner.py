@@ -60,12 +60,10 @@ from iproofs.controls import (
     seed_document,
 )
 from iproofs.derive import (
-    STEADY_RULE,
     QuantityTree,
     derive_repetition,
     honest_verdict_failure,
     measured,
-    released_before_start,
     scope_seconds,
     tokens_metrics,
     tokens_per_proof,
@@ -132,7 +130,6 @@ from iproofs.quantity import (
     NullReason,
     Scope,
     SourceKind,
-    Tier,
     Unit,
     check_closed_division,
 )
@@ -140,9 +137,6 @@ from iproofs.replies import read_replies, split_replies
 from iproofs.schema import SchemaRegistry
 from iproofs.serialize import write_json, write_jsonl, write_text
 from iproofs.serving import (
-    SHORT_STEADY,
-    SIZING_MIN_BATCHES,
-    SIZING_WARNING,
     ensure_serving_model,
     record_for,
     serving_manifest,
@@ -236,9 +230,6 @@ class LevelRun:
     warmup_batches: int = 0  # and the count of distinct ladder prompts (`baseline.prompts`)
     timed_batches: int = 0
     ladder_prompts: int = 0
-    # §4.5 (proposed 2026-11-27): the rung's request A, served on the ladder only, its
-    # reply one token (`output_tokens` above is then 1); it is no session of the rung
-    prompt_side: bool = False
 
     def block(self) -> dict[str, object]:
         """The `level` block a record of this run stores (schema `levelRef`)."""
@@ -256,41 +247,19 @@ def level_run(
 ) -> LevelRun:
     """`iproofs run --level ID --session K`: the level file, the rung on which `system` runs
     `workload`, and slot K. A workload on no rung, or a slot outside 1..slots, is `config`.
-    Without a slot (`--load ladder`, §4.5) the rung is the one any system runs `workload` on.
-    A rung's request A (§4.5, proposed 2026-11-27) is served by a serve-role system without a
-    slot, on the ladder, its reply one token; any other run of it is `config`."""
+    Without a slot (`--load ladder`, §4.5) the rung is the one any system runs `workload` on."""
     from iproofs.level import (  # noqa: PLC0415 (Level 1 only)
-        PROMPT_SIDE_OUTPUT_TOKENS,
         beacon_file,
         constant_digests,
         level_digest,
         level_file,
         load_beacon,
         load_level,
-        prompt_side_workload,
     )
-    from iproofs.workloads import reference_role  # noqa: PLC0415
 
     level = load_level(root, level_id, registry=registry)
     rung = next((r for r in level.rungs if r.workloads.get(system) == workload
                  or (slot is None and workload in r.workloads.values())), None)  # fmt: skip
-    side = (
-        None
-        if rung is not None
-        else next(
-            (
-                r
-                for r in level.rungs
-                if prompt_side_workload(root, r.serving, level.request.prompt_tokens) == workload
-            ),
-            None,
-        )
-    )
-    if side is not None and (slot is not None or reference_role(root, system) != "serve"):
-        raise IProofsError(ErrorKind.CONFIG, f"{workload} is rung {side.id}'s request A (§4.5): "
-                           "a serving system serves it on the ladder, with no session; it is "
-                           "never a session or a setup")  # fmt: skip
-    rung = rung or side
     if rung is None:
         raise IProofsError(ErrorKind.CONFIG, f"{level_id} has no rung on which {system} runs "
                            f"{workload}")  # fmt: skip
@@ -303,13 +272,11 @@ def level_run(
         else None
     )
     b = level.baseline
-    reply = PROMPT_SIDE_OUTPUT_TOKENS if side is not None else level.request.output_tokens
     return LevelRun(level.id, level_digest(level_file(root, level.id)),
                     constant_digests(root, level, rung.id), rung.id, slot,
                     level.sessions.slots, rung.requests_per_session,
-                    level.request.prompt_tokens, reply, beacon,
-                    tuple(b.ladder), b.warmup_batches, b.timed_batches, b.prompts,
-                    prompt_side=side is not None)  # fmt: skip
+                    level.request.prompt_tokens, level.request.output_tokens, beacon,
+                    tuple(b.ladder), b.warmup_batches, b.timed_batches, b.prompts)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -628,7 +595,6 @@ class Job:
     commit: AdapterOut | None = None
     proofs: AdapterOut | None = None
     releases: list[tuple[str, int]] = field(default_factory=list)
-    observable: bool = False
     verify_seconds: dict[str, float] = field(default_factory=dict)
     verdicts: dict[str, str] = field(default_factory=dict)
     single_thread_seconds: float | None = None
@@ -654,7 +620,6 @@ class Job:
     serving_record: ServingModel | None = None
     run_shape: tuple[int, int] | None = None  # (batch size, batches) when not the workload's
     prompt_prefix_digest: str | None = None
-    sizing: bool = False  # SRV-1: a sizing capture (--sizing-batches)
     engine_interface: str | None = None  # from the recorded engine command (§4.5)
     engine_observed: dict[str, object] | None = None  # the engine as the adapter saw it run
     level: Mapping[str, object] | None = None  # manifest `level` of a level session (§5.1)
@@ -690,7 +655,6 @@ class Runner:
         hosted: bool = False,
         load: str = "matched",
         source_prompt_digest: str | None = None,
-        sizing_batches: int | None = None,
         level: LevelRun | None = None,
         setup: Setup | None = None,
     ) -> None:
@@ -717,7 +681,6 @@ class Runner:
         self.hosted = hosted  # §4.6
         self.load = load  # SRV-1: a production-serving job's load point
         self.source_prompt_digest = source_prompt_digest  # the --prompts-from run's (SRV-8)
-        self.sizing_batches = sizing_batches  # SRV-1: a sizing capture's batch count
         self.readers: CgroupReader = NullCgroupReader()
         self.level = level  # §5.1: one run is one session of this slot
         self.setup = setup  # --setup: commit restores and checks this setup, makes nothing
@@ -921,9 +884,6 @@ class Runner:
         if _reference(job) or _serve(job):
             raise IProofsError(ErrorKind.CONFIG, f"{job.spec.system} makes no commitment "
                                "(§4.5): it has no setup")  # fmt: skip
-        if self.level is not None and self.level.prompt_side:
-            raise IProofsError(ErrorKind.CONFIG, f"{job.spec.workload} is a rung's request A "
-                               "(§4.5): it has no setup")  # fmt: skip
         if self.level is not None:
             self._level_shape(job)
         (job.staging / "io").mkdir()
@@ -966,7 +926,7 @@ class Runner:
         n = count["value"] if count is not None else None
         count_tree = count or {
             "value": None, "unit": str(Unit.COUNT), "scope": None,
-            "grade": str(Grade.ASSERTED), "tier": str(Tier.REPORTED),
+            "grade": str(Grade.ASSERTED),
             "source": {"kind": str(SourceKind.REFERENCE_FILE),
                        "ref": f"{job.reference_file or 'reference'}#/profiles/{spec.profile}"},
             "null_reason": str(NullReason.NOT_APPLICABLE),
@@ -1024,7 +984,7 @@ class Runner:
             "gpu_count": count_tree,
             "gpu_seconds": {
                 "value": gpus, "unit": str(Unit.GPU_S), "scope": str(Scope.WHOLE_WALL),
-                "grade": str(Grade.DERIVED), "tier": str(Tier.REPORTED),
+                "grade": str(Grade.DERIVED),
                 "source": {"kind": str(SourceKind.DERIVATION), "ref": GPU_SECONDS_REF,
                            "inputs": [f"{ref}#/gpu_count", f"{ref}#/total_seconds"]},
                 "null_reason": None if reason is None else str(reason),
@@ -1340,9 +1300,6 @@ class Runner:
                                "serving only (§4.6)")  # fmt: skip
         elif self.load != "matched":
             raise IProofsError(ErrorKind.CONFIG, "--load is for production serving (SRV-1)")
-        elif self.sizing_batches is not None:
-            raise IProofsError(ErrorKind.CONFIG, "--sizing-batches is for production serving "
-                               "(SRV-1)")  # fmt: skip
         bound = bound_gpus(self.env)
         if count is not None and bound and len(bound) != count:  # PC-GPU-COUNT, INV-DERIVE-8
             raise IProofsError(ErrorKind.CONFIG, f"{len(bound)} bound GPU(s) {list(bound)}, "
@@ -1373,9 +1330,7 @@ class Runner:
                                f"{spec.workload} on {count} GPU(s) (SRV-6)")  # fmt: skip
         job.serving_entry = entry = entries[0]
         wl = job.workload
-        if self.sizing_batches is not None:  # SRV-1: a sizing capture, matched load only
-            job.run_shape = (wl.shape.batch_size, self._sizing(job, entry))
-        elif self.load == "ladder":  # §4.5: one batch of every ladder prompt
+        if self.load == "ladder":  # §4.5: one batch of every ladder prompt
             if self.level is None:
                 raise IProofsError(ErrorKind.CONFIG, "--load ladder serves a level's baseline: "
                                    "give --level (§4.5)")  # fmt: skip
@@ -1383,9 +1338,6 @@ class Runner:
             job.ladder = {"ladder": list(self.level.ladder),
                           "warmup_batches": self.level.warmup_batches,
                           "timed_batches": self.level.timed_batches}  # fmt: skip
-        elif self.level is not None and self.level.prompt_side:  # §4.5: the ladder only
-            raise IProofsError(ErrorKind.CONFIG, f"{spec.workload} is a rung's request A "
-                               "(§4.5): it is served on the ladder only")  # fmt: skip
         elif self.load == "high":
             job.run_shape = (entry.batch_size or wl.shape.batch_size,
                              max(wl.shape.batches_per_session, 2))  # fmt: skip
@@ -1396,30 +1348,6 @@ class Runner:
         if job.serving_record is None and wl.model.source.hub != "repository":
             raise IProofsError(ErrorKind.CONFIG, f"no serving record names {wl.id} "
                                "(workloads/serving/, SRV-6)")  # fmt: skip
-
-    def _sizing(self, job: Job, entry: ReferenceWorkload) -> int:
-        """SRV-1: a sizing capture serves the declared batch count at the workload's
-        batch size, only while the entry's `batches_per_session_run` is null and only at the
-        matched load, and at least 2 batches, so that the capture has a steady scope for
-        `iproofs serving size-session`. The manifest marks it and run.json warns: it sizes
-        the session and joins no overhead (INV-DERIVE-2)."""
-        n = self.sizing_batches
-        assert n is not None
-        if self.load != "matched":
-            raise IProofsError(ErrorKind.CONFIG, "--sizing-batches sizes the matched load only "
-                               "(SRV-1)")  # fmt: skip
-        if entry.batches_per_session_run is not None:
-            raise IProofsError(ErrorKind.CONFIG, f"{entry.id} matched already has "
-                               f"batches_per_session_run {entry.batches_per_session_run}; a "
-                               "sizing capture is for a null count (SRV-1)")  # fmt: skip
-        if n < SIZING_MIN_BATCHES:
-            raise IProofsError(ErrorKind.CONFIG, f"--sizing-batches {n}: a sizing capture needs "
-                               f"at least {SIZING_MIN_BATCHES} batches, so that it has a steady "
-                               "scope (SRV-1)")  # fmt: skip
-        job.sizing = True
-        if SIZING_WARNING not in job.warnings:
-            job.warnings.append(SIZING_WARNING)
-        return n
 
     def _serving_models(self, record: ServingModel, log: JsonlLogger | None) -> Path:
         """The serving record's files, fetched and checked (AGENTS.md hard rule 11), rehashed
@@ -1992,7 +1920,7 @@ class Runner:
             raise IProofsError(ErrorKind.ENVIRONMENT, message, step="prove")
         job.warnings += check_proofs(IoDirs(job.staging / "io"), out, job.system)
         job.warnings += [self.redact(f"prove: {w}") for w in out.warnings]  # the adapter's
-        # §6.1 REPLY; under a level, every request claims the level's reply (AD-1). A
+        # §6.1 REPLY; under a level, every request claims the level's reply (§3.1). A
         # serving ladder serves each ladder prompt once per concurrency (§4.5), so there each
         # served reply, not each prompt, holds the level's reply length.
         tokens = self.level.output_tokens if self.level else job.workload.shape.output_tokens
@@ -2011,7 +1939,7 @@ class Runner:
         # W-3: each part's bytes and sha256 as at its release (§12)
         watcher.check_unchanged({pid: {n: (b, d) for n, b, d in size.parts}
                                  for pid, size in sizes.items()})  # fmt: skip
-        job.proofs, job.observable = out, watcher.observable
+        job.proofs = out
         if _recompute(job):
             assert self.claims is not None
             job.agreement = {
@@ -2168,7 +2096,7 @@ class Runner:
         write_json(job.staging / VERIFY_TRACE / f"{proof_id}.json", doc)
 
     def logprobs(self, job: Job, texts: Sequence[Sequence[int]], vocab: int) -> list[Path] | None:
-        """§6.2, FI-7: the system's own next-token distributions over each KL text, from
+        """§7.5: the system's own next-token distributions over each KL text, from
         the optional `logprobs` subcommand with the run's commitment and prover files. Each
         returned file holds, for the scored positions only (the second half of the text), one
         row of `vocab` float16 log-probabilities per position, row r predicting token
@@ -2866,7 +2794,6 @@ class Runner:
                         "unit": str(Unit.S),
                         "scope": str(Scope.PRIMITIVE),
                         "grade": str(Grade.MEASURED),
-                        "tier": str(Tier.REPORTED),
                         "source": {
                             "kind": str(SourceKind.ADAPTER),
                             "ref": f"{run_json}#/{pointer}/{step}/{name}",
@@ -2952,7 +2879,7 @@ class Runner:
             return None
         ref = f"{job.reference_file}#/profiles/{job.spec.profile}/gpu/count"
         return {"value": count, "unit": str(Unit.COUNT), "scope": None,
-                "grade": str(Grade.ASSERTED), "tier": str(Tier.REPORTED),
+                "grade": str(Grade.ASSERTED),
                 "source": {"kind": str(SourceKind.REFERENCE_FILE), "ref": ref},
                 "null_reason": None}  # fmt: skip
 
@@ -3011,7 +2938,6 @@ class Runner:
                     "corpus_digest": wl.prompts.corpus_digest,
                     "prompt_seed": f"0x{job.seed:016x}",
                     "prompt_set_digest": job.prompt_set_digest,
-                    "steady_rule": STEADY_RULE,  # INV-SCOPE-5
                 }
                 | self._serving_workload(job),
                 "profile": {
@@ -3095,8 +3021,6 @@ class Runner:
                                   "prompt_count_run": batch * batches}  # fmt: skip
         if job.prompt_prefix_digest is not None:
             out["prompt_prefix_digest"] = job.prompt_prefix_digest
-        if job.sizing:
-            out["sizing_capture"] = True
         return out
 
     def _serving_manifest(self, job: Job) -> dict[str, object]:
@@ -3152,45 +3076,25 @@ class Runner:
                 return served.proofs.tokens_covered
         return None
 
-    def _untimed_commit(
-        self, job: Job, run_json: str, m: Mapping[str, QuantityTree]
-    ) -> dict[str, QuantityTree]:
-        """The commit and whole-wall seconds a run gives no value for: a reference row has no
-        commit step (§4.5); a session that reused a setup only checked the setup's state in
-        commit (iproofs.setups), so a time from its start would leave the setup's own out under
-        the same labels. Empty for any other run."""
+    def _untimed_commit(self, job: Job, run_json: str) -> dict[str, QuantityTree]:
+        """The commit seconds a run gives no value for: a reference row has no commit step
+        (§4.5); a session that reused a setup only checked the setup's state in commit
+        (iproofs.setups), so a time from its start would leave the setup's own out under the
+        same label. Empty for any other run."""
         if _reference(job):
             ref, reason = f"{run_json}#/events", NullReason.NOT_APPLICABLE
         elif self.setup is not None:
             ref, reason = f"{run_json}#/setup", NullReason.SETUP_REUSED
         else:
             return {}
-        out = {"commit_seconds": measured(None, Unit.S, Scope.COMMIT, ref, reason)}
-        if _reference(job) or "whole_wall_seconds" in m:
-            out["whole_wall_seconds"] = measured(None, Unit.S, Scope.WHOLE_WALL, ref, reason)
-        return out
+        return {"commit_seconds": measured(None, Unit.S, Scope.COMMIT, ref, reason)}
 
     def _metrics(self, job: Job, run_json: str) -> dict[str, QuantityTree]:
         assert job.workload is not None
         assert job.reference is not None
-        listed = (job.proofs.proofs or ()) if job.proofs is not None else ()
-        entries = {p.proof_id: p for p in listed}
-        indices = [e.request_index if (e := entries.get(pid)) else None for pid, _ in job.releases]
-        batch = _batch_size(job)  # INV-SCOPE-5: the steady scope starts after the first batch
-        times = [ns for _, ns in job.releases]
-        m = scope_seconds(
-            job.events.first(),
-            times,
-            observable=job.observable,
-            run_json=run_json,
-            batch_size=batch,
-            request_indices=indices,
-        )
+        m = scope_seconds(job.events.first(), [ns for _, ns in job.releases], run_json=run_json)
         per_proof = self._tokens(job)
-        m |= tokens_metrics(
-            per_proof, run_json, batch_size=batch, request_indices=indices, releases=times
-        )
-        early = released_before_start(times, batch, indices)
+        m |= tokens_metrics(per_proof, run_json)
 
         def count(v: int) -> QuantityTree:
             return measured(v, Unit.COUNT, None, f"{run_json}#/proofs", None)
@@ -3202,7 +3106,7 @@ class Runner:
         m["proofs_count"] = count(len(job.releases))
         m["verdicts_accept_count"] = count(sum(v == "accept" for v in job.verdicts.values()))
         bref = f"{run_json}#/proofs"
-        m |= self._untimed_commit(job, run_json, m)
+        m |= self._untimed_commit(job, run_json)
         if not _reference(job):
             sizes = [float(job.proof_bytes[pid]) for pid, _ in job.releases]
             if sizes:
@@ -3242,7 +3146,6 @@ class Runner:
         first = (
             {
                 "value": sum(per_proof[0]),
-                "tier": "reported",
                 "source": {"kind": "harness", "ref": ""},
             }
             if per_proof
@@ -3263,7 +3166,6 @@ class Runner:
             reference=_reference(job),
             gpu_count=None if gpu_q is None else (f"{run_json}#/inputs/gpu_count", gpu_q),
         )
-        _steady_warnings(job, m, early)
         if self._substituted(job):  # §4.5: every quantity of the row is flagged
             for q in m.values():
                 q["quality"] = {**(q.get("quality") or {}), "precision_substituted": True}  # type: ignore[dict-item]
@@ -3861,18 +3763,6 @@ def _declared_failure(io: Path, job: Job) -> tuple[ErrorKind, str, list[str]] | 
     return kind, str(doc.get("message", ""))[:1000], lines
 
 
-def _steady_warnings(job: Job, m: Mapping[str, QuantityTree], early: int) -> None:
-    """INV-SCOPE-5: later-batch requests released before the steady start;
-    SRV-1: a serving run's steady scope under 60 s keeps its value, labelled (it joins no
-    D-OVERHEAD-S, INV-DERIVE-2)."""
-    if early:
-        job.warnings.append(f"{early} later-batch request(s) released at or before the steady "
-                            "start, left out of the steady tokens")  # fmt: skip
-    steady = m.get("prove_steady_seconds", {}).get("value")
-    if job.serving_entry is not None and isinstance(steady, float) and steady < 60:
-        job.warnings.append(SHORT_STEADY)
-
-
 def profile_gpu_count(profile: object, name: str) -> int | None:
     """INV-DERIVE-8: the GPUs a configuration on `profile` holds, `gpu.count`; None for
     a CPU-only test profile (`gpu: null`). A GPU profile without a positive count is `config`
@@ -3884,11 +3774,6 @@ def profile_gpu_count(profile: object, name: str) -> int | None:
     if not isinstance(count, int) or count < 1:
         raise IProofsError(ErrorKind.CONFIG, f"profile {name} has GPU count {count!r}, not >= 1")
     return count
-
-
-def _batch_size(job: Job) -> int:
-    """The run's batch size (INV-SCOPE-5): the workload's, or a serving run's (SRV-1)."""
-    return _run_shape(job)[0]
 
 
 def _run_shape(job: Job) -> tuple[int, int]:

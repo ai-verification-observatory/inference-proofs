@@ -593,6 +593,7 @@ def test_ladder_records_read_by_the_harness(adapter: ModuleType) -> None:
         {"run_id": "r", "status": "completed", "proofs": proofs}))  # fmt: skip
     (run_dir / "manifest.json").write_text(json.dumps(
         {"workload": {"id": "l1-l31-8b-p512-o512", "load_point": "ladder"},
+         "profile": {"prover": "serving-h200x1-hosted"},
          "machine": {"gpu": {"bound_indices": [0]}}}))  # fmt: skip
     rung = types.SimpleNamespace(id="llama-3.1-8b", workloads={"sash": "l1-l31-8b-p512-o512"})
     baseline = types.SimpleNamespace(ladder=(1, 2), plateau=0.05, warmup_batches=1,

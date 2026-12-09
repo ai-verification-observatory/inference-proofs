@@ -210,8 +210,7 @@ def test_a_control_job_that_builds_is_not_a_setup_defect(
 
 def test_prove_phases_apart(adapter: ModuleType) -> None:
     out = prove(adapter, commit(adapter), replies=1)
-    assert list(phases(out)) == ["ids", "witness", "kernels_emit", "kernels_build", "prove",
-                                 "prove__prompt", "prove__reply", "prove__rest"]  # fmt: skip
+    assert list(phases(out)) == ["ids", "witness", "kernels_emit", "kernels_build", "prove"]
 
 
 def test_prove_builds_when_no_build_was_installed(adapter: ModuleType) -> None:

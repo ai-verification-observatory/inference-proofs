@@ -809,17 +809,17 @@ def test_board_glyph(tmp_path: Path) -> None:
     row = {**fidelity_row(), "step_tests": {"green": tested("T_green", 495.0),
                                             "upper": tested("T_upper", 390.0)}}  # fmt: skip
     fidelity(tree, {SYSTEM: row}, controls=controls, steps=steps, slots=1)
-    board = build_board(tree.root, RELEASE, tree.level)
-    assert SchemaRegistry.from_tree(ROOT / "schema").errors("board/1", board) == []
+    board = build_board(tree.root, RELEASE, tree.level, standard="f" * 40)
+    assert SchemaRegistry.from_tree(ROOT / "schema").errors("board/2", board) == []
     (r,) = board["rungs"][1]["rows"]  # type: ignore[index]
-    assert r["ineligible_sessions"] == []
+    assert r["incomplete_sessions"] == []
     assert [p["id"] for p in r["glyph"]] == list(PETALS)
     assert [(p["step"], p["cause"]) for p in r["glyph"]] == [
         ("green", None), ("green", None), ("green", None), (None, "proof_build_not_run"),
         ("red", "not_stated")]  # fmt: skip
     # 24 replies a batch: one bound per proof no longer covers one reply (UF-9)
     workload.write_text(yaml.safe_dump({"shape": {"batch_size": 24}}))
-    (r,) = build_board(tree.root, RELEASE, tree.level)["rungs"][1]["rows"]  # type: ignore[index]
+    (r,) = build_board(tree.root, RELEASE, tree.level, standard="f" * 40)["rungs"][1]["rows"]  # type: ignore[index]
     assert (r["glyph"][0]["step"], r["glyph"][0]["cause"]) == ("amber_lower", None)
 
 

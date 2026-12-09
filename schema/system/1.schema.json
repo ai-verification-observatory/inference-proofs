@@ -4,30 +4,6 @@
   "additionalProperties": false,
   "allOf": [
     {
-      "$comment": "INV-ADAPTER-10: no incremental release means steady is not observable",
-      "if": {
-        "properties": {
-          "incremental_proofs": {
-            "const": false
-          }
-        },
-        "required": [
-          "proofs"
-        ]
-      },
-      "then": {
-        "properties": {
-          "proofs": {
-            "properties": {
-              "steady_boundary": {
-                "const": "not_observable"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "$comment": "reference systems (STANDARD.md §4.5, §7.1) carry an engine and object workloads, and may pin their adapter image; others an upstream, an image and workload ids",
       "else": {
         "properties": {
@@ -193,6 +169,11 @@
       "type": "array",
       "uniqueItems": true
     },
+    "generation_phase": {
+      "$comment": "STANDARD.md §4.3: the prove phase the adapter reports (run.json adapter_phases.prove.<phase>) as the generation of a reply's tokens, for a system that marks no generation phase of its own",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "type": "string"
+    },
     "identity": {
       "$comment": "STANDARD.md §5.1, §11.1: the prover identity the row is at, as `iproofs identity RUN_DIR` prints it (`legacy:` for records made before STANDARD.md)",
       "additionalProperties": false,
@@ -269,25 +250,12 @@
       "$ref": "../quantity/1.schema.json#/$defs/systemId"
     },
     "p1_refusals": {
-      "description": "STANDARD.md §6.2: the prover's stop names that mean the weights are not the committed ones; a P1 prover_failed trial counts as refused only when its line names one",
       "additionalProperties": false,
+      "description": "STANDARD.md §6.2: the prover's stop names that mean the weights are not the committed ones; a P1 prover_failed trial counts as refused only when its line names one",
       "properties": {
-        "stops": {
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "minItems": 1,
-          "type": "array",
-          "uniqueItems": true
-        },
-        "source": {
-          "format": "uri",
-          "type": "string"
-        },
         "failed_answer": {
-          "description": "STANDARD.md §6.2: a prove that exits 0 and answers every request \"failed\", as the system documents it at its pin; `match` is a regular expression over a trial's line whose group `requests` holds the failed request indices",
           "additionalProperties": false,
+          "description": "STANDARD.md §6.2: a prove that exits 0 and answers every request \"failed\", as the system documents it at its pin; `match` is a regular expression over a trial's line whose group `requests` holds the failed request indices",
           "properties": {
             "match": {
               "minLength": 1,
@@ -303,6 +271,19 @@
             "source"
           ],
           "type": "object"
+        },
+        "source": {
+          "format": "uri",
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
         }
       },
       "required": [
@@ -322,16 +303,6 @@
             "request",
             "sequence",
             "segment_grid"
-          ]
-        },
-        "steady_approximate": {
-          "type": "boolean"
-        },
-        "steady_boundary": {
-          "enum": [
-            "first_proof",
-            "first_complete_sequence",
-            "not_observable"
           ]
         },
         "tokens_covered": {
@@ -394,9 +365,7 @@
       },
       "required": [
         "granularity",
-        "tokens_covered",
-        "steady_boundary",
-        "steady_approximate"
+        "tokens_covered"
       ],
       "type": "object"
     },

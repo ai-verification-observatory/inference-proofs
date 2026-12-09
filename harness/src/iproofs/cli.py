@@ -132,14 +132,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
         "--level and no --session, serves the level's concurrency ladder (§4.5)",
     )
     p.add_argument(
-        "--sizing-batches",
-        type=int,
-        metavar="N",
-        help="a sizing capture: a matched production-serving job of N batches (at least 2) "
-        "while system.yaml's batches_per_session_run is null, for `iproofs serving "
-        "size-session`; it joins no overhead (§4.5)",
-    )
-    p.add_argument(
         "--hosted",
         action="store_true",
         help="the provider started this container from the system's pinned image; run each "
@@ -322,14 +314,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
                    help="mirror paths to pin (repeat)")  # fmt: skip
     p.set_defaults(handler=serving_pin)
     p = command(
-        "size-session",
-        "compute batches_per_session_run from a stored matched capture (§4.5)",
-        serving_sub,
-        "serving size-session",
-    )
-    p.add_argument("run_dir", type=Path)
-    p.set_defaults(handler=serving_size_session)
-    p = command(
         "split-replies",
         "move a stored ladder run's reply token ids to replies.jsonl beside run.json (SIZE-1)",
         serving_sub,
@@ -483,11 +467,6 @@ def run(args: argparse.Namespace) -> int:
     seed = recorded_seed(args.prompts_from, wl.id, wl.version) if args.prompts_from else None
     role = load_yaml(system_file).get("reference_role")
     recompute = role == "recompute"
-    if role == "serve" and args.prompts_from:  # before any step or weight
-        _replay_steady_rule(args.prompts_from, wl.shape.batch_size)
-    if args.sizing_batches is not None and role != "serve":  # §4.5, before any step
-        raise IProofsError(ErrorKind.CONFIG, "--sizing-batches is for production serving "
-                           "(§4.5)")  # fmt: skip
     if recompute and not args.prompts_from:  # before any step
         raise IProofsError(ErrorKind.CONFIG, f"{args.system} needs --prompts-from a system run")
     claims = recorded_claims(args.prompts_from) if args.prompts_from and recompute else None
@@ -522,7 +501,6 @@ def run(args: argparse.Namespace) -> int:
         hosted=args.hosted,
         load=args.load,
         source_prompt_digest=_prompt_digest(args.prompts_from) if args.prompts_from else None,
-        sizing_batches=args.sizing_batches,
         level=level,
         setup=setup,
     )
@@ -563,8 +541,8 @@ def _session_setup(
 
 # options a setup run refuses: it draws no prompt, proves nothing and is made once
 _NOT_IN_A_SETUP = (("session", None), ("control_suite", False), ("prompts_from", None),
-                   ("sizing_batches", None), ("repetitions", None), ("keep_io", False),
-                   ("setup", None), ("load", "matched"))  # fmt: skip
+                   ("repetitions", None), ("keep_io", False), ("setup", None),
+                   ("load", "matched"))  # fmt: skip
 
 
 def _make_setup(root: Path, args: argparse.Namespace) -> int:
@@ -691,21 +669,6 @@ def gpu_list(text: str) -> list[int]:
     if not found or len(set(found)) != len(found) or min(found) < 0:
         raise argparse.ArgumentTypeError(f"{text!r}: distinct non-negative GPU indices")
     return found
-
-
-def _replay_steady_rule(run_dir: Path, batch_size: int) -> None:
-    """INV-SCOPE-5 and INV-DERIVE-2 (f): at a batch size above 1, a system run recorded
-    without `workload.steady_rule` joins no overhead, so a production-serving job replaying it
-    could feed none; it is refused (`config`) before the engine starts or a weight is fetched."""
-    from iproofs.derive import STEADY_RULE  # noqa: PLC0415
-
-    manifest = run_dir / "manifest.json"
-    workload = json.loads(manifest.read_text()).get("workload", {}) if manifest.is_file() else {}
-    if batch_size > 1 and workload.get("steady_rule") != STEADY_RULE:
-        raise IProofsError(ErrorKind.CONFIG, f"{run_dir} was recorded without workload."
-                           f"steady_rule {STEADY_RULE!r} at batch size {batch_size} (before "
-                           "INV-SCOPE-5): it joins no overhead, so replaying it would "
-                           "feed none; replay a run recorded with the rule")  # fmt: skip
 
 
 def _prompt_digest(run_dir: Path) -> str | None:
@@ -1174,67 +1137,6 @@ def serving_pin(args: argparse.Namespace) -> int:
     return 0
 
 
-def serving_size_session(args: argparse.Namespace) -> int:
-    """`iproofs serving size-session RUN_DIR` (§4.5): the `batches_per_session_run`
-    of the capture's (workload, GPU count), computed from its run.json and manifest.json and
-    the workload record's `batches_per_session` (never typed, AGENTS.md rule 3). Prints JSON;
-    the expected seconds are projections from the capture (grade projected)."""
-    from iproofs.schema import SchemaRegistry  # noqa: PLC0415
-    from iproofs.serialize import dumps  # noqa: PLC0415
-    from iproofs.serving import session_size  # noqa: PLC0415
-    from iproofs.validate import repo_root  # noqa: PLC0415
-    from iproofs.workloads import load_workload  # noqa: PLC0415
-
-    docs = []
-    for name in ("run.json", "manifest.json"):
-        path = args.run_dir / name
-        try:
-            docs.append(json.loads(path.read_text()))
-        except (OSError, ValueError) as e:
-            raise IProofsError(ErrorKind.CONFIG, f"{path}: not a readable run record ({e})") from e
-    run, manifest = docs
-    root = repo_root(Path.cwd())
-    wl_ref = manifest.get("workload") or {}
-    wl = load_workload(str(wl_ref.get("id")), wl_ref.get("version"), root=root,
-                       registry=SchemaRegistry.from_tree(root / "schema"))  # fmt: skip
-    size = session_size(run, manifest, wl.shape.batches_per_session)
-    source = f"{args.run_dir.resolve().name}/run.json#/metrics/prove_steady_seconds"
-    out = {
-        "batches_per_session_run": size.batches,
-        "workload": size.workload,
-        "load_point": "matched",
-        "gpus": size.gpus,
-        "batch_size": size.batch_size,
-        "prompt_count_run": size.prompt_count,
-        "steady_batches": size.steady_batches,
-        "target_prove_steady_seconds": size.target_s,
-        "capture": {
-            "run_id": size.run_id,
-            "profile": run.get("profile"),
-            "batches": size.capture_batches,
-            "sizing_capture": (manifest.get("workload") or {}).get("sizing_capture") is True,
-            "prove_steady_seconds": size.capture_steady_s,
-            "prove_session_seconds": size.capture_session_s,
-            "seconds_per_steady_batch": size.seconds_per_batch,
-            "grade": "measured",
-            "source": source,
-        },
-        "expected": {
-            "prove_steady_seconds": size.expected_steady_s,
-            "prove_session_seconds": size.expected_session_s,
-            "grade": "projected",
-            "basis": f"the capture's seconds per steady batch x {size.batches - 1} steady "
-            f"batches; the session adds {size.batches - size.capture_batches} batches to the "
-            "capture's prove.session",
-        },
-    }
-    sys.stdout.write(dumps(out).decode())
-    print(f"system.yaml {size.workload} matched gpus {size.gpus}: batches_per_session_run: "
-          f"{size.batches}  # iproofs serving size-session on {size.run_id}",
-          file=sys.stderr)  # fmt: skip
-    return 0
-
-
 def _weight_bits_from_headers(wl: "Workload") -> int:
     """`fetch-model --headers-only`: the `computed` weight-bits recheck (§4.2 #20) from range
     reads of the GGUF headers, without the weights (whose digests a header read cannot check:
@@ -1324,20 +1226,19 @@ def machine_record_command(args: argparse.Namespace) -> int:
 
 
 def _release(root: Path, level: str | None = None) -> str:
-    """The release a run belongs to. Under a level, the level's price reference
-    (`reference/v1.0.yaml` for L1). Otherwise the newest `reference/vX.Y.yaml` that no level file
-    names, so a run without `--level` stays in the release it was made for."""
+    """The release a run belongs to. Under a level, the release the level file names (`v1.0` for
+    L1), whose reference file prices it (§4.6). Otherwise the newest `reference/vX.Y.yaml` that
+    no level file names, so a run without `--level` stays in the release it was made for."""
     from iproofs.serialize import load_yaml  # noqa: PLC0415
 
     owned: dict[str, str] = {}
     for path in sorted((root / "levels").glob("L*.yaml")):
-        price = load_yaml(path).get("price")
-        ref = price.get("reference") if isinstance(price, dict) else None
-        if isinstance(ref, str):
-            owned[path.stem] = Path(ref).stem
+        named = load_yaml(path).get("release")
+        if isinstance(named, str):
+            owned[path.stem] = named
     if level is not None:
         if level not in owned:
-            raise IProofsError(ErrorKind.CONFIG, f"level {level!r} names no price reference")
+            raise IProofsError(ErrorKind.CONFIG, f"level {level!r} names no release")
         return owned[level]
     versions = sorted(
         (

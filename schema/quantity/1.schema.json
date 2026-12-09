@@ -125,7 +125,11 @@
                   "s/request",
                   "request/gpu_s",
                   "token/gpu_s",
-                  "gpu_s"
+                  "gpu_s",
+                  "instance_s",
+                  "instance_s/request",
+                  "token/instance_s",
+                  "cpu_s/request"
                 ]
               }
             }
@@ -308,13 +312,15 @@
             "whole_wall",
             "verify",
             "verify.single_thread",
-            "primitive"
+            "primitive",
+            "serve.full_load"
           ]
         },
         "source": {
           "$ref": "#/$defs/source"
         },
         "tier": {
+          "$comment": "Records made before STANDARD.md carry it; nothing writes it (§12 labels a number by unit, scope, grade and source)",
           "enum": [
             "reported",
             "peer-reviewed",
@@ -351,7 +357,12 @@
             "request/gpu_s",
             "nat/token",
             "token/gpu_s",
-            "gpu_s"
+            "gpu_s",
+            "instance_s",
+            "instance_s/request",
+            "token/instance_s",
+            "cpu_s/request",
+            "GiB"
           ]
         },
         "value": {
@@ -366,7 +377,6 @@
         "unit",
         "scope",
         "grade",
-        "tier",
         "source",
         "null_reason"
       ],

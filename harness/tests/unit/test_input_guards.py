@@ -173,5 +173,3 @@ def test_a_control_or_other_weights_serving_run_is_no_baseline() -> None:
     model = dict(published.manifest["serving_model"])  # type: ignore[call-overload]
     other = {**published.manifest, "serving_model": {**model, "digest": "sha256:" + "0" * 64}}
     assert not _baseline_ok(ROOT, RunView(path, published.run, other, None), serving)
-    dirty = {**published.manifest, "harness": {"git_dirty": True}}
-    assert not _baseline_ok(ROOT, RunView(path, published.run, dirty, None), serving)
