@@ -120,12 +120,13 @@ function meRow(c: Ctx, me: TtFigure & { percent: number }): MeRow {
       words: ` ${sig(me.loop_percent)} % of positions end a run of ${TT.ngram} tokens seen earlier in the reply and are not counted; over all positions, agreement is ${sig(me.all_percent)} %`,
       p: null,
     });
-  if (rf.mean_prefix != null) {
-    /* §7.3: an exact count up to fidelity_exact_up_to replies, drawn above */
+  if (rf.p_above_bar != null) {
+    /* §7.3: the row's replies against the bar's, paired by prompt; an exact count up to fidelity_exact_up_to
+       replies, drawn above */
     const exact = rf.n != null && rf.n <= (view.constants?.fidelity_exact_up_to ?? 0);
     notes.push({
-      key: 'mlt',
-      label: 'Matched leading tokens',
+      key: 'check',
+      label: 'Fidelity check',
       words: null,
       p: {
         before: ` n = ${count(rf.n ?? 0)} replies · above the bar: `,
@@ -143,7 +144,7 @@ function meRow(c: Ctx, me: TtFigure & { percent: number }): MeRow {
     key: 'me',
     name: s.name,
     agree: agreeOf(me),
-    prefix: rf.mean_prefix != null ? sig(rf.mean_prefix) : null,
+    prefix: row?.matched_leading_tokens ? sig(row.matched_leading_tokens.mean_prefix) : null,
     kl: klOf(row?.kl),
     /* KL on fixed texts is measured on a copy's own file; no row file is scored (§7.5) */
     fixed: null,

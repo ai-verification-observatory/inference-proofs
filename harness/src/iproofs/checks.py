@@ -2,7 +2,7 @@
 
 Every state is computed from stored records only (§6.1): the release's sessions at the row's
 prover identity (`run.json`, `manifest.json`, `controls.json`, `verify-trace/*.json`), the
-rung's fidelity run records (`iproofs.fidelity`), reproduction records
+rung's fidelity run records and top-token scores (`iproofs.fidelity`), reproduction records
 `results/<release>/<system>/reproductions/<check>.json` (§6.5) and refusal records
 `results/<release>/<system>/refusals/slot-<k>.json` (§5.1). No reviewer sets a state. Nothing
 here writes a file or reads a clock.
@@ -829,21 +829,18 @@ def no_weight_file_state(sessions: RowSessions) -> CheckState:
 def fidelity_state(
     root: Path, release: str, level: object, rung: str, system: str, sessions: RowSessions
 ) -> CheckState:
-    """FIDELITY: the row's counted sessions scored against the rung's stored fidelity run,
-    `not run` without one or without three counted sessions, `not resolved` without a bar."""
+    """FIDELITY: the top-token agreement of the row's counted sessions' replies against the
+    rung's bar (§7.3), from the rung's stored fidelity run and top-token scores; undecided with
+    the cause and why the row's result gives (no fidelity run, no counted session in every slot,
+    no bar, replies not scored, or neither test decided)."""
     stored = rung_bar(root, release, level, rung)
     if stored.fidelity is None:
         return _undecided(NOT_RUN, stored.evidence, stored.cause)
     counted = {k: s.run.verified_run() for k, s in sessions.counted.items()}
     found = row_fidelity(stored, system, counted)
-    if not found.scores:
-        return _undecided(NOT_RUN, stored.evidence, "no accepted reply of a counted session in "
-                          "every slot")  # fmt: skip
     if found.state in (HELD, FAILED):
         return CheckState(found.state, None, stored.evidence)
-    return _undecided(NOT_RESOLVED, stored.evidence,
-                      None if stored.fidelity.bar else "no damaged control that every honest "
-                      "control scores above")  # fmt: skip
+    return _undecided(found.cause or NOT_RESOLVED, stored.evidence, found.note)
 
 
 # ---------------------------------------------------------------- the row

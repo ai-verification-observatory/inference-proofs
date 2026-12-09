@@ -66,7 +66,6 @@ figures:
   "12": {command: "samplers during prove", field: "run.json#/metrics prove_gpu_util_mean, prove_gpu_memory_peak, prove_cpu_seconds, prove_host_memory_peak_anon; manifest.json#/machine/cpu/model", evidence: {run: "2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
   "13": {command: "verify, on verifier-cpu-hosted", field: "reverify/reverify.json#/proofs/*/seconds", evidence: null}
   "14": {command: "the release watcher", field: "run.json#/metrics/proof_bytes_per_request", evidence: {run: "2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
-  "15": {command: "none beyond the accepted replies", field: "board row fidelity, from the rung's fidelity run records", evidence: null}
   "16": {command: "none beyond the accepted replies", field: "board row top_token, from the rung's top-token scores (iproofs top-token run, a rung job)", evidence: null}
   "17": {command: "the six checks", field: "board.json row checks", evidence: null}
   "18": {command: "none: properties.yaml at the pin", field: "board.json row glyph", evidence: null}
@@ -78,7 +77,7 @@ checks:
   PROMPT: {command: "verify on a changed prompt", field: "controls C2", evidence: {test: "systems/zkvm-inference/tests/test_zkvm_level1.py::test_c2_a_changed_prompt_token_is_refused"}}
   REPLY: {command: "mutate_reply, verify", field: "controls C1", evidence: {test: "systems/zkvm-inference/tests/test_zkvm_level1.py::test_c1_a_changed_reply_token_is_refused"}}
   VERIFY: {command: "verify with no GPU and no model file", field: "reverify/verify-trace", evidence: {test: "systems/zkvm-inference/tests/test_zkvm_level1.py::test_verify_accepts_the_honest_proof"}}
-  FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records", evidence: null}
+  FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records and top-token scores (§7.3)", evidence: null}
 time_limits_s:
   prover-h200-hosted: {info: 600, setup: 600, commit: 600, prove: 39600, verify: 600, perturb: null, mutate_reply: null}
   verifier-cpu-hosted: {verify: 600, mutate_reply: null}

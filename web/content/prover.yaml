@@ -1,7 +1,7 @@
 # The words a prover's page prints about its Cost and Fidelity figures, which the cards print
 # too (iproofs.site.notes): what a figure means under it, the two routes of use (STANDARD.md §4.2,
 # the total and the proving multiple), the adapter-reported split (§4.3), and the Fidelity block's
-# notes (§7.2, §7.4). {tol} is filled from the row.
+# notes (§7.3, §7.4). {tol} is filled from the row.
 cost:
   summary: "Held time, hardware and serving"
   # §4.5: the GPU the serving baseline runs on, where its record names none
@@ -20,4 +20,4 @@ cost:
 fidelity:
   summary: "The copies, the tests and the sources"
   check_head: "Fidelity check"
-  check_mean: "matched leading tokens, mean"
+  check_mean: "top-token agreement at fresh positions"

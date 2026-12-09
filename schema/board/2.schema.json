@@ -203,12 +203,9 @@
               "type": "null"
             },
             {
-              "$comment": "STANDARD.md §4.2 #15, §7.2, §7.3: the row's matched leading tokens over its counted sessions and its two tests against the bar; null without a reply of a counted session in every slot",
+              "$comment": "STANDARD.md §7.3: the row's two tests against the bar, on its replies' own top-token agreement paired by prompt with the bar's (n the replies paired); null without a bar or without every reply scored",
               "additionalProperties": false,
               "properties": {
-                "mean_prefix": {
-                  "type": "number"
-                },
                 "n": {
                   "minimum": 1,
                   "type": "integer"
@@ -216,23 +213,16 @@
                 "p_above_bar": {
                   "maximum": 1,
                   "minimum": 0,
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": "number"
                 },
                 "p_below_bar": {
                   "maximum": 1,
                   "minimum": 0,
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": "number"
                 }
               },
               "required": [
                 "n",
-                "mean_prefix",
                 "p_above_bar",
                 "p_below_bar"
               ],
@@ -632,10 +622,38 @@
                   "type": "object"
                 }
               ]
+            },
+            "matched_leading_tokens": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$comment": "STANDARD.md §4.8, §7.2: the row's matched leading tokens, mean over its counted sessions' replies; null without a reply of a counted session in every slot",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mean_prefix": {
+                      "maximum": 512,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "n": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "n",
+                    "mean_prefix"
+                  ],
+                  "type": "object"
+                }
+              ]
             }
           },
           "required": [
-            "kl"
+            "kl",
+            "matched_leading_tokens"
           ],
           "type": "object"
         },
@@ -750,7 +768,7 @@
           "$ref": "../quantity/1.schema.json#/$defs/levelRef/properties/constants"
         },
         "fidelity": {
-          "$comment": "STANDARD.md §7.1 to §7.3, §4.8: the rung's fidelity, computed from its stored run records whenever the board is built",
+          "$comment": "STANDARD.md §7.1 to §7.3, §4.8: the rung's fidelity, computed from its stored run records and top-token scores whenever the board is built: the bar of §7.3, or why there is none, and each control's matched leading tokens and KL (details)",
           "additionalProperties": false,
           "properties": {
             "bar": {
@@ -759,19 +777,22 @@
                   "type": "null"
                 },
                 {
+                  "$comment": "STANDARD.md §7.3: the damaged control with the highest top-token agreement (§7.4) on the rung, in percent",
                   "additionalProperties": false,
                   "properties": {
                     "control": {
                       "minLength": 1,
                       "type": "string"
                     },
-                    "mean_prefix": {
+                    "percent": {
+                      "maximum": 100,
+                      "minimum": 0,
                       "type": "number"
                     }
                   },
                   "required": [
                     "control",
-                    "mean_prefix"
+                    "percent"
                   ],
                   "type": "object"
                 }

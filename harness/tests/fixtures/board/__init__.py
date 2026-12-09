@@ -12,8 +12,8 @@ level (`manifest.level` with the constants it used (§3.1), `manifest.session.sl
 `manifest/1` eligible for the release (§5.1) unless the test edits it (`manifest_edit`);
 `controls(...)` builds a `controls.json` whose C1, C2, C3 and P1 trials the test chooses, each
 record made at the row's identity; `fidelity(...)` stores a rung's fidelity run records (§7.1),
-which the checks and the board score the sessions against; `top_token(...)` stores a
-rung's top-token scoring (§4.2 #16).
+which the checks and the board read; `top_token(...)` stores a rung's top-token scoring
+(§4.2 #16), which FIDELITY tests the sessions' replies on against the bar (§7.3).
 """
 
 import copy
@@ -357,7 +357,8 @@ def three_sessions(tree: Tree, **kw: object) -> list[Path]:
             for s in (1, 2, 3)]  # fmt: skip
 
 
-# each control's matched leading tokens on every prompt: the honest ones above the damaged ones
+# each control's matched leading tokens on every prompt (§7.2, a detail): the honest ones above
+# the damaged ones
 CONTROL_PREFIX = {"reference-2": 510, "q8_0": 480, "q4_k_m": 450, "q3_k_s": 200, "q2_k": 100,
                   "drop-every-4th-block": 50, "smaller-model": 10}  # fmt: skip
 
@@ -371,8 +372,9 @@ def fidelity(
 ) -> Path:
     """The rung's fidelity run records (§7.1): `fidelity-run.json` made under the tree's level
     (or `level`), a reference whose first `row` tokens are the sessions' token 7 (so every
-    reply of a row scores `row`), and each control's replies matching the reference on their
-    first `prefix[id]` tokens (CONTROL_PREFIX by default; None: the control failed)."""
+    reply of a row has `row` matched leading tokens), and each control's replies matching the
+    reference on their first `prefix[id]` tokens (CONTROL_PREFIX by default; None: the control
+    failed)."""
     base = tree.root / "results" / RELEASE / "fidelity" / RUNG
     (base / "replies").mkdir(parents=True, exist_ok=True)
     prompts = 15  # 3 slots of 5
@@ -400,13 +402,14 @@ def fidelity(
     return path
 
 
-def top_token(tree: Tree, prompts: int = 15) -> Path:
+def top_token(tree: Tree, prompts: int = 15, row: int = 3) -> Path:
     """The rung's top-token scores (§4.2 #16, §7.4): one run on the fidelity run's prompts and,
     for the reply of OUTPUT tokens 7 (the sessions' own replies) at each of `prompts` prompts,
-    the reference's top token 7 at every position but the first, so each such reply matches at
-    OUTPUT - 1 positions and at 3 of its 4 fresh ones; for each control's stored replies
-    (`fidelity(...)`), the reference's own reply as the top tokens, so a control matches at its
-    matched leading tokens. Returns the scores file."""
+    the reference's top token 7 at every position but the first 4 - `row`, so each such reply
+    matches at `row` of its 4 fresh ones (positions 0 to 3; 75 % by default); for each control's
+    stored replies (`fidelity(...)`), the reference's own reply as the top tokens, so a control
+    matches at its matched leading tokens (4 of its 8 fresh positions, 50 %, for 4 <= k <= 508:
+    the bar). Returns the scores file."""
     from iproofs.top_token import identity_digest, score_key, top_token_dir  # noqa: PLC0415
 
     fid = tree.root / "results" / RELEASE / "fidelity" / RUNG
@@ -422,7 +425,7 @@ def top_token(tree: Tree, prompts: int = 15) -> Path:
     (folder / "run-llama.cpp-1.json").write_text(json.dumps({
         "identity": identity, "identity_digest": ident, "prompts_digest": digest,
         "started": "2026-12-01T00:00:00Z"}))  # fmt: skip
-    top = [0] + [7] * (OUTPUT - 1)
+    top = [0] * (4 - row) + [7] * (OUTPUT - 4 + row)
     lines = [{"key": score_key(ident, digest, i, [7] * OUTPUT), "top": top} for i in range(prompts)]
     reference = json.loads((fid / "reference.jsonl").read_text().splitlines()[0])
     for replies in sorted((fid / "replies").glob("*.jsonl")) if (fid / "replies").is_dir() else ():

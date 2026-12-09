@@ -110,8 +110,7 @@ def _cost(row: Mapping[str, Any], view: Mapping[str, Any], W: Mapping[str, Any],
 
 def _fidelity(row: Mapping[str, Any], W: Mapping[str, Any]) -> Json:
     tiles: list[Json] = []
-    own = row.get("fidelity")
-    if own is not None and own.get("mean_prefix") is not None:
+    if row.get("fidelity") is not None:  # §7.3: the row was tested against the bar
         tiles.append({"k": W["check_head"], "notes": [_said(W["check_mean"])]})
     return {"tiles": tiles, "summary": W["summary"]}
 

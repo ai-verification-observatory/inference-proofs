@@ -20,6 +20,7 @@ from fixtures.board import (
     fidelity,
     session,
     three_sessions,
+    top_token,
     trace,
 )
 from iproofs.checks import CHECKS, CheckState, passed, row_checks, row_sessions
@@ -41,6 +42,7 @@ def states(tree: Tree) -> dict[str, tuple[str, str | None]]:
 def test_all_six_held(tree: Tree) -> None:
     three_sessions(tree)
     fidelity(tree)
+    top_token(tree)
     found = checks(tree)
     assert list(found) == list(CHECKS)
     assert {k: v.state for k, v in found.items()} == dict.fromkeys(CHECKS, "held")
@@ -235,20 +237,43 @@ def test_missing_trace_is_not_run(tree: Tree) -> None:
 # ---------------------------------------------------------------- FIDELITY and §6.1
 
 
+def scores_again(tree: Tree, row: int) -> None:
+    shutil.rmtree(tree.root / "results" / RELEASE / "top-token")
+    top_token(tree, row=row)
+
+
 def test_fidelity_from_the_rung_records(tree: Tree) -> None:
-    """§7.3: the counted sessions' replies against the bar the stored controls set (Q3_K_S,
-    200 matched leading tokens)."""
+    """§7.3: the counted sessions' replies' top-token agreement against the bar's, Q3_K_S, the
+    first damaged control of the level file at the highest agreement (every damaged control
+    50 %): the row at 75 % on every prompt holds (p = 2^-15), at 25 % fails, at 50 % is level
+    with it. No top-token scores: not run; no damaged control ran: no bar."""
     three_sessions(tree)
     assert states(tree)["fidelity"] == ("undecided", "not run")
     fidelity(tree)
+    assert states(tree)["fidelity"] == ("undecided", "not run")
+    assert checks(tree)["fidelity"].note == "no top-token scores stored for the rung"
+    top_token(tree)
     assert states(tree)["fidelity"] == ("held", None)
-    fidelity(tree, row=100)
+    scores_again(tree, row=1)
     assert states(tree)["fidelity"] == ("failed", None)
-    fidelity(tree, row=200)  # level with the bar on every prompt
+    scores_again(tree, row=2)
     assert states(tree)["fidelity"] == ("undecided", "not resolved")
     damaged = ("q3_k_s", "q2_k", "drop-every-4th-block", "smaller-model")
-    fidelity(tree, prefix=dict.fromkeys(damaged))  # no damaged control ran: no bar
+    fidelity(tree, prefix=dict.fromkeys(damaged))
     assert states(tree)["fidelity"] == ("undecided", "not resolved")
+    assert checks(tree)["fidelity"].note == "no damaged control ran on the rung"
+
+
+def test_fidelity_needs_every_reply_scored(tree: Tree) -> None:
+    """§7.3: a row whose replies are not all scored is not run, with why."""
+    three_sessions(tree)
+    fidelity(tree)
+    top_token(tree, prompts=14)
+    found = checks(tree)["fidelity"]
+    assert (found.state, found.cause) == ("undecided", "not run")
+    assert found.note is not None
+    assert found.note.startswith("the row is not scored at reference sha256:")
+    assert found.note.endswith(": 14 of 15 replies")
 
 
 def test_fidelity_needs_a_session_in_every_slot(tree: Tree) -> None:

@@ -214,7 +214,6 @@ const FIGURE_NAME: Readonly<Record<number, string>> = {
   12: 'device use',
   13: 'verify time',
   14: 'proof size',
-  15: 'matched leading tokens',
   16: 'top-token agreement',
   17: 'checks',
 };

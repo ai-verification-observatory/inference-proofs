@@ -132,7 +132,7 @@
         ],
         "bar": {
           "control": "q3_k_s",
-          "mean_prefix": 200.0
+          "percent": 74.1869918699187
         },
         "controls": [
           {
@@ -405,7 +405,6 @@
           },
           "fidelity": {
             "n": 15,
-            "mean_prefix": 500.0,
             "p_above_bar": 0.001,
             "p_below_bar": 0.999
           },
@@ -1233,7 +1232,11 @@
           },
           "workload": "l1-l31-8b-p512-o512",
           "details": {
-            "kl": null
+            "kl": null,
+            "matched_leading_tokens": {
+              "n": 15,
+              "mean_prefix": 500.0
+            }
           },
           "verifier_inputs": [
             {

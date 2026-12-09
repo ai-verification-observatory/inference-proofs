@@ -24,7 +24,7 @@ An attestation is a signed statement from hardware or an organisation asserting 
 
 ### Bar
 
-The bar is the highest-scoring damaged copy of a model that every honest copy still outperforms. To pass the [[Fidelity check]], a system's proved replies must score above the bar. See the [checks page](/checks#fidelity) for the full rule.
+The bar is the damaged copy of a model with the highest top-token agreement (the [[Fidelity figure]]). To pass the [[Fidelity check]], a system's proved replies must score above the bar. See the [checks page](/checks#fidelity) for the full rule.
 
 ### Bound
 
@@ -88,15 +88,15 @@ The Fiat-Shamir transform turns an interactive proof into a non-interactive one 
 
 ### Fidelity
 
-Fidelity measures how closely the quantized copy a system proves matches the replies of the original released model. The site uses three distinct terms: the [[Fidelity check]] and the Fidelity [petal](/checks#faithful_model) measure [[matched leading tokens]], while the [[Fidelity figure]] reports top-token agreement. Every fidelity figure is shown next to the [[quantization]] the system proves.
+Fidelity measures how closely the quantized copy a system proves matches the replies of the original released model. The site uses three distinct terms: the [[Fidelity check]] tests the top-token agreement the [[Fidelity figure]] reports, while the Fidelity [petal](/checks#faithful_model) measures [[matched leading tokens]]. Every fidelity figure is shown next to the [[quantization]] the system proves.
 
 ### Fidelity check
 
-One of the six [entry checks](/checks#fidelity): the system's proved replies must match more leading tokens of the original model's replies than the [[bar]] does, tested with a paired sign-flip test at p < 0.05.
+One of the six [entry checks](/checks#fidelity): on the fresh tokens of the system's proved replies, the original model must pick the proved token more often than it picks the [[bar]]'s, reply by reply on the same prompts, tested with a paired sign-flip test at p < 0.05.
 
 ### Fidelity figure
 
-The Fidelity figure (top-token agreement) is the percentage of fresh positions of the system's proved replies where the original model, fed the prompt and the proved tokens before that position, picks the proved token as its top token. A position is fresh unless the 4 tokens ending there already occurred together earlier in the same reply: once a reply loops, the original model predicts the loop almost always, so loop positions are not counted. Every scored token is proved; the original model's choice is computed by code we run, not by the proof. It does not set any check or petal state. The honest and damaged copies are scored the same way and shown beside it.
+The Fidelity figure (top-token agreement) is the percentage of fresh positions of the system's proved replies where the original model, fed the prompt and the proved tokens before that position, picks the proved token as its top token. A position is fresh unless the 4 tokens ending there already occurred together earlier in the same reply: once a reply loops, the original model predicts the loop almost always, so loop positions are not counted. Every scored token is proved; the original model's choice is computed by code we run, not by the proof. The [[Fidelity check]] tests it against the [[bar]]. The honest and damaged copies are scored the same way and shown beside it.
 
 ### Field
 
@@ -140,7 +140,7 @@ A single call to the hash function made by a cheating prover searching for a pro
 
 ### Honest and damaged copies
 
-Reference copies of each model, fixed in the [level](/mandate#level) file before any runs, used to calibrate fidelity. Honest copies are a second run of the original model plus standard 8-bit and 4-bit quantizations. Damaged copies are deliberately degraded (3-bit and 2-bit quantizations, a quarter of layers dropped, or a smaller model); the highest-scoring damaged copy that every honest copy outperforms becomes the [[bar]].
+Reference copies of each model, fixed in the [level](/mandate#level) file before any runs, used to calibrate fidelity. Honest copies are a second run of the original model plus standard 8-bit and 4-bit quantizations. Damaged copies are deliberately degraded (3-bit and 2-bit quantizations, a quarter of layers dropped, or a smaller model); the damaged copy with the highest top-token agreement becomes the [[bar]].
 
 ### Harness
 
@@ -196,7 +196,7 @@ The three positive grades on a glyph petal: Met is the top grade, Mostly met is 
 
 ### Matched leading tokens
 
-The number of consecutive tokens at the beginning of a reply that match the original model's reply before the first difference occurs. This count is the per-prompt score used by the [[Fidelity check]].
+The number of consecutive tokens at the beginning of a reply that match the original model's reply before the first difference occurs. It is shown one step below the [[Fidelity figure]] and scores the Fidelity [petal](/checks#faithful_model)'s steps; no check reads it.
 
 ### Missing for Met
 

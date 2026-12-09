@@ -1,9 +1,11 @@
-"""STANDARD.md §7.2, §7.3 and §8.4: matched leading tokens, the sign-flip test, the bar, the
-row states and the step tests, from hand-built replies and from the stored fidelity runs."""
+"""STANDARD.md §7.2, §7.3 and §8.4: matched leading tokens, the sign-flip test, the bar on
+top-token agreement, the row states and the step tests, from hand-built replies and scores and
+from the stored fidelity runs."""
 
 import hashlib
 import itertools
 import json
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -11,11 +13,17 @@ import pytest
 from iproofs.fidelity import (
     NOT_RESOLVED,
     NOT_RUN,
+    Bar,
     ControlResult,
+    NoBar,
+    RungFidelity,
     SignFlipRule,
+    StoredControl,
     Threshold,
+    beats,
     build_fidelity,
     choose_bar,
+    integer_diffs,
     kl_quantity,
     matched_prefix,
     pair_seed,
@@ -23,7 +31,6 @@ from iproofs.fidelity import (
     row_replies,
     rung_bar,
     score_control,
-    score_row,
     session_replies,
     sign_flip_p,
     step_tests,
@@ -31,6 +38,7 @@ from iproofs.fidelity import (
     thresholds,
 )
 from iproofs.level import load_level
+from iproofs.top_token import RungScores, score_key
 
 ROOT = Path(__file__).resolve().parents[3]
 RANDOMNESS = "ab" * 32
@@ -42,6 +50,33 @@ REFERENCE = [[1000 * i + j for j in range(512)] for i in range(N)]
 def replies(prefixes: list[int]) -> list[list[int]]:
     """Replies whose matched prefix against REFERENCE is each of `prefixes`."""
     return [ref[:k] + [-1 - t for t in ref[k:]] for ref, k in zip(REFERENCE, prefixes, strict=True)]
+
+
+IDENTITY = "sha256:" + "1" * 64
+PROMPTS = "sha256:" + "2" * 64
+
+
+class Tops:
+    """Top-token scores built by hand (§7.4): `add` gives a set's replies, each of 512 distinct
+    tokens (every position fresh), with the reference's top token equal to the reply's on its
+    first k positions and another token after, so the reply's agreement is k / 512."""
+
+    def __init__(self) -> None:
+        self.scores: dict[str, tuple[int, ...]] = {}
+        self.sets = 0
+
+    def add(self, agree: list[int]) -> list[list[int]]:
+        self.sets += 1
+        out = []
+        for i, k in enumerate(agree):
+            reply = [10**7 * self.sets + 1000 * i + j for j in range(512)]
+            top = tuple(t if j < k else t + 1 for j, t in enumerate(reply))
+            self.scores[score_key(IDENTITY, PROMPTS, i, reply)] = top
+            out.append(reply)
+        return out
+
+    def rung(self) -> RungScores:
+        return RungScores(("run-1.json",), {}, IDENTITY, PROMPTS, 512, self.scores)
 
 
 def test_matched_prefix() -> None:
@@ -108,70 +143,106 @@ def scored(
     )
 
 
-HONEST = [
-    scored({"id": "reference-2", "kind": "honest", "recipe": "rerun"}, [512] * N),
-    scored({"id": "q8_0", "kind": "honest", "recipe": "quantize"}, [512] * 14 + [300]),
-    scored({"id": "q4_k_m", "kind": "honest", "recipe": "quantize"}, [400] * N),
-]
+def test_integer_diffs_hand_computed() -> None:
+    """(1/2 - 1/3, 2/3 - 1/3) = (1/6, 1/3): times 6, (1, 2). (3/4 - 1/4, 1/4 - 3/4) = (1/2,
+    -1/2): times 2, (1, -1). (2/3, 4/3) - 0: times 3, (2, 4), over their divisor 2, (1, 2)."""
+    f = Fraction
+    assert integer_diffs([f(1, 2), f(2, 3)], [f(1, 3), f(1, 3)]) == [1, 2]
+    assert integer_diffs([f(3, 4), f(1, 4)], [f(1, 4), f(3, 4)]) == [1, -1]
+    assert integer_diffs([f(2, 3), f(4, 3)], [f(0), f(0)]) == [1, 2]
 
 
-def test_bar_is_the_highest_mean_every_honest_control_beats() -> None:
-    damaged = [
-        scored({"id": "q3_k_s", "kind": "damaged", "recipe": "quantize"}, [100] * N),
-        scored({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, [50] * N),
-        # higher mean than q3_k_s, but q4_k_m does not beat it (equal scores): never the bar
-        scored({"id": "smaller-model", "kind": "damaged", "recipe": "other_model"}, [400] * N),
-        scored(
-            {"id": "drop-every-4th-block", "kind": "damaged", "recipe": "drop_blocks"},
-            None,
-            "llama-server exited 1",
-        ),
-    ]
-    bar, tests = choose_bar([*HONEST, *damaged], RULE)
-    assert bar is not None
-    assert (bar.control, bar.mean_prefix) == ("q3_k_s", 100.0)
-    assert len(tests) == 3 * 3  # the failed control takes no part
-    assert all(t.p == 1 / 2**15 for t in tests if t.b in {"q3_k_s", "q2_k"})
+def test_beats_on_fractions_hand_counted() -> None:
+    """Agreements a = (1/2, 1/4, 1) and b = (1/4, 1/2, 1/2): differences (1/4, -1/4, 1/2),
+    integers (1, -1, 2), observed 2. The sums of +-1 +-1 +-2 are 4, 2, 0, -2, 2, 0, -2, -4; three
+    reach 2: p = 3 / 8, the p of the same test on the exact fractions."""
+    f = Fraction
+    found = beats("a", [f(1, 2), f(1, 4), f(1)], "b", [f(1, 4), f(1, 2), f(1, 2)], RULE)
+    assert (found.n, found.p, found.method, found.seed) == (3, 3 / 8, "exact", None)
+
+
+def damaged_specs(tops: Tops, agree: dict[str, list[int] | None]) -> list[StoredControl]:
+    recipes = {"q3_k_s": "quantize", "q2_k": "quantize", "smaller-model": "other_model",
+               "drop-every-4th-block": "drop_blocks"}  # fmt: skip
+    return [({"id": i, "kind": "damaged", "recipe": recipes[i]},
+             None if k is None else tops.add(k), None if k else "llama-server exited 1", None)
+            for i, k in agree.items()]  # fmt: skip
+
+
+def test_bar_is_the_damaged_control_with_the_highest_agreement() -> None:
+    """§7.3: pooled agreement q3_k_s 300/512, q2_k 100/512, smaller-model 350/512; the control
+    that did not run takes no part. No honest control is read."""
+    tops = Tops()
+    damaged = damaged_specs(tops, {"q3_k_s": [300] * N, "q2_k": [100] * N,
+                                   "smaller-model": [350] * N,
+                                   "drop-every-4th-block": None})  # fmt: skip
+    ran = [(str(spec["id"]), r) for spec, r, _, _ in damaged if r is not None]
+    bar = choose_bar(ran, tops.rung())
+    assert isinstance(bar, Bar)
+    assert (bar.control, bar.percent) == ("smaller-model", 350 / 512 * 100)
 
 
 def test_bar_tie_goes_to_the_first_listed() -> None:
-    damaged = [
-        scored({"id": "q3_k_s", "kind": "damaged", "recipe": "quantize"}, [60] * N),
-        scored({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, [60] * N),
-    ]
-    bar, _ = choose_bar([*HONEST, *damaged], RULE)
-    assert bar is not None
+    """Equal pooled agreement, 60 * 15 of 512 * 15, though q2_k's replies differ: q3_k_s."""
+    tops = Tops()
+    ran = [("q3_k_s", tops.add([60] * N)), ("q2_k", tops.add([30, 90] * 7 + [60]))]
+    bar = choose_bar(ran, tops.rung())
+    assert isinstance(bar, Bar)
     assert bar.control == "q3_k_s"
 
 
-def test_no_bar_when_none_qualifies_or_no_honest_control_ran() -> None:
-    damaged = [scored({"id": "q3_k_s", "kind": "damaged", "recipe": "quantize"}, [400] * N)]
-    bar, _ = choose_bar([*HONEST, *damaged], RULE)
-    assert bar is None
-    row = score_row("sash", replies([512] * N), REFERENCE, bar, RULE)
-    assert (row.state, row.cause, row.p_above_bar) == ("undecided", NOT_RESOLVED, None)
-    failed_honest = [scored({"id": "q8_0", "kind": "honest", "recipe": "quantize"}, None, "x")]
-    low = [scored({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, [0] * N)]
-    assert choose_bar([*failed_honest, *low], RULE)[0] is None
+def test_no_bar_without_a_damaged_control_or_its_scores() -> None:
+    tops = Tops()
+    assert choose_bar([], tops.rung()) == NoBar(NOT_RESOLVED, "no damaged control ran on the rung")
+    ran = [("q3_k_s", tops.add([60] * N))]
+    assert choose_bar(ran, None) == NoBar(NOT_RUN, "no top-token scores stored for the rung")
+    unscored = [*ran, ("q2_k", replies([0] * N))]
+    assert choose_bar(unscored, tops.rung()) == NoBar(
+        NOT_RUN, f"q2_k is not scored at reference {IDENTITY[:19]}: 0 of 15 replies")  # fmt: skip
+
+
+def rung(tops: Tops, bar: list[int]) -> RungFidelity:
+    controls: list[StoredControl] = [
+        ({"id": "q3_k_s", "kind": "damaged", "recipe": "quantize"}, tops.add(bar), None, None)
+    ]
+    return RungFidelity.score(RULE, REFERENCE, controls, {}, tops.rung())
 
 
 def test_row_states() -> None:
-    bar, _ = choose_bar(
-        [
-            *HONEST,
-            scored({"id": "q3_k_s", "kind": "damaged", "recipe": "quantize"}, [100, 90, 110] * 5),
-        ],
-        RULE,
-    )
-    assert bar is not None
-    held = score_row("flashprove", replies([512] * N), REFERENCE, bar, RULE)
+    """§7.3, n = 15, exact: the row above the bar on every prompt (p = 1 / 2^15) holds, below it
+    on every prompt fails, equal to it on every prompt (all differences zero, p = 1) is not
+    resolved; a row without its sessions, or with replies not scored, is not run."""
+    tops = Tops()
+    fid = rung(tops, [100, 90, 110] * 5)
+    held = fid.row("flashprove", tops.add([512] * N))
     assert (held.state, held.cause, held.p_above_bar) == ("held", None, 1 / 2**15)
-    failed = score_row("flashprove", replies([3] * N), REFERENCE, bar, RULE)
+    failed = fid.row("flashprove", tops.add([3] * N))
     assert (failed.state, failed.cause, failed.p_below_bar) == ("failed", None, 1 / 2**15)
-    level = score_row("flashprove", replies([100, 90, 110] * 5), REFERENCE, bar, RULE)
+    level = fid.row("flashprove", tops.add([100, 90, 110] * 5))
     assert (level.state, level.cause, level.p_above_bar) == ("undecided", NOT_RESOLVED, 1.0)
-    missing = score_row("flashprove", None, REFERENCE, bar, RULE)
+    missing = fid.row("flashprove", None)
     assert (missing.state, missing.cause) == ("undecided", NOT_RUN)
+    unscored = fid.row("flashprove", replies([512] * N))
+    assert (unscored.state, unscored.cause, unscored.note) == (
+        "undecided", NOT_RUN, f"the row is not scored at reference {IDENTITY[:19]}: 0 of 15 "
+        "replies")  # fmt: skip
+    assert unscored.mean_prefix == 512  # the detail stands without the scores
+
+
+def test_row_is_paired_by_prompt() -> None:
+    """The bar's agreement is 100/512 on prompts 0 to 7 and 400/512 on 8 to 14; the row's
+    400/512 on 0 to 6, 100/512 on 7 to 13, 512/512 on 14. Pooled, the row is above the bar
+    (5,612 against 4,000 of 7,680), but paired, the differences are 300 on 0 to 6, 0 on 7,
+    -300 on 8 to 13 and 112 on 14, in units of 1/512: over their divisor 4, 75 (7 times), 0, -75
+    (6 times), 28, observed 103. With k of the thirteen 75s plus, a sign vector gives
+    75 (2k - 13) +- 28: it reaches 103 with the 28 plus when k >= 7 (2^12 = 4,096 vectors), with
+    the 28 minus when k >= 8 (4,096 - C(13, 7) = 2,380), and the zero doubles each:
+    p = 12,952 / 2^15."""
+    tops = Tops()
+    fid = rung(tops, [100] * 8 + [400] * 7)
+    row = fid.row("sash", tops.add([400] * 7 + [100] * 7 + [512]))
+    assert row.p_above_bar == 12952 / 2**15
+    assert row.state == "undecided"
 
 
 def test_parse_kl_reads_llama_perplexity_mean() -> None:
@@ -250,24 +321,34 @@ def test_thresholds_name_the_level_controls() -> None:
 
 
 def test_document_carries_the_states() -> None:
+    """Matched leading tokens score the controls and the row's steps; top-token scores set the
+    bar (the damaged q2_k: 64 of 512 on every reply, 12.5 %) and the row's state."""
+    tops = Tops()
+    scored_replies = {"reference-2": replies([512] * N), "q8_0": replies([480] * N),
+                      "q2_k": replies([10] * N), "sash": replies([512] * N)}  # fmt: skip
+    for ident, agree in (("q2_k", 64), ("sash", 500)):
+        for i, reply in enumerate(scored_replies[ident]):
+            top = tuple(t if j < agree else t + 1 for j, t in enumerate(reply))
+            tops.scores[score_key(IDENTITY, PROMPTS, i, reply)] = top
     specs = [
-        ({"id": "reference-2", "kind": "honest", "recipe": "rerun"}, replies([512] * N)),
+        ({"id": "reference-2", "kind": "honest", "recipe": "rerun"}, scored_replies["reference-2"]),
         (
             {"id": "q8_0", "kind": "honest", "recipe": "quantize", "type": "Q8_0"},
-            replies([480] * N),
+            scored_replies["q8_0"],
         ),
-        ({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, replies([10] * N)),
+        ({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, scored_replies["q2_k"]),
         ({"id": "smaller-model", "kind": "damaged", "recipe": "other_model"}, None),
     ]
     doc = build_fidelity(
         RULE,
         REFERENCE,
         [(spec, r, None if r else "no replies", None) for spec, r in specs],
-        {"sash": replies([512] * N), "flashprove": None},
+        {"sash": scored_replies["sash"], "flashprove": None},
         engine={"tool": "llama.cpp"},
+        scored=tops.rung(),
         missing_cause={"flashprove": NOT_RUN},
     )
-    assert doc["bar"] == {"control": "q2_k", "mean_prefix": 10.0}
+    assert doc["bar"] == {"control": "q2_k", "percent": 12.5}
     rows = doc["rows"]
     assert isinstance(rows, dict)
     assert (rows["sash"]["state"], rows["flashprove"]["state"]) == ("held", "undecided")
@@ -336,18 +417,19 @@ def test_a_controls_part_supplies_the_controls_a_vllm_run_left_out(tmp_path: Pat
     assert got["drop"] == (None, "not run: the 16-bit file in llama.cpp")
 
 
-def test_the_8b_records_give_the_stored_bar_and_controls() -> None:
-    """The stored 8B run records, scored in memory, give the bar, the controls' scores and the
-    step thresholds the archived fidelity.json of 2026-11-12 holds."""
+def test_the_8b_records_give_the_stored_controls() -> None:
+    """The stored 8B run records, scored in memory, give the controls' matched leading tokens
+    the archived fidelity.json of 2026-11-12 holds; with no top-token scores stored beside them
+    the rung has no bar yet."""
     stored = rung_bar(ROOT, "v1.0", load_level(ROOT, "L1"), "llama-3.1-8b")
     assert stored.fidelity is not None
     doc = stored.fidelity.document([])
     archived = json.loads((ROOT / "results/v1.0/fidelity/llama-3.1-8b/fidelity.json").read_text())
-    assert doc["bar"] == archived["bar"]
     assert [(c["id"], c["status"], c["scores"]) for c in doc["controls"]] == [  # type: ignore[attr-defined]
         (c["id"], c["status"], c["scores"]) for c in archived["controls"]
     ]
-    assert [t["p"] for t in doc["bar_tests"]] == [t["p"] for t in archived["bar_tests"]]  # type: ignore[attr-defined]
+    assert (doc["bar"], stored.fidelity.bar) == (
+        None, NoBar(NOT_RUN, "no top-token scores stored for the rung"))  # fmt: skip
 
 
 def test_honest_q8_0_is_shown_above_t_upper_on_the_8b_rung() -> None:

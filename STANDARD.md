@@ -105,8 +105,8 @@ All timing comes from the harness monotonic clock. A proof is released when the 
 | 12 | Device use | During `prove`: mean GPU utilisation (NVML `utilization.gpu`, the share of each sample period with any kernel running, an upper bound on use; 20 Hz, time-weighted), peak GPU memory (NVML), CPU-seconds per reply (the job cgroup's `cpu.stat usage_usec` over the call), mean CPUs busy (CPU-seconds ÷ call seconds), peak host memory (the job cgroup's anonymous memory sampled at 20 Hz during the call), CPU model | %, MiB, `cpu_s/request`, count, GiB; mean, min, max, `n` | Shows how much of the held H200 and its host the prover uses (§4.6) |
 | 13 | Verify time per reply | `verify_seconds_total / requests_count` from verdicts reached on `verifier-cpu-hosted` (§4.6, §6.4), mean over sessions. One verifier is timed: the one in the row's configuration (§4.7); other verifiers the publisher ships are listed untimed | `s/request`, scope `verify` | What checking a reply costs the relying party |
 | 14 | Proof size per reply | Summed `st_size` of regular files in the proof directory, uncompressed, ÷ the requests it covers. Verifier inputs given once per model (verifying key, model roots) are listed with their bytes, outside this figure | `B/request` | What a reply carries |
-| 15 | Matched leading tokens | §7.2; mean over the row's `3·N` proved replies | tokens (0 to 512), `n = 3·N` | Gates the Fidelity check |
-| 16 | Top-token agreement | §7.4: agreement at fresh positions, pooled over the row's replies | %, 95 % CI, `n = 3·N` | Fidelity past the first difference, without credit for a loop |
+| 15 | Moved to the details | Matched leading tokens (§7.2) print one step down (§4.8); the number stays so the figures after it keep theirs | | |
+| 16 | Top-token agreement | §7.4: agreement at fresh positions, pooled over the row's replies | %, 95 % CI, `n = 3·N` | Fidelity past the first difference, without credit for a loop; the Fidelity check tests it against the bar (§7.3) |
 | 17 | The six checks | §6: each `held`, `failed` or `undecided` with its cause | state | Entry to the ranking |
 | 18 | The five criteria | §8: each with its step, read at the counted sessions' upstream commit | step | Distance to an ideal prover |
 | 19 | Stated security level | The publisher's words on soundness at the pin, with source, or "not stated" | text | Printed beside the rank; never computed by us |
@@ -157,6 +157,7 @@ These print one step below the figures they explain, only where measured, never 
 
 - Per-call breakdown of a session (commit, generation, the rest) in held seconds.
 - What the proof states (the claim card), quoted under §4.4's rules.
+- Matched leading tokens (§7.2): the row's mean over its `3·N` replies, and each control's beside it.
 - KL divergence, teacher-forced, where the system's own code gives log-probabilities (§7.5).
 - KL of each fidelity control against the reference over the 64 KL windows (`llama-perplexity --kl-divergence`), as the rung's scale.
 - Top-token agreement's details (§7.4): the loop share and the agreement over all positions, and each control's figure beside the row's as the rung's scale.
@@ -199,7 +200,7 @@ Each check is `held`, `failed` or `undecided`. An undecided check has one cause:
 | PROMPT | C2 (one prompt token +1 at a seeded position) refused in 3 of 3 | any trial accepted |
 | REPLY | every accepted proof covers all 512 reply tokens, and C1 (one reply token changed) was refused at the first, the last and one seeded interior position, 3 of 3 each | short coverage, or any trial accepted |
 | VERIFY WITHOUT WEIGHTS | every counted verdict came from a verify call with no GPU visible, on a filesystem holding no model file, under a file-open trace naming no model file | the trace names a model file, or verify needs one |
-| FIDELITY | the row's matched leading tokens score above the rung's bar (§7.3) | the bar scores above the row |
+| FIDELITY | the row's replies score above the rung's bar on top-token agreement (§7.3) | the bar scores above the row |
 
 ### 6.2 Controls MODEL, PROMPT, REPLY
 
@@ -235,15 +236,17 @@ An accepted C1, C2, C3 or P1 trial prints `failed` once upstream's own command, 
 - **Fallbacks, decided by the engine's behaviour, not by us.** Where pinned `llama.cpp` cannot run the 16-bit reference (Maverick), the reference, rerun and smaller-model controls run in vLLM at the baseline's pin on `fidelity-h200x8-hosted` with the same decoding, prefix caching off, the rerun in reversed prompt order; quantized controls stay in `llama.cpp` from a pinned BF16 GGUF; drop-blocks is not run and cannot set the bar. Where the pinned converter stops on a causal-mask buffer (GPT-2 `*.attn.bias`), it converts a copy without the tensors that are exactly the causal mask, every other byte unchanged, and records the dropped names and both digests. The reference engine's batching is written on the rung page.
 - Why: the controls give a scale built from copies everyone accepts as honest or as damaged.
 
-### 7.2 Matched leading tokens
+### 7.2 Matched leading tokens (detail)
 
-Per reply, the count of leading tokens equal to the reference reply (0 to 512). The row's replies are the claimed replies of its accepted proofs over its 3 counted sessions (`n = 3·N`).
+Per reply, the count of leading tokens equal to the reference reply (0 to 512). The row's replies are the claimed replies of its accepted proofs over its 3 counted sessions (`n = 3·N`). The row's mean prints one step down (§4.8) and scores the Fidelity criterion's steps (§8.4); no check reads it. Why it left the check: one prompt on which every copy, honest or damaged, writes the reference's 512 tokens adds the same amount to every mean, and on GPT-2 it held every mean within a few tokens of the bar, so the test separated nothing.
 
 ### 7.3 The bar and the test
 
-- Test: paired one-sided sign-flip on per-prompt score differences, statistic the mean difference. For `n ≤ 20`, exact: `p` = share of the `2^n` sign vectors whose sum is ≥ the observed sum (ties count). Above, 200,000 vectors from `random.Random(seed)`, one `random()` per difference in prompt order, `< 0.5` flips its sign; seed the first 8 big-endian bytes of `sha256(randomness ‖ 0x00 ‖ id_A ‖ 0x00 ‖ id_B)`; `p = (1 + hits) / (1 + resamples)`. "A scores above B" when `p < 0.05`.
-- Bar: among damaged controls that ran and that every honest control scores above, the one with the highest mean; a tie goes to the control listed first in the level file. No such control: no bar, and FIDELITY is `undecided (not resolved)` on the rung.
-- The row holds FIDELITY when it scores above the bar, fails it when the bar scores above the row, and is `undecided (not resolved)` otherwise.
+- Score: a reply's own top-token agreement (§7.4), its matches at fresh positions ÷ its fresh positions, an exact fraction.
+- Test: paired one-sided sign-flip on per-prompt score differences, statistic the mean difference. The differences are scaled to integers by one positive factor, which changes no `p`. For `n ≤ 20`, exact: `p` = share of the `2^n` sign vectors whose sum is ≥ the observed sum (ties count). Above, 200,000 vectors from `random.Random(seed)`, one `random()` per difference in prompt order, `< 0.5` flips its sign; seed the first 8 big-endian bytes of `sha256(randomness ‖ 0x00 ‖ id_A ‖ 0x00 ‖ id_B)`; `p = (1 + hits) / (1 + resamples)`. "A scores above B" when `p < 0.05`.
+- Bar: the damaged control with the highest top-token agreement (§4.2 #16) on the rung, among the damaged controls that ran; a tie goes to the control listed first in the level file. No damaged control ran: no bar, and FIDELITY is `undecided (not resolved)` on the rung. A damaged control that ran is not scored at the rung's reference identity (§7.4): no bar yet, and FIDELITY is `undecided (not run)`.
+- The row holds FIDELITY when its replies score above the bar's, each reply paired with the bar's reply to the same prompt, fails it when the bar's replies score above the row's, and is `undecided (not resolved)` otherwise. A row whose `3·N` replies are not all scored at the rung's identity is `undecided (not run)`, with that cause.
+- Why: on every scored rung, top-token agreement puts each honest control above each damaged one; matched leading tokens did not (§7.2). Pairing by prompt removes the spread between prompts that the row and the bar share.
 
 ### 7.4 Top-token agreement
 
@@ -251,7 +254,7 @@ Per reply, the count of leading tokens equal to the reference reply (0 to 512). 
 - A position `p` (counting from 0) is a loop position when the 4 reply tokens ending at `p` (`p−3` to `p`) already occurred, as a 4-gram, ending at an earlier position of the same reply. The first 3 positions are always fresh, and so is every later position that is not a loop position. Why: once a reply loops, the reference predicts the loop's next token almost always, so a damaged copy that loops would score above an honest one.
 - Figure: Σ matches at fresh positions ÷ Σ fresh positions × 100 %, pooled over the row's `3·N` replies, with a 95 % bootstrap interval: 10,000 resamples of the `n` replies with replacement by `random.Random(seed).choices`, seed the first 8 big-endian bytes of `sha256("fidelity-interval" ‖ 0x00 ‖ utf8(id))`; the interval is the 251st to the 9,750th sorted resample figure.
 - Details (§4.8), one step down: the loop share (loop positions ÷ all positions) and the agreement over all positions.
-- Each honest and damaged control is scored the same way on its own replies; their figures print one step down beside the row's as the rung's scale. A score keys on prompt, reply ids and the reference identity (engine, commit, build image digest, dtype, the release files' digest, the mask-copy digest); identical replies reuse it. One identity per rung.
+- Each honest and damaged control is scored the same way on its own replies; their figures print one step down beside the row's as the rung's scale, and the damaged controls' set the bar of the Fidelity check (§7.3). A score keys on prompt, reply ids and the reference identity (engine, commit, build image digest, dtype, the release files' digest, the mask-copy digest); identical replies reuse it. One identity per rung.
 - The figure prints once all `3·N` of the row's replies are scored at the rung's identity; else it is missing with the reason.
 - Label: "the original model's choice at each fresh proved token". Every scored token is proved; the reference's choice is unproved code we run.
 - Why: matched leading tokens stop at the first difference, so one early tie hides 500 later tokens. This figure reads past it, and it needs nothing from the system beyond its proved replies, so every row has it.
@@ -287,7 +290,7 @@ Not met if the verifier gets the weights or the publisher says the weights are n
 
 ### 8.4 Fidelity: closeness to the original model (our test)
 
-- Thresholds from honest controls on the same prompts: `T_green = (mean(rerun) + mean(Q8_0)) / 2`, `T_upper = (mean(Q8_0) + mean(Q4_K_M)) / 2`.
+- Thresholds from honest controls' matched leading tokens (§7.2) on the same prompts: `T_green = (mean(rerun) + mean(Q8_0)) / 2`, `T_upper = (mean(Q8_0) + mean(Q4_K_M)) / 2`.
 - "Shown above `T`": the sign-flip test of §7.3 on `d_i = 2·s_i − (a_i + b_i)` gives `p < 0.05` (`s_i` the row's matched leading tokens (§7.2), `a_i`, `b_i` the two anchors').
 - Failed if FIDELITY failed. Not decided if FIDELITY is undecided. Partly met if the claim policy is not exact match, or a threshold's control is missing. Met if shown above `T_green`. Mostly met if shown above `T_upper`. Otherwise Partly met.
 

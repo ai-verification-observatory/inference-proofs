@@ -201,6 +201,12 @@ def test_a_complete_passing_row_is_ranked(tree: Tree, monkeypatch: pytest.Monkey
     assert tt["percent"] == 75.0
     assert tt["loop_percent"] == pytest.approx(508 / 512 * 100)
     assert tt["all_percent"] == pytest.approx(511 / 512 * 100)
+    # §7.3: every damaged control agrees at 4 of its 8 fresh positions (50 %), so the bar is
+    # q3_k_s, the first listed; 3/4 against 1/2 on all 15 prompts: p = 2^-15 above, 1 below.
+    # The matched leading tokens, 512 on every reply, are a detail (§4.8).
+    assert rung["fidelity"]["bar"] == {"control": "q3_k_s", "percent": 50.0}
+    assert r["fidelity"] == {"n": 15, "p_above_bar": 1 / 2**15, "p_below_bar": 1.0}
+    assert r["details"]["matched_leading_tokens"] == {"n": 15, "mean_prefix": 512.0}
     assert r["security"]["words"] == "at most 2^-128 per reply"
     assert (r["proved_precision"]["scope"], r["proved_precision"]["bits"]) == ("all", 16)
     assert [s["total_multiple"] for s in r["sessions"]] == [pytest.approx(40.0)] * 3
@@ -209,14 +215,18 @@ def test_a_complete_passing_row_is_ranked(tree: Tree, monkeypatch: pytest.Monkey
 
 
 def test_a_row_missing_a_figure_is_not_ranked(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:
-    """§4.1: the same row with no top-token scoring stored lacks #16 and takes no position;
-    with no re-verify on verifier-cpu-hosted it lacks #13 as well."""
-    complete(tree, monkeypatch)
+    """§4.1: a passing row whose verifier ran on 8 of its profile's 16 CPUs lacks #13 and takes
+    no position; with no top-token scoring stored it lacks #16 as well, and its FIDELITY check
+    is not run (§7.3), so it does not pass."""
+    complete(tree, monkeypatch, verifier_cpus=8)
+    r = row_of(board(tree))
+    assert (r["passed"], r["position"], figures(r)) == (True, None, [13])
     (tree.root / "results" / RELEASE / "top-token" / RUNG / "scores-llama.cpp-1.jsonl").unlink()
     r = row_of(board(tree))
-    assert (r["passed"], r["position"]) == (True, None)
-    assert figures(r) == [16]
-    assert r["incomplete"][0]["reason"].startswith("no top-token agreement scored for this row")
+    assert (r["passed"], r["position"], figures(r)) == (False, None, [13, 16])
+    assert r["incomplete"][1]["reason"].startswith("no top-token agreement scored for this row")
+    assert (r["checks"]["fidelity"]["state"], r["checks"]["fidelity"]["cause"]) == (
+        "undecided", "not run")  # fmt: skip
 
 
 def test_top_token_agreement_prints_beside_the_controls_scale(

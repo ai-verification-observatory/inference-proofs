@@ -187,7 +187,8 @@ export function tokenBars(c: Ctx, g: VGlyph): { caption: string; max: number; ba
   const fid = vr?.fidelity;
   if (!fid?.controls) return null;
   const f = g.facts ?? {};
-  const me = s.fidelity.matched_leading_tokens;
+  const mlt = row?.matched_leading_tokens;
+  const me = mlt?.mean_prefix;
   const bar = fid.bar?.control;
   const bars: Bar[] = fid.controls
     .filter((x) => x.mean_prefix != null && (x.kind === 'honest' || x.id === bar))
@@ -202,7 +203,7 @@ export function tokenBars(c: Ctx, g: VGlyph): { caption: string; max: number; ba
   if (f.upper) bars.push({ key: 'upper', kind: 'need', v: f.upper.value, label: 'Mostly met needs', bar: false });
   if (me != null) bars.push({ key: 'me', kind: 'me', v: me, label: s.name, bar: false });
   bars.sort((a, b) => b.v - a.v);
-  const n = row?.fidelity?.n;
+  const n = mlt?.n;
   return {
     caption: `matched leading tokens, mean${n ? `, n = ${count(n)} prompts` : ''}`,
     max: ip.request.output_tokens,

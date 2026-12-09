@@ -47,8 +47,11 @@ from iproofs.derive import (
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.fidelity import (
     RUN_RECORD,
+    Bar,
+    NoBar,
     RowResult,
     StoredFidelity,
+    control_sets,
     fidelity_dir,
     row_fidelity,
     row_replies,
@@ -73,7 +76,7 @@ from iproofs.quantity import TIME_UNITS, Grade, NullReason, Scope, SourceKind, U
 from iproofs.runview import RunView
 from iproofs.serialize import load_yaml
 from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
-from iproofs.top_token import NO_ROW, control_sets, rung_block, top_token_dir
+from iproofs.top_token import NO_ROW, rung_block, rung_scores, top_token_dir
 
 # The constants a serving run used and must share with the level to be the baseline (§3.1)
 BASELINE_CONSTANTS = ("request", "prompts", "baseline")
@@ -505,8 +508,9 @@ def _baseline(
 
 
 def _fidelity(stored: StoredFidelity) -> dict[str, object]:
-    """The rung's fidelity block (§7.1 to §7.3, the control KL of §4.8): each run record of the
-    rung with its engine and batching, the controls, the bar, or why there is none."""
+    """The rung's fidelity block (§7.1 to §7.3, §4.8): each run record of the rung with its
+    engine and batching, the controls with their matched leading tokens and KL (details), the
+    bar with its top-token agreement, or why there is none."""
     rung = stored.fidelity
     runs = [{"record": r["record"], "part": r["part"], "engine": r["engine"],
              "slots": r["slots"]} for r in stored.runs]  # fmt: skip
@@ -517,11 +521,9 @@ def _fidelity(stored: StoredFidelity) -> dict[str, object]:
     bar = rung.bar
     return {
         "runs": runs,
-        "bar": None if bar is None else {"control": bar.control, "mean_prefix": bar.mean_prefix},
+        "bar": bar.record() if isinstance(bar, Bar) else None,
         "controls": controls,
-        "cause": None
-        if bar is not None
-        else "no damaged control that every honest control scores above",
+        "cause": bar.why if isinstance(bar, NoBar) else None,
     }
 
 
@@ -562,12 +564,15 @@ def _top_token_block(
             sets[system] = replies
     record = json.loads((fidelity_dir(root / "results", release, rung_id) / RUN_RECORD).read_text())
     kinds = {str(field_of(c, "id")): str(field_of(c, "kind")) for c in controls}
+    scored = rung_scores(folder, int_of(field_of(level, "request"), "output_tokens", 0),
+                         str(record.get("prompts_digest")))  # fmt: skip
+    if scored is None:
+        return None
     try:
-        block = rung_block(folder, int_of(field_of(level, "request"), "output_tokens", 0),
-                           str(record.get("prompts_digest")), sets, causes, kinds)  # fmt: skip
+        block = rung_block(scored, sets, causes, kinds)
     except ValueError as e:
         raise IProofsError(ErrorKind.INTEGRITY, f"{rel(root, folder)}: {e}") from e
-    return None if block is None else {"path": rel(root, folder), **block}
+    return {"path": rel(root, folder), **block}
 
 
 def _stored_kl(root: Path, release: str, rung: str, system: str) -> dict[str, object] | None:
@@ -597,12 +602,20 @@ def _stored_kl(root: Path, release: str, rung: str, system: str) -> dict[str, ob
 
 
 def _row_fidelity(found: RowResult) -> dict[str, object] | None:
-    """§4.2 #15: the row's matched leading tokens and its two tests against the bar; None
-    without scores."""
+    """§7.3: the row's two tests against the bar on its replies' top-token agreement, and the
+    replies paired; None without a bar or without every reply scored."""
+    if not found.tests:
+        return None
+    return {"n": found.tests[0].n, "p_above_bar": found.p_above_bar,
+            "p_below_bar": found.p_below_bar}  # fmt: skip
+
+
+def _matched_leading_tokens(found: RowResult) -> dict[str, object] | None:
+    """§4.8, §7.2: the row's matched leading tokens, mean over its replies, a detail; None
+    without a reply of a counted session in every slot."""
     if not found.scores:
         return None
-    return {"n": len(found.scores), "mean_prefix": found.mean_prefix,
-            "p_above_bar": found.p_above_bar, "p_below_bar": found.p_below_bar}  # fmt: skip
+    return {"n": len(found.scores), "mean_prefix": found.mean_prefix}
 
 
 def _top_token(block: Mapping[str, object] | None, system: str,
@@ -692,7 +705,8 @@ def _precision(card: Mapping[str, Any] | None, root: Path,
 
 # ---------------------------------------------------------------- the required figures (§4.1)
 
-# §4.2 by number: the row's keys that hold the figure ("baseline." keys are the rung's)
+# §4.2 by number (#15 moved to the details, §4.8): the row's keys that hold the figure
+# ("baseline." keys are the rung's)
 REQUIRED: tuple[tuple[int, str, tuple[str, ...]], ...] = (
     (1, "cost of a further reply", ("held_seconds_per_reply",)),
     (2, "generation part", ("generation_seconds_per_reply",)),
@@ -710,7 +724,6 @@ REQUIRED: tuple[tuple[int, str, tuple[str, ...]], ...] = (
                         "device.host_memory_peak", "device.cpu_model")),
     (13, "verify time per reply", ("verify_seconds_per_reply",)),
     (14, "proof size per reply", ("proof_bytes_per_reply",)),
-    (15, "matched leading tokens", ("fidelity",)),
     (16, "top-token agreement", ("top_token",)),
     (17, "the six checks", ("checks",)),
     (18, "the five criteria", ("glyph",)),
@@ -721,7 +734,6 @@ REQUIRED: tuple[tuple[int, str, tuple[str, ...]], ...] = (
 _MISSING = {
     "proving_batch": "the workload states no shape.batch_size",
     "device.cpu_model": "the manifest records no CPU model",
-    "fidelity": "no matched leading tokens scored for this row",
     "top_token": "no top-token agreement scored for this row",
     "checks": "no check state",
     "security": "no claim card read at the pin",
@@ -729,7 +741,7 @@ _MISSING = {
 }
 
 
-def _missing(key: str, value: object) -> str | None:  # noqa: PLR0911 (one return per kind)
+def _missing(key: str, value: object) -> str | None:
     """Why the figure at `key` is missing, None when it is present (§4.1)."""
     if key == "glyph":
         hollow = [p["id"] for p in value or () if isinstance(p, Mapping)  # type: ignore[attr-defined]
@@ -737,9 +749,6 @@ def _missing(key: str, value: object) -> str | None:  # noqa: PLR0911 (one retur
         return f"{', '.join(hollow)} not read at the pin" if hollow else None
     if key == "proving_batch":
         return None if isinstance(value, Mapping) and value.get("replies") else _MISSING[key]
-    if key == "fidelity":
-        return None if isinstance(value, Mapping) and value.get("mean_prefix") is not None \
-            else _MISSING[key]  # fmt: skip
     if key in _MISSING:
         return None if value else _MISSING[key]
     if not isinstance(value, Mapping):
@@ -1088,7 +1097,7 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
               for s, reasons in row.sessions.ineligible)],
         "archived_sessions": [{"run_id": s.run_id, "slot": s.slot}
                               for s in row.sessions.archived],
-        "details": {"kl": kl},
+        "details": {"kl": kl, "matched_leading_tokens": _matched_leading_tokens(row.fidelity)},
     }  # fmt: skip
     t.captured += capture.checks([s.run for s in row.sessions.counted_in_order()],
                                  [s.run for s in row.sessions.all], LEVEL_SUITE)  # fmt: skip

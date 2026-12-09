@@ -256,10 +256,13 @@ def _row(raw: dict[str, Any], at: str, board: str, rung: dict[str, Any]) -> dict
         # §5.1: sessions that count in no figure, with their reason; sessions at another identity
         "incomplete_sessions": [dict(s) for s in raw["incomplete_sessions"]],
         "archived_sessions": [dict(s) for s in raw["archived_sessions"]],
+        # §7.3: the row's two tests against the bar, on its replies' top-token agreement
         "fidelity": raw["fidelity"],
         "top_token": raw["top_token"],
         # §4.8, §7.5: KL, a detail printed only where measured
         "kl": raw["details"]["kl"],
+        # §4.8, §7.2: matched leading tokens, a detail
+        "matched_leading_tokens": raw["details"]["matched_leading_tokens"],
         "security": raw["security"],
         "proved_precision": raw["proved_precision"],
         "proving_batch": raw["proving_batch"],
@@ -307,7 +310,7 @@ def _fidelity(raw: dict[str, Any], at: str, board: str) -> dict[str, Any]:
         "cause": raw["cause"],
         # §7.1: each part of the fidelity run, its record, engine and batching
         "runs": [dict(r) for r in raw["runs"]],
-        # §4.8: each control's KL over the rung's KL windows, the rung's scale
+        # §4.8: each control's matched leading tokens and KL over the rung's KL windows
         "controls": [{"id": c["id"], "kind": c["kind"], "status": c["status"],
                       "mean_prefix": c["mean_prefix"],
                       "kl": figure(c["kl"], f"{at}/controls/{i}/kl", board)}

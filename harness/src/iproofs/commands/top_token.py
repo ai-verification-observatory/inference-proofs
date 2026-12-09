@@ -157,8 +157,13 @@ def reply_sets(
     each control of the level file with stored replies, each row's claimed replies over its
     counted sessions (§7.2); and each set without replies, with why."""
     from iproofs.checks import row_sessions  # noqa: PLC0415
-    from iproofs.fidelity import RUN_RECORD, row_replies, session_replies  # noqa: PLC0415
-    from iproofs.top_token import NO_ROW, control_sets  # noqa: PLC0415
+    from iproofs.fidelity import (  # noqa: PLC0415
+        RUN_RECORD,
+        control_sets,
+        row_replies,
+        session_replies,
+    )
+    from iproofs.top_token import NO_ROW  # noqa: PLC0415
 
     stored = control_sets(root, release, rung.id, rung.controls)
     if stored is None:
@@ -589,20 +594,20 @@ def report(args: argparse.Namespace) -> int:
     """`iproofs top-token report`: prints the rung's figures at its newest run's identity."""
     from iproofs.level import load_level  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
-    from iproofs.top_token import rung_block, runs, top_token_dir  # noqa: PLC0415
+    from iproofs.top_token import rung_block, rung_scores, runs, top_token_dir  # noqa: PLC0415
 
     root = fid._root()
     level = load_level(root, args.level, registry=SchemaRegistry.from_tree(root / "schema"))
     rung = level.rung(args.rung)
     out = top_token_dir(args.results or root / "results", args.release, rung.id)
     stored = runs(out) if out.is_dir() else []
-    if not stored:
+    scored = rung_scores(out, level.request.output_tokens,
+                         str(stored[-1][1]["prompts_digest"])) if stored else None  # fmt: skip
+    if scored is None:
         raise IProofsError(ErrorKind.CONFIG, f"no top-token run stored under {out}")
-    prompts_digest = str(stored[-1][1]["prompts_digest"])
     found, causes = reply_sets(root, args.release, level, rung)
-    block = rung_block(out, level.request.output_tokens, prompts_digest, found, causes,
-                       {c.id: c.kind for c in rung.controls})  # fmt: skip
-    doc = {"rung": rung.id, "release": args.release, "prompts_digest": prompts_digest,
-           **(block or {})}  # fmt: skip
+    block = rung_block(scored, found, causes, {c.id: c.kind for c in rung.controls})
+    doc = {"rung": rung.id, "release": args.release, "prompts_digest": scored.prompts_digest,
+           **block}  # fmt: skip
     print(json.dumps(doc, indent=2))
     return 0

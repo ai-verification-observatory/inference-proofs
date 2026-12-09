@@ -1228,16 +1228,14 @@ def has_faithful(p: Any, row: Any, petals: Any) -> list[str]:
         ("our 8-bit copy", sig(c["q8_0"]["mean"])),
         ("our 4-bit copy", sig(c["q4_k_m"]["mean"])),
     ]
-    if bar.get("display") is not None:
-        scale.append(
-            (
-                f"a copy we damaged on purpose{bar_bits}",
-                f"{sig((c.get(bar.get('control')) or {}).get('mean', bar['display']))}, "
-                "the pass bar every system must beat",
-            )
-        )
+    damaged = (c.get(bar.get("control")) or {}).get("mean")
+    if damaged is not None:
+        scale.append((f"a copy we damaged on purpose{bar_bits}", sig(damaged)))
     said = and_list([f"{scale[0][0]} scores {scale[0][1]}", *(f"{w} {v}" for w, v in scale[1:])])
     out.append(p_(e(f"For scale, we scored other runs on the same prompts: {said}.")))
+    if damaged is not None and bar.get("display") is not None:
+        out.append(p_(e(f"That damaged copy's top-token agreement, {sig(bar['display'])} %, is "
+                        "the pass bar of the Fidelity check every system must beat.")))  # fmt: skip
     out.append(p_(e(proved_sentence(row, f))))
     return out
 

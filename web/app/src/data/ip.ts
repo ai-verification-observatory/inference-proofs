@@ -112,7 +112,8 @@ export const System = z.object({
     percent: z.nullable(z.number()),
     interval: z.nullable(z.array(z.number())),
     n: z.nullable(z.number()),
-    matched_leading_tokens: z.nullable(z.number()),
+    /* the bar of the Fidelity check, the damaged copy's top-token agreement (STANDARD.md §7.3) */
+    bar: z.nullable(z.number()),
   }),
   proved_copy: z.object({
     id: z.nullable(z.string()),

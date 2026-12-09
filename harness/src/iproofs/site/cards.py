@@ -90,9 +90,10 @@ def system(row: Mapping[str, Any], rung: Mapping[str, Any], view: Mapping[str, A
                  "setups": row["one_time_setups"]},
         "device": {**{k: fig(row["device"][name], n) for k, name in DEVICE.items()},
                    "cpu_model": row["device"]["cpu_model"]},
+        # §4.2 #16, and the bar of the FIDELITY check in the same unit (§7.3)
         "fidelity": {"percent": top.get("percent"), "interval": top.get("percent_interval"),
                      "n": top.get("n"),
-                     "matched_leading_tokens": (row.get("fidelity") or {}).get("mean_prefix")},
+                     "bar": ((rung.get("fidelity") or {}).get("bar") or {}).get("percent")},
         "proved_copy": {"id": precision.get("proved"), "words": precision.get("proved_words"),
                         "bits": precision.get("bits"), "scope": precision.get("bits_covers")},
         # §4.2 #19: the publisher's words on soundness at the pin, with their source

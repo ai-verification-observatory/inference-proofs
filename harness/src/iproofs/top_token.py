@@ -22,9 +22,11 @@ tops under `results/<release>/top-token/<rung>/`; this module reads them.
 - `scores-<name>.jsonl` holds one line per scored key, `{"key", "top"}`; `run-<name>.json`
   (schema `top-token-run/1`) the run that wrote it. A key stored twice with other tops stops
   the reader.
-- `rung_block` is what the board prints of a rung (§4.2 #16): each row's figure, and each
-  control's and the reference's own as the rung's scale, at the identity of the rung's newest
-  run (one identity per rung).
+- `rung_scores` reads a rung's stored scores at the identity of its newest run on the rung's
+  prompts (one identity per rung); `rung_block` is what the board prints of a rung (§4.2 #16):
+  each row's figure, and each control's and the reference's own as the rung's scale. The
+  FIDELITY check (§7.3, `iproofs.fidelity`) tests each reply's own agreement
+  (`reply_agreement`) from the same scores.
 """
 
 import hashlib
@@ -32,10 +34,10 @@ import json
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.fidelity import RUN_RECORD, fidelity_dir, read_replies, stored_controls
 from iproofs.serialize import dumps
 
 DIR = "top-token"
@@ -100,6 +102,12 @@ def score(top: Sequence[int], reply: Sequence[int]) -> ReplyScore:
     fresh = [not loop for loop in loop_positions(reply)]
     return ReplyScore(sum(h and f for h, f in zip(hits, fresh, strict=True)), sum(fresh),
                       sum(hits), len(reply))  # fmt: skip
+
+
+def reply_agreement(s: ReplyScore) -> Fraction:
+    """§7.3: one reply's own agreement, its matches at fresh positions over its fresh positions,
+    exact (the first 3 positions are always fresh, so a reply has at least one)."""
+    return Fraction(s.fresh_matches, s.fresh)
 
 
 def interval_seed(ident: str) -> int:
@@ -173,31 +181,6 @@ def runs(folder: Path) -> list[tuple[str, dict[str, object]]]:
     return sorted(found, key=lambda r: (str(r[1].get("started")), r[0]))
 
 
-# ---------------------------------------------------------------- the rung's replies
-
-
-def control_sets(
-    root: Path, release: str, rung: str, controls: Sequence[object]
-) -> tuple[dict[str, list[list[int]]], dict[str, str]] | None:
-    """From the rung's stored fidelity run (§7.1): `reference`, the reference's own replies, and
-    each control of the level file (`controls`) with stored replies, in prompt order; and each
-    control without replies, with why. None when no fidelity run is stored."""
-    base = fidelity_dir(root / "results", release, rung)
-    if not (base / RUN_RECORD).is_file():
-        return None
-    record = json.loads((base / RUN_RECORD).read_text())
-    not_run = record.get("not_run") if isinstance(record.get("not_run"), Mapping) else {}
-    found = {"reference": read_replies(base / "reference.jsonl")}
-    causes: dict[str, str] = {}
-    ref = f"results/{release}/fidelity/{rung}"
-    for spec, replies, cause, _ in stored_controls(base, controls, ref, not_run):
-        if replies is None:
-            causes[str(spec["id"])] = str(cause)
-        else:
-            found[str(spec["id"])] = [list(r) for r in replies]
-    return found, causes
-
-
 # ---------------------------------------------------------------- figures
 
 
@@ -248,37 +231,63 @@ def set_figure(
     return SetFigure(ident, tuple(found))
 
 
-def rung_block(
-    folder: Path,
-    positions: int,
-    prompts_digest: str,
-    sets: Mapping[str, Sequence[Sequence[int]]],
-    causes: Mapping[str, str],
-    kinds: Mapping[str, str],
-) -> dict[str, object] | None:
-    """§4.2 #16 of a rung as the board prints it, from the stored scores at the identity of its
-    newest run made on the rung's prompts (one identity per rung): each row's figure, and each
-    control's (`kinds`: id to honest or damaged, in level-file order) and the reference's own as
-    the rung's scale, a figure or why it has none. `sets` holds the replies, `causes` why a set
-    has none. None when no run on these prompts is stored."""
+@dataclass(frozen=True, slots=True)
+class RungScores:
+    """A rung's stored scores at the identity of its newest run made on the rung's prompts (one
+    identity per rung, §7.4), and the run records read."""
+
+    records: tuple[str, ...]
+    identity: Mapping[str, object]
+    identity_digest: str
+    prompts_digest: str
+    positions: int
+    scores: Mapping[str, Sequence[int]]
+
+    def figure(self, ident: str, replies: Sequence[Sequence[int]]) -> SetFigure:
+        """§7.4 for one set of replies in prompt order, at the rung's identity."""
+        return set_figure(ident, replies, self.scores, self.identity_digest, self.prompts_digest)
+
+
+def rung_scores(folder: Path, positions: int, prompts_digest: str) -> RungScores | None:
+    """The rung's stored scores under `folder` at the identity of its newest run on these
+    prompts; None when no such run is stored."""
     stored = [r for r in runs(folder) if r[1].get("prompts_digest") == prompts_digest]
     if not stored:
         return None
     newest = stored[-1][1]
-    ident = str(newest["identity_digest"])
-    scores = read_scores(folder, positions)
+    identity = newest["identity"]
+    return RungScores(
+        tuple(name for name, _ in stored),
+        identity if isinstance(identity, Mapping) else {},
+        str(newest["identity_digest"]),
+        prompts_digest,
+        positions,
+        read_scores(folder, positions),
+    )
+
+
+def rung_block(
+    scored: RungScores,
+    sets: Mapping[str, Sequence[Sequence[int]]],
+    causes: Mapping[str, str],
+    kinds: Mapping[str, str],
+) -> dict[str, object]:
+    """§4.2 #16 of a rung as the board prints it, from its stored scores: each row's figure, and
+    each control's (`kinds`: id to honest or damaged, in level-file order) and the reference's
+    own as the rung's scale, a figure or why it has none. `sets` holds the replies, `causes` why a
+    set has none."""
 
     def figure(i: str) -> dict[str, object]:
         if i in causes:
             return {"cause": causes[i]}
-        return set_figure(i, sets[i], scores, ident, prompts_digest).record()
+        return scored.figure(i, sets[i]).record()
 
     rows = sorted(i for i in (*sets, *causes) if i != "reference" and i not in kinds)
     return {
-        "records": [name for name, _ in stored],
-        "identity": newest["identity"],
-        "identity_digest": ident,
-        "positions": positions,
+        "records": list(scored.records),
+        "identity": dict(scored.identity),
+        "identity_digest": scored.identity_digest,
+        "positions": scored.positions,
         "ngram": NGRAM,
         "label": LABEL,
         "reference": figure("reference") if "reference" in sets else None,

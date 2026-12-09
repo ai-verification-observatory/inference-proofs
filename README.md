@@ -130,7 +130,7 @@ A system is ranked only when it passes six checks our harness runs ([§6](STANDA
 | **Prompt** | Changing one prompt token (C2) makes the verifier refuse the proof |
 | **Reply** | Every proof covers all 512 reply tokens, and changing the first, the last, or an interior reply token (C1) makes the verifier refuse it |
 | **Verify without weights** | Every verdict comes from a verify call with no GPU and no model file, shown by a file-open trace |
-| **Fidelity** | The proved replies match more leading tokens of the original model than the bar, a deliberately damaged copy |
+| **Fidelity** | On the fresh tokens of the proved replies, the original model picks the proved token more often than it picks the bar's, a deliberately damaged copy's |
 
 Every control trial has an untouched **honest twin** that must be accepted; a refused twin voids the trial. An accepted tampered input prints `failed` only once upstream's own command, outside our adapter, accepts it too ([§6.5](STANDARD.md#65-accepted-tampering)). Flags that weaken a prover's guarantees (such as SASH's `--unsound-skip-*`) appear only in negative-control jobs. Controls C4 to C8 (replay, truncate, bit flip, swap, drop part) are optional details and set no check. None of the checks attempts a forgery: soundness and weight secrecy are not tested empirically.
 

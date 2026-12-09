@@ -423,7 +423,7 @@
       "type": "object"
     },
     "figures": {
-      "$comment": "STANDARD.md §4.2, keyed by the figure's number",
+      "$comment": "STANDARD.md §4.2, keyed by the figure's number (#15 moved to the details, §4.8)",
       "additionalProperties": false,
       "properties": {
         "1": {
@@ -442,9 +442,6 @@
           "$ref": "#/$defs/entry"
         },
         "14": {
-          "$ref": "#/$defs/entry"
-        },
-        "15": {
           "$ref": "#/$defs/entry"
         },
         "16": {
@@ -494,7 +491,6 @@
         "12",
         "13",
         "14",
-        "15",
         "16",
         "17",
         "18",

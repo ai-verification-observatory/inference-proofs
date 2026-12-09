@@ -34,7 +34,6 @@ figures:
   "12": {command: "samplers during prove", field: "run.json#/metrics prove_gpu_util_mean, prove_gpu_memory_peak, prove_cpu_seconds, prove_host_memory_peak_anon; manifest.json#/machine/cpu/model", evidence: {run: "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1"}}
   "13": {command: "verify (boundary-grid), on verifier-cpu-hosted", field: "reverify/reverify.json#/proofs/*/seconds", evidence: null}  # stored re-verifies bound 8 verifier CPUs of cpu-xl
   "14": {command: "the release watcher", field: "run.json#/metrics/proof_bytes_per_request", evidence: {run: "2026-11-27-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1"}}
-  "15": {command: "none beyond the accepted replies", field: "board row fidelity, from the rung's fidelity run records", evidence: null}
   "16": {command: "none beyond the accepted replies", field: "board row top_token, from the rung's top-token scores (iproofs top-token run, a rung job)", evidence: null}
   "17": {command: "the six checks", field: "board.json row checks", evidence: null}
   "18": {command: "none: properties.yaml at the pin", field: "board.json row glyph", evidence: null}
@@ -46,7 +45,7 @@ checks:
   PROMPT: {command: "verify on a changed prompt", field: "controls C2", evidence: null}
   REPLY: {command: "mutate_reply, verify", field: "controls C1", evidence: {test: "systems/sash/tests/test_sash_level1.py::test_c1_mutated_proof_is_refused_by_the_grid"}}
   VERIFY: {command: "verify with no GPU and no model file", field: "reverify/verify-trace", evidence: null}
-  FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records", evidence: null}
+  FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records and top-token scores (§7.3)", evidence: null}
 time_limits_s:
   prover-h200-hosted: {info: 600, setup: 600, commit: 19200, prove: 37200, verify: 22800, perturb: null, mutate_reply: null}
   verifier-cpu-hosted: {verify: 6600, mutate_reply: null}

@@ -21,6 +21,7 @@ from fixtures.board import (
     properties2,
     quote,
     three_sessions,
+    top_token,
 )
 from iproofs.board import build_board
 from iproofs.fidelity import SignFlipRule, StoredControl, build_fidelity
@@ -546,7 +547,8 @@ def fdoc(row: list[int], *, q8: str = "ok", q4: str = "ok",
     [6]*5, q8_0 [4]*5, q4_k_m [2]*5 (`scores`), so T_green = (6 + 4) / 2 = 5 and T_upper = 3;
     q2_k [0]*5 sets the bar. `q4` is ok, failed or none (no Q4_K_M control). The step tests' p
     by hand: d_i = 2 s_i - (a_i + b_i), all five equal; d > 0 gives p = 1/32 (only the observed
-    sign vector reaches the sum), d <= 0 gives p = 1 (every vector reaches it)."""
+    sign vector reaches the sum), d <= 0 gives p = 1 (every vector reaches it). The check's
+    state is given to the petal: no top-token scores are needed here."""
     r, a, b = scores
     n = len(row)
     specs = [
@@ -557,7 +559,8 @@ def fdoc(row: list[int], *, q8: str = "ok", q4: str = "ok",
                    None if q4 == "ok" else "the build failed")] if q4 != "none" else []),
         control("q2_k", "damaged", "quantize", "Q2_K", [0] * n),
     ]  # fmt: skip
-    return build_fidelity(RULE, reference(n), specs, {SYSTEM: replies(row)}, engine=ENGINE)
+    return build_fidelity(RULE, reference(n), specs, {SYSTEM: replies(row)}, engine=ENGINE,
+                          scored=None)  # fmt: skip
 
 
 def fm(doc: dict[str, object] | None, state: str = "held", policy: str | None = "exact_match",
@@ -621,9 +624,9 @@ def test_fm_steps_hand_counted() -> None:
 def test_four_of_fifteen_diverging_at_the_first_token_is_not_green() -> None:
     """An exact rerun (512 on every prompt), Q8_0 at 480 and Q4_K_M at 300 on every prompt:
     T_green = (512 + 480) / 2 = 496, T_upper = (480 + 300) / 2 = 390. The row matches on 11
-    prompts and diverges at the first token on 4 (score 0, mean 375.5): it held over the bar
-    (q2_k at 10), but d_green = 2 s - 992 sums to 11 * 32 - 4 * 992 < 0 and d_upper =
-    2 s - 780 to 11 * 244 - 4 * 780 < 0, so neither threshold is shown: not green."""
+    prompts and diverges at the first token on 4 (score 0, mean 375.5). With the check held,
+    d_green = 2 s - 992 sums to 11 * 32 - 4 * 992 < 0 and d_upper = 2 s - 780 to
+    11 * 244 - 4 * 780 < 0, so neither threshold is shown: not green."""
     n = 15
     specs = [
         control("reference-2", "honest", "rerun", None, [512] * n),
@@ -632,9 +635,8 @@ def test_four_of_fifteen_diverging_at_the_first_token_is_not_green() -> None:
         control("q2_k", "damaged", "quantize", "Q2_K", [10] * n),
     ]
     doc = build_fidelity(RULE, reference(n), specs, {SYSTEM: replies([512] * 11 + [0] * 4)},
-                         engine=ENGINE)  # fmt: skip
+                         engine=ENGINE, scored=None)  # fmt: skip
     row = doc["rows"][SYSTEM]  # type: ignore[index]
-    assert row["state"] == "held"
     assert doc["steps"]["green"]["value"] == 496.0  # type: ignore[index]
     assert doc["steps"]["upper"]["value"] == 390.0  # type: ignore[index]
     assert row["step_tests"]["green"]["p"] >= 0.5
@@ -689,8 +691,9 @@ def test_properties_problems() -> None:
 def test_board_glyph(tmp_path: Path) -> None:
     """The 8B row with a properties/2 file (proved [130, 128] per proof, no_trusted_party not
     stated), one reply per proof (granularity request, batch 1), an exact-match claim card, and
-    the rung's fidelity records: rerun 510, Q8_0 480, Q4_K_M 450 on all 15 prompts, T_green =
-    (510 + 480) / 2 = 495; the row's 512s give d_green = 34 on each prompt, p = 1 / 2^15."""
+    the rung's fidelity records and top-token scores (FIDELITY held): rerun 510, Q8_0 480,
+    Q4_K_M 450 matched leading tokens on all 15 prompts, T_green = (510 + 480) / 2 = 495; the
+    row's 512s give d_green = 34 on each prompt, p = 1 / 2^15."""
     tree = Tree(tmp_path)
     system = tmp_path / "systems" / SYSTEM
     card = {"system": SYSTEM, "configuration": "default", "card_version": 1,
@@ -706,6 +709,7 @@ def test_board_glyph(tmp_path: Path) -> None:
     system.joinpath("properties.yaml").write_text(json.dumps(
         properties2(bound={"unit": "proof"}, trust={"rests_on": "not_stated"})))  # fmt: skip
     fidelity(tree)
+    top_token(tree)
     board = build_board(tree.root, RELEASE, tree.level, standard="f" * 40)
     assert SchemaRegistry.from_tree(ROOT / "schema").errors("board/2", board) == []
     (r,) = board["rungs"][1]["rows"]  # type: ignore[index]

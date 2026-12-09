@@ -124,7 +124,7 @@ export function Fidelity({ c }: { c: Ctx }) {
                   <span className="muted">not measured</span>
                 ) : (
                   <>
-                    <b className="data">{check.me}</b> <span className="muted">tokens</span>
+                    <b className="data">{check.me}</b> <span className="muted">%</span>
                   </>
                 )}
               </dd>
@@ -133,12 +133,12 @@ export function Fidelity({ c }: { c: Ctx }) {
               <div>
                 <dt>pass bar</dt>
                 <dd>
-                  <b className="data">{check.bar}</b> <span className="muted">tokens</span>
+                  <b className="data">{check.bar}</b> <span className="muted">%</span>
                 </dd>
               </div>
             )}
           </dl>
-          <p className="prover-note">matched leading tokens, mean</p>
+          <p className="prover-note">top-token agreement at fresh positions</p>
         </Four>
         {kl ? (
           <Four label="KL to the reference">

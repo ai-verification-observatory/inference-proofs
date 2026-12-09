@@ -1478,8 +1478,8 @@ def fidelity_facts(
         return {"value": value, "display": tenth(value), "controls": list(found), "shown": shown}
 
     bar = _m(doc.get("bar"))
-    found = bar.get("mean_prefix")
-    bar_mean = tenth(float(found)) if isinstance(found, int | float) else None
+    found = bar.get("percent")  # §7.3: the bar is set on top-token agreement, in percent
+    bar_percent = tenth(float(found)) if isinstance(found, int | float) else None
     q8 = means.get("q8_0")
     rerun = next((str(_m(c).get("id")) for c in _list(doc.get("controls"))
                   if c.get("recipe") == "rerun"), None)  # fmt: skip
@@ -1490,7 +1490,7 @@ def fidelity_facts(
         "display": tenth(mean),
         "controls": controls,
         "rerun": rerun,
-        "bar": {"control": bar.get("control"), "display": bar_mean},
+        "bar": {"control": bar.get("control"), "display": bar_percent},
         "upper": threshold("upper", upper_ids, upper_shown),
         "green": threshold("green", green_ids, green_shown),
         "rerun_engine": _m(doc.get("engine")).get("tool"),

@@ -1,9 +1,9 @@
 /* Fidelity: the share of same tokens, this prover among the quantized copies, on one scale; the cells (the proved copy,
-   the Fidelity check, KL to the original weights). The share is printed as the card prints
-   it: one decimal (the fold's table keeps the stored digits). */
+   the Fidelity check with this prover's share and the bar's, KL to the original weights). The share is printed as the
+   card prints it: one decimal (the fold's table keeps the stored digits). */
 import { pct as pctFig } from '../../lib/format';
 import type { Ctx } from './ctx';
-import { count, plain, sig, stateOf, vfig } from './figures';
+import { count, plain, stateOf, vfig } from './figures';
 import { copyTerm } from './names';
 import { type PctScale, pctScale } from './scale';
 
@@ -63,8 +63,8 @@ export function fidelityView(c: Ctx): FidelityView {
   const f = s.fidelity;
   const st = stateOf(s.checks.find((x) => x.id === 'fidelity')?.state);
   const pr = row?.precision;
-  const barId = vr?.fidelity?.bar?.control;
-  const bar = barId ? ((vr?.fidelity?.controls ?? []).find((x) => x.id === barId)?.mean_prefix ?? null) : null;
+  /* §7.3: the check tests the row's top-token agreement against the bar's, in the same unit */
+  const bar = vr?.fidelity?.bar?.percent ?? null;
   const nf = pr?.number_format;
   /* §7.5: the KL the system's own code gives, where it gives one */
   const klv = vfig(row?.kl);
@@ -81,8 +81,8 @@ export function fidelityView(c: Ctx): FidelityView {
       check: {
         word: st[0],
         ink: `is-${st[1]}`,
-        me: f.matched_leading_tokens == null ? null : sig(f.matched_leading_tokens),
-        bar: bar == null ? null : sig(bar),
+        me: f.percent == null ? null : pct(f.percent),
+        bar: bar == null ? null : pct(bar),
       },
       kl: klv ? { n: klv.num, unit: klv.unit, count: klv.n, note: row?.kl?.note ?? null } : null,
     },

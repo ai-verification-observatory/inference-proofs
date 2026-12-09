@@ -104,8 +104,8 @@ export const viewGlyph = {
   sources: opt(z.array(z.unknown())),
 };
 
-/* the row's fidelity: the matched leading tokens and their test against the bar */
-export const viewRowFidelity = { n: opt(num), mean_prefix: opt(num), p_above_bar: opt(num) };
+/* the row's FIDELITY test against the bar on its replies' top-token agreement (STANDARD.md §7.3) */
+export const viewRowFidelity = { n: opt(num), p_above_bar: opt(num) };
 /* a KL figure held as an object */
 export const viewKl = { value: opt(num), ...viewFigure };
 
@@ -203,6 +203,8 @@ export const viewRow = {
   ),
   /* §7.5: the KL the system's own code gives, a detail printed only where measured */
   kl: opt(z.object({ value: opt(num), unit: opt(str), n: opt(num), note: opt(str), source: opt(str) })),
+  /* §4.8, §7.2: the row's matched leading tokens, a detail */
+  matched_leading_tokens: opt(z.object({ n: num, mean_prefix: num })),
   machine: opt(
     z.object({
       sessions: opt(num),
@@ -285,7 +287,7 @@ export const viewRung = {
   ),
   fidelity: opt(
     z.object({
-      bar: opt(z.object({ control: str })),
+      bar: opt(z.object({ control: str, percent: num })),
       controls: opt(z.array(z.object({ id: str, kind: str, mean_prefix: opt(num), kl: opt(KlFig) }))),
       runs: opt(z.array(z.object({ engine: str, part: opt(str), slots: opt(num) }))),
     }),

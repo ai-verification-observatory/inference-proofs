@@ -32,7 +32,7 @@ export const View = z.object({
               }),
             ),
           ),
-          /* the row's matched leading tokens and their test against the bar */
+          /* the row's FIDELITY test against the bar, on top-token agreement */
           fidelity: z.optional(z.nullable(z.object(viewRowFidelity))),
           /* a prover's page (data/prover.ts) */
           ...viewRow,
