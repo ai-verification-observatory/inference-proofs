@@ -1,0 +1,110 @@
+# DeepProve's plan (STANDARD.md §10): where each figure and check comes from, the time limit of
+# every call, and the campaign's jobs. null is an entry not known yet: `iproofs plan check --job
+# ID` refuses a paid job while any entry it rests on is null. Limits are at least 3 times the
+# slowest stored call of their profile, which `iproofs plan check` prints beside each (§10.2).
+schema: "plan/1"
+system: "deepprove"
+kind: "prover"
+standard: null
+identity:
+  upstream: {repository: "https://github.com/Lagrange-Labs/deep-prove", commit: "099797630784ee3868d5755de439c2826439f4ff"}
+  image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+  model: "gpt-2"
+  shape: "l1-gpt2-p512-o512"
+# two setups of one build wrote different vks and pks (README.md §Open items, 1)
+setup_deterministic: false
+voids:
+  image: "a new base digest voids the setup and every session; an image rebuilt over the same base keeps both (§11.1)"
+  adapter: "a change to the setup, commit or prove arguments voids the setup and the sessions keyed on them; a change to mutate_reply voids C1 only"
+  harness: "nothing stored: the harness commit is recorded, never keyed"
+hardware:
+  publisher_measures: {device: "cpu", source: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/README.md#L277-L296 (24-core AMD EPYC 9254)"}
+  probe_gpu_util_mean: 4.25  # mean NVML use over prove, 2026-12-08 sessions (4.41, 4.45, 3.88)
+  cpu_build: {state: "documented", source: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/README.md#L86-L92"}
+  choice: null
+profiles: {run: "prover-h200-hosted", verify: "verifier-cpu-hosted", probe: ["prover-h200-hosted"]}
+generation: {how: "phase", phase: "generate", upstream_line: "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L527-L530 to #L615-L637"}
+figures:
+  "1": {command: "prove", field: "run.json#/events, prove.start to the last proof.released", evidence: {run: "2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  "2": {command: "prove, phase generate", field: "run.json#/adapter_phases/prove/generate", evidence: {run: "2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  "3": {command: "none: figure 1 less figure 2", field: "board.json row proving_seconds_per_reply", evidence: null}
+  "4": {command: "none: figure 1 over the baseline, in USD", field: "board.json row total_multiple", evidence: null}
+  "5": {command: "none: figure 3 over the baseline, in USD", field: "board.json row proving_multiple", evidence: null}
+  "6": {command: "none: the workload", field: "workloads/l1-gpt2-p512-o512.yaml#/shape/batch_size", evidence: null}
+  "7": {command: "setup, commit (upstream's setup runs inside commit)", field: "setup.json#/steps", evidence: {run: "2026-12-08-setup-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  "8": {command: "none: figures 7 and 1", field: "board.json row one_time_mark_replies", evidence: null}
+  "9": {command: "ref-serve ladder (rung job)", field: "the rung's baseline", evidence: null}
+  "10": {command: "none: 512 over figure 1", field: "board.json row proved_tokens_per_second", evidence: null}
+  "11": {command: "ref-serve ladder (rung job)", field: "the rung's served rate", evidence: null}
+  "12": {command: "samplers during prove", field: "run.json#/metrics prove_gpu_util_mean, prove_gpu_memory_peak, prove_cpu_seconds, prove_host_memory_peak_anon; manifest.json#/machine/cpu/model", evidence: {run: "2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  "13": {command: "verify (deep-prove-cli, CPU build), on verifier-cpu-hosted", field: "reverify/reverify.json#/proofs/*/seconds", evidence: {run: "2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  "14": {command: "the release watcher", field: "run.json#/metrics/proof_bytes_per_request", evidence: {run: "2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  "15": {command: "none beyond the accepted replies", field: "board row fidelity, from the rung's fidelity run records", evidence: null}
+  "16": {command: "none beyond the accepted replies", field: "board row top_token, from the rung's top-token scores (iproofs top-token run, a rung job)", evidence: null}
+  "17": {command: "the six checks", field: "board.json row checks", evidence: null}
+  "18": {command: "none: properties.yaml at the pin", field: "board.json row glyph", evidence: null}
+  "19": {command: "none: claim.yaml at the pin", field: "claim.yaml#/security", evidence: null}
+  "20": {command: "none: the publisher's documents at the pin", field: "claim.yaml#/precision", evidence: null}
+checks:
+  RUN: {command: "commit, prove", field: "run.json#/status, #/failure", evidence: {run: "2026-12-08-deepprove-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
+  MODEL: {command: "perturb, then commit and prove on W'", field: "controls C3, P1", evidence: {test: "systems/deepprove/tests/test_deepprove_level1.py::test_p1_upstream_refuses_w_prime_against_the_committed_pk"}}
+  PROMPT: {command: "verify on a changed prompt", field: "controls C2", evidence: {test: "systems/deepprove/tests/test_deepprove_level1.py::test_c2_the_request_reaches_upstream_and_a_changed_one_is_rejected"}}
+  REPLY: {command: "mutate_reply, verify", field: "controls C1", evidence: {test: "systems/deepprove/tests/test_deepprove_level1.py::test_c1_a_changed_reply_is_rejected"}}
+  VERIFY: {command: "verify with no GPU and no model file", field: "reverify/verify-trace", evidence: {test: "systems/deepprove/tests/test_deepprove_level1.py::test_verify_accepts_the_honest_proof_and_opens_no_model"}}
+  FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records", evidence: null}
+# slowest stored, 2026-12-08: commit 201.9 s (the setup's), prove 5295.4 s (session 1's five
+# calls), verify 20.5 s in the session and 40.1 s on verifier-cpu-hosted; perturb and
+# mutate_reply are not timed in the stored records
+time_limits_s:
+  prover-h200-hosted: {info: 600, setup: 600, commit: 1200, prove: 16200, verify: 600, perturb: null, mutate_reply: null}
+  verifier-cpu-hosted: {verify: 600, mutate_reply: null}
+campaign:
+  release: "v1.1"
+  in_flight: null
+  bucket_quota_bytes: null
+  platform_max_timeout_s: null
+  round_trip: null
+  anonymous_pull: null
+jobs:
+  - id: "setup-1"
+    computes: "one setup under the ceremony file, run by commit; its pk and vk are stored for the sessions to restore"
+    mode: "setup"
+    args: ["deepprove", "l1-gpt2-p512-o512:level=L1"]
+    flavor: "h200"
+    profile: "prover-h200-hosted"
+    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+    timeout_s: null
+    estimate_s: null
+    saves_partial: false
+    counted: false
+    probe: false
+    expected_bytes: 9207053593  # gpt2.pk 9,207,004,960 B and gpt2.vk 48,633 B; autotune cache not counted yet
+    repeats: null
+  - id: "session-1"
+    computes: "one counted session of slot 1, loading the stored setup; its proofs are kept and W' is committed in the session for P1"
+    mode: "run"
+    args: ["deepprove", null]  # l1-gpt2-p512-o512:1:level=L1:session=1:keep-proofs:perturbed:setup=<the stored setup>
+    flavor: "h200"
+    profile: "prover-h200-hosted"
+    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+    timeout_s: null
+    estimate_s: null
+    saves_partial: true
+    counted: true
+    probe: false
+    expected_bytes: 72899603  # 5 proofs, 72,899,603 B in session 1 of 2026-12-08; W' commit files and raw output not counted yet
+    repeats: null
+  - id: "reverify-1"
+    computes: "every kept proof of session 1 verified on verifier-cpu-hosted with no GPU and no model file"
+    mode: "reverify"
+    args: ["deepprove", null]  # the stored run path, once session 1 is stored
+    flavor: "cpu-xl"
+    profile: "verifier-cpu-hosted"
+    image: "ghcr.io/ai-verification-observatory/deepprove@sha256:837aa45b63ed6f784046859d02e2c65d3b5f8438faec34dd3888cbaa1f88130d"
+    timeout_s: null
+    estimate_s: null
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: 0
+    repeats: null

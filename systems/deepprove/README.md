@@ -219,7 +219,7 @@ Choices made here:
 - `forbidden_flags: ["--kzg-trapdoor-file"]` ([`srs.rs` L134-L137][U-trap]). The adapter never passes it.
 - `image`: `ghcr.io/ai-verification-observatory/deepprove`, at the manifest digest the `images` workflow emits.
 - `base`: the image the 2026-12-08 sessions ran (`837aa45b…`), which `Dockerfile.adapter` layers this checkout's adapter files over (STANDARD.md §11.1, §11.4); `identity`: the legacy prover identity of the 2026-12-08 sessions (§11.4); `w_prime`: the W' digest of their control suite (§6.2); `generation_phase: generate` ([§The steps of a prove call](#the-steps-of-a-prove-call)).
-- Time limits: DeepProve has no `plan.yaml` yet, and the harness has no default call limit, so the runner refuses its calls until one gives each call a limit per profile (STANDARD.md §10.2), from the 2026-12-08 runs' times ([§Machine](#machine)).
+- Time limits: per call and profile in [`plan.yaml`](plan.yaml) (STANDARD.md §10.2, [§Plan](#plan)).
 
 [U-iopmod]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/iop/mod.rs#L64-L80
 
@@ -335,3 +335,14 @@ The CPU tests in `systems/deepprove/tests/` run the entrypoint in process with `
 [U-xl]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/bin/extract_logits.rs#L333-L374
 [U-adapt]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/zkml/src/model/llm.rs#L287-L306
 [U-im549]: https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/deep-prove/src/bin/worker/immediate.rs#L549-L551
+
+## Plan
+
+[`plan.yaml`](plan.yaml) is this system's plan (STANDARD.md §10): for each of the 20 figures of §4.2 and each of the six checks, the upstream command at the pin, the record field it fills and the evidence (a test or a stored run); the time limit of every call per profile (§10.2); and the campaign's jobs. `uv run iproofs plan check systems/deepprove/plan.yaml` prints each limit beside the slowest stored call it guards, each job's cost and the campaign's total, and names every entry still empty. No paid job launches while an entry it rests on is empty (§13).
+
+- Sessions run on `prover-h200-hosted`; every timed verify runs on `verifier-cpu-hosted` from the kept proofs (§6.4).
+- Limits are 3 times the slowest stored call of 2026-12-08, rounded up to 600 s: `prove` 16,200 s (session 1's five calls took 5,295.4 s), `commit` 1,200 s (the setup's, 201.9 s), `verify` 600 s on either profile (40.1 s on the CPU verifier). `perturb` and `mutate_reply` were not timed in those records, so their limits are empty.
+- Upstream publishes its figures on a 24-core CPU machine and documents a CPU build. The stored sessions' mean GPU use over `prove` (`hardware.probe_gpu_util_mean`, 4.25 %) is below the 25 % of §4.6, so the profile is chosen by the probe of §10.4 on each candidate; the choice (`hardware.choice`) is still empty.
+- Generation is the adapter-reported prove phase `generate` ([§The steps of a prove call](#the-steps-of-a-prove-call)); proving is the rest of the call.
+- One setup job runs upstream's setup inside `commit` and stores the 9.2 GB pk; each session restores it. Two setups of one build wrote different keys ([§Open items](#open-items), 1), so `setup_deterministic` is false and a session keys on the setup it loaded (§11.2).
+- Each counted session keeps its proofs and commits W′ in the same job for P1; a re-verify job per session verifies them on the CPU verifier.
