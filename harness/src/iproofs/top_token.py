@@ -17,6 +17,8 @@ tops under `results/<release>/top-token/<rung>/`; this module reads them.
 - `scores-<name>.jsonl` holds one line per scored key, `{"key", "top"}`; `run-<name>.json`
   (schema `top-token-run/1`) the run that wrote it. A key stored twice with other tops stops
   the reader.
+- `rung_block` is what the board prints of a rung (§4.2 #16): each control's, each row's and the
+  reference's own figure at the identity of the rung's newest run (one identity per rung).
 - Adoption (§7.4): the controls scored this way separate when every damaged control's mean is
   below every honest control's mean (`separates`); each honest-over-damaged pair's sign-flip
   p (§7.3) is printed beside it (`adoption`).
@@ -30,14 +32,22 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.fidelity import PairTest, SignFlipRule, beats, mean
+from iproofs.fidelity import (
+    RUN_RECORD,
+    PairTest,
+    SignFlipRule,
+    beats,
+    fidelity_dir,
+    mean,
+    read_replies,
+    stored_controls,
+)
 from iproofs.serialize import dumps
 
 DIR = "top-token"
 RUN_SCHEMA = "top-token-run/1"
 LABEL = "the original model's choice at each proved token"  # §7.4
-# §7.3: the ids of top-token pairs are prefixed, so no draw is shared with §7.2's tests
-SEED_PREFIX = "teacher_forced/"
+NO_ROW = "no counted session with accepted replies in every slot"
 INTERVAL_RESAMPLES = 10_000  # §7.4: bootstrap resamples of the replies
 INTERVAL_TAIL = 250  # resample means left out below and above: 2.5 % of 10,000 on each side
 
@@ -141,6 +151,31 @@ def runs(folder: Path) -> list[tuple[str, dict[str, object]]]:
     return sorted(found, key=lambda r: (str(r[1].get("started")), r[0]))
 
 
+# ---------------------------------------------------------------- the rung's replies
+
+
+def control_sets(
+    root: Path, release: str, rung: str, controls: Sequence[object]
+) -> tuple[dict[str, list[list[int]]], dict[str, str]] | None:
+    """From the rung's stored fidelity run (§7.1): `reference`, the reference's own replies, and
+    each control of the level file (`controls`) with stored replies, in prompt order; and each
+    control without replies, with why. None when no fidelity run is stored."""
+    base = fidelity_dir(root / "results", release, rung)
+    if not (base / RUN_RECORD).is_file():
+        return None
+    record = json.loads((base / RUN_RECORD).read_text())
+    not_run = record.get("not_run") if isinstance(record.get("not_run"), Mapping) else {}
+    found = {"reference": read_replies(base / "reference.jsonl")}
+    causes: dict[str, str] = {}
+    ref = f"results/{release}/fidelity/{rung}"
+    for spec, replies, cause, _ in stored_controls(base, controls, ref, not_run):
+        if replies is None:
+            causes[str(spec["id"])] = str(cause)
+        else:
+            found[str(spec["id"])] = [list(r) for r in replies]
+    return found, causes
+
+
 # ---------------------------------------------------------------- figures
 
 
@@ -224,11 +259,11 @@ class Adoption:
 def adoption(controls: Sequence[tuple[str, SetFigure]], rule: SignFlipRule) -> Adoption:
     """§7.4: the adoption check over the controls (kind, figure), in level-file order. It
     passes only when every control is scored and they separate; a control without a figure
-    takes no part in the means and pairs. Pair ids carry `SEED_PREFIX` (§7.3)."""
+    takes no part in the means and pairs."""
     scored = [(kind, f) for kind, f in controls if f.cause is None and f.scores]
     means = {f.ident: sum(f.scores) / len(f.scores) for _, f in scored}
     pairs = tuple(
-        beats(SEED_PREFIX + h.ident, list(h.scores), SEED_PREFIX + d.ident, list(d.scores), rule)
+        beats(h.ident, list(h.scores), d.ident, list(d.scores), rule)
         for hk, h in scored if hk == "honest"
         for dk, d in scored if dk == "damaged"
     )  # fmt: skip
@@ -236,3 +271,49 @@ def adoption(controls: Sequence[tuple[str, SetFigure]], rule: SignFlipRule) -> A
         [(kind, means[f.ident]) for kind, f in scored]
     )
     return Adoption(passed, means, pairs)
+
+
+def _printed(figure: SetFigure) -> dict[str, object]:
+    """A set's figure as the board prints it: its scores stay in the stored lines."""
+    found = figure.record()
+    found.pop("scores", None)
+    found.pop("id")
+    return found
+
+
+def rung_block(
+    folder: Path,
+    positions: int,
+    prompts_digest: str,
+    sets: Mapping[str, Sequence[Sequence[int]]],
+    causes: Mapping[str, str],
+    kinds: Mapping[str, str],
+) -> dict[str, object] | None:
+    """§4.2 #16 of a rung as the board prints it, from the stored scores at the identity of its
+    newest run made on the rung's prompts (one identity per rung): the reference's own replies,
+    each control (`kinds`: id to honest or damaged, in level-file order) and each row, a figure
+    or why it has none. `sets` holds the replies, `causes` why a set has none. None when no run
+    on these prompts is stored."""
+    stored = [r for r in runs(folder) if r[1].get("prompts_digest") == prompts_digest]
+    if not stored:
+        return None
+    newest = stored[-1][1]
+    ident = str(newest["identity_digest"])
+    scores = read_scores(folder, positions)
+
+    def figure(i: str) -> dict[str, object]:
+        if i in causes:
+            return {"cause": causes[i]}
+        return _printed(set_figure(i, sets[i], scores, ident, prompts_digest, positions))
+
+    rows = sorted(i for i in (*sets, *causes) if i != "reference" and i not in kinds)
+    return {
+        "records": [name for name, _ in stored],
+        "identity": newest["identity"],
+        "identity_digest": ident,
+        "positions": positions,
+        "label": LABEL,
+        "reference": figure("reference") if "reference" in sets else None,
+        "controls": [{"id": i, "kind": k, **figure(i)} for i, k in kinds.items()],
+        "rows": {system: figure(system) for system in rows},
+    }

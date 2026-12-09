@@ -475,7 +475,6 @@ class AdapterOut(Document):
     mutate_reply_digest: str | None = None  # info, the module C1 keys on (§11.1)
     perturbation: Mapping[str, object] | None = None  # perturb, §6.2
     mutated: Mapping[str, object] | None = None  # mutate_reply, §6.2
-    scores: Mapping[str, object] | None = None  # score, §7.4
     kernels: Mapping[str, object] | None = None  # commit and prove: a device-kernel store
 
 

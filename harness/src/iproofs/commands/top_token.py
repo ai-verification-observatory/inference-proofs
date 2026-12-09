@@ -38,7 +38,6 @@ if TYPE_CHECKING:
 
 REQUESTS = "top-token-requests.jsonl"  # in the job's io directory, outside io/top-token
 SCORES_CAP = 256 << 20  # bytes of scores.jsonl read back from the image
-NO_ROW = "no counted session with accepted replies in every slot"
 
 
 def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command: Command) -> None:
@@ -127,30 +126,14 @@ def reply_sets(
     each control of the level file with stored replies, each row's claimed replies over its
     counted sessions (§7.2); and each set without replies, with why."""
     from iproofs.checks import row_sessions  # noqa: PLC0415
-    from iproofs.fidelity import (  # noqa: PLC0415
-        RUN_RECORD,
-        fidelity_dir,
-        read_replies,
-        row_replies,
-        session_replies,
-        stored_controls,
-    )
+    from iproofs.fidelity import RUN_RECORD, row_replies, session_replies  # noqa: PLC0415
+    from iproofs.top_token import NO_ROW, control_sets  # noqa: PLC0415
 
-    base = fidelity_dir(root / "results", release, rung.id)
-    if not (base / RUN_RECORD).is_file():
-        raise IProofsError(ErrorKind.CONFIG, f"no {base / RUN_RECORD}: the rung's fidelity run "
-                           "(§7.1) is not stored")  # fmt: skip
-    record = json.loads((base / RUN_RECORD).read_text())
-    found = {"reference": read_replies(base / "reference.jsonl")}
-    causes: dict[str, str] = {}
-    not_run = record.get("not_run") if isinstance(record.get("not_run"), Mapping) else {}
-    ref = f"results/{release}/fidelity/{rung.id}"
-    for spec, replies, cause, _ in stored_controls(base, rung.controls, ref, not_run):
-        ident = str(spec["id"])
-        if replies is None:
-            causes[ident] = str(cause)
-        else:
-            found[ident] = [list(r) for r in replies]
+    stored = control_sets(root, release, rung.id, rung.controls)
+    if stored is None:
+        raise IProofsError(ErrorKind.CONFIG, f"no {RUN_RECORD} under results/{release}/fidelity/"
+                           f"{rung.id}: the rung's fidelity run (§7.1) is not stored")  # fmt: skip
+    found, causes = stored
     for system in sorted(rung.workloads):
         sessions = row_sessions(root, release, level, rung.id, system)
         by_slot = {slot: replies for slot, s in sessions.counted.items()

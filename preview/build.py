@@ -13,13 +13,12 @@ filled, STANDARD.md §5.1).
 slot-3, the 2026-12-04 jobs: slot-1 carries the merged control suite, every slot its CPU
 re-verify), and `preview/ref-serve/` the rung's serving ladder run. Each is a run directory as its
 job wrote it, without the proof bytes. `preview/fidelity/gpt-2/` holds the rung's fidelity run
-(the reference's replies, the controls' and the KL logs, §7). `preview/teacher-forced/gpt-2/`
-holds the rung's top-token passes by the old definition (§7.4: the controls' engines on the
-reference reply): each run's record, the top token at every position of every prompt, and the KL
-values measured from the passes' lists. `preview/top-token/gpt-2/` holds the rung's scores by the
-new definition (`iproofs top-token run` on the CPU reference image: the reference's top token at
-each position of each control's and row's own replies) and `preview/teacher-forced-cpu/gpt-2/`
-the old definition run on the same CPU build: together, §7.4's adoption check.
+(the reference's replies, the controls' and the KL logs, §7). `preview/top-token/gpt-2/` holds
+the rung's top-token scores (`iproofs top-token run` on the CPU reference image: the reference's
+top token at each position of each control's and row's own replies, §7.4).
+`preview/teacher-forced/gpt-2/` and `preview/teacher-forced-cpu/gpt-2/` hold the passes of the
+definition §7.4 replaced (the controls' engines on the reference reply, on the CUDA and the CPU
+build): the old side of §7.4's adoption check, read by nothing here.
 
 1. Copies the tree (PATH, default this repository) to OUT/tree, excluding dependencies,
    caches, site build and browser test output, and other Git worktrees nested in the checkout.
@@ -32,10 +31,8 @@ the old definition run on the same CPU build: together, §7.4's adoption check.
    `iproofs results import`, in the order of their directory names. Each rung directory of
    `preview/fidelity` is copied to results/v1.0/fidelity/; the board scores the sessions now in
    the copy against it when it is built (§7.2, §7.3). Each rung directory of
-   `preview/teacher-forced` goes to results/v1.0/teacher-forced/ and is scored the same way
-   (`iproofs fidelity score --part teacher-forced`, which writes its teacher-forced.json).
-   Each rung directory of `preview/top-token` goes to results/v1.0/top-token/, where
-   `iproofs top-token report` reads it.
+   `preview/top-token` goes to results/v1.0/top-token/, where the board and
+   `iproofs top-token report` read it (§7.4).
 3. Builds the board (`iproofs release board v1.0 --standard COMMIT`, the checkout's last commit of
    STANDARD.md, written to OUT/tree/releases/v1.0/board.json), prints each row's figures of §4.2
    as the board stores them and the figures an incomplete row lacks, and writes the site's data
@@ -143,19 +140,6 @@ def copy_fidelity(tree: Path) -> list[str]:
     return done
 
 
-def score_teacher_forced(tree: Path, iproofs: Any) -> list[str]:
-    """Each rung of preview/teacher-forced: its passes' records into the copy's
-    results/v1.0/teacher-forced, then §7.4 from them, the rung's stored reference replies and
-    the sessions the copy holds. The KL values are the stored kl.json's."""
-    done = []
-    for src in sorted(p for p in (HERE / "teacher-forced").iterdir() if p.is_dir()):
-        shutil.copytree(src, tree / "results" / "v1.0" / "teacher-forced" / src.name)
-        iproofs("fidelity", "score", "--part", "teacher-forced", "--level", "L1",
-                "--rung", src.name, "--release", "v1.0")  # fmt: skip
-        done.append(src.name)
-    return done
-
-
 def copy_top_token(tree: Path) -> list[str]:
     """Each rung of preview/top-token: its runs and scores into the copy's
     results/v1.0/top-token (§7.4)."""
@@ -207,7 +191,6 @@ def main() -> None:
 
     print("runs imported:", ", ".join(import_runs(tree, iproofs)))
     print("fidelity runs copied:", ", ".join(copy_fidelity(tree)))
-    print("teacher-forced scored:", ", ".join(score_teacher_forced(tree, iproofs)))
     print("top-token runs copied:", ", ".join(copy_top_token(tree)))
     standard = subprocess.check_output(
         ["git", "-C", str(src), "log", "-1", "--format=%H", "--", "STANDARD.md"], text=True

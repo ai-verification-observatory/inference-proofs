@@ -48,7 +48,7 @@
           "type": "boolean"
         },
         "env": {
-          "$comment": "more variables of hf-job.sh the job sets (IPROOFS_DEV_IMAGE, IPROOFS_TF and the like); launch sets the commit, budget, label, profile, release and upload ones",
+          "$comment": "more variables of hf-job.sh the job sets (IPROOFS_DEV_IMAGE, IPROOFS_TOP_TOKEN and the like); launch sets the commit, budget, label, profile, release and upload ones",
           "additionalProperties": {
             "minLength": 1,
             "type": "string"

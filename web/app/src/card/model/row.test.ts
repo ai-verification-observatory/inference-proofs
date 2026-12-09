@@ -15,8 +15,13 @@ const W = world({ ip });
 const B = board(ip);
 const stored = B.system('flashprove');
 if (!stored) throw new Error('no flashprove');
-/* flashprove with every figure of its rows there: its verify time is missing in the stored data, so one is given */
-const fp: Sys = { ...stored, verify_s: { v: 17.83, unit: 's/request', n: 3, min: 17.66, max: 18.07 } };
+/* flashprove with every figure of its rows there: its verify time and its top-token agreement are missing in the
+   stored data, so they are given */
+const fp: Sys = {
+  ...stored,
+  verify_s: { v: 17.83, unit: 's/request', n: 3, min: 17.66, max: 18.07 },
+  fidelity: { ...stored.fidelity, percent: 86.4, interval: [85.9, 86.9], n: 360, definition: 'proved-reply' },
+};
 
 /* a figure missing for a reason, in the site's words (draw/words.py NULL_WORD) */
 const none = (reason: string, why: string): Figure => ({

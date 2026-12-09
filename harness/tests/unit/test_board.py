@@ -4,6 +4,7 @@ with every figure, and each missing one listed with its reason."""
 
 import json
 import math
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +24,8 @@ from fixtures.board import (
     fidelity,
     properties2,
     session,
-    teacher_forced,
     three_sessions,
+    top_token,
 )
 from fixtures.serving_baseline import full_load_of, serving_baseline_run
 from iproofs.board import (
@@ -137,7 +138,7 @@ def complete(tree: Tree, monkeypatch: pytest.MonkeyPatch, systems: tuple[str, ..
                                 "generation": (40.0, 90.0), **kw})  # fmt: skip
         tree.workload(workload)
     fidelity(tree)
-    teacher_forced(tree, systems)
+    top_token(tree)
     baseline(tree, monkeypatch)
 
 
@@ -207,11 +208,41 @@ def test_a_row_missing_a_figure_is_not_ranked(tree: Tree, monkeypatch: pytest.Mo
     """§4.1: the same row with no top-token scoring stored lacks #16 and takes no position;
     with no re-verify on verifier-cpu-hosted it lacks #13 as well."""
     complete(tree, monkeypatch)
-    (tree.root / "results" / RELEASE / "teacher-forced" / RUNG / "teacher-forced.json").unlink()
+    (tree.root / "results" / RELEASE / "top-token" / RUNG / "scores-llama.cpp-1.jsonl").unlink()
     r = row_of(board(tree))
     assert (r["passed"], r["position"]) == (True, None)
     why = "no top-token agreement scored for this row"
     assert r["incomplete"] == [{"figure": 16, "name": "top-token agreement", "reason": why}]
+
+
+def stored_kl(tree: Tree, value: float) -> None:
+    """A teacher-forced record of the old definition (§7.5) whose row KL is `value`, over
+    per-prompt values 0.1, 0.2 and 0.6 (a mean of 0.3) and an empty prompt."""
+    folder = tree.root / "results" / RELEASE / "teacher-forced" / RUNG
+    folder.mkdir(parents=True)
+    ref = f"results/{RELEASE}/teacher-forced/{RUNG}/kl.json"
+    (folder / "kl.json").write_text(json.dumps(
+        {"engines": {SYSTEM: {"per_prompt": [0.1, 0.2, None, 0.6]}}}))  # fmt: skip
+    kl = {"value": value, "unit": "nat/token", "n": 3, "positions": 1536,
+          "reference_rest_mass": 0.01, "note": "computed by the system's own code",
+          "source": {"kind": "adapter", "ref": f"{ref}#/engines/{SYSTEM}"}}  # fmt: skip
+    (folder / "teacher-forced.json").write_text(json.dumps(
+        {"kl": {"values": ref}, "rows": {SYSTEM: {"kl": kl}}}))  # fmt: skip
+
+
+def test_the_kl_detail_is_the_mean_of_its_stored_values(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§7.5: the stored KL prints as a detail when it is the mean of the per-prompt values it
+    names, (0.1 + 0.2 + 0.6) / 3 = 0.3 over n = 3; another value stops the board."""
+    complete(tree, monkeypatch)
+    stored_kl(tree, math.fsum([0.1, 0.2, 0.6]) / 3)
+    kl = row_of(board(tree))["details"]["kl"]
+    assert (kl["value"], kl["n"]) == (pytest.approx(0.3), 3)
+    shutil.rmtree(tree.root / "results" / RELEASE / "teacher-forced")
+    stored_kl(tree, 0.31)
+    with pytest.raises(IProofsError, match="not the mean"):
+        board(tree)
 
 
 def test_verify_time_comes_only_from_a_hosted_cpu_reverify(
@@ -238,8 +269,6 @@ def test_rows_are_ordered_by_their_total_multiples(
                    groups=((100, 1), (150, 1), (200, 1), (220, 1), (240, 1)))  # fmt: skip
     tree.workload("l1-other")
     fidelity(tree)
-    (tree.root / "results" / RELEASE / "teacher-forced").rename(tree.root / "old-teacher-forced")
-    teacher_forced(tree, (SYSTEM, "other"))
     b = board(tree)
     rows = b["rungs"][1]["rows"]
     assert [(r["system"], r["position"]) for r in rows] == [(SYSTEM, 1), ("other", 2)]

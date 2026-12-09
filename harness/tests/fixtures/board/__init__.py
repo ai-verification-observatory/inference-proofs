@@ -12,7 +12,7 @@ level (`manifest.level` with the constants it used (§3.1), `manifest.session.sl
 `manifest/1` eligible for the release (§5.1) unless the test edits it (`manifest_edit`);
 `controls(...)` builds a `controls.json` whose C1, C2, C3 and P1 trials the test chooses, each
 record made at the row's identity; `fidelity(...)` stores a rung's fidelity run records (§7.1),
-which the checks and the board score the sessions against; `teacher_forced(...)` stores a
+which the checks and the board score the sessions against; `top_token(...)` stores a
 rung's top-token scoring (§4.2 #16).
 """
 
@@ -412,34 +412,30 @@ def fidelity(
     return path
 
 
-def teacher_forced(tree: Tree, systems: Sequence[str], prompts: int = 15) -> Path:
-    """The rung's top-token scoring (§4.2 #16): `prompts` reference replies of OUTPUT tokens 7
-    (the sessions' own replies), and each system's top token 7 at every position but the
-    first, so each scores OUTPUT - 1 positions a prompt."""
-    from iproofs.teacher_forced import LABEL  # noqa: PLC0415
+def top_token(tree: Tree, prompts: int = 15) -> Path:
+    """The rung's top-token scores (§4.2 #16, §7.4): one run on the fidelity run's prompts and,
+    for the reply of OUTPUT tokens 7 (the sessions' own replies) at each of `prompts` prompts,
+    the reference's top token 7 at every position but the first, so each such reply scores
+    OUTPUT - 1 positions. Returns the scores file."""
+    from iproofs.top_token import identity_digest, score_key, top_token_dir  # noqa: PLC0415
 
     fid = tree.root / "results" / RELEASE / "fidelity" / RUNG
     fid.mkdir(parents=True, exist_ok=True)
     if not (fid / "reference.jsonl").is_file():  # `fidelity(...)` may have stored it
         (fid / "reference.jsonl").write_text("".join(json.dumps([7] * OUTPUT) + "\n"
                                                      for _ in range(prompts)))  # fmt: skip
-    folder = tree.root / "results" / RELEASE / "teacher-forced" / RUNG
-    (folder / "top").mkdir(parents=True)
-    score = OUTPUT - 1
-    rows = {}
-    for system in systems:
-        (folder / "top" / f"{system}.jsonl").write_text(
-            "".join(json.dumps([0] + [7] * score) + "\n" for _ in range(prompts))
-        )
-        rows[system] = {"status": "ok", "cause": None, "scores": [score] * prompts,
-                        "mean": float(score), "median": float(score),
-                        "mean_not_failed": float(score), "failed": [], "run": None, "kl": None,
-                        "kl_note": "not measured", "computed_by": "the system's own code",
-                        "label": LABEL, "tests": []}  # fmt: skip
-    path = folder / "teacher-forced.json"
-    measure = {"unit": "agreeing positions", "label": LABEL, "alpha": 0.05}
-    path.write_text(json.dumps({"n": prompts, "positions": OUTPUT, "measure": measure,
-                                "kl": {"top_k": 20}, "controls": [], "rows": rows}))  # fmt: skip
+    folder = top_token_dir(tree.root / "results", RELEASE, RUNG)
+    folder.mkdir(parents=True)
+    identity = {"engine": "llama.cpp", "commit": "c" * 40}
+    ident = identity_digest(identity)
+    digest = "sha256:" + "0" * 64  # `fidelity(...)`'s prompts_digest
+    (folder / "run-llama.cpp-1.json").write_text(json.dumps({
+        "identity": identity, "identity_digest": ident, "prompts_digest": digest,
+        "started": "2026-12-01T00:00:00Z"}))  # fmt: skip
+    top = [0] + [7] * (OUTPUT - 1)
+    path = folder / "scores-llama.cpp-1.jsonl"
+    path.write_text("".join(json.dumps({"key": score_key(ident, digest, i, [7] * OUTPUT),
+                                        "top": top}) + "\n" for i in range(prompts)))  # fmt: skip
     return path
 
 

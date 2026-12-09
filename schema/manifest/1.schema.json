@@ -523,7 +523,6 @@
               "verify",
               "perturb",
               "mutate_reply",
-              "score",
               "control"
             ]
           }
@@ -1040,7 +1039,7 @@
           "$ref": "../quantity/1.schema.json#/$defs/systemId"
         },
         "optional_subcommands": {
-          "$comment": "STANDARD.md §6.2: the optional subcommands the adapter's info listed (iproofs.adapter.OPTIONAL_SUBCOMMANDS)",
+          "$comment": "STANDARD.md §6.2: the optional subcommands the adapter's info listed (iproofs.adapter.OPTIONAL_SUBCOMMANDS); score is listed by stored manifests of adapters before §7.4's top-token definition",
           "items": {
             "enum": [
               "perturb",

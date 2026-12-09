@@ -26,10 +26,8 @@
           "proof_dir": false,
           "prover_files": false,
           "request": false,
-          "requests_file": false,
           "setup_state": false,
           "token": false,
-          "top_k": false,
           "verifier_files": false
         },
         "required": []
@@ -58,10 +56,8 @@
           "proof_dir": false,
           "prover_files": false,
           "request": false,
-          "requests_file": false,
           "setup_state": false,
           "token": false,
-          "top_k": false,
           "verifier_files": false
         },
         "required": []
@@ -89,9 +85,7 @@
           "proof_dir": false,
           "prover_files": false,
           "request": false,
-          "requests_file": false,
           "token": false,
-          "top_k": false,
           "verifier_files": false
         },
         "required": [
@@ -115,10 +109,8 @@
           "position": false,
           "proof_dir": false,
           "request": false,
-          "requests_file": false,
           "setup_state": false,
           "token": false,
-          "top_k": false,
           "verifier_files": false
         },
         "required": [
@@ -150,10 +142,8 @@
           "position": false,
           "prompts_file": false,
           "prover_files": false,
-          "requests_file": false,
           "setup_state": false,
-          "token": false,
-          "top_k": false
+          "token": false
         },
         "required": [
           "commitment_id",
@@ -214,11 +204,9 @@
           "proof_dir": false,
           "prover_files": false,
           "request": false,
-          "requests_file": false,
           "setup_state": false,
           "timed_batches": false,
           "token": false,
-          "top_k": false,
           "verifier_files": false,
           "warmup_batches": false
         },
@@ -252,10 +240,8 @@
           "prompts_file": false,
           "prover_files": false,
           "request": false,
-          "requests_file": false,
           "setup_state": false,
           "timed_batches": false,
-          "top_k": false,
           "verifier_files": false,
           "warmup_batches": false
         },
@@ -263,42 +249,6 @@
           "proof_dir",
           "position",
           "token",
-          "out_dir"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "subcommand": {
-            "const": "score"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "batch_size": false,
-          "batches": false,
-          "change": false,
-          "claimed_output": false,
-          "claims_file": false,
-          "commitment_id": false,
-          "gpus": false,
-          "ladder": false,
-          "load_point": false,
-          "position": false,
-          "prompts_file": false,
-          "proof_dir": false,
-          "request": false,
-          "setup_state": false,
-          "timed_batches": false,
-          "token": false,
-          "verifier_files": false,
-          "warmup_batches": false
-        },
-        "required": [
-          "model_dir",
-          "requests_file",
           "out_dir"
         ]
       }
@@ -433,7 +383,7 @@
       "const": "/models"
     },
     "out_dir": {
-      "$comment": "perturb, mutate_reply and score: where the adapter writes W', the mutated proof or the scores",
+      "$comment": "perturb and mutate_reply: where the adapter writes W' or the mutated proof",
       "pattern": "^/io/[^\\x00]+$",
       "type": "string"
     },
@@ -463,11 +413,6 @@
         "type": "integer"
       },
       "type": "array"
-    },
-    "requests_file": {
-      "$comment": "score (STANDARD.md §7.4, §7.5): one JSON object per request, `prompt` and `reply`, each an array of token ids",
-      "pattern": "^/io/[^\\x00]+$",
-      "type": "string"
     },
     "run_id": {
       "$ref": "../quantity/1.schema.json#/$defs/runId"
@@ -534,8 +479,7 @@
         "prove",
         "verify",
         "perturb",
-        "mutate_reply",
-        "score"
+        "mutate_reply"
       ]
     },
     "timed_batches": {
@@ -545,11 +489,6 @@
     },
     "token": {
       "$comment": "mutate_reply: the new token id",
-      "minimum": 0,
-      "type": "integer"
-    },
-    "top_k": {
-      "$comment": "score (STANDARD.md §7.5): the most probable tokens to list at each reply position with their log-probabilities; 0 for the top tokens alone",
       "minimum": 0,
       "type": "integer"
     },

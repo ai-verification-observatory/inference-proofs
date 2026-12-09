@@ -1,6 +1,6 @@
 /* Fidelity, one fold down: the proved copy, the copies and this prover in one table (highest agreement first), the
-   original weights, the engines, the prompts, and the tests on top-token agreement, in pairs. */
-import type { TfRow } from '../../data/prover';
+   original weights, the engines and the prompts. */
+import type { TtFigure } from '../../data/prover';
 import { intervalWords } from './agreement';
 import type { Ctx } from './ctx';
 import { count, plain, plural, short, sig } from './figures';
@@ -11,8 +11,8 @@ import { type PWords, pWords } from './scale';
 export type Kl = string | null;
 const klOf = (k: { value?: number | null | undefined } | null | undefined): Kl =>
   k && k.value != null ? sig(k.value) : null;
-/* top-token agreement: the share, and the median share of a reply */
-export type Agree = { pct: string; median: string | null } | null;
+/* top-token agreement: the share of positions */
+export type Agree = { pct: string } | null;
 
 export type CopyRow = {
   kind: 'copy';
@@ -39,15 +39,6 @@ export type MeRow = {
   words: string;
   run: { path: string; name: string } | null;
 };
-/* a test of this prover above a copy or below it, with its p-value (null when the record holds none) */
-export type Pair = {
-  key: string;
-  name: string;
-  code: string | null;
-  above: { p: PWords | null } | null;
-  below: { p: PWords | null } | null;
-};
-
 export type Proved = {
   record: string;
   proved: string;
@@ -66,7 +57,6 @@ export type CopiesView = {
   original: { href: string; repo: string; words: string } | null;
   engines: string | null;
   prompts: string | null;
-  tests: { head: string; pairs: Pair[]; me: string } | null;
   record: string | null;
 };
 
@@ -95,9 +85,9 @@ function provedOf(c: Ctx): Proved | null {
   };
 }
 
-function meRow(c: Ctx, me: TfRow, pos: number): MeRow {
+function meRow(c: Ctx, me: TtFigure & { percent: number }): MeRow {
   const { s, row, vr, view } = c;
-  const TF = vr?.teacher_forced;
+  const TT = vr?.top_token;
   const rf = row?.fidelity ?? {};
   const pi = me.percent_interval;
   const notes: MeRow['notes'] = [];
@@ -105,71 +95,51 @@ function meRow(c: Ctx, me: TfRow, pos: number): MeRow {
     notes.push({
       key: 'tta',
       label: 'Top-token agreement',
-      words: ` ${intervalWords(TF?.alpha, sig(pi[0] ?? 0), sig(pi[1] ?? 0))}`,
+      words: ` ${intervalWords(sig(pi[0] ?? 0), sig(pi[1] ?? 0))}`,
       p: null,
     });
-  if (rf.mean_prefix != null)
+  if (rf.mean_prefix != null) {
+    /* §7.3: an exact count up to fidelity_exact_up_to replies, drawn above */
+    const exact = rf.n != null && rf.n <= (view.constants?.fidelity_exact_up_to ?? 0);
     notes.push({
       key: 'mlt',
       label: 'Matched leading tokens',
       words: null,
       p: {
         before: ` n = ${count(rf.n ?? 0)} replies · above the bar: `,
-        p: pWords(rf.p_above_bar, (me.tests ?? [])[0], view.constants?.fidelity_resamples),
+        p: pWords(
+          rf.p_above_bar,
+          { n: rf.n, method: exact ? 'exact' : 'monte-carlo' },
+          view.constants?.fidelity_resamples,
+        ),
       },
     });
+  }
+  const newest = TT?.records?.at(-1);
   return {
     kind: 'me',
     key: 'me',
     name: s.name,
-    agree: agreeOf(me, pos),
+    agree: agreeOf(me),
     prefix: rf.mean_prefix != null ? sig(rf.mean_prefix) : null,
-    kl: klOf(me.kl),
+    kl: klOf(row?.kl),
     /* KL on fixed texts is measured on a copy's own file; no row file is scored (§7.5) */
     fixed: null,
     notes,
-    words: `${s.name}’s top-token agreement and KL divergence: ${me.label}. What ran: ${me.computed_by}.`,
-    run: me.run ? { path: me.run, name: String(me.run).split('/').pop() ?? '' } : null,
+    words: `${s.name}’s top-token agreement: ${TT?.label ?? ''}, scored by the reference on ${s.name}’s proved replies.${row?.kl?.note ? ` KL divergence: ${row.kl.note}.` : ''}`,
+    run: TT?.path && newest ? { path: `${TT.path}/${newest}`, name: newest } : null,
   };
 }
-const agreeOf = (x: { percent?: number | null | undefined; median?: number | null | undefined }, pos: number): Agree =>
-  x.percent == null
-    ? null
-    : { pct: sig(x.percent), median: x.median != null ? `median ${sig((x.median / pos) * 100)} %` : null };
-
-/* the tests come in pairs: this prover above a copy, and below it */
-function pairsOf(c: Ctx, me: TfRow | null): Pair[] {
-  const id = c.s.id;
-  const R = c.view.constants?.fidelity_resamples;
-  const pairs: { id: string; above?: TfTest; below?: TfTest }[] = [];
-  for (const t of me?.tests ?? []) {
-    const other = t.a === id ? t.b : t.a;
-    let p = pairs.find((x) => x.id === other);
-    if (!p) {
-      p = { id: other };
-      pairs.push(p);
-    }
-    if (t.a === id) p.above = t;
-    else p.below = t;
-  }
-  return pairs.map((p) => ({
-    key: p.id,
-    name: copyName(p.id),
-    code: copyCode(p.id),
-    above: p.above ? { p: pWords(p.above.p, p.above, R) } : null,
-    below: p.below ? { p: pWords(p.below.p, p.below, R) } : null,
-  }));
-}
-type TfTest = NonNullable<TfRow['tests']>[number];
+const agreeOf = (x: { percent?: number | null | undefined }): Agree =>
+  x.percent == null ? null : { pct: sig(x.percent) };
 
 export function copiesView(c: Ctx): CopiesView | null {
   const { s, ip, row, vr, view } = c;
   if (!row || !vr) return null;
-  const TF = vr.teacher_forced;
+  const TT = vr.top_token;
   const controls = vr.fidelity?.controls ?? [];
-  const stored = TF?.rows?.[s.id];
+  const stored = TT?.rows?.[s.id];
   const me = stored && stored.percent != null ? { ...stored, percent: stored.percent } : null;
-  const pos = TF?.positions || ip.request.output_tokens;
   const bar = vr.fidelity?.bar?.control;
   const fixedOf = (id: string): Kl => klOf(controls.find((x) => x.id === id)?.kl);
   const prefixOf = (id: string): string | null => {
@@ -177,7 +147,7 @@ export function copiesView(c: Ctx): CopiesView | null {
     return p != null ? sig(p) : null;
   };
   const six = controls.some((x) => x.kl && x.kl.value != null && /^q\d/.test(x.id));
-  const rows: { v: number; row: CopyRow | MeRow }[] = (TF?.controls ?? [])
+  const rows: { v: number; row: CopyRow | MeRow }[] = (TT?.controls ?? [])
     .filter((x) => /^q\d/.test(x.id) && x.percent != null)
     .map((x): { v: number; row: CopyRow } => ({
       v: x.percent ?? 0,
@@ -189,19 +159,19 @@ export function copiesView(c: Ctx): CopiesView | null {
         term: copyTerm(x.id),
         what: x.kind,
         bar: x.id === bar,
-        agree: agreeOf(x, pos),
+        agree: agreeOf(x),
         prefix: prefixOf(x.id),
-        kl: klOf(x.kl),
+        /* the teacher-forced KL is a row's detail (§7.5); a copy's KL is on fixed texts */
+        kl: null,
         fixed: fixedOf(x.id),
       },
     }));
-  if (me && TF) rows.push({ v: me.percent, row: meRow(c, me, pos) });
+  if (me) rows.push({ v: me.percent, row: meRow(c, me) });
   rows.sort((a, b) => b.v - a.v);
   const o = vr.original;
-  const refMean = TF?.reference_pass?.mean;
+  const own = TT?.reference?.percent;
   const runs = vr.fidelity?.runs ?? [];
   const K = view.corpus;
-  const tests = me?.tests ?? [];
   return {
     proved: provedOf(c),
     six,
@@ -210,7 +180,7 @@ export function copiesView(c: Ctx): CopiesView | null {
       ? {
           href: `https://huggingface.co/${o.repo}/tree/${o.revision}`,
           repo: o.repo,
-          words: ` at ${short(o.revision)}${/16$/.test(o.dtype || '') ? ' (16-bit)' : ''}.${o.publisher_repo && o.publisher_repo.split('/')[0] !== o.repo.split('/')[0] ? ` A Hugging Face Hub mirror, not ${vr.publisher}’s own repository.` : ''}${refMean != null ? ` When fed its own reply, the original engine repeats its own token at ${sig((refMean / pos) * 100)} % of positions, setting the reference ceiling.` : ''}`,
+          words: ` at ${short(o.revision)}${/16$/.test(o.dtype || '') ? ' (16-bit)' : ''}.${o.publisher_repo && o.publisher_repo.split('/')[0] !== o.repo.split('/')[0] ? ` A Hugging Face Hub mirror, not ${vr.publisher}’s own repository.` : ''}${own != null ? ` Scored on its own replies, the original engine agrees with them at ${sig(own)} % of positions, the ceiling.` : ''}`,
         }
       : null,
     engines: runs.length
@@ -222,14 +192,7 @@ export function copiesView(c: Ctx): CopiesView | null {
     prompts: K
       ? `${count(ip.request.prompt_tokens)}-token excerpts from ${plural(K.texts, 'text')} hosted on ${(K.hosts ?? []).join(', ')} (${(K.licences ?? []).join(', ')}), with no chat template`
       : null,
-    tests: tests.length
-      ? {
-          head: `${plural(tests.length, 'test')} on top-token agreement (diagnostic only; sets no state)`,
-          pairs: pairsOf(c, me),
-          me: s.name,
-        }
-      : null,
-    record: TF?.record ?? null,
+    record: TT?.record ?? null,
   };
 }
 type Run = NonNullable<NonNullable<NonNullable<Ctx['vr']>['fidelity']>['runs']>[number];

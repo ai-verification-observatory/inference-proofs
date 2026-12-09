@@ -1,4 +1,4 @@
-"""`iproofs fidelity run` and `iproofs fidelity score --part teacher-forced` (STANDARD.md §7.1).
+"""`iproofs fidelity run` (STANDARD.md §7.1).
 
 `run` drives the `ref-fidelity` image itself through the container runners of
 `iproofs.adapter` (docker, or hosted: this process runs inside the image the provider started):
@@ -6,10 +6,8 @@ one `info` call, then one `prove` call per model source (the reference with the 
 from it, the smaller model). It needs no runner job kind: nothing it does is timed or counted.
 It stores the replies, KL logs and its record under `results/<release>/fidelity/<rung>/`. The
 FIDELITY check is computed from those records and the rows' counted sessions whenever it is
-read (`iproofs.fidelity`); nothing scores them into a stored file.
-
-`score --part teacher-forced` scores the stored top-token passes (`iproofs.commands.
-teacher_forced`).
+read (`iproofs.fidelity`); nothing scores them into a stored file. The top-token agreement of
+§7.4 has its own command (`iproofs.commands.top_token`).
 """
 
 import argparse
@@ -36,9 +34,6 @@ SYSTEMS = {"llama.cpp": "ref-fidelity", "llama.cpp-cpu": "ref-fidelity-cpu",
 TOOLS = {"llama.cpp": "llama.cpp", "llama.cpp-cpu": "llama.cpp", "vllm": "vllm"}  # what runs
 ENGINE_REPOS = {"vllm": "vllm-project/vllm"}
 PART = "controls"  # §7.1: the quantized controls, run apart from a vLLM reference
-# the calls given the job's GPUs: a reference image's prove, and a system's setup, commit and
-# score (§7.4), which run its own code on the GPU
-GPU_CALLS = ("prove", "setup", "commit", "score")
 
 
 def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command: Command) -> None:
@@ -111,70 +106,6 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
     )
     p.add_argument("--results", type=Path, help="default: the repository's results/")
     p.add_argument(
-        "--teacher-forced",
-        action="store_true",
-        help="feed each prompt and its stored reference reply, and store the engine's top token "
-        "at every reply position and its most probable tokens there (§7.4); "
-        "no reply is generated and nothing gates",
-    )
-    p.add_argument(
-        "--system",
-        help="with --teacher-forced: a row's own code, through its adapter's score subcommand "
-        "(§7.4), in --scoring-image",
-    )
-    p.add_argument(
-        "--scoring-image",
-        metavar="REPOSITORY@sha256:DIGEST",
-        help="with --system: the image built for scoring; its upstream commit must be the "
-        "counted sessions'",
-    )
-    p.add_argument(
-        "--before",
-        default="setup",
-        metavar="STEP[,STEP]",
-        help="with --system: the adapter steps score needs first (default: setup)",
-    )
-    p.add_argument(
-        "--prover-files",
-        type=Path,
-        help="with --system: the prover files of a counted session's commitment store, each "
-        "checked against the digest the sessions record, in place of a commit step",
-    )
-    p.add_argument("--only", metavar="ID[,ID]", help="with --teacher-forced: these controls only")
-    p.add_argument(
-        "--limit",
-        type=int,
-        help="with --teacher-forced: the first N prompts (a trial; `fidelity score` reads no "
-        "such run)",
-    )
-    p.add_argument(
-        "--server-arg",
-        action="append",
-        default=[],
-        metavar="ARG",
-        help="with --teacher-forced in llama.cpp: an option added to llama-server (the image "
-        "allows --swa-full); recorded in the run",
-    )
-    p.add_argument(
-        "--offset",
-        type=int,
-        default=0,
-        help="with --teacher-forced: start at this prompt (with --limit, one shard of the "
-        "prompts; runs that together cover every prompt once make one pass)",
-    )
-    p.add_argument(
-        "--top-k",
-        type=int,
-        default=256,
-        help="with --teacher-forced: the most probable tokens listed per position (default: "
-        "256, §7.5; 0: none)",
-    )
-    p.add_argument(
-        "--name",
-        help="with --teacher-forced: the run record's name (default: the system, the part or "
-        "the engine)",
-    )
-    p.add_argument(
         "--timeout-h",
         type=float,
         required=True,
@@ -184,38 +115,6 @@ def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]", command
     p.add_argument("--image", metavar="IMAGE_ID", help="a locally built image by ID")
     p.add_argument("--in-process", action="store_true", help=argparse.SUPPRESS)  # tests only
     p.set_defaults(handler=fidelity_run)
-
-    p = command(
-        "score",
-        "score the stored top-token passes into teacher-forced.json (CPU)",
-        fsub,
-        "fidelity score",
-    )
-    p.add_argument("--level", default="L1", help="level id (default: L1)")
-    p.add_argument("--rung", required=True)
-    p.add_argument("--release", required=True)
-    p.add_argument(
-        "--part",
-        choices=["teacher-forced"],
-        required=True,
-        help="teacher-forced: agreement, its tests and KL from the stored passes into "
-        "teacher-forced.json (§7.4, §7.5)",
-    )
-    p.add_argument(
-        "--raw",
-        type=Path,
-        help="the passes' lists (one directory per id), from which the KL values are measured "
-        "into kl.json first",
-    )
-    p.add_argument(
-        "--scoring",
-        type=int,
-        metavar="K",
-        help="write teacher-forced-K.json and kl-K.json (K from 2) and leave the merged scoring "
-        "as it is (§12); needs --reason",
-    )
-    p.add_argument("--reason", help="with --scoring: why the earlier scoring is replaced")
-    p.set_defaults(handler=fidelity_score)
 
 
 # ---------------------------------------------------------------- shared
@@ -331,10 +230,6 @@ def fidelity_run(args: argparse.Namespace) -> int:
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
     from iproofs.serialize import write_jsonl  # noqa: PLC0415
 
-    if args.teacher_forced:
-        from iproofs.commands import teacher_forced  # noqa: PLC0415
-
-        return teacher_forced.run(args)
     root = _root()
     registry = SchemaRegistry.from_tree(root / "schema")
     level = load_level(root, args.level, registry=registry)
@@ -562,7 +457,7 @@ def _call(
         step,
         io,
         models_dir=models,
-        gpu=",".join(map(str, args.gpus)) if step in GPU_CALLS and args.gpus else None,
+        gpu=",".join(map(str, args.gpus)) if step == "prove" and args.gpus else None,
         cpuset=args.cpuset or _cpuset(),
         mems="0",
         memory=None,
@@ -611,13 +506,3 @@ def _collect(io: Path, out: Path, suffix: str = "") -> None:
     reference = src / "replies" / "reference.jsonl"
     if reference.is_file():
         shutil.copyfile(reference, out / "reference.jsonl")
-
-
-# ---------------------------------------------------------------- score
-
-
-def fidelity_score(args: argparse.Namespace) -> int:
-    """`iproofs fidelity score --part teacher-forced`: the stored top-token passes scored."""
-    from iproofs.commands import teacher_forced  # noqa: PLC0415
-
-    return teacher_forced.score(args)

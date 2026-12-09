@@ -30,6 +30,9 @@ export type Picture = {
 const ID = /^[a-z0-9][a-z0-9.-]*$/;
 export const FOLDER = 'og/p';
 
+/* the figure of STANDARD.md §4.2 each figure of the card's row is, by its part */
+const FIGURE: Partial<Record<string, number>> = { 'verify-time': 13, 'proof-size': 14, fidelity: 16 };
+
 /* What the picture shows, in the card's words: the sentence the card's control reads (card/model label), then the
    line under the numeral, the three figures, the criteria with their grades and the stamp. A figure the record
    lacks is said once: not again when the sentence already names it missing (an incomplete row). X reads 420
@@ -41,7 +44,8 @@ export function alt(w: World, s: Sys): string {
   const figs = f.figs.items.flatMap((x) => {
     const v = x.value;
     if (v.at === 'figure') return [`${x.label}: ${[v.numeral, v.unit].filter(Boolean).join(' ')}.`];
-    return said.toLowerCase().includes(`${x.label.toLowerCase()} `) ? [] : [`${x.label}: ${v.words}.`];
+    const name = s.incomplete.find((m) => m.figure === FIGURE[x.part])?.name;
+    return name && said.includes(name) ? [] : [`${x.label}: ${v.words}.`];
   });
   const criteria = f.criteria.rows.map((c) => `${c.name}: ${c.grade}${c.reading ? ' (our reading)' : ''}.`);
   const stamp = `${edition(w)}, data through ${w.ip.release.date}.`;

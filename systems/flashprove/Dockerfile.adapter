@@ -2,7 +2,7 @@
 # plus this checkout's adapter file and nothing else (ADAPTER-STAGE). Upstream's source,
 # toolchain and built programs are the base's bytes; no layer below is rebuilt, and
 # /opt/iproofs/inputs.json stays the base's. An image rebuilt over the same base is the same
-# prover; sessions, controls and `score` (§7.5) run it.
+# prover; sessions and controls run it.
 # Build with the systems/ directory as context (the images workflow, dockerfile Dockerfile.adapter):
 #   docker build --build-arg IPROOFS_ADAPTER_COMMIT=$(git rev-parse HEAD) \
 #     --build-arg IPROOFS_ADAPTER_DIRTY=$(test -z "$(git status --porcelain)" && echo false || echo true) \

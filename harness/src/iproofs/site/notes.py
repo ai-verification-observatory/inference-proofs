@@ -108,15 +108,8 @@ def _cost(row: Mapping[str, Any], view: Mapping[str, Any], W: Mapping[str, Any],
     }
 
 
-def _fidelity(row: Mapping[str, Any], view: Mapping[str, Any], W: Mapping[str, Any]) -> Json:
-    rung = next(r for r in view["rungs"] if r["id"] == row["rung"])
-    tf = rung.get("teacher_forced")
-    mine = ((tf or {}).get("rows") or {}).get(row["system"]) if tf else None
+def _fidelity(row: Mapping[str, Any], W: Mapping[str, Any]) -> Json:
     tiles: list[Json] = []
-    if mine is not None and mine.get("status") == "ok":
-        name = view["systems"][row["system"]]["name"]
-        note = W["not_proved"] if mine.get("proved_tokens") is None else W["proved_mean"]
-        tiles.append({"k": W["proofs_head"], "notes": [_said(note.format(name=name))]})
     own = row.get("fidelity")
     if own is not None and own.get("mean_prefix") is not None:
         tiles.append({"k": W["check_head"], "notes": [_said(W["check_mean"])]})
@@ -127,4 +120,4 @@ def prover_words(row: Mapping[str, Any], view: Mapping[str, Any], words: Mapping
                  n: Names) -> Json:  # fmt: skip
     """A row's Cost and Fidelity notes (module docstring); `words` is prover.yaml's."""
     return {"cost": _cost(row, view, words["cost"], n),
-            "fidelity": _fidelity(row, view, words["fidelity"])}  # fmt: skip
+            "fidelity": _fidelity(row, words["fidelity"])}  # fmt: skip

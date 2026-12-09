@@ -39,7 +39,7 @@ figures:
   "13": {command: "verify, on verifier-cpu-hosted", field: "reverify/reverify.json#/proofs/*/seconds", evidence: null}
   "14": {command: "the release watcher", field: "run.json#/metrics/proof_bytes_per_request", evidence: {run: "2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2"}}
   "15": {command: "none beyond the accepted replies", field: "board row fidelity, from the rung's fidelity run records", evidence: null}
-  "16": {command: "score", field: "the top-token record", evidence: {test: "systems/flashprove/tests/test_flashprove_score.py::test_the_choices_at_the_reply_positions"}}
+  "16": {command: "none beyond the accepted replies", field: "board row top_token, from the rung's top-token scores (iproofs top-token run, a rung job)", evidence: null}
   "17": {command: "the six checks", field: "board.json row checks", evidence: null}
   "18": {command: "none: properties.yaml at the pin", field: "board.json row glyph", evidence: null}
   "19": {command: "none: claim.yaml at the pin", field: "claim.yaml#/security", evidence: null}
@@ -53,7 +53,7 @@ checks:
   FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records", evidence: null}
 time_limits_s:
   # prove: 3 x 28,890 s is above a 24-hour job; the session saves each proof as released
-  prover-h200-hosted: {info: 600, setup: 2400, commit: 6000, prove: 87000, verify: 600, perturb: null, score: null}
+  prover-h200-hosted: {info: 600, setup: 2400, commit: 6000, prove: 87000, verify: 600, perturb: null}
   verifier-cpu-hosted: {verify: null}
 campaign:
   release: "v1.1"

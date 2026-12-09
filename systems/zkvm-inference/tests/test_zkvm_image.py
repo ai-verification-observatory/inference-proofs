@@ -56,7 +56,7 @@ def test_info(adapter: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (out["system"], out["upstream_commit"]) == ("zkvm-inference", COMMIT)
     assert out["workloads"] == ["l1-gpt2-p512-o512"]
     assert out["profile"] == "prover-h200-hosted"
-    assert out["optional_subcommands"] == ["perturb", "score"]
+    assert out["optional_subcommands"] == ["perturb"]
     assert (out["adapter_commit"], out["adapter_dirty"]) == ("a" * 40, False)
     names = [i["name"] for i in out["image_inputs"]]
     assert names == ["zkvm-inference", "rust-1.99.0", "protoc-29.4", "sp1-gpu-server-6.10.0",

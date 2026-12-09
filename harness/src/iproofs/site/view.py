@@ -332,7 +332,7 @@ def _rung(
         "systems_run": 0,
         "baseline": None,
         "fidelity": None,
-        "teacher_forced": None,
+        "top_token": None,
         "rows": [],
     }
     if raw is None:
@@ -351,10 +351,8 @@ def _rung(
     # §7.4: the top-token figures of the rung's rows and controls, printed beside fidelity; they
     # set no state. `record`: where the board holds them (a printed percentage names its value
     # there)
-    tf = raw.get("teacher_forced")
-    here = f"{at}/teacher_forced"
-    rung["teacher_forced"] = None if tf is None else {
-        **tf, "record": f"{board}#{here}"}  # fmt: skip
+    tt = raw.get("top_token")
+    rung["top_token"] = None if tt is None else {**tt, "record": f"{board}#{at}/top_token"}
     rung["rows"] = [_row(r, f"{at}/rows/{i}", board, rung) for i, r in enumerate(raw["rows"])]
     return rung
 

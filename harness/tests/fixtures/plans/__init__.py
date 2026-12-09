@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable
 from pathlib import Path
 
-CALLS = ("info", "setup", "commit", "prove", "verify", "perturb", "mutate_reply", "score")
+CALLS = ("info", "setup", "commit", "prove", "verify", "perturb", "mutate_reply")
 
 
 def write_plan(repo: Path, system: str, kind: str, profiles: Iterable[str]) -> None:

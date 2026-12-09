@@ -246,23 +246,11 @@ export const viewRow = {
   ),
 };
 
-/* a control's KL against the original, or a copy's agreement as the teacher-forced pass measured it */
+/* a control's KL against the original */
 const KlFig = z.object({ value: opt(num) });
-const Test = z.object({ a: str, b: str, p: opt(num), method: opt(str), n: opt(num) });
-const TfControl = z.object({ id: str, kind: str, percent: opt(num), median: opt(num), kl: opt(KlFig) });
-const TfRow = z.object({
-  /* null for a system the rung lists whose own code was not run on the reference's replies */
-  percent: opt(num),
-  median: opt(num),
-  kl: opt(KlFig),
-  percent_interval: opt(z.array(num)),
-  tests: opt(z.array(Test)),
-  label: opt(str),
-  computed_by: opt(str),
-  run: opt(str),
-  proved_tokens: opt(z.object({ agreeing: num, positions: num, split_agreeing: num, split_positions: num })),
-});
-export type TfRow = z.infer<typeof TfRow>;
+/* §7.4: a set's top-token agreement at the rung's reference, or why it has none */
+const TtFigure = z.object({ percent: opt(num), percent_interval: opt(z.array(num)), n: opt(num), cause: opt(str) });
+export type TtFigure = z.infer<typeof TtFigure>;
 
 export const viewRung = {
   publisher: opt(str),
@@ -285,13 +273,15 @@ export const viewRung = {
       runs: opt(z.array(z.object({ engine: str, part: opt(str), slots: opt(num) }))),
     }),
   ),
-  teacher_forced: opt(
+  top_token: opt(
     z.object({
-      rows: opt(z.record(str, TfRow)),
-      controls: opt(z.array(TfControl)),
+      rows: opt(z.record(str, TtFigure)),
+      controls: opt(z.array(z.extend(TtFigure, { id: str, kind: str }))),
+      reference: opt(TtFigure),
       positions: opt(num),
-      alpha: opt(num),
-      reference_pass: opt(z.object({ mean: opt(num) })),
+      label: opt(str),
+      path: opt(str),
+      records: opt(z.array(str)),
       record: opt(str),
     }),
   ),
@@ -306,7 +296,13 @@ export const viewPin = { url: opt(str), upstream_commit: opt(str), upstream_outc
 
 export const viewTop = {
   constants: opt(
-    z.object({ timed_batches: opt(num), plateau: opt(num), one_time_share: opt(num), fidelity_resamples: opt(num) }),
+    z.object({
+      timed_batches: opt(num),
+      plateau: opt(num),
+      one_time_share: opt(num),
+      fidelity_exact_up_to: opt(num),
+      fidelity_resamples: opt(num),
+    }),
   ),
   engine: opt(z.object({ name: str, version: str })),
   release: opt(z.object({ id: str, standard: opt(str) })),

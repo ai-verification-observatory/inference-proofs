@@ -112,7 +112,7 @@ def system(row: Mapping[str, Any], rung: Mapping[str, Any], view: Mapping[str, A
 def model(rung: Mapping[str, Any], view: Mapping[str, Any], n: Names) -> Json:
     """One model of the ladder: what serving a reply takes on it, and its provers' cards."""
     base = rung["baseline"] or {}
-    forced = rung.get("teacher_forced") or {}
+    scored = rung.get("top_token") or {}
     return {
         "id": rung["id"], "model": rung["model"], "publisher": rung["publisher"],
         "parameters_total": rung["parameters_total"],
@@ -128,7 +128,7 @@ def model(rung: Mapping[str, Any], view: Mapping[str, Any], n: Names) -> Json:
                                 "replies_per_gpu_s": x["rate"]["value"]}
                                for x in base.get("ladder") or []]},
         "fidelity_copies": [{"id": c["id"], "kind": c["kind"], "percent": c.get("percent")}
-                            for c in forced.get("controls") or []],
+                            for c in scored.get("controls") or []],
         "systems": [system(row, rung, view, n) for row in rung["rows"]],
     }  # fmt: skip
 

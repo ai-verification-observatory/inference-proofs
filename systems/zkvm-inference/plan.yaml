@@ -39,7 +39,7 @@ figures:
   "13": {command: "verify, on verifier-cpu-hosted", field: "reverify/reverify.json#/proofs/*/seconds", evidence: null}
   "14": {command: "the release watcher", field: "run.json#/metrics/proof_bytes_per_request", evidence: {run: "2026-12-04-zkvm-inference-l1-gpt2-p512-o512-prover-h200-hosted-1"}}
   "15": {command: "none beyond the accepted replies", field: "board row fidelity, from the rung's fidelity run records", evidence: null}
-  "16": {command: "score", field: "the top-token record", evidence: {test: "systems/zkvm-inference/tests/test_zkvm_level1.py::test_score_is_the_models_greedy_choice_after_each_prefix"}}
+  "16": {command: "none beyond the accepted replies", field: "board row top_token, from the rung's top-token scores (iproofs top-token run, a rung job)", evidence: null}
   "17": {command: "the six checks", field: "board.json row checks", evidence: null}
   "18": {command: "none: properties.yaml at the pin", field: "board.json row glyph", evidence: null}
   "19": {command: "none: claim.yaml at the pin", field: "claim.yaml#/security", evidence: null}
@@ -52,7 +52,7 @@ checks:
   VERIFY: {command: "verify with no GPU and no model file", field: "reverify/verify-trace", evidence: {test: "systems/zkvm-inference/tests/test_zkvm_level1.py::test_verify_accepts_the_honest_proof"}}
   FIDELITY: {command: "none beyond the accepted replies", field: "board row checks.fidelity, from the rung's fidelity run records", evidence: null}
 time_limits_s:
-  prover-h200-hosted: {info: 600, setup: 600, commit: 600, prove: 39600, verify: 600, perturb: null, mutate_reply: null, score: null}
+  prover-h200-hosted: {info: 600, setup: 600, commit: 600, prove: 39600, verify: 600, perturb: null, mutate_reply: null}
   verifier-cpu-hosted: {verify: 600, mutate_reply: null}
 campaign:
   release: "v1.1"

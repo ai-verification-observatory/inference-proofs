@@ -6,13 +6,40 @@ import hashlib
 import json
 from pathlib import Path
 from types import ModuleType
+from typing import Any, ClassVar
 
 import pytest
 import test_ref_fidelity as shared
 from test_ref_fidelity import REGISTRY, fake_tools
-from test_ref_fidelity_teacher_forced import PROMPTS, REPLIES, Forced
 
 adapter = shared.adapter  # the fixture, under its name
+
+V = 8
+PROMPTS = [[i] * 512 for i in range(1, 4)]
+# each reply continues its prompt by adding 1 modulo 8, the scripted reference's own top token
+REPLIES = [[(p[0] + 1 + t) % V for t in range(512)] for p in PROMPTS]
+
+
+class Forced:
+    """`/completion` for a prompt of token ids: the top token after the last id is that id
+    plus 1 modulo 8."""
+
+    requests: ClassVar[list[dict[str, Any]]] = []
+
+    def __init__(self, model: Path, slots: int, ctx: int, log: Path) -> None:
+        assert ctx == 512 + 512 + 64
+
+    def post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        assert path == "/completion"
+        Forced.requests.append(body)
+        prefix = body["prompt"]
+        assert isinstance(prefix, list)
+        assert all(isinstance(t, int) for t in prefix)
+        return {"tokens": [(prefix[-1] + 1) % V], "stop_type": "limit"}
+
+    def stop(self) -> None:
+        pass
+
 
 # the converter of fake_tools writes this file: its sha256 is the converted reference's
 CONVERTED = "sha256:" + hashlib.sha256(b"model reference").hexdigest()

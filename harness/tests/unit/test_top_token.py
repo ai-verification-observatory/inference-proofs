@@ -7,11 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from iproofs import teacher_forced
 from iproofs.errors import IProofsError
 from iproofs.fidelity import SignFlipRule
 from iproofs.top_token import (
-    SEED_PREFIX,
     SetFigure,
     adoption,
     identity_digest,
@@ -57,12 +55,7 @@ def test_keys_bind_identity_prompts_index_and_reply() -> None:
                 score_key(ident, PROMPTS, 3, [7, 7, 3, 2])}) == 4  # fmt: skip
 
 
-def test_interval_matches_the_teacher_forced_copy() -> None:
-    # §7.4's interval is written twice until A7 drops teacher_forced's copy: they must agree
-    scores = [471, 480, 455, 499, 466, 470, 488, 430, 475, 460, 482, 463, 470, 478, 461]
-    assert percent_interval("q2_k", scores, 512) == teacher_forced.percent_interval(
-        "q2_k", scores, 512
-    )
+def test_interval_of_equal_scores_and_of_one_score() -> None:
     assert percent_interval("a", [256] * 15, 512) == [50.0, 50.0]
     assert percent_interval("a", [7], 512) is None
 
@@ -133,8 +126,8 @@ def test_adoption_pairs_every_honest_over_every_damaged() -> None:
     assert check.passed
     assert check.means == {"reference-2": 510.5, "q8_0": 510.25, "drop_blocks": 25.0}
     assert [(p.a, p.b, p.n) for p in check.pairs] == [
-        (SEED_PREFIX + "reference-2", SEED_PREFIX + "drop_blocks", 4),
-        (SEED_PREFIX + "q8_0", SEED_PREFIX + "drop_blocks", 4),
+        ("reference-2", "drop_blocks", 4),
+        ("q8_0", "drop_blocks", 4),
     ]
     # n = 4, every difference positive: exactly 1 of the 16 sign patterns is as large, p = 1/16
     assert check.pairs[0].p == pytest.approx(1 / 16)

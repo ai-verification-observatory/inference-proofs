@@ -749,7 +749,7 @@
                   "type": "null"
                 },
                 {
-                  "$comment": "STANDARD.md §7.5: the KL the system's own code gives, from the rung's top-token block",
+                  "$comment": "STANDARD.md §4.8, §7.5: the KL the system's own code gave on the reference reply, stored before §7.4 was adopted, its value recomputed from the stored per-prompt values",
                   "type": "object"
                 }
               ]
@@ -975,8 +975,138 @@
           "minimum": 0,
           "type": "integer"
         },
-        "teacher_forced": {
-          "$ref": "../board/1.schema.json#/$defs/rung/properties/teacher_forced"
+        "top_token": {
+          "$comment": "STANDARD.md §4.2 #16, §7.4: the rung's top-token figures at the reference identity of its newest run, recomputed from the stored scores under `path`; absent while none is stored. No check reads it.",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "records": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "identity": {
+              "type": "object"
+            },
+            "identity_digest": {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "positions": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "label": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/top_token_figure"
+                }
+              ]
+            },
+            "controls": {
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "honest",
+                          "damaged"
+                        ]
+                      },
+                      "cause": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "cause"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "honest",
+                          "damaged"
+                        ]
+                      },
+                      "n": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "mean": {
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "percent": {
+                        "maximum": 100,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "percent_interval": {
+                        "$ref": "../board/1.schema.json#/$defs/percent_interval"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "n",
+                      "mean",
+                      "percent",
+                      "percent_interval"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "rows": {
+              "additionalProperties": {
+                "$ref": "#/$defs/top_token_figure"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "path",
+            "records",
+            "identity",
+            "identity_digest",
+            "positions",
+            "label",
+            "reference",
+            "controls",
+            "rows"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -996,6 +1126,52 @@
     },
     "value": {
       "$ref": "../board/1.schema.json#/$defs/value"
+    },
+    "top_token_figure": {
+      "$comment": "STANDARD.md §7.4: a set's figure (the mean score as a percentage of the positions, its 95 % bootstrap interval, n), or why it has none",
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cause": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "cause"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "n": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mean": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "percent": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            "percent_interval": {
+              "$ref": "../board/1.schema.json#/$defs/percent_interval"
+            }
+          },
+          "required": [
+            "n",
+            "mean",
+            "percent",
+            "percent_interval"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "$id": "https://inference-proofs.org/schema/board/2.schema.json",

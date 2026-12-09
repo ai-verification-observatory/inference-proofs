@@ -42,7 +42,6 @@ The interface is two schemas: [`adapter-job/1`](../schema/adapter-job/1.schema.j
 | `verify` | checks one proof against the commitment, prompt and reply from the harness's record |
 | `perturb` (optional, CPU) | writes W′ and logs tensor, index, old and new values ([§6.2](../STANDARD.md#62-controls-model-prompt-reply)) |
 | `mutate_reply` (optional) | changes one reply token inside a proof, where the verifier reads the reply from the proof; the change lives in `mutate_reply.py`, whose sha256 `info` reports as `mutate_reply_digest` (C1 keys on it, [§11.1](../STANDARD.md#111-prover-identity)) |
-| `score` (optional) | the system's own top tokens and log-probabilities at each reply position, for the KL detail ([§7.5](../STANDARD.md#75-kl-detail)) |
 
 Always exit 0 when the subcommand completed normally, whatever the verdict: a rejected proof exits 0 with `verdict: "reject"`. An optional subcommand that `info` does not list is never called.
 

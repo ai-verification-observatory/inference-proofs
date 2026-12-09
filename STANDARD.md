@@ -243,7 +243,7 @@ Per reply, the count of leading tokens equal to the reference reply (0 to 512). 
 
 ### 7.3 The bar and the test
 
-- Test: paired one-sided sign-flip on per-prompt score differences, statistic the mean difference. For `n ≤ 20`, exact: `p` = share of the `2^n` sign vectors whose sum is ≥ the observed sum (ties count). Above, 200,000 vectors from `random.Random(seed)`, one `random()` per difference in prompt order, `< 0.5` flips its sign; seed the first 8 big-endian bytes of `sha256(randomness ‖ 0x00 ‖ id_A ‖ 0x00 ‖ id_B)` (ids of top-token pairs prefixed `teacher_forced/`); `p = (1 + hits) / (1 + resamples)`. "A scores above B" when `p < 0.05`.
+- Test: paired one-sided sign-flip on per-prompt score differences, statistic the mean difference. For `n ≤ 20`, exact: `p` = share of the `2^n` sign vectors whose sum is ≥ the observed sum (ties count). Above, 200,000 vectors from `random.Random(seed)`, one `random()` per difference in prompt order, `< 0.5` flips its sign; seed the first 8 big-endian bytes of `sha256(randomness ‖ 0x00 ‖ id_A ‖ 0x00 ‖ id_B)`; `p = (1 + hits) / (1 + resamples)`. "A scores above B" when `p < 0.05`.
 - Bar: among damaged controls that ran and that every honest control scores above, the one with the highest mean; a tie goes to the control listed first in the level file. No such control: no bar, and FIDELITY is `undecided (not resolved)` on the rung.
 - The row holds FIDELITY when it scores above the bar, fails it when the bar scores above the row, and is `undecided (not resolved)` otherwise.
 

@@ -37,7 +37,8 @@ schema/<name>/examples/valid/*      must validate; test fixtures load them
 | `setup/1` | `results/<release>/<system>/_setups/<id>/setup.json`: a stored setup (§11.2) |
 | `site-facts/1` | `web/content/facts.json`: display facts no harness record holds |
 | `system/1` | `systems/<name>/system.yaml` |
-| `teacher-forced/1`, `teacher-forced-run/1` | `results/<release>/teacher-forced/<rung>/`: top-token and KL passes (§7.4, §7.5) |
+| `teacher-forced/1`, `teacher-forced-run/1` | `results/<release>/teacher-forced/<rung>/`: the passes of the definition §7.4 replaced, stored; the KL detail is read from them (§7.5) |
+| `top-token-run/1` | `results/<release>/top-token/<rung>/run-<name>.json`: a run of the reference over keyed replies, its scores beside it (§7.4) |
 | `verifier-trial/1` | `results/<release>/<system>/_trials/<id>/trial.json`: verify calls on stored proofs that set no check (§4.8) |
 | `verify-trace/1` | `<run-dir>/verify-trace/<proof-id>.json`: the files one verify call opened (§6.4) |
 | `workload/1` | `workloads/<id>.yaml` |

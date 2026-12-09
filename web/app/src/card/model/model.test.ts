@@ -242,17 +242,13 @@ describe('the words of the checks', () => {
 
 describe('copies, inks, questions, readings', () => {
   it('the standard copies with a measured share, most bits first', () => {
-    expect(copies(B.rung('llama-4-maverick')).map((c) => [c.name, c.percent])).toEqual([
-      ['8-bit copy', 96.15776909722223],
-      ['4-bit copy', 85.54741753472223],
-      ['3-bit copy', 71.86469184027777],
-      ['2-bit copy', 64.09830729166667],
-    ]);
+    /* Llama 4 Maverick has no top-token scores at the definition of STANDARD.md §7.4 */
+    expect(copies(B.rung('llama-4-maverick'))).toEqual([]);
     expect(copies(B.rung('gpt-2')).map((c) => [c.name, c.percent])).toEqual([
-      ['8-bit copy', 98.91927083333333],
-      ['4-bit copy', 98.2421875],
-      ['3-bit copy', 96.61458333333334],
-      ['2-bit copy', 90.98958333333333],
+      ['8-bit copy', 98.76302083333334],
+      ['4-bit copy', 98.13802083333333],
+      ['3-bit copy', 96.14583333333333],
+      ['2-bit copy', 96.49739583333333],
     ]);
     expect(copies(null)).toEqual([]);
   });

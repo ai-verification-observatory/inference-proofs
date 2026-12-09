@@ -99,7 +99,6 @@
           "raw_exit_code": false,
           "raw_last_line": false,
           "ready": false,
-          "scores": false,
           "seconds": false,
           "sizes": false,
           "verdict": false,
@@ -140,7 +139,6 @@
           "prover_files": false,
           "raw_exit_code": false,
           "raw_last_line": false,
-          "scores": false,
           "seconds": false,
           "sizes": false,
           "system": false,
@@ -179,7 +177,6 @@
           "raw_exit_code": false,
           "raw_last_line": false,
           "ready": false,
-          "scores": false,
           "seconds": false,
           "system": false,
           "upstream_commit": false,
@@ -218,7 +215,6 @@
           "raw_exit_code": false,
           "raw_last_line": false,
           "ready": false,
-          "scores": false,
           "seconds": false,
           "sizes": false,
           "system": false,
@@ -256,7 +252,6 @@
           "proofs": false,
           "prover_files": false,
           "ready": false,
-          "scores": false,
           "sizes": false,
           "system": false,
           "upstream_commit": false,
@@ -299,7 +294,6 @@
           "raw_exit_code": false,
           "raw_last_line": false,
           "ready": false,
-          "scores": false,
           "seconds": false,
           "sizes": false,
           "system": false,
@@ -341,7 +335,6 @@
           "raw_exit_code": false,
           "raw_last_line": false,
           "ready": false,
-          "scores": false,
           "seconds": false,
           "sizes": false,
           "system": false,
@@ -352,48 +345,6 @@
         },
         "required": [
           "mutated"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "subcommand": {
-            "const": "score"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "adapter_commit": false,
-          "adapter_dirty": false,
-          "binding_report": false,
-          "commitment_id": false,
-          "contract_versions": false,
-          "image_inputs": false,
-          "kernels": false,
-          "log_files": false,
-          "mutate_reply_digest": false,
-          "mutated": false,
-          "optional_subcommands": false,
-          "perturbation": false,
-          "policy": false,
-          "profile": false,
-          "proofs": false,
-          "prover_files": false,
-          "raw_exit_code": false,
-          "raw_last_line": false,
-          "ready": false,
-          "seconds": false,
-          "sizes": false,
-          "system": false,
-          "upstream_commit": false,
-          "verdict": false,
-          "verifier_files": false,
-          "workloads": false
-        },
-        "required": [
-          "scores"
         ]
       }
     }
@@ -615,8 +566,7 @@
       "items": {
         "enum": [
           "perturb",
-          "mutate_reply",
-          "score"
+          "mutate_reply"
         ]
       },
       "type": "array",
@@ -721,44 +671,6 @@
     "schema": {
       "const": "adapter-out/1"
     },
-    "scores": {
-      "$comment": "score (STANDARD.md §7.4, §7.5): under `dir`, per request i, `<i>.json` ({\"top\": the top token at each reply position} or {\"failed\": the cause the system's own code gave}) and, with top_k > 0, `<i>.topk` (the top_k most probable tokens and their log-probabilities at each position)",
-      "additionalProperties": false,
-      "properties": {
-        "dir": {
-          "pattern": "^/io/[^\\x00]+$",
-          "type": "string"
-        },
-        "failed": {
-          "items": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "type": "array",
-          "uniqueItems": true
-        },
-        "positions": {
-          "minimum": 1,
-          "type": "integer"
-        },
-        "requests": {
-          "minimum": 0,
-          "type": "integer"
-        },
-        "top_k": {
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "dir",
-        "requests",
-        "positions",
-        "top_k",
-        "failed"
-      ],
-      "type": "object"
-    },
     "seconds": {
       "minimum": 0,
       "type": "number"
@@ -789,8 +701,7 @@
         "prove",
         "verify",
         "perturb",
-        "mutate_reply",
-        "score"
+        "mutate_reply"
       ]
     },
     "system": {

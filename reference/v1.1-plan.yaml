@@ -115,3 +115,79 @@ jobs:
     probe: false
     expected_bytes: null
     repeats: null
+  - id: "top-token-4-maverick-probe"
+    system: "ref-fidelity-vllm"
+    rung: "llama-4-maverick"
+    kind: "top-token"
+    computes: "the reference's top token on the first stored reply of llama-4-maverick not scored before: the probe of the rate (§7.4, §10)"
+    mode: "fidelity"
+    args: ["llama-4-maverick"]
+    env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "vllm", IPROOFS_TOP_TOKEN_LIMIT: "1"}
+    flavor: null
+    profile: "fidelity-h200x8-hosted"
+    image: null
+    call_limit_s: null
+    timeout_s: null
+    estimate_s: null
+    saves_partial: true
+    counted: false
+    probe: true
+    expected_bytes: null
+    repeats: null
+  - id: "top-token-4-maverick"
+    system: "ref-fidelity-vllm"
+    rung: "llama-4-maverick"
+    kind: "top-token"
+    computes: "the reference's top token on every stored reply of llama-4-maverick's controls and rows not scored before, which gives each row its top-token agreement (§7.4, §4.2 #16)"
+    mode: "fidelity"
+    args: ["llama-4-maverick"]
+    env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "vllm"}
+    flavor: null
+    profile: "fidelity-h200x8-hosted"
+    image: null
+    call_limit_s: null
+    timeout_s: null
+    estimate_s: null
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: null
+    repeats: null
+  - id: "top-token-31-8b-probe"
+    system: "ref-fidelity"
+    rung: "llama-3.1-8b"
+    kind: "top-token"
+    computes: "the reference's top token on the first stored reply of llama-3.1-8b not scored before: the probe of the rate (§7.4, §10)"
+    mode: "fidelity"
+    args: ["llama-3.1-8b"]
+    env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "llama.cpp", IPROOFS_TOP_TOKEN_LIMIT: "1"}
+    flavor: null
+    profile: "fidelity-h200x8-hosted"
+    image: null
+    call_limit_s: null
+    timeout_s: null
+    estimate_s: null
+    saves_partial: true
+    counted: false
+    probe: true
+    expected_bytes: null
+    repeats: null
+  - id: "top-token-31-8b"
+    system: "ref-fidelity"
+    rung: "llama-3.1-8b"
+    kind: "top-token"
+    computes: "the reference's top token on every stored reply of llama-3.1-8b's controls and rows not scored before, which gives each row its top-token agreement (§7.4, §4.2 #16)"
+    mode: "fidelity"
+    args: ["llama-3.1-8b"]
+    env: {IPROOFS_TOP_TOKEN: "1", IPROOFS_FIDELITY_ENGINE: "llama.cpp"}
+    flavor: null
+    profile: "fidelity-h200x8-hosted"
+    image: null
+    call_limit_s: null
+    timeout_s: null
+    estimate_s: null
+    saves_partial: true
+    counted: false
+    probe: false
+    expected_bytes: null
+    repeats: null

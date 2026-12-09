@@ -1,9 +1,7 @@
-"""Inputs the harness must refuse or read right: NaN log-probabilities, inverted generation
-marks, an empty provider, shards that do not tile the prompts, GGUF headers, Lean's zero-axiom
-line, `--repetitions` and the release a run's prover CPUs come from."""
+"""Inputs the harness must refuse or read right: inverted generation marks, an empty provider,
+GGUF headers, Lean's zero-axiom line, `--repetitions` and the release a run's prover CPUs come
+from."""
 
-import json
-import math
 import struct
 from pathlib import Path
 
@@ -11,29 +9,15 @@ import pytest
 
 from iproofs import cli, derive
 from iproofs.board import _baseline_ok
-from iproofs.commands.teacher_forced import _pass_of
 from iproofs.derive import MARKS_OUT_OF_ORDER, generation_seconds
 from iproofs.errors import IProofsError
 from iproofs.gguf import read_header
 from iproofs.proof_build import axioms_of
 from iproofs.runview import RunView
 from iproofs.schema import SchemaRegistry
-from iproofs.teacher_forced import position_kl
 
 ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = SchemaRegistry.from_tree(ROOT / "schema")
-
-
-# ---------------------------------------------------------------- teacher-forced KL
-
-
-def test_position_kl_refuses_nan_and_positive_infinity() -> None:
-    with pytest.raises(ValueError, match="log-probability"):
-        position_kl([1, 2], [math.log(0.5), math.nan], [1, 2], [math.log(0.5), math.log(0.5)])
-    with pytest.raises(ValueError, match="log-probability"):
-        position_kl([1], [math.log(0.5)], [1], [math.inf])
-    kl, rest = position_kl([1], [math.log(0.5)], [1], [math.log(0.5)])
-    assert (kl, rest) == (0.0, 0.5)
 
 
 # ---------------------------------------------------------------- derived figures
@@ -54,30 +38,6 @@ def test_generation_marks_out_of_order_give_no_seconds() -> None:
         2.0,
         None,
     )
-
-
-# ---------------------------------------------------------------- teacher-forced shards
-
-
-def test_shards_past_the_last_prompt_are_not_a_pass(tmp_path: Path) -> None:
-    def shard(name: str, lo: int, count: int) -> tuple[str, dict[str, object]]:
-        return name, {"name": name, "ids": ["q8"], "offset": lo, "prompts": count,
-                      "level": {"digest": "L"}, "prompts_digest": "P",
-                      "reference": {"digest": "R"}}  # fmt: skip
-
-    def other_level(block: object) -> bool:
-        return block != {"digest": "L"}
-
-    (tf := tmp_path / "tf").mkdir()
-    (tf / "top").mkdir()
-    runs = [shard("run-0", 0, 2), shard("run-2", 2, 2), shard("run-9", 9, 1)]
-    found, read = _pass_of("q8", tf, runs, "ref", 4, other_level, "P", "R")
-    assert (found.tops, read) == (None, ())
-    assert "not run on every prompt" in str(found.cause)
-    for lo, tops in ((0, [[1], [2]]), (2, [[3], [4]])):
-        (tf / "top" / f"q8@{lo}.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tops))
-    found, read = _pass_of("q8", tf, runs[:2], "ref", 4, other_level, "P", "R")
-    assert found.tops == ((1,), (2,), (3,), (4,))
 
 
 # ---------------------------------------------------------------- GGUF headers

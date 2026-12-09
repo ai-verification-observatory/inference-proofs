@@ -1,5 +1,5 @@
-/* Fidelity: the share of same tokens, this prover among the quantized copies, on one scale; the four cells (the proved
-   copy, against the proofs, the Fidelity check, KL to the original weights). The share is printed as the card prints
+/* Fidelity: the share of same tokens, this prover among the quantized copies, on one scale; the cells (the proved copy,
+   the Fidelity check, KL to the original weights). The share is printed as the card prints
    it: one decimal (the fold's table keeps the stored digits). */
 import { pct as pctFig } from '../../lib/format';
 import type { Ctx } from './ctx';
@@ -8,9 +8,8 @@ import { copyTerm } from './names';
 import { type PctScale, pctScale } from './scale';
 
 const pct = (v: number): string => pctFig(v).replace(/\s*%$/, '');
-/* the interval of a share: '95 % interval 81.2 to 84.0 %' */
-export const intervalWords = (alpha: number | null | undefined, lo: string, hi: string): string =>
-  `${alpha != null ? `${plain((1 - alpha) * 100)} % ` : ''}interval ${lo} to ${hi} %`;
+/* the interval of a share, the 95 % bootstrap interval of STANDARD.md §7.4: '95 % interval 81.2 to 84.0 %' */
+export const intervalWords = (lo: string, hi: string): string => `95 % interval ${lo} to ${hi} %`;
 
 /* a row of the plot: a copy (its name leads to its word of the glossary) or this prover */
 export type FidRow = { key: string; name: string; v: string; at: number; me: boolean; term: string | null };
@@ -27,7 +26,6 @@ export type FidelityView = {
   interval: string | null;
   cells: {
     proved: string;
-    proofs: { lead: string; sub: string; note: string | null } | null;
     check: { word: string; ink: string; me: string | null; bar: string | null };
     kl: { n: string; unit: string; count: number | null | undefined; note: string | null } | null;
   };
@@ -63,12 +61,8 @@ function plotOf(c: Ctx): FidPlot {
 export function fidelityView(c: Ctx): FidelityView {
   const { s, d, row, vr } = c;
   const f = s.fidelity;
-  const TF = vr?.teacher_forced;
-  const me = (row && TF?.rows?.[s.id]) ?? null;
-  const note = (k: string): string => d?.fidelity?.tiles.find((x) => x.k === k)?.notes.join(' ') ?? '';
   const st = stateOf(s.checks.find((x) => x.id === 'fidelity')?.state);
   const pr = row?.precision;
-  const pt = me?.proved_tokens;
   const barId = vr?.fidelity?.bar?.control;
   const bar = barId ? ((vr?.fidelity?.controls ?? []).find((x) => x.id === barId)?.mean_prefix ?? null) : null;
   const nf = pr?.number_format;
@@ -79,19 +73,12 @@ export function fidelityView(c: Ctx): FidelityView {
   return {
     plot: plotOf(c),
     n: f.n ? count(f.n) : null,
-    interval: iv ? intervalWords(TF?.alpha, pct(iv[0] ?? 0), pct(iv[1] ?? 0)) : null,
+    interval: iv ? intervalWords(pct(iv[0] ?? 0), pct(iv[1] ?? 0)) : null,
     cells: {
       proved:
         pr && nf
           ? `${pr.bits == null ? '' : `${plain(pr.bits)}-bit `}${nf.weights.value.replace(/_/g, '-')} weights, ${nf.activations.value.replace(/_/g, '-')} activations${cover}`
           : `${plain(s.proved_copy.bits ?? 0)} bits per weight, ${s.proved_copy.words}`,
-      proofs: pt
-        ? {
-            lead: `${count(pt.agreeing)} of ${count(pt.positions)} positions`,
-            sub: `${count(pt.split_agreeing)} of ${count(pt.split_positions)} where the two replies diverge`,
-            note: pt.agreeing === pt.positions ? note('Against the proofs') || null : null,
-          }
-        : null,
       check: {
         word: st[0],
         ink: `is-${st[1]}`,

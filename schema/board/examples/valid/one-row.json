@@ -1300,7 +1300,7 @@
           },
           "system": "sash",
           "top_token": {
-            "definition": "reference-reply",
+            "definition": "proved-reply",
             "n": 15,
             "percent": 99.8046875,
             "percent_interval": [
@@ -1388,47 +1388,35 @@
         }
       ],
       "systems_run": 1,
-      "teacher_forced": {
-        "alpha": 0.05,
+      "top_token": {
         "controls": [],
-        "gating": false,
-        "interval_rule": "95 % bootstrap interval over the prompts: 10,000 resamples of the n per-prompt scores with replacement, random.Random(seed).choices, seed the first 8 bytes, big-endian, of sha256('fidelity-interval' || 0x00 || utf8(id)); the 251st to the 9,750th sorted mean",
-        "label": "computed by the system's own code on the reference reply, not by the proved computation",
-        "n": 15,
-        "path": "results/v1.0/teacher-forced/llama-3.1-8b/teacher-forced.json",
+        "identity": {
+          "build": "sha256:034f8130ebb6855b192ec60093f46541c63efb859756d5d2857c71328f15be6f",
+          "commit": "cd959bae",
+          "dtype": "bf16",
+          "engine": "llama.cpp",
+          "mask_copy": null,
+          "release": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "identity_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "label": "the original model's choice at each proved token",
+        "path": "results/v1.0/top-token/llama-3.1-8b",
         "positions": 512,
-        "reference_pass": null,
+        "records": [
+          "run-llama.cpp-cpu-1.json"
+        ],
+        "reference": null,
         "rows": {
           "sash": {
-            "cause": null,
-            "computed_by": "the system's own code",
-            "failed": [],
-            "kl": null,
-            "kl_note": "not measured",
-            "label": "computed by the system's own code on the reference reply, not by the proved computation",
             "mean": 511.0,
-            "mean_not_failed": 511.0,
-            "median": 511.0,
             "n": 15,
             "percent": 99.8046875,
             "percent_interval": [
               99.8046875,
               99.8046875
-            ],
-            "proved_tokens": {
-              "agreeing": 7665,
-              "positions": 7680,
-              "prompts": 15,
-              "split_agreeing": 0,
-              "split_positions": 0
-            },
-            "run": null,
-            "status": "ok",
-            "tests": []
+            ]
           }
-        },
-        "top_k": 20,
-        "unit": "agreeing positions"
+        }
       }
     },
     {

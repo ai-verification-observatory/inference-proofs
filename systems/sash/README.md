@@ -254,9 +254,11 @@ SASH quantizes the BF16 checkpoint at load time: per output channel, `s = bf16_c
 
 [`weight_change.py`](weight_change.py) inspects one output channel of a BF16 tensor in a safetensors file and finds the smallest BF16 step on a single weight that shifts its int8 code without changing the channel scale, leaving every other quantized weight untouched (`tests/test_sash_weight_change.py` tests this against hand-computed cases). `perturb` (STANDARD.md §6.2, CPU) applies this edit to the first qualifying row of `model.layers.0.self_attn.o_proj.weight`, writes W′ as a full copy of the model directory with those two bytes modified, and records the flat element index, before/after BF16 bytes, step count and int8 codes in `unit`, and before/after file SHA-256 digests. SASH has no standalone weight-digest binary (`digest_tool: null`). That `commit` on W′ yields distinct model roots follows from upstream's statement that a model root "is a function of the model" ([driver.sh#L147-L148](https://github.com/sg-ai-safety-hub/zk-inference-results/blob/11decec3c0b62c707618aab5deb82750b355d202/tools/drivers/lib/driver.sh#L147-L148)), which the C3 commit on W′ verifies directly.
 
-### Scoring a reference reply (`score`, STANDARD.md §7.5)
+### Stored scoring of a reference reply (v1.0, STANDARD.md §7.5)
 
-`score` computes SASH's top token (§7.4) and top 256 token probabilities (§7.5) at every position of a reference reply produced by another engine. For each request, it invokes the same head-extraction command already run during `prove` ([`witness_and_plan`](entrypoint)), passing the combined prompt and reply IDs:
+The adapter no longer has a `score` step: STANDARD.md §7.4 now scores the proved replies with the rung's reference engine, and the KL detail of §7.5 is read from the stored record below. This section describes how that record was made, by an earlier adapter commit.
+
+`score` computed SASH's top token (§7.4) and top 256 token probabilities (§7.5) at every position of a reference reply produced by another engine. For each request, it invokes the same head-extraction command already run during `prove` ([`witness_and_plan`](entrypoint)), passing the combined prompt and reply IDs:
 
 ```
 python -m harness.witness.extract --tokens 1024 --chunk 512 --layer 16 --spec y-delay-vw12 \

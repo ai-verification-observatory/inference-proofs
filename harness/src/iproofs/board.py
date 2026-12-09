@@ -1,16 +1,18 @@
 """The Level 1 board (STANDARD.md §4, §9): `releases/<release>/board.json`, schema `board/2`.
 
-`build_board` reads stored records only (the release's runs, the rungs' fidelity run records
-and `teacher-forced.json`, the baseline runs, the claim cards and `reference/<release>.yaml`) and
-returns a `board/2` tree; it writes nothing and reads no clock, so the same records give the same
-bytes. Every row carries the twenty figures of §4.2 or lists the ones it lacks, with the reason
-(§4.1). The order rule (§9) is a set of pure functions over `RowSummary` values.
+`build_board` reads stored records only (the release's runs, the rungs' fidelity run records,
+top-token scores and stored KL values, the baseline runs, the claim cards and
+`reference/<release>.yaml`) and returns a `board/2` tree; it writes nothing and reads no clock,
+so the same records give the same bytes. Every row carries the twenty figures of §4.2 or lists
+the ones it lacks, with the reason (§4.1). The order rule (§9) is a set of pure functions over
+`RowSummary` values.
 """
 
 import json
 import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from math import fsum
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +46,7 @@ from iproofs.derive import (
 )
 from iproofs.errors import ErrorKind, IProofsError
 from iproofs.fidelity import (
+    RUN_RECORD,
     RowResult,
     StoredFidelity,
     fidelity_dir,
@@ -70,6 +73,7 @@ from iproofs.quantity import TIME_UNITS, Grade, NullReason, Scope, SourceKind, U
 from iproofs.runview import REVERIFY_RECORD, RunView
 from iproofs.serialize import load_yaml
 from iproofs.setups import SETUP_RECORD, SETUPS, record_problems
+from iproofs.top_token import NO_ROW, control_sets, rung_block, top_token_dir
 
 # The constants a serving run used and must share with the level to be the baseline (§3.1)
 BASELINE_CONSTANTS = ("request", "prompts", "baseline")
@@ -618,29 +622,64 @@ def _proved_replies(sessions: RowSessions, level: object, n: int) -> list[list[i
     return row_replies(by_slot, int_of(field_of(level, "sessions"), "slots", 0), n)
 
 
-def _teacher_forced(
-    root: Path, release: str, rung: str, proved: Mapping[str, list[list[int]] | None]
+def _top_token_block(
+    root: Path,
+    release: str,
+    level: object,
+    rung: object,
+    proved: Mapping[str, list[list[int]] | None],
 ) -> dict[str, object] | None:
-    """The rung's top-token block from `teacher-forced.json` (§7.4), its scores recomputed from
-    the stored top tokens, and each row's count of proved tokens from `proved`, its proved
-    replies; None when not stored. No check or position reads it."""
-    from iproofs.teacher_forced import board_block, scoring_file  # noqa: PLC0415
+    """§4.2 #16, §7.4: the rung's top-token block from the stored scores under
+    `results/<release>/top-token/<rung>/`, each figure recomputed from the stored top tokens and
+    the replies of its set: the reference's own, each control's (§7.1) and each row's (`proved`,
+    its claimed replies over its counted sessions, §7.2); None when no run on the rung's prompts
+    is stored. No check or position reads it."""
+    rung_id = str(field_of(rung, "id"))
+    controls: Sequence[object] = field_of(rung, "controls") or ()  # type: ignore[assignment]
+    stored = control_sets(root, release, rung_id, controls)
+    folder = top_token_dir(root / "results", release, rung_id)
+    if stored is None or not folder.is_dir():
+        return None
+    sets, causes = stored
+    for system, replies in proved.items():
+        if replies is None:
+            causes[system] = NO_ROW
+        else:
+            sets[system] = replies
+    record = json.loads((fidelity_dir(root / "results", release, rung_id) / RUN_RECORD).read_text())
+    kinds = {str(field_of(c, "id")): str(field_of(c, "kind")) for c in controls}
+    try:
+        block = rung_block(folder, int_of(field_of(level, "request"), "output_tokens", 0),
+                           str(record.get("prompts_digest")), sets, causes, kinds)  # fmt: skip
+    except ValueError as e:
+        raise IProofsError(ErrorKind.INTEGRITY, f"{rel(root, folder)}: {e}") from e
+    return None if block is None else {"path": rel(root, folder), **block}
 
-    base = fidelity_dir(root / "results", release, rung)
+
+def _stored_kl(root: Path, release: str, rung: str, system: str) -> dict[str, object] | None:
+    """§4.8, §7.5: the row's KL as the system's own code gave it on the reference reply, stored
+    before §7.4 was adopted (`results/<release>/teacher-forced/<rung>/teacher-forced[-k].json`,
+    the highest k in force), its value recomputed from the stored per-prompt values it names;
+    None where none is stored. No job makes a new one."""
     folder = root / "results" / release / "teacher-forced" / rung
-    path = scoring_file(folder, "teacher-forced")  # the scoring in force
+    numbered = {int(p.stem.rpartition("-")[2]): p for p in folder.glob("teacher-forced-*.json")
+                if p.stem.rpartition("-")[2].isdigit()}  # fmt: skip
+    path = numbered[max(numbered)] if numbered else folder / "teacher-forced.json"
     if not path.is_file():
         return None
     doc = json.loads(path.read_text())
-    reference = [json.loads(x) for x in (base / "reference.jsonl").read_text().splitlines() if x]
-    tops = {p.stem: p for p in (folder / "top").glob("*.jsonl")}
-    named = (doc.get("kl") or {}).get("values")  # the values this scoring was computed from
-    values = root / str(named) if named else folder / "kl.json"
-    kl = json.loads(values.read_text()) if values.is_file() else None
-    try:
-        return board_block(doc, rel(root, path), tops, reference, kl, proved)
-    except (ValueError, KeyError) as e:
-        raise IProofsError(ErrorKind.INTEGRITY, str(e)) from e
+    kl = ((doc.get("rows") or {}).get(system) or {}).get("kl")
+    if not isinstance(kl, Mapping):
+        return None
+    named = (doc.get("kl") or {}).get("values")
+    values = json.loads((root / str(named)).read_text()) if named else {}
+    per_prompt = (((values.get("engines") or {}).get(system)) or {}).get("per_prompt") or []
+    found = [float(v) for v in per_prompt if v is not None]
+    if not found or kl["value"] != fsum(found) / len(found) or kl["n"] != len(found):
+        raise IProofsError(ErrorKind.INTEGRITY, f"{rel(root, path)}: the KL of {system} is not "
+                           f"the mean of the per-prompt values {named} stores")  # fmt: skip
+    return {**{k: kl[k] for k in ("value", "unit", "n", "positions", "reference_rest_mass",
+                                  "note")}, "source": kl["source"]["ref"]}  # fmt: skip
 
 
 def _row_fidelity(found: RowResult) -> dict[str, object] | None:
@@ -652,24 +691,16 @@ def _row_fidelity(found: RowResult) -> dict[str, object] | None:
             "p_above_bar": found.p_above_bar, "p_below_bar": found.p_below_bar}  # fmt: skip
 
 
-def _details(block: Mapping[str, object] | None, system: str) -> dict[str, object]:
-    """§4.8: the row's details where measured: the KL of §7.5, computed by the system's own
-    code, from the rung's top-token block; null where not measured."""
-    rows = block.get("rows") if block else None
-    found = rows.get(system) if isinstance(rows, Mapping) else None
-    kl = found.get("kl") if isinstance(found, Mapping) else None
-    return {"kl": dict(kl) if isinstance(kl, Mapping) else None}
-
-
 def _top_token(block: Mapping[str, object] | None, system: str) -> dict[str, object] | None:
-    """§4.2 #16 from the rung's top-token block: the share of positions where the system's top
-    token is the reference reply's, its interval and n; None when the row is not scored."""
+    """§4.2 #16 from the rung's top-token block: the share of the row's proved tokens that are
+    the reference's top token after the prompt and the proved tokens before (§7.4), its interval
+    and n; None when the row is not scored."""
     rows = block.get("rows") if block else None
     found = rows.get(system) if isinstance(rows, Mapping) else None
     if not isinstance(found, Mapping) or found.get("percent") is None:
         return None
-    return {"percent": found["percent"], "percent_interval": found.get("percent_interval"),
-            "n": found.get("n"), "definition": "reference-reply"}  # fmt: skip
+    return {"percent": found["percent"], "percent_interval": found["percent_interval"],
+            "n": found["n"], "definition": "proved-reply"}  # fmt: skip
 
 
 # ---------------------------------------------------------------- statements (§4.4)
@@ -1057,7 +1088,8 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
     baseline: Baseline,
     baseline_block: Mapping[str, object],
     prices: Callable[[str], Price],
-    top_token: Mapping[str, object] | None,
+    scored: Mapping[str, object] | None,
+    kl: Mapping[str, object] | None,
     tokens: int,
     tokens_ref: str,
     share: float,
@@ -1094,7 +1126,7 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
             [_metric(f, "proof_bytes_per_request") for f in row.figures], Unit.B_PER_REQUEST,
             None, "D-BPR", t._runs("run.json#/metrics/proof_bytes_per_request"), "not recorded"),
         "fidelity": _row_fidelity(row.fidelity),
-        "top_token": _top_token(top_token, row.system),
+        "top_token": _top_token(scored, row.system),
         "security": _security(card),
         "proved_precision": _precision(card, root, row.workload),
         "sessions": t.sessions(),
@@ -1105,7 +1137,7 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
               for s, reasons in row.sessions.ineligible)],
         "archived_sessions": [{"run_id": s.run_id, "slot": s.slot}
                               for s in row.sessions.archived],
-        "details": _details(top_token, row.system),
+        "details": {"kl": kl},
     }  # fmt: skip
     tree["incomplete"] = incomplete(tree, baseline_block)
     return tree
@@ -1201,14 +1233,20 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
         for r in rows:
             s = r.sessions
             dates |= {x.run_id[:10] for x in (*s.all, *s.archived, *(x for x, _ in s.ineligible))}
-        teacher_forced = _teacher_forced(
-            root, release, rung_id, {r.system: _proved_replies(r.sessions, level, n) for r in rows}
+        scored = _top_token_block(
+            root,
+            release,
+            level,
+            rung,
+            {r.system: _proved_replies(r.sessions, level, n) for r in rows},
         )
+        kls = {r.system: _stored_kl(root, release, rung_id, r.system) for r in rows}
 
         def tree(row: _Row, j: int, position: int | None) -> dict[str, object]:
             return _row_tree(row, index=f"{base}/rows/{j}", position=position,  # noqa: B023
                              baseline=baseline, baseline_block=baseline_block,  # noqa: B023
-                             prices=prices, top_token=teacher_forced,  # noqa: B023
+                             prices=prices, scored=scored,  # noqa: B023
+                             kl=kls[row.system],  # noqa: B023
                              tokens=tokens,
                              tokens_ref=tokens_ref, share=float(share), standard=standard,
                              root=root)  # fmt: skip
@@ -1229,8 +1267,8 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
             "fidelity": _fidelity(stored),
             "rows": [tree(by_system[s.system], j, p) for j, (s, p) in enumerate(ordered)],
         }
-        if teacher_forced is not None:  # printed figures only; absent while not scored
-            rung_out["teacher_forced"] = teacher_forced
+        if scored is not None:  # printed figures only; absent while not scored
+            rung_out["top_token"] = scored
         rungs_out.append(rung_out)
     request = field_of(level, "request")
     return {

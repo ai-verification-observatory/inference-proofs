@@ -7,13 +7,14 @@ import { causeOf, NIL, noBase, rungOf, shortModel, val } from './read';
 import { type Rank, standing } from './standing';
 import type { Item, Side, Sys, World } from './types';
 
-function rankWords(rank: Rank | null): string {
+/* an incomplete row's sentence names every figure it lacks (STANDARD.md §4.1), the card face only the first */
+function rankWords(rank: Rank | null, missing: readonly string[]): string {
   if (!rank) return '';
   switch (rank.at) {
     case 'placed':
       return `, ${rank.word} of ${rank.of} ranked on this model`;
     case 'incomplete':
-      return `, not ranked: ${rank.figure} missing`;
+      return `, not ranked: ${missing.join(', ')} missing`;
     default:
       return assertNever(rank);
   }
@@ -39,7 +40,10 @@ function prover(w: World, d: Sys, side: Side): string {
     tx == null
       ? `One proved reply vs. serving: ${miss(d.total_x)}`
       : `One proved reply costs ${times(tx)} plain serving`;
-  return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(st.rank)}. ${cost}.`;
+  return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(
+    st.rank,
+    d.incomplete.map((m) => m.name),
+  )}. ${cost}.`;
 }
 
 /* what a card is called, at every size: the name it prints */

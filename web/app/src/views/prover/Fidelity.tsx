@@ -1,6 +1,5 @@
-/* Fidelity (agreement.ts): the share of same tokens, this prover among the copies; four cells (the proved copy, against
-   the proofs, the Fidelity check, KL to the original weights); and one fold down, the copies, the tests and the
-   sources. */
+/* Fidelity (agreement.ts): the share of same tokens, this prover among the copies; the cells (the proved copy, the
+   Fidelity check, KL to the original weights); and one fold down, the copies and the sources. */
 import type { ReactNode } from 'react';
 import { term as termAddr } from '../../app/addr';
 import { A } from '../../frame/link';
@@ -75,7 +74,7 @@ function Shares({ p, name }: { p: FidPlot; name: string }) {
   );
 }
 
-/* four cells on shared rows: a name on two lines moves every value together */
+/* cells on shared rows: a name on two lines moves every value together */
 function Four({ label, part, children }: { label: ReactNode; part?: string; children: ReactNode }) {
   const lit = useLit();
   return (
@@ -89,7 +88,7 @@ function Four({ label, part, children }: { label: ReactNode; part?: string; chil
 export function Fidelity({ c }: { c: Ctx }) {
   const { s, row, vr } = c;
   const v = fidelityView(c);
-  const { proofs, check, kl } = v.cells;
+  const { check, kl } = v.cells;
   return (
     <Sec k="fidelity">
       <SecHead id={s.id} k="fidelity" name="Fidelity" />
@@ -112,17 +111,6 @@ export function Fidelity({ c }: { c: Ctx }) {
       <div className="prover-block prover-four">
         <Four label={<Term word="proved">Proved copy</Term>}>
           <p className="prover-lead">{T(v.cells.proved)}</p>
-        </Four>
-        <Four label="Against the proofs">
-          {proofs ? (
-            <>
-              <p className="prover-lead">{T(proofs.lead)}</p>
-              <p className="prover-sub">{T(proofs.sub)}</p>
-              {proofs.note ? <p className="prover-note">{T(proofs.note)}</p> : null}
-            </>
-          ) : (
-            <p className="prover-lead">not recorded</p>
-          )}
         </Four>
         <Four label="Fidelity check" part="check:fidelity">
           <p className="prover-lead">
