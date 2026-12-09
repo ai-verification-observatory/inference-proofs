@@ -49,7 +49,9 @@ def log_of(repo: Path, last: str) -> str:
 
 
 def job(repo: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
-    base = {"PATH": os.environ["PATH"], "HOME": str(repo.parent), "HF_TOKEN": "hf_secret_x"}
+    """The script as a job runs it; IPROOFS_JOB_BUDGET_S as launch sets it, unless given."""
+    base = {"PATH": os.environ["PATH"], "HOME": str(repo.parent), "HF_TOKEN": "hf_secret_x",
+            "IPROOFS_JOB_BUDGET_S": "1200"}  # fmt: skip
     return subprocess.run(["bash", str(repo / "docs/runbooks/hf-job.sh"), *args],
                           check=False, capture_output=True, text=True, timeout=60,
                           env=base | env)  # fmt: skip
@@ -249,25 +251,29 @@ def test_failed_development_install_stops_before_the_weights(tmp_path: Path) -> 
     assert not [c for c in calls(tmp_path) if c.startswith(("iproofs fetch-model", "iproofs run"))]
 
 
-@pytest.mark.parametrize("required", [True, False])
-def test_failed_selftest_stops_a_run_only_when_required(tmp_path: Path, required: bool) -> None:
-    """IPROOFS_REQUIRE_SELFTEST=1: a failed self-test stops the run before the install, the
-    weights and the run (exit 5), so no session is made on a host it would be ineligible from
-    (RFC-0014). Without it the job goes on, as before."""
+@pytest.mark.parametrize("mode", ["run", "setup"])
+def test_a_failed_selftest_stops_a_run(tmp_path: Path, mode: str) -> None:
+    """STANDARD.md §5.2: a failed self-test stops the job before the install, the weights and
+    the run (exit 5); a timer that fails its self-test cannot time a session."""
     repo, head, env = stubbed(tmp_path)
-    req = {"IPROOFS_REQUIRE_SELFTEST": "1"} if required else {}
-    done = job(repo, "run", "ref-serve", "fp-maverick-w1024-b1:1", IPROOFS_COMMIT=head,
-               IPROOFS_JOB_BUDGET_S="5000", STUB_SELFTEST_RC="1", **req, **env)  # fmt: skip
+    step = "fp-maverick-w1024-b1" + (":1" if mode == "run" else "")
+    done = job(repo, mode, "ref-serve", step, IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="5000",
+               STUB_SELFTEST_RC="1", **env)  # fmt: skip
     log = log_of(repo, "upload: skipped")
     later = [c for c in calls(tmp_path) if c.startswith(("dev_install", "iproofs fetch-model",
                                                           "iproofs run"))]  # fmt: skip
-    if required:
-        assert done.returncode == 5, log
-        assert "self-test failed: stopping before any weights" in log
-        assert not later
-    else:
-        assert done.returncode == 0, log
-        assert [c for c in later if c.startswith("iproofs run")]
+    assert done.returncode == 5, log
+    assert not later
+
+
+def test_a_job_without_a_budget_stops(tmp_path: Path) -> None:
+    """IPROOFS_JOB_BUDGET_S comes from the plan through launch: no default (STANDARD.md §10.2)."""
+    repo, head, env = stubbed(tmp_path)
+    done = job(repo, "run", "ref-serve", "fp-maverick-w1024-b1:1", IPROOFS_COMMIT=head,
+               IPROOFS_JOB_BUDGET_S="", **env)  # fmt: skip
+    log_of(repo, "upload: skipped")
+    assert done.returncode == 2
+    assert not [c for c in calls(tmp_path) if c.startswith("iproofs")]
 
 
 @pytest.mark.parametrize("dev", [True, False])
@@ -525,13 +531,41 @@ def test_keep_io_uploads_the_run_without_the_archive_copy(tmp_path: Path) -> Non
     assert (folder / "upload.done").is_file()
 
 
+def test_keep_proofs_uploads_proofs_and_nothing_of_state(tmp_path: Path) -> None:
+    """keep-proofs (STANDARD.md §10.5): the run keeps io/, then its upload keeps the proofs, the
+    prompts and the commit and prove outputs, and the verifier side of the commitment store;
+    the prover's state, a weights copy and the prover side never leave the job."""
+    repo, head, env = stubbed(tmp_path)
+    del env["IPROOFS_DEV_IMAGE"]
+    run = repo.parent / "out/dev-results/v0.1/flashprove/r-1"
+    kept = ["io/proofs/p/part.bin", "io/prompts.jsonl", "io/commit.out.json",
+            "io/prove.out.json", "commitment/verifier/vk.bin"]  # fmt: skip
+    dropped = ["io/state/s.bin", "io/fit/weights.gguf", "io/.hidden", "commitment/prover/isk"]
+    for rel in kept + dropped:
+        (run / rel).parent.mkdir(parents=True, exist_ok=True)
+        (run / rel).write_bytes(b"x")
+    bucket = tmp_path / "bucket"
+    bucket.mkdir()
+    done = job(repo, "run", "flashprove", "l1-maverick-p512-o512:1:keep-proofs",
+               IPROOFS_COMMIT=head, IPROOFS_JOB_BUDGET_S="5000", IPROOFS_UPLOAD_DIR=str(bucket),
+               **env)  # fmt: skip
+    log = log_of(repo, "upload: done")
+    assert done.returncode == 0, log
+    (copied,) = (bucket / "runs").iterdir()
+    copied_run = copied / "dev-results/v0.1/flashprove/r-1"
+    assert [rel for rel in kept if not (copied_run / rel).is_file()] == []
+    assert [rel for rel in dropped if (copied_run / rel).exists()] == []
+    (run_call,) = [c for c in calls(tmp_path) if c.startswith("iproofs run ")]
+    assert "--keep-io" in run_call
+
+
 def test_the_controls_step_runs_one_part_in_this_container() -> None:
     text = SCRIPT.read_text()
     assert '"$IP" controls "$RUN" --hosted "${extra[@]}"' in text
     assert '--provider "$PROVIDER" --only "$IDS" --seed "$SEED"' in text
     assert 'SEED=$(record_seed "$READ_FROM/controls-seed.json")' in text  # never typed
     assert 'extra=(--gpu "$GPU")' in text  # prover-side ids bind the GPU; none: a verifier host
-    assert "keep-io) extra+=(--keep-io) ;;" in text
+    assert "keep-io|keep-proofs) extra+=(--keep-io) ;;" in text
     assert '"$IP" controls "$LOCAL" --draw-seed' in text
     assert '"$IP" controls "$LOCAL" --merge "${parts[@]}"' in text
 
@@ -562,23 +596,6 @@ def test_every_job_uploads_through_the_bucket_api(tmp_path: Path, profile: str) 
     assert (folder / "job.log").is_file()
     assert not (folder / "upload.done").exists()
     assert "hf_secret_x" not in log
-
-
-def test_runbook_helpers_upload_alike() -> None:
-    """docs/runbooks/hf-jobs.md: the prover and the serving job helpers both pass the secrets
-    file and IPROOFS_UPLOAD_BUCKET, so every job takes the checked API upload; S2 replays a b24
-    run that records the batch-membership steady rule."""
-    text = (ROOT / "docs/runbooks/hf-jobs.md").read_text()
-    flags = ('--secrets-file "$HOME/.config/iproofs/hf-job.secrets" '
-             '-e IPROOFS_UPLOAD_BUCKET="$NS/iproofs-dev-runs"')  # fmt: skip
-    for helper in ("iproofs_job() {", "iproofs_serving_job() {"):
-        body = text[text.index(helper) : text.index("\n}\n", text.index(helper))]
-        assert flags in body, helper
-    assert '"fp-maverick-w1024-b24:1:from=$FP_B24_RUN"' in text
-    assert '"sash-l31-8b-c1024:1:from=$SASH_RUN"' in text
-    assert '"sash-l31-8b-c1024:1:sizing=50:from=$SASH_RUN"' in text  # RFC-0015 SRV-1, Q10
-    assert '"sash-l31-8b-c1024:3:from=$SASH_RUN"' in text
-    assert '["workload"].get("steady_rule")' in text
 
 
 def test_keep_io_sends_each_released_proof_and_retries_a_failed_upload(tmp_path: Path) -> None:

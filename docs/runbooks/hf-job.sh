@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 # One development job of the harness on Hugging Face Jobs, inside a container the provider
 # started from a pinned adapter image, or from an engine image the job installs the adapter into
-# (IPROOFS_DEV_IMAGE below) (docs/runbooks/hf-jobs.md, RFC-0006 §Hosted execution).
+# (IPROOFS_DEV_IMAGE below) (docs/runbooks/hf-jobs.md, STANDARD.md §4.6).
+#
+#   hf-job.sh launch PLAN_OR_SYSTEM JOB_ID   on the laptop, not in a job (STANDARD.md §10, §13):
+#                                            `iproofs plan check --job` on systems/SYSTEM/plan.yaml
+#                                            or the plan file named; refused on a dirty harness,
+#                                            adapter, schema, level or reference tree or an
+#                                            unpushed HEAD; then `hf jobs run` with the plan's
+#                                            flavor, timeout, image and arguments, at HEAD, with
+#                                            the bucket's room checked (IPROOFS_UPLOAD_BUCKET, the
+#                                            token in IPROOFS_SECRETS_FILE, default
+#                                            ~/.config/iproofs/hf-job.secrets)
+#
 # The job's command clones this repository at IPROOFS_COMMIT and runs this script from it:
 #
 #   hf-job.sh probe                          host probe, harness install, binding check, self-test
@@ -17,23 +28,26 @@
 #                                            probe and install, then one part of that suite
 #   hf-job.sh merge SYSTEM RUN_PATH          the harness only, then controls.json from the parts
 #   hf-job.sh fidelity RUNG                  Level 1: the rung's reference, controls and KL in the
-#                                            ref-fidelity image (RFC-0018 FI-8, docs/runbooks/level-1.md)
+#                                            ref-fidelity image (STANDARD.md §7.1, docs/runbooks/level-1.md)
 #
 # A STEP is WORKLOAD:REPETITIONS with options after further colons: `controls` (the control
 # suite, in this job), `keep-io` (the run directory keeps io/, with its proofs, and its
 # commitment store, and both are uploaded, so that `controls` jobs can run from the bucket;
 # the proof archive under .archive/ is then left out, since io/proofs holds the same proof),
-# `high` (a production-serving job at high load, RFC-0015 SRV-1), `sizing=N` (a matched
+# `keep-proofs` (as keep-io, but the upload keeps of io/ only the proofs, the prompts and the
+# commit and prove outputs, and of the commitment store only its verifier side: what `reverify`
+# and verifier-side `controls` read, and nothing of the prover's state, STANDARD.md §10.5),
+# `high` (a production-serving job at high load, §4.5), `sizing=N` (a matched
 # production-serving sizing capture of N batches while system.yaml's batches_per_session_run is
-# null, for `iproofs serving size-session`; it joins no overhead, RFC-0015 SRV-1) and `from=DIR`
-# (replay the prompts of the run directory DIR, relative to the mounted bucket, RFC-0015 SRV-8),
+# null, for `iproofs serving size-session`; it joins no overhead, §4.5) and `from=DIR`
+# (replay the prompts of the run directory DIR, relative to the mounted bucket, §3.2),
 # for example `fp-maverick-w1024-b1:2:controls`, `sash-l31-8b-c1024:1:keep-io`,
 # `fp-maverick-w1024-b24:1:high:from=runs/X/dev-results/v0.1/flashprove/R` or
-# `sash-l31-8b-c1024:1:sizing=50:from=runs/X/dev-results/v0.1/sash/R`. Level 1 (RFC-0018,
+# `sash-l31-8b-c1024:1:sizing=50:from=runs/X/dev-results/v0.1/sash/R`. The ladder (STANDARD.md,
 # docs/runbooks/level-1.md) adds `level=L1` (the run is one session of the level; REPETITIONS
 # must be 1), `session=K` (its slot, 1 to 3) and `ladder` (a production-serving ladder run), for
-# example `l1-l31-8b-p512-o512:1:level=L1:session=1:keep-io` or
-# `l1-l31-8b-p512-o512:1:level=L1:ladder` (a rung's request A, RFC-0018 CO-10, the same way:
+# example `l1-l31-8b-p512-o512:1:level=L1:session=1:keep-proofs` or
+# `l1-l31-8b-p512-o512:1:level=L1:ladder` (a rung's request A, the same way:
 # `l1-l31-8b-p512-o1:1:level=L1:ladder`; two steps of one job fetch the weights once);
 # `perturbed` first commits the level's changed weights
 # on this host for the Model check (C3, P1), so a full session with its controls is
@@ -42,18 +56,18 @@
 # in the mounted bucket: it is copied onto this disk before the step's weights, and the run
 # checks its archive, restores it and commits nothing again (iproofs run --setup), for example
 # `l1-l31-8b-p512-o512:1:level=L1:session=1:setup=runs/X/dev-results/v1.0/sash/_setups/S`.
-# `keep-io` is
-# refused for flashprove: its io/ holds a copy of the weights and its commitment store the
-# prover's secret key, and so is `setup`, whose archive is that io/state. Every run is a development run on IPROOFS_PROFILE
-# (--allow-nonconforming: the profile pins no driver, RFC-0006 Q5), written outside the checkout and
-# never copied into results/ (POL-4). An upload that copied everything ends with upload.done in
+# `keep-io` is refused for flashprove: its io/ holds a copy of the weights and its commitment
+# store the prover's secret key, and so is `setup`, whose archive is that io/state; its counted
+# sessions use `keep-proofs`. Every run is a development run on IPROOFS_PROFILE
+# (--allow-nonconforming: the profile pins no driver), written outside the checkout and
+# never copied into results/. An upload that copied everything ends with upload.done in
 # its bucket folder; `seed`, `controls` and `merge` refuse a stored run whose folder has none.
 # Every mode uploads the same way: through the bucket API, checked file by file, when HF_TOKEN
 # and IPROOFS_UPLOAD_BUCKET are set (prover and production-serving jobs alike).
 # A failed sync is tried again every 10 min until 30 min before the budget ends; with keep-io
-# each released proof goes up while the run goes on (proof_uploader).
+# or keep-proofs each released proof goes up while the run goes on (proof_uploader).
 #
-# `seed`, `controls` and `merge` (RFC-0008 §Split suites) work on a stored run, RUN_PATH =
+# `seed`, `controls` and `merge` (STANDARD.md §10.5) work on a stored run, RUN_PATH =
 # runs/<UTC>-<label>/dev-results/<release>/SYSTEM/<run id> in the mounted bucket. `seed` runs
 # `iproofs controls --draw-seed` and writes controls-seed.json into the stored run, once.
 # `controls` copies the stored run (from IPROOFS_STORED_DIR, a read-only mount of it, if set),
@@ -65,9 +79,9 @@
 #
 # Environment (set with `hf jobs run -e`):
 #   IPROOFS_COMMIT        the full commit hash the job command checked out (required)
-#   IPROOFS_JOB_BUDGET_S  the seconds this script may use: the job's --timeout less an allowance
-#                         for the image pull (hf-jobs.md passes timeout - 600); fetches and runs
-#                         stop RESERVE seconds before it, so the upload still happens (default 1200)
+#   IPROOFS_JOB_BUDGET_S  the seconds this script may use (required): the plan job's timeout_s
+#                         less 600 s for the image pull, set by `launch`; fetches and runs stop
+#                         RESERVE seconds before it, so the upload still happens
 #   IPROOFS_UPLOAD_DIR    a writable storage bucket mounted in the job (`hf jobs run -v
 #                         hf://buckets/<namespace>/<bucket>:/upload`); out/ is copied into it, and
 #                         no token enters the container
@@ -81,7 +95,7 @@
 #   IPROOFS_LABEL         a short label for the upload folder (default: the mode)
 #   IPROOFS_GPU           the bound GPU index (default: the probe's suggestion, else 0)
 #   IPROOFS_PROFILE       the profile (default prover-h200-hosted); a serving profile
-#                         (serving-h200x1-hosted, serving-h200x4-hosted, RFC-0006 R6) binds
+#                         (serving-h200x1-hosted, serving-h200x4-hosted, STANDARD.md §4.6) binds
 #                         IPROOFS_GPUS
 #   IPROOFS_GPUS          a serving profile's bound GPUs, comma-separated (default: 0 to its
 #                         gpu.count - 1); the runner refuses another count than gpu.count
@@ -100,12 +114,12 @@
 #                         unless the image's IPROOFS_ADAPTER_COMMIT is IPROOFS_COMMIT
 #   IPROOFS_FIDELITY_SLOTS  fidelity only: llama-server slots, the prompts sent at once (default
 #                         1); each control's replies are made the way the reference's are, and
-#                         the reference rerun (FI-2) shows what batching changes
+#                         the reference rerun (§7.1) shows what batching changes
 #   IPROOFS_FIDELITY_ENGINE fidelity only: vllm runs the reference, its rerun and the smaller
-#                         model in the ref-fidelity-vllm image (RFC-0018 FI-9); default llama.cpp
+#                         model in the ref-fidelity-vllm image (§7.1); default llama.cpp
 #   IPROOFS_FIDELITY_PART controls: only the quantized controls, in the ref-fidelity image, from
-#                         the 16-bit GGUF IPROOFS_FIDELITY_GGUF=REPO@REVISION:PATTERN (FI-9)
-#   IPROOFS_TF            fidelity only: 1 runs the teacher-forced pass (RFC-0018 FI-10 to FI-15,
+#                         the 16-bit GGUF IPROOFS_FIDELITY_GGUF=REPO@REVISION:PATTERN (§7.1)
+#   IPROOFS_TF            fidelity only: 1 runs the teacher-forced pass (STANDARD.md §7.4,
 #                         `fidelity run --teacher-forced`) in place of replies and KL, with the
 #                         engine, part and slots of the variables above. IPROOFS_TF_ONLY=ID[,ID]
 #                         keeps those controls, IPROOFS_TF_LIMIT=N the first N prompts (a trial),
@@ -120,16 +134,18 @@
 #   IPROOFS_TF_SERVER_ARGS  with IPROOFS_TF in llama.cpp: one llama-server option the image allows
 #                         (--swa-full), recorded in the run
 #   IPROOFS_TF_SYSTEM     with IPROOFS_TF: a row's own code through its adapter's score subcommand
-#                         (AD-7), in the scoring image the job was started from,
+#                         (§7.4), in the scoring image the job was started from,
 #                         IPROOFS_TF_IMAGE=<repository>@sha256:<digest>. IPROOFS_TF_BEFORE lists the
 #                         adapter steps before it (default setup); IPROOFS_TF_PROVER_FILES is a
 #                         counted session's commitment/prover folder in the mounted bucket, used in
 #                         place of a commit step after each file's sha256 is checked
 #   IPROOFS_STORED_DIR    controls only: a read-only mount of the stored run (`hf jobs run -v
 #                         hf://buckets/<namespace>/<bucket>/RUN_PATH:/stored:ro`)
-#   IPROOFS_REQUIRE_SELFTEST  1: a run stops right after a failed self-test, before any weights
-#                         are fetched (exit 5), so a session never runs on a host it cannot count
-#                         on (RFC-0014: a run whose machine self-test failed is ineligible)
+#   IPROOFS_CALL_LIMIT_S  fidelity only (required): each `fidelity run` call's limit, the rung
+#                         job's call_limit_s, set by `launch` (STANDARD.md §10.2)
+#
+# A failed self-test stops every mode but probe before any weights are fetched (exit 5): a timer
+# that fails its self-test cannot time a session (STANDARD.md §5.2).
 # shellcheck disable=SC2329  # finish and upload run from the EXIT trap
 set -uo pipefail
 
@@ -141,7 +157,7 @@ DEV="$OUT/dev-results"               # the harness's --results, outside the chec
 RELEASE=${IPROOFS_RELEASE:-v0.1}  # v1.0 for Level 1 jobs (a step with level=L1 sets it too)
 PROFILE=${IPROOFS_PROFILE:-prover-h200-hosted}
 PROVIDER="Hugging Face Jobs"
-BUDGET=${IPROOFS_JOB_BUDGET_S:-1200}
+BUDGET=${IPROOFS_JOB_BUDGET_S:-}        # checked once the log is open; launch sets it
 RESERVE=900                          # seconds kept for the upload at the end
 IO_KEEP_MAX_K=1048576                # a development run's io/ is uploaded only without a file
                                      # above 1 GiB or a weights file (prune)
@@ -154,6 +170,50 @@ MODE=${1:-}
 [ "$MODE" = fidelity ] && RELEASE=v1.0  # the fidelity profiles are in reference/v1.0.yaml
 [ $# -gt 0 ] && shift
 has_opt() { case ":$1:" in *":$2:"*) return 0 ;; esac; return 1; }  # STEP options
+
+if [ "$MODE" = launch ]; then  # on the laptop: the refusals of STANDARD.md §13, then the job
+  if [ $# -ne 2 ]; then
+    echo "usage: hf-job.sh launch PLAN_OR_SYSTEM JOB_ID" >&2
+    exit 2
+  fi
+  plan=$1 job=$2
+  case "$plan" in */*|*.yaml) ;; *) plan="systems/$plan/plan.yaml" ;; esac
+  cd "$REPO" || exit 2
+  uv run --quiet iproofs plan check "$plan" --job "$job" || exit 2
+  dirty=$(git status --porcelain -- harness systems schema levels reference workloads docs/runbooks \
+    pyproject.toml uv.lock)
+  if [ -n "$dirty" ]; then
+    printf 'launch: the job clones HEAD, and these files differ from it:\n%s\n' "$dirty" >&2
+    exit 2
+  fi
+  head=$(git rev-parse HEAD)
+  if [ -z "$(git branch -r --contains "$head" 2>/dev/null)" ]; then
+    echo "launch: HEAD $head is on no remote branch; push it, the job clones it" >&2
+    exit 2
+  fi
+  bucket=${IPROOFS_UPLOAD_BUCKET:?launch: IPROOFS_UPLOAD_BUCKET=<namespace>/<bucket> (the job uploads there)}
+  secrets=${IPROOFS_SECRETS_FILE:-$HOME/.config/iproofs/hf-job.secrets}
+  if [ ! -f "$secrets" ]; then
+    echo "launch: no secrets file $secrets (HF_TOKEN for the upload, docs/runbooks/hf-jobs.md)" >&2
+    exit 2
+  fi
+  if ! listing=$(hf buckets ls "$bucket" --recursive); then
+    echo "launch: hf buckets ls $bucket failed: the bucket's room is unknown" >&2
+    exit 2
+  fi
+  used=$(printf '%s\n' "$listing" | awk '$1 ~ /^[0-9]+$/ { n += $1 } END { printf "%d", n }')
+  argv_file=$(mktemp)
+  if ! uv run --quiet iproofs plan command "$plan" --job "$job" --commit "$head" \
+    --bucket "$bucket" --secrets-file "$secrets" --used-bytes "$used" -z > "$argv_file"; then
+    rm -f "$argv_file"
+    exit 2
+  fi
+  argv=()
+  while IFS= read -r -d '' arg; do argv+=("$arg"); done < "$argv_file"
+  rm -f "$argv_file"
+  echo "launch: job $job of $plan at $head"
+  exec "${argv[@]}"
+fi
 mkdir -p "$OUT" "$DEV" "$WORK/home" "$WORK/hf-home"
 exec > >(tee -a "$OUT/job.log") 2>&1
 TEE=$!
@@ -209,6 +269,22 @@ prune() {  # what a run stopped at the deadline leaves in its staging directory 
       fi
       log "prune: $(du -sh "$dir/$part" | cut -f1) $(basename "$dir")/$part (weights copy, scratch, prover key)"
       rm -rf "${dir:?}/$part"
+    done
+  done
+}
+
+keep_proofs_only() {  # keep-proofs: each kept run's io/ and commitment store, down to what
+  # reverify and verifier-side controls read (runner._kept_io); no prover state, no weights copy
+  local run item
+  for run in "$DEV/$RELEASE/$SYSTEM"/*/; do
+    run=${run%/}
+    for item in "$run"/io/* "$run"/io/.[!.]* "$run"/commitment/*; do
+      [ -e "$item" ] || continue
+      case "${item#"$run"/}" in
+        io/proofs|io/prompts.jsonl|io/commit.out.json|io/prove.out.json|commitment/verifier) continue ;;
+      esac
+      log "keep-proofs: $(du -sh "$item" | cut -f1) $(basename "$run")/${item#"$run"/} not kept"
+      rm -rf "$item"
     done
   done
 }
@@ -290,8 +366,8 @@ retry() {  # WHAT CMD...: CMD until it succeeds, again every RETRY_S, until RETR
 }
 
 proof_uploader() {  # keep-io, in the background: each released proof goes up as soon as it is seen
-  # A proof directory under io/proofs is complete: the adapter releases it by rename (RFC-0005
-  # §Release). It goes to the place the final upload copies it to, which then finds it there.
+  # A proof directory under io/proofs is complete: the adapter releases it by rename
+  # (STANDARD.md §4.2). It goes to the place the final upload copies it to, which then finds it there.
   local dest="hf://buckets/$IPROOFS_UPLOAD_BUCKET/$UPLOAD_FOLDER/dev-results/$RELEASE/$SYSTEM"
   local sent="$WORK/proofs-sent" wait_dir="$WORK/proof-retry" p name run key next
   mkdir -p "$wait_dir"
@@ -435,6 +511,9 @@ if [ "$(git rev-parse HEAD)" != "${IPROOFS_COMMIT:-}" ]; then
   log "the checkout is not IPROOFS_COMMIT; stopping"
   exit 2
 fi
+case "$BUDGET" in
+  ''|*[!0-9]*|0) log "IPROOFS_JOB_BUDGET_S is not a positive number of seconds ('$BUDGET'): launch sets it from the plan; stopping"; exit 2 ;;
+esac
 if [ -n "${IPROOFS_UPLOAD_DIR:-}" ]; then
   if mkdir -p "$IPROOFS_UPLOAD_DIR/runs" 2>/dev/null && [ -w "$IPROOFS_UPLOAD_DIR/runs" ]; then
     log "upload bucket: writable"
@@ -447,9 +526,9 @@ fi
 if [ "$MODE" = run ] && [ $# -ge 1 ]; then
   for step in "${@:2}"; do
     IFS=: read -r _ _ opts <<< "$step"
-    has_opt "${opts:-}" keep-io || continue
-    if [ "$1" = flashprove ]; then
-      log "keep-io is refused for flashprove: io/ holds a weights copy, commitment/ the prover's key"
+    has_opt "${opts:-}" keep-io || has_opt "${opts:-}" keep-proofs || continue
+    if has_opt "${opts:-}" keep-io && [ "$1" = flashprove ]; then
+      log "keep-io is refused for flashprove: io/ holds a weights copy, commitment/ the prover's key; use keep-proofs"
       exit 2
     fi
     # a kept SASH run uploads its 44.6 GB proof (the H100 run's manifest) and io/state, not the
@@ -528,7 +607,7 @@ stored_checks() {  # SYSTEM RUN_PATH: a stored run that seed, controls and merge
     exit 2
   fi
   if [ -e "$STORED/controls.json" ]; then
-    log "$RUN_PATH already has controls.json: its suite has run (RFC-0008, once per configuration)"
+    log "$RUN_PATH already has controls.json: its suite has run (§6.2, once per configuration)"
     exit 2
   fi
 }
@@ -584,7 +663,7 @@ case "$MODE" in
     fi
     stored_checks "$1" "$2"
     if [ "$MODE" = seed ] && [ -e "$STORED/controls-seed.json" ]; then
-      log "$RUN_PATH already has controls-seed.json: its seed is drawn once (SPLIT-1)"
+      log "$RUN_PATH already has controls-seed.json: its seed is drawn once (§10.5)"
       exit 2
     fi
     if [ "$MODE" = merge ] && [ ! -f "$STORED/controls-seed.json" ]; then
@@ -592,7 +671,7 @@ case "$MODE" in
       exit 2
     fi
     ;;
-  reverify)  # RFC-0018 CH-4a: every proof of a kept run verified again on a host with no GPU
+  reverify)  # STANDARD.md §6.4: every proof of a kept run verified again on a host with no GPU
     if [ $# -ne 2 ] && [ $# -ne 3 ]; then
       log "usage: hf-job.sh reverify SYSTEM RUN_PATH [PROOF_ID]"
       exit 2
@@ -735,7 +814,7 @@ print(found[0] if found and found[0] is not None else 0)' "$OUT/probe.json" 2>/d
 GPU=${GPU:-0}
 GPUS=""
 case "$PROFILE" in
-  serving-*|fidelity-*)  # RFC-0006 R6: every GPU of the profile is bound and counted
+  serving-*|fidelity-*)  # STANDARD.md §4.6: every GPU of the profile is bound and counted
     # the count is in the name, <kind>-<gpu>x<count>[-hosted] (R6); the runner checks it
     count=$(printf '%s' "$PROFILE" | sed -E 's/^[a-z]+-[a-z0-9]+x([0-9]+).*$/\1/')
     all=0
@@ -783,7 +862,7 @@ NGPU=${NGPU:-0}
 log "GPUs visible: $NGPU"
 BOUND=0
 if [ "$MODE" = reverify ] && [ "$NGPU" -gt 0 ]; then
-  log "reverify runs on a verifier host with no GPU (CH-4a); this host has $NGPU"
+  log "reverify runs on a verifier host with no GPU (§6.4); this host has $NGPU"
   exit 2
 fi
 if { [ "$MODE" = controls ] || [ "$MODE" = reverify ]; } && [ "$NGPU" -eq 0 ]; then
@@ -812,21 +891,20 @@ EOF
   BOUND=$?
   log "binding check exit $BOUND (not 0: every iproofs run on this GPU refuses to start)"
 
-  log "hosted self-test (RFC-0011)"
+  log "hosted self-test (STANDARD.md §5.2)"
   env -u HF_TOKEN "$IP" machine-record --hosted "${GPU_ARGS[@]}" --provider "$PROVIDER" --selftest \
     --results "$DEV" > "$OUT/selftest.json"
   SELFTEST=$?
   log "self-test exit $SELFTEST"
-  if { [ "$MODE" = run ] || [ "$MODE" = setup ]; } && [ "$SELFTEST" -ne 0 ] \
-    && [ "${IPROOFS_REQUIRE_SELFTEST:-0}" = 1 ]; then
-    log "IPROOFS_REQUIRE_SELFTEST=1 and the self-test failed: stopping before any weights; start the job again for another host"
+  if [ "$MODE" != probe ] && [ "$SELFTEST" -ne 0 ]; then
+    log "the self-test failed: stopping before any weights; start the job again for another host"
     exit 5
   fi
 fi
 
 [ "$MODE" = probe ] && exit 0
 if [ "$MODE" = controls ]; then
-  # RFC-0008 §Split suites: one part of the suite, against a copy of the stored run on this disk
+  # STANDARD.md §10.5: one part of the suite, against a copy of the stored run on this disk
   SEED=$(record_seed "$READ_FROM/controls-seed.json")
   # a prover-side id where no prove can run is refused here, before the copy and the weights
   if ! "$PY" - "$CSYSTEM" "$IDS" "$NGPU" <<'EOF'
@@ -853,9 +931,9 @@ EOF
     exit 3
   fi
   copy_stored || exit 3
-  # RFC-0008 C3 and P1: the workload's perturbed commitment, kept beside the stored run in its
+  # STANDARD.md §6.2, C3 and P1: the workload's perturbed commitment, kept beside the stored run in its
   # folder (<release>/<system>/_controls/), goes beside the copy, where the controls read it;
-  # every part of a suite shares it (SPLIT-4)
+  # every part of a suite shares it (§10.5)
   if [ -d "$(dirname "$STORED")/_controls" ]; then
     cp -R "$(dirname "$STORED")/_controls" "$(dirname "$RUN")/_controls"
     log "perturbed commitment: $(dirname "$RUN_PATH")/_controls"
@@ -883,12 +961,12 @@ EOF
   fi
   log "controls $IDS, seed $SEED (from controls-seed.json), ${extra[*]:-no GPU}, at most $(left) s"
   # a progress line per control call that returns (control.call): what a rerun's timeout is
-  # sized from if this job stops at its deadline (SPLIT-6)
+  # sized from if this job stops at its deadline (§10.5)
   budgeted env -u HF_TOKEN "$IP" controls "$RUN" --hosted "${extra[@]}" \
     --provider "$PROVIDER" --only "$IDS" --seed "$SEED"
   rc=$?
   # 0 the part is written; 2 refused (a prover-side id on a verifier host, a GPU other than the
-  # run's, a part that exists); 124 or 137 stopped at the deadline: no part (SPLIT-6).
+  # run's, a part that exists); 124 or 137 stopped at the deadline: no part (§10.5).
   log "controls exit $rc"
   mkdir -p "$OUT/controls"
   cp "$RUN"/controls-part-*.json "$OUT/controls/" 2>/dev/null || log "no part written"
@@ -922,7 +1000,7 @@ if [ "$MODE" = reverify ] && [ -n "$PROOF" ]; then
   cp -R "$RUN"/reverify-part-* "$OUT/reverify-parts/" 2>/dev/null || log "no part written"
   exit "$rc"
 fi
-if [ "$MODE" = reverify ]; then  # RFC-0018 CH-4a, on a copy of the stored run on this disk
+if [ "$MODE" = reverify ]; then  # STANDARD.md §6.4, on a copy of the stored run on this disk
   copy_stored || exit 3
   log "reverify $RUN_PATH on this host (no GPU), at most $(left) s"
   budgeted env -u HF_TOKEN "$IP" reverify "$RUN" --hosted --provider "$PROVIDER"
@@ -944,16 +1022,20 @@ if [ "$MODE" = reverify ]; then  # RFC-0018 CH-4a, on a copy of the stored run o
   log "reverify/ written to $RUN_PATH ($(ls "$STORED/reverify/verify-trace" | wc -l) traces)"
   exit 0
 fi
-if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in the ref-fidelity image
+if [ "$MODE" = fidelity ]; then  # STANDARD.md §7.1: hf-job.sh fidelity RUNG, in the ref-fidelity image
   if [ $# -ne 1 ] || [ "$BOUND" -ne 0 ]; then
     log "usage: hf-job.sh fidelity RUNG (on a fidelity-* or serving-* profile; binding check must pass)"
     exit 2
   fi
   RUNG=$1
   RELEASE=v1.0
+  case "${IPROOFS_CALL_LIMIT_S:-}" in
+    ''|*[!0-9]*|0) log "IPROOFS_CALL_LIMIT_S is not a positive number of seconds: launch sets it from the rung job's call_limit_s"; exit 2 ;;
+  esac
+  CALL_LIMIT_H=$(awk -v s="$IPROOFS_CALL_LIMIT_S" 'BEGIN { printf "%.6f", s / 3600 }')
   log "level prompts $RUNG (needs levels/L1-beacon.json at this commit)"
   "$IP" level prompts "$RUNG" --out "$WORK/prompts" || { log "level prompts failed"; exit 3; }
-  tf_args=()  # RFC-0018 FI-10 to FI-15: the teacher-forced pass, on the stored reference replies
+  tf_args=()  # STANDARD.md §7.4: the teacher-forced pass, on the stored reference replies
   if [ -n "${IPROOFS_TF:-}" ]; then
     tf_args=(--teacher-forced --top-k "${IPROOFS_TF_TOP_K:-256}")
     [ -n "${IPROOFS_TF_ONLY:-}" ] && tf_args+=(--only "$IPROOFS_TF_ONLY")
@@ -963,7 +1045,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
     [ -n "${IPROOFS_TF_NAME:-}" ] && tf_args+=(--name "$IPROOFS_TF_NAME")
   fi
   if [ -n "${IPROOFS_TF_SYSTEM:-}" ]; then
-    # a row's own code (AD-7 score) in its scoring image; the weights are the row's workload's
+    # a row's own code (its adapter's score call, §7.4) in its scoring image; the weights are the row's workload's
     [ -n "${IPROOFS_TF:-}" ] || { log "IPROOFS_TF_SYSTEM needs IPROOFS_TF=1"; exit 2; }
     sys_args=(--system "$IPROOFS_TF_SYSTEM" --scoring-image "${IPROOFS_TF_IMAGE:?IPROOFS_TF_IMAGE}"
               --before "${IPROOFS_TF_BEFORE:-setup}")
@@ -974,7 +1056,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
       sys_args+=(--prover-files "$WORK/prover-files")
     fi
     log "fidelity run $RUNG --teacher-forced --system $IPROOFS_TF_SYSTEM on GPU $GPU, at most $(left) s"
-    budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
+    budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" --timeout-h "$CALL_LIMIT_H" \
       --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "$GPU" --hosted \
       --results "$DEV" --work "$WORK/fidelity-io" "${tf_args[@]}" "${sys_args[@]}"
     rc=$?
@@ -983,7 +1065,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
     exit "$rc"
   fi
   if [ "${IPROOFS_FIDELITY_PART:-}" = controls ]; then
-    # RFC-0018 FI-9: the quantized controls only, built in llama.cpp from a 16-bit GGUF named by
+    # STANDARD.md §7.1: the quantized controls only, built in llama.cpp from a 16-bit GGUF named by
     # IPROOFS_FIDELITY_GGUF=REPO@REVISION:PATTERN; its files are hashed into the part's record
     spec=${IPROOFS_FIDELITY_GGUF:?IPROOFS_FIDELITY_GGUF=REPO@REVISION:PATTERN}
     src=${spec%%:*}; pattern=${spec#*:}; repo=${src%@*}; rev=${src#*@}
@@ -1002,7 +1084,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
         id=${item%%@*}; lo=${IPROOFS_TF_OFFSET:-}; lim=${IPROOFS_TF_LIMIT:-}
         case "$item" in *@*+*) lo=${item#*@}; lim=${lo#*+}; lo=${lo%%+*} ;; esac
         log "fidelity run $RUNG --part controls --teacher-forced --only $id${lo:+ from prompt $lo}${lim:+, $lim prompts} on GPUs ${GPUS:-$GPU}, $SLOTS slots, at most $(left) s"
-        budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
+        budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" --timeout-h "$CALL_LIMIT_H" \
           --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "${GPUS:-$GPU}" --slots "$SLOTS" --hosted \
           --results "$DEV" --work "$WORK/fidelity-io" --part controls \
           --reference-gguf-dir "$WORK/reference-gguf" --gguf-source "$src" \
@@ -1024,7 +1106,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
       exit "$rc"
     fi
     log "fidelity run $RUNG --part controls on GPUs ${GPUS:-$GPU}, $SLOTS slots, at most $(left) s"
-    budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
+    budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" --timeout-h "$CALL_LIMIT_H" \
       --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "${GPUS:-$GPU}" --slots "$SLOTS" --hosted \
       --results "$DEV" --work "$WORK/fidelity-io" --part controls \
       --reference-gguf-dir "$WORK/reference-gguf" --gguf-source "$src" ${tf_args[@]+"${tf_args[@]}"}
@@ -1033,7 +1115,7 @@ if [ "$MODE" = fidelity ]; then  # RFC-0018 FI-8: hf-job.sh fidelity RUNG, in th
     exit "$rc"
   fi
   # the rung's reference and other model, at the revisions levels/L1.yaml pins; their files are
-  # hashed into fidelity-run.json by the run (RFC-0018 FI-1, FI-2)
+  # hashed into fidelity-run.json by the run (STANDARD.md §7.1)
   fetch_args=()
   while IFS=$'\t' read -r what repo rev; do
     [ -n "$repo" ] || continue
@@ -1056,7 +1138,7 @@ for c in rung.controls:
     if c.recipe == "other_model" and len(sys.argv) < 3:
         print("other-model", c.source.repo, c.source.revision, sep="\t")' "$RUNG" ${IPROOFS_FIDELITY_NO_OTHER:+skip})
   if [ "${#fetch_args[@]}" -eq 0 ] || [ "${fetch_args[0]}" != --reference-dir ]; then
-    # the reference is the rung's serving record (RFC-0018 FI-1)
+    # the reference is the rung's serving record (STANDARD.md §7.1)
     record=$("$PY" -c 'import sys
 from pathlib import Path
 from iproofs.level import load_level
@@ -1067,7 +1149,7 @@ print(next(r for r in load_level(Path.cwd()).rungs if r.id == sys.argv[1]).servi
   SLOTS=${IPROOFS_FIDELITY_SLOTS:-1}
   ENGINE=${IPROOFS_FIDELITY_ENGINE:-llama.cpp}
   log "fidelity run $RUNG in $ENGINE on GPUs ${GPUS:-$GPU}, $SLOTS slots, at most $(left) s"
-  budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" \
+  budgeted env -u HF_TOKEN "$IP" fidelity run --level L1 --rung "$RUNG" --timeout-h "$CALL_LIMIT_H" \
     --release "$RELEASE" --prompts-dir "$WORK/prompts" --gpus "${GPUS:-$GPU}" --slots "$SLOTS" --hosted \
     --engine "$ENGINE" --results "$DEV" --work "$WORK/fidelity-io" ${fetch_args[@]+"${fetch_args[@]}"} \
     ${tf_args[@]+"${tf_args[@]}"}
@@ -1088,7 +1170,7 @@ fi
 SYSTEM=$1
 shift
 case "$PROFILE" in
-  serving-*)  # RFC-0006 PC-SHM before any weights: a tensor-parallel engine's workers share
+  serving-*)  # STANDARD.md §4.6, /dev/shm before any weights: a tensor-parallel engine's workers share
     # /dev/shm (vLLM's message queues), and a small one fails only after the fetch
     need=$("$PY" -c 'import sys
 from pathlib import Path
@@ -1099,7 +1181,7 @@ p = load_reference(sys.argv[2], root, SchemaRegistry.from_tree(root / "schema"))
 print(int((getattr(p, "shm_gib_min", None) or 0) * 2**30) if p.gpu.count > 1 else 0)' \
       "$PROFILE" "$RELEASE" 2>/dev/null || echo unknown)
     have=$(df -B1 --output=size /dev/shm 2>/dev/null | tail -1 | tr -d ' ')
-    log "PC-SHM: /dev/shm ${have:-unread} bytes, the profile needs ${need}"
+    log "shm check: /dev/shm ${have:-unread} bytes, the profile needs ${need}"
     if [ "$need" = unknown ] || { [ "$need" -gt 0 ] && [ "${have:-0}" -lt "$need" ]; }; then
       log "/dev/shm below the serving profile's shm_gib_min, or unread; stopping before any weights"
       exit 3
@@ -1149,7 +1231,7 @@ for step in "$@"; do
   for flag in ${flags[@]+"${flags[@]}"}; do
     case "$flag" in
       controls) extra+=(--control-suite) ;;
-      keep-io) extra+=(--keep-io) ;;
+      keep-io|keep-proofs) extra+=(--keep-io) ;;  # keep-proofs: pruned after the run
       high) extra+=(--load high) ;;
       sizing=*) extra+=(--sizing-batches "${flag#sizing=}") ;;
       from=*) extra+=(--prompts-from "${IPROOFS_UPLOAD_DIR:-/upload}/${flag#from=}") ;;
@@ -1157,7 +1239,7 @@ for step in "$@"; do
       session=*) extra+=(--session "${flag#session=}") ;;
       ladder) extra+=(--load ladder) ;;
       perturbed) ;;  # handled below: the Model check's W' is committed before the run
-      control-run) extra+=(--control-run) ;;  # RFC-0018 CH-1b: one batch, P1, never a session
+      control-run) extra+=(--control-run) ;;  # STANDARD.md §6.2: one batch, P1, never a session
       setup=*) setup_from=${flag#setup=}; setup_from=${setup_from%/} ;;  # checked above
       *) log "unknown step field $flag in $step"; exit 2 ;;
     esac
@@ -1186,7 +1268,7 @@ for step in "$@"; do
     fi
     extra+=(--setup "$local_setup")
   fi
-  # production serving runs the publisher's release its serving record pins (RFC-0015 SRV-6);
+  # production serving runs the publisher's release its serving record pins (STANDARD.md §4.5);
   # HF_TOKEN reaches that fetch only, for files the record takes from the publisher (Q7)
   record=$("$PY" -c 'import sys
 from pathlib import Path
@@ -1210,8 +1292,8 @@ if reference_role(root, sys.argv[1]) == "serve":
     fi
   fi
   if [ -n "$record" ] && [ "${FETCHED#* "$record" }" != "$FETCHED" ]; then
-    # fetched and checked (SM-2) by an earlier step of this job; the run rehashes it at its
-    # start (RFC-0014), so a second check here would read every byte once more
+    # fetched and checked (§3.1) by an earlier step of this job; the run rehashes it at its
+    # start (§11.1), so a second check here would read every byte once more
     log "fetch-model $record: done by an earlier step; the run rehashes it"
   else
     fetch=(budgeted env -u HF_TOKEN "$IP" fetch-model "$workload")
@@ -1230,7 +1312,7 @@ if reference_role(root, sys.argv[1]) == "serve":
     failed=1
     break
   fi
-  if has_opt "${opts:-}" perturbed; then  # RFC-0018 CH-2: commit W' on this host, for C3 and P1
+  if has_opt "${opts:-}" perturbed; then  # STANDARD.md §6.2: commit W' on this host, for C3 and P1
     level_id=L1
     for flag in ${flags[@]+"${flags[@]}"}; do case "$flag" in level=*) level_id=${flag#level=} ;; esac; done
     log "prepare-perturbed $SYSTEM $workload (level $level_id), at most $(left) s"
@@ -1263,12 +1345,13 @@ if reference_role(root, sys.argv[1]) == "serve":
     [ "$rc" -eq 0 ] || failed=1
     continue
   fi
-  if [ "$level_step" -eq 1 ]; then  # one run is one session of the level (RFC-0018 SE-1)
+  if [ "$level_step" -eq 1 ]; then  # one run is one session of the level (STANDARD.md §5.1)
     [ "${reps:-1}" = 1 ] || { log "a level step runs one session: REPETITIONS must be 1 in $step"; exit 2; }
     reps_args=()
   fi
   UPLOADER=""
-  if has_opt "${opts:-}" keep-io && [ -n "${HF_TOKEN:-}" ] && [ -n "${IPROOFS_UPLOAD_BUCKET:-}" ]; then
+  if { has_opt "${opts:-}" keep-io || has_opt "${opts:-}" keep-proofs; } \
+    && [ -n "${HF_TOKEN:-}" ] && [ -n "${IPROOFS_UPLOAD_BUCKET:-}" ]; then
     rm -f "$WORK/proof-uploader.stop"
     proof_uploader &
     UPLOADER=$!
@@ -1288,7 +1371,8 @@ if reference_role(root, sys.argv[1]) == "serve":
     touch "$WORK/proof-uploader.stop"
     wait "$UPLOADER" 2>/dev/null || true
   fi
-  if has_opt "${opts:-}" keep-io; then  # what the upload will copy: proofs, state, commitment
+  has_opt "${opts:-}" keep-proofs && keep_proofs_only
+  if has_opt "${opts:-}" keep-io || has_opt "${opts:-}" keep-proofs; then  # what the upload copies
     for kept in "$DEV/$RELEASE/$SYSTEM"/*/io "$DEV/$RELEASE/$SYSTEM"/*/commitment; do
       [ -d "$kept" ] && log "keep-io: $(du -sh "$kept" | cut -f1) $(basename "$(dirname "$kept")")/$(basename "$kept")"
     done
