@@ -61,6 +61,17 @@ residual:
   - "that the float model you serve would give the same reply"
   - "that the check inside the program is sound: its specification is a draft with a sketch of an argument"
   - "the guest code is unaudited"
+# STANDARD.md §4.2 #20: the int8 matrices of the weights file, one byte per entry, as stated; the
+# per-row multipliers, biases, LayerNorm gains and position table are int32 arrays (SPEC-0003 §5.2)
+# and are not counted in it. Scope part: activations entering a linear layer are bounded by A(n),
+# 2^14 - 1 or 2^12 - 1 for GPT-2 (SPEC-0003 §3), not 8 bits.
+precision:
+  scope: "part"
+  bits: 8
+  quote: >-
+    int8 matrices, directly after the last int32 array, in this order. Each is stored row after row,
+    one byte per entry, two's complement
+  source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0003-integer-gpt2.md#L289-L290"
 availability: "research"
 sources:
   relation: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L14-L15"
