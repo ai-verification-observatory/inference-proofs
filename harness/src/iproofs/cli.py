@@ -19,7 +19,7 @@ from iproofs.errors import ErrorKind, IProofsError, Phase, exit_code
 
 if TYPE_CHECKING:
     from iproofs.adapter import ContainerRunner
-    from iproofs.model import ServingModel, Workload
+    from iproofs.model import ProverProfile, ServingModel, VerifierProfile, Workload
     from iproofs.runner import Environment, RunnerIdentity
     from iproofs.schema import SchemaRegistry
     from iproofs.setups import Setup
@@ -253,6 +253,13 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 (one statement p
 
     p = command("machine-record", "print the machine record as JSON (§4.6)")
     p.add_argument("--selftest", action="store_true", help="run the calibration self-test (§5.2)")
+    p.add_argument(
+        "--profile",
+        metavar="NAME",
+        help="with --selftest: the job's profile; a CPU profile samples its cgroup and has no "
+        "ST-NVML (§4.6, §5.2)",
+    )
+    p.add_argument("--release", metavar="vX.Y", help="the release whose reference file holds it")
     p.add_argument("--provider", metavar="NAME", help="the hosting provider, as declared")
     p.add_argument("--gpu", type=int, metavar="INDEX", help="the bound GPU (NVML index)")
     p.add_argument("--gpus", type=gpu_list, metavar="LIST", help="every bound GPU (§4.6)")
@@ -495,11 +502,12 @@ def run(args: argparse.Namespace) -> int:
         claims=claims,
         keep_io=args.keep_io,
         env=_environment(
+            root,
+            registry,
+            _release(root, args.level),
+            args.profile,
             args.gpu,
             args.hosted,
-            _prover_cpus(root, args.profile, registry, _release(root, args.level))
-            if args.gpu is not None or args.gpus
-            else 24,
             args.gpus,
         ),
         hosted=args.hosted,
@@ -583,11 +591,12 @@ def _make_setup(root: Path, args: argparse.Namespace) -> int:
         progress=None if args.quiet else sys.stderr,
         log_level=args.log_level,
         env=_environment(
+            root,
+            registry,
+            _release(root, args.level),
+            args.profile,
             args.gpu,
             args.hosted,
-            _prover_cpus(root, args.profile, registry, _release(root, args.level))
-            if args.gpu is not None or args.gpus
-            else 24,
             args.gpus,
         ),
         hosted=args.hosted,
@@ -622,18 +631,36 @@ def _operator(root: Path, args: argparse.Namespace) -> "RunnerIdentity":
 
 
 def _environment(
-    gpu: int | None, hosted: bool, n_prover: int, gpus: list[int] | None = None
+    root: Path,
+    registry: "SchemaRegistry",
+    release: str,
+    profile: str,
+    gpu: int | None,
+    hosted: bool,
+    gpus: list[int] | None = None,
 ) -> "Environment | None":
-    """The GPU host for `--gpu`, binding `n_prover` prover CPUs and no verifier (§6.4), or a
-    serving host for `--gpus` (§4.6); without either, the CPU-only host."""
+    """The prover's host (§4.6): for `--gpu`, the GPU host binding the profile's prover CPUs and
+    no verifier (§6.4); for `--gpus`, a serving host; a hosted CPU profile's instance, every CPU
+    the job may use; else (a local CPU profile, `ci-cpu`) None, the CPU-only host. A CPU profile
+    binds no GPU."""
+    from iproofs.model import ProverProfile  # noqa: PLC0415
     from iproofs.provenance import Host  # noqa: PLC0415
-    from iproofs.runner import GpuEnvironment, ServingEnvironment  # noqa: PLC0415
+    from iproofs.runner import (  # noqa: PLC0415
+        GpuEnvironment,
+        InstanceEnvironment,
+        ServingEnvironment,
+    )
 
+    found = _profile_of(root, profile, registry, release)
+    cpu_profile = isinstance(found, ProverProfile) and found.gpu is None
+    if cpu_profile and (gpus or gpu is not None):
+        raise IProofsError(ErrorKind.CONFIG, f"{profile} is a CPU profile: it binds no GPU (§4.6)")
+    n_prover = _prover_cpus(root, profile, registry, release)
     if gpus:
         return ServingEnvironment(gpus, Host(hosted=hosted), n_prover)
-    if gpu is None:
-        return None
-    return GpuEnvironment(gpu, Host(hosted=hosted), n_prover)
+    if gpu is not None:
+        return GpuEnvironment(gpu, Host(hosted=hosted), n_prover)
+    return InstanceEnvironment(Host(hosted=True)) if cpu_profile and hosted else None
 
 
 def at_least_one(text: str) -> int:
@@ -667,19 +694,31 @@ def _prompt_digest(run_dir: Path) -> str | None:
     return str(digest) if digest else None
 
 
-def _prover_cpus(
+def _profile_of(
     root: Path, profile: str, registry: "SchemaRegistry", release: str | None = None
-) -> int:
-    """The prover CPUs a job on `profile` binds: its `cpu.logical_cpus_on_gpu_numa_node`
-    (§4.6), from `release`'s reference file or the CI one; 24,
-    the default, for a profile in neither (the runner refuses it with `config`)."""
-    from iproofs.model import ProverProfile, load_reference  # noqa: PLC0415
+) -> "ProverProfile | VerifierProfile | None":
+    """`profile` from `release`'s reference file, else the CI one (§4.6); None in neither."""
+    from iproofs.model import load_reference  # noqa: PLC0415
 
     for name in (release or _release(root), "ci"):
         if (root / "reference" / f"{name}.yaml").is_file():
             found = load_reference(name, root, registry).profiles.get(profile)
-            if isinstance(found, ProverProfile):
-                return found.cpu.logical_cpus_on_gpu_numa_node
+            if found is not None:
+                return found
+    return None
+
+
+def _prover_cpus(
+    root: Path, profile: str, registry: "SchemaRegistry", release: str | None = None
+) -> int:
+    """The prover CPUs a job on the GPU profile `profile` binds: its
+    `cpu.logical_cpus_on_gpu_numa_node` (§4.6); 24, the default, for a profile that names none
+    (the runner refuses an unknown profile with `config`)."""
+    from iproofs.model import ProverProfile  # noqa: PLC0415
+
+    found = _profile_of(root, profile, registry, release)
+    if isinstance(found, ProverProfile) and found.cpu.logical_cpus_on_gpu_numa_node is not None:
+        return found.cpu.logical_cpus_on_gpu_numa_node
     return 24
 
 
@@ -793,10 +832,9 @@ def controls(args: argparse.Namespace) -> int:
     if args.hosted:
         _check_hosted_image(system_file, registry, manifest)
     env: Environment | None = None  # without --gpu or --hosted: the CPU-only host
-    if args.gpu is not None:
-        n_prover = _prover_cpus(root, run["profile"], registry, run["release"])
-        env = _environment(args.gpu, args.hosted, n_prover)
-    elif args.hosted and not args.prove:
+    if args.gpu is not None or args.prove:
+        env = _environment(root, registry, run["release"], run["profile"], args.gpu, args.hosted)
+    elif args.hosted:
         env = _verifier_host(root, run["release"], registry)
     runner = Runner(
         containers,
@@ -919,10 +957,7 @@ def _prepare_perturbed(args: argparse.Namespace) -> int:
     )
     wl = load_workload(args.prepare_perturbed, root=root, registry=registry)
     release = _release(root, args.level)
-    env = None
-    if args.gpu is not None:
-        env = _environment(args.gpu, args.hosted,
-                           _prover_cpus(root, args.profile, registry, release))  # fmt: skip
+    env = _environment(root, registry, release, args.profile, args.gpu, args.hosted)
     runner = Runner(containers, root=root, registry=registry, image=image, hosted=args.hosted,
                     progress=None if args.quiet else sys.stderr, env=env)  # fmt: skip
     spec = JobSpec(args.system, wl.id, wl.version, args.profile, 1, False, str(args.results),
@@ -1210,10 +1245,12 @@ def machine_record_command(args: argparse.Namespace) -> int:
     from iproofs import selftest  # noqa: PLC0415
     from iproofs.validate import repo_root  # noqa: PLC0415
 
+    gpu_profile = _selftest_profile(args)
     image = f"local/fake@{args.probe_image}" if args.probe_image else None
     entry = repo_root(Path.cwd()) / "systems/fake/entrypoint" if args.hosted else None
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as work:  # not /tmp, the adapter's
         checks = selftest.run_selftest(  # a serving host's first bound GPU (§4.6)
+            gpu_profile=gpu_profile,
             gpu_index=args.gpus[0] if args.gpus else args.gpu,
             probe_image=image,
             work=Path(work),
@@ -1227,6 +1264,27 @@ def machine_record_command(args: argparse.Namespace) -> int:
         failed = [c.name for c in checks if not c.passed]
         raise IProofsError(ErrorKind.ENVIRONMENT, f"self-test failed: {', '.join(failed)}")
     return 0
+
+
+def _selftest_profile(args: argparse.Namespace) -> bool:
+    """Is the self-test's `--profile` a GPU profile (§5.2)? A CPU profile binds no GPU."""
+    from iproofs.model import ProverProfile  # noqa: PLC0415
+    from iproofs.schema import SchemaRegistry  # noqa: PLC0415
+    from iproofs.validate import repo_root  # noqa: PLC0415
+
+    if args.profile is None:
+        raise IProofsError(ErrorKind.CONFIG, "--selftest needs --profile: a CPU profile's "
+                           "self-test samples its cgroup, a GPU profile's its GPU "
+                           "(§5.2)")  # fmt: skip
+    root = repo_root(Path.cwd())
+    found = _profile_of(root, args.profile, SchemaRegistry.from_tree(root / "schema"),
+                        args.release)  # fmt: skip
+    if not isinstance(found, ProverProfile):
+        raise IProofsError(ErrorKind.CONFIG, f"no prover or serving profile {args.profile}")
+    if found.gpu is None and (args.gpus or args.gpu is not None):
+        raise IProofsError(ErrorKind.CONFIG, f"{args.profile} is a CPU profile: it binds no GPU "
+                           "(§4.6)")  # fmt: skip
+    return found.gpu is not None
 
 
 def _release(root: Path, level: str | None = None) -> str:

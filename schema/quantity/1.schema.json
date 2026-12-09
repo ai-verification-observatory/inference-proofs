@@ -343,6 +343,7 @@
             "USD",
             "USD/1k_token",
             "USD/gpu_hour",
+            "USD/instance_hour",
             "%",
             "param_token/s",
             "s/bit_token",

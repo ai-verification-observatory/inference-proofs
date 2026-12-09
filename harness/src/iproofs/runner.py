@@ -92,6 +92,7 @@ from iproofs.measure import (
     span_seconds,
 )
 from iproofs.model import (
+    INSTANCE_PRICE,
     AdapterOut,
     ClaimCard,
     PerturbedCommitmentRecord,
@@ -396,8 +397,33 @@ class ServingEnvironment(GpuEnvironment):
         return self._gpus
 
 
+class InstanceEnvironment:
+    """A hosted CPU profile's host (§2, §4.6): the job holds the priced instance, so the prover
+    gets every CPU this process may use, over every NUMA node (`usable_topology`). Like a host
+    holding a GPU, it binds no verifier (§6.4)."""
+
+    def __init__(self, host: Host) -> None:
+        self._host = host
+        cpus = usable_topology(host).cpus
+        self.binding = CpuBinding(prover=tuple(sorted(c.id for c in cpus)),
+                                  mems=tuple(sorted({c.node for c in cpus})))  # fmt: skip
+
+    def host(self) -> Host:
+        return self._host
+
+    def gpu(self) -> int | None:
+        return None
+
+    def cpus(self, role: Role) -> tuple[str, str]:
+        if role != "prover":
+            raise IProofsError(ErrorKind.CONFIG, "a host holding the priced instance runs no "
+                               "verify (§6.4)")  # fmt: skip
+        return ",".join(map(str, self.binding.prover)), ",".join(map(str, self.binding.mems))
+
+
 class CpuOnlyEnvironment:
-    """A CPU-only host for profiles without a GPU (`ci-cpu`); the GPU host path is #73 to #76."""
+    """A local host for a profile without a GPU (`ci-cpu`): the prover on CPU 0 and the verifier
+    on CPU 1, so a job outside a level verifies in place."""
 
     def host(self) -> Host:
         return Host()
@@ -437,12 +463,18 @@ class VerifierEnvironment:
         return ",".join(map(str, self._cpus)), self._mems
 
 
+def holds_priced_hardware(env: Environment) -> bool:
+    """Does the host hold what a profile prices (§2, §4.6): a GPU, or a CPU profile's
+    instance?"""
+    return bool(bound_gpus(env)) or isinstance(env, InstanceEnvironment)
+
+
 def bound_roles(env: Environment) -> tuple[Role, ...]:
     """The roles a host binds CPUs to (§4.6, §6.4): a verifier host the verifier only, a host
-    holding a GPU the prover only, a CPU host both."""
+    holding a GPU or a CPU profile's instance the prover only, a local CPU host both."""
     if isinstance(env, VerifierEnvironment):
         return ("verifier",)
-    return ("prover",) if bound_gpus(env) else ("prover", "verifier")
+    return ("prover",) if holds_priced_hardware(env) else ("prover", "verifier")
 
 
 def bound_cpus(env: Environment) -> dict[str, list[int]]:
@@ -1469,9 +1501,10 @@ class Runner:
                                "proofs (§6.4)")  # fmt: skip
 
     def _no_verify(self) -> bool:
-        """§6.4: a counted session, or any job that holds a GPU, runs no verify."""
-        return (self.level is not None and self.level.slot is not None) or bool(
-            bound_gpus(self.env)
+        """§6.4: a counted session, or any job that holds a GPU or a CPU profile's instance,
+        runs no verify."""
+        return (self.level is not None and self.level.slot is not None) or holds_priced_hardware(
+            self.env
         )
 
     def _skip(self, job: Job, state: str, log: JsonlLogger) -> bool:
@@ -1532,8 +1565,8 @@ class Runner:
         return [i for i in range(visible) if i not in bound]
 
     def _machine(self, job: Job) -> None:
-        prover = set(_cpu_list(self.env.cpus("prover")[0]))
-        verifier = set(_cpu_list(self.env.cpus("verifier")[0]))
+        cpus = bound_cpus(self.env)
+        prover, verifier = set(cpus.get("prover", ())), set(cpus.get("verifier", ()))
         if prover & verifier:  # §4.6: verification is never disturbed by the prover
             raise IProofsError(
                 ErrorKind.ENVIRONMENT,
@@ -3250,8 +3283,13 @@ class Runner:
             m["verify_seconds"] = _statistic(walls, Unit.S, Scope.VERIFY, vref)
             m["verify_seconds_total"] = measured(sum(walls), Unit.S, Scope.VERIFY, vref, None)
         gpu_q = self._gpu_count(job)  # INV-DERIVE-8, the input of D-GSPT-S
-        gpus = int(str(gpu_q["value"])) if gpu_q is not None else 0
         pointer = job.reference.price_pointer(job.spec.profile)  # §4.6
+        # the held units the price is multiplied by: the profile's GPUs, or the instance
+        gpus = (
+            int(str(gpu_q["value"]))
+            if gpu_q is not None
+            else int(pointer.endswith(f"/{INSTANCE_PRICE}"))
+        )
         price_ptr = f"{job.reference_file}#{pointer}"
         price_q = json.loads(json.dumps(_price_tree(self.root / job.reference_file, pointer)))
         # §3: the workload's asserted inputs, as copied into run.json `inputs`

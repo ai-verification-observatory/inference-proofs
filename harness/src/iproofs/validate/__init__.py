@@ -8,7 +8,16 @@ from functools import lru_cache
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.model import Binding, ClaimCard, ClaimRef, System, card_path, load
+from iproofs.model import (
+    GPU_PRICE,
+    INSTANCE_PRICE,
+    Binding,
+    ClaimCard,
+    ClaimRef,
+    System,
+    card_path,
+    load,
+)
 from iproofs.schema import SchemaRegistry, parse_tree
 
 NOT_STATED = "not stated"
@@ -256,10 +265,14 @@ def _as_input(value: object) -> Mapping[str, object] | None:
 
 
 def _gpus(root: Path, inputs: list[str], profile: str, lookup: Callable[[str], object]) -> int:
-    """GPU count of the run's profile, from the reference file a price input points into."""
+    """The held units a price input is multiplied by (§4.6): 1, the instance, for a price per
+    instance-hour; else the GPU count of the run's profile, from the reference file the price
+    points into."""
     for pointer in inputs:
         file = pointer.partition("#")[0]
-        if "price_per_gpu_hour_usd" in pointer and (root / file).is_file():
+        if pointer.endswith(f"/{INSTANCE_PRICE}"):
+            return 1
+        if pointer.endswith(f"/{GPU_PRICE}") and (root / file).is_file():
             gpu = lookup(f"{file}#/profiles/{profile}/gpu")
             return int(gpu["count"]) if isinstance(gpu, Mapping) else 0
     return 0

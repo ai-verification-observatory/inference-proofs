@@ -12,6 +12,7 @@ import yaml
 
 from fixtures.board import (
     CPU_PROFILE,
+    CPU_RATE,
     PINS,
     RELEASE,
     RUNG,
@@ -360,14 +361,22 @@ def test_a_missing_setup_record_leaves_the_one_time_work_null(tree: Tree) -> Non
     assert 7 in figures(r)
 
 
-def test_a_cpu_profile_holds_instance_seconds(tree: Tree) -> None:
+def test_a_cpu_profile_is_priced_per_instance_hour(
+    tree: Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """§4.6: a session on a profile with no GPU holds one instance: (140 - 40) / 5 = 20
-    instance-seconds a reply, whatever GPUs the host shows."""
+    instance-seconds a reply, whatever GPUs the host shows. At 7.2 USD an instance-hour that is
+    0.04 USD a reply; over a baseline of 0.5 GPU-seconds at 3.6 USD a GPU-hour (0.0005 USD) the
+    total multiple is the USD ratio, 80, not the seconds ratio, 40."""
+    baseline(tree, monkeypatch)
     three_sessions(tree, profile=CPU_PROFILE, gpus=2)
     r = row_of(board(tree))
     held = r["held_seconds_per_reply"]
     assert (held["value"], held["unit"]) == (20.0, "instance_s/request")
-    assert r["price"]["unit"] == "USD/instance_hour"
+    assert (r["price"]["rate"], r["price"]["unit"]) == (CPU_RATE, "USD/instance_hour")
+    assert r["price"]["source"] == "reference/v1.0.yaml#/costs/cpu/price_per_instance_hour_usd"
+    assert math.isclose(value(r["usd_per_reply"]), 0.04)
+    assert math.isclose(value(r["total_multiple"]), 80.0)
 
 
 def test_the_statements_come_from_the_claim_card_at_the_pin(tree: Tree) -> None:

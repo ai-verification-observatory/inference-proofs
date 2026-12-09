@@ -91,7 +91,7 @@ git checkout <harness.git_commit in the run's manifest.json>
 uv sync --frozen --extra gpu --extra fetch --extra prompts
 export IPROOFS_CACHE=<a directory on the container disk>
 python3 docs/runbooks/host-probe.py --profile prover-h200-hosted
-uv run iproofs machine-record --hosted --gpu <index> --provider <name> --selftest
+uv run iproofs machine-record --hosted --gpu <index> --provider <name> --selftest --profile prover-h200-hosted
 uv run iproofs fetch-model l1-l31-8b-p512-o512
 uv run iproofs run --system sash --workload l1-l31-8b-p512-o512 --profile prover-h200-hosted \
   --hosted --gpu <index> --provider <name> --level L1 --session <K> --keep-io

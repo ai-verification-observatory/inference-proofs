@@ -68,8 +68,8 @@ def plan_check(args: argparse.Namespace) -> int:
             print(line)
     costs = plan_cost(plan, root, registry)
     for c in costs:
-        shown = (f"{c.seconds:g} s x {c.gpus} GPU x {c.usd_per_gpu_hour:g} USD/gpu_hour = "
-                 f"{c.usd:.2f} USD" if c.usd is not None else f"no cost: {c.reason}")  # fmt: skip
+        shown = (f"{c.seconds:g} s x {c.units} held x {c.rate:g} {c.rate_unit} = {c.usd:.2f} USD"
+                 if c.usd is not None else f"no cost: {c.reason}")  # fmt: skip
         print(f"job {c.job} on {c.profile}: {shown}")
     total, unpriced = total_usd(costs)
     print(f"campaign: {total:.2f} USD over {len(costs) - unpriced} priced jobs; "

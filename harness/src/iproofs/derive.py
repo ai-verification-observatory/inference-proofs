@@ -164,8 +164,9 @@ def _amortised(h: int) -> Callable[[list[float], int], float]:
 
 
 def _cost(x: list[float], gpus: int) -> float:
-    """D-COST-1K-S: inputs (D-SPT-S, price, gpu_count); a run stored before run.json carried
-    `inputs.gpu_count` names two inputs, and its GPU count is the profile's (`gpus`)."""
+    """D-COST-1K-S: inputs (D-SPT-S, price, gpu_count); a run with no GPU count (a CPU profile,
+    or a run stored before run.json carried `inputs.gpu_count`) names two inputs, and `gpus` is
+    its held units: the profile's GPUs, or 1, the instance, for a price per instance-hour."""
     return x[0] * 1000 * (x[2] if len(x) > 2 else gpus) * x[1] / 3600
 
 
@@ -361,7 +362,8 @@ PROVER_ONLY = frozenset({"D-TPP", "D-SPAB-S", "D-BPAB", "D-VSPAB"})
 FORMULAS = {
     "D-RATE-S": "T(S) / sec(S)",
     "D-SPT-S": "sec(S) / T(S)",
-    "D-COST-1K-S": "D-SPT-S * 1000 * gpus * price / 3600 (gpus: inputs.gpu_count)",
+    "D-COST-1K-S": "D-SPT-S * 1000 * gpus * price / 3600 (gpus: inputs.gpu_count; 1, the "
+    "instance, for a price per instance-hour, §4.6)",
     "D-GSPT-S": "D-SPT-S * gpus (gpus: inputs.gpu_count, the profile's gpu.count)",
     "D-COMMIT-AMORT-H1": "commit_seconds / (tokens_covered_total / requests_count * 1)",
     "D-COMMIT-AMORT-H1000": "commit_seconds / (tokens_covered_total / requests_count * 1000)",

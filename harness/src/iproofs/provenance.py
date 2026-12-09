@@ -672,7 +672,7 @@ def check_profile(  # noqa: PLR0912, PLR0915 (one branch per profile check)
                 f"driver {gpu.get('driver_version')!r}, the profile pins {profile.driver!r}",
             )
         need = profile.cpu.logical_cpus_on_gpu_numa_node
-        if numa_node_cpus is None or numa_node_cpus < need:
+        if need is not None and (numa_node_cpus is None or numa_node_cpus < need):
             fail("PC-CPU-NUMA", f"{numa_node_cpus} logical CPUs on the GPU's NUMA node < {need}")
     if cpu.get("logical_cpus", 0) < profile.cpu.logical_cpus_total_min:
         fail(
@@ -680,9 +680,10 @@ def check_profile(  # noqa: PLR0912, PLR0915 (one branch per profile check)
             f"{cpu.get('logical_cpus')} logical CPUs < {profile.cpu.logical_cpus_total_min}",
         )
     quota = cpu.get("cgroup_quota_cpus")
-    if quota is not None and quota < profile.cpu.logical_cpus_on_gpu_numa_node:
-        fail("PC-CPU-QUOTA", f"a CPU quota of {quota} CPUs < the prover's"
-             f" {profile.cpu.logical_cpus_on_gpu_numa_node}")  # fmt: skip
+    # the prover's CPUs: on the GPU's node, or a CPU profile's whole instance (§4.6)
+    prover = profile.cpu.logical_cpus_on_gpu_numa_node or profile.cpu.logical_cpus_total_min
+    if quota is not None and quota < prover:
+        fail("PC-CPU-QUOTA", f"a CPU quota of {quota} CPUs < the prover's {prover}")
     usable = min(mem.get("available_bytes_at_start", 0), mem.get("cgroup_limit_bytes", 2**63))
     if usable < profile.host_memory_gib_min * 1024**3:
         fail("PC-MEM", f"{usable} B available or allowed < {profile.host_memory_gib_min} GiB")

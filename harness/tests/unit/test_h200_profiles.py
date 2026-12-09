@@ -97,7 +97,7 @@ def test_h200_profiles_declared() -> None:
     assert (hosted.cpu.logical_cpus_on_gpu_numa_node, hosted.cpu.logical_cpus_total_min) == (15, 23)
     verifier = REF.profiles["verifier-cpu"]
     assert isinstance(verifier, VerifierProfile)
-    assert hosted.cpu.logical_cpus_on_gpu_numa_node + verifier.cpu.logical_cpus == 23
+    assert (hosted.cpu.logical_cpus_on_gpu_numa_node or 0) + verifier.cpu.logical_cpus == 23
     assert hosted.host_memory_gib_min == 200
     assert hosted.host_memory_gib_min * GIB < 256 * GB  # the h200 flavor qualifies
     assert hosted.container_runtime == profile("prover-h100-hosted").container_runtime

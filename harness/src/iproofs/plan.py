@@ -99,8 +99,9 @@ class JobCost:
     job: str
     profile: str
     seconds: float | None
-    gpus: int | None
-    usd_per_gpu_hour: float | None
+    units: int | None  # held units: the profile's GPUs, or 1, a CPU profile's instance (§2)
+    rate: float | None
+    rate_unit: str | None  # USD/gpu_hour or USD/instance_hour (§4.6)
     usd: float | None
     reason: str | None
 
@@ -548,8 +549,11 @@ def _counted(job: Mapping[str, Any]) -> list[str]:
 
 
 def plan_cost(plan: Plan, root: Path, registry: SchemaRegistry) -> list[JobCost]:
-    """§10.2: each job's estimate times its profile's bound GPUs and price per GPU-hour from
-    `reference/<release>.yaml`; computed, never stored."""
+    """§10.2: each job's estimate times its profile's held units (its GPUs, or the instance of a
+    CPU profile) and their price per hour from `reference/<release>.yaml` (§4.6); computed, never
+    stored."""
+    from iproofs.model import ProverProfile  # noqa: PLC0415
+
     ctx = _Context(root, registry, {})
     release = plan.release
     reference = _reference(ctx, release) if release else None
@@ -557,28 +561,29 @@ def plan_cost(plan: Plan, root: Path, registry: SchemaRegistry) -> list[JobCost]
     for job in plan.jobs():
         name, seconds = job["profile"], job["estimate_s"]
         profile = reference.profiles.get(name) if reference else None
-        gpu = getattr(profile, "gpu", None)
-        reason = None
-        rate = None
+        units, rate, rate_unit, reason = None, None, None, None
         if release is None:
             reason = "the plan names no release"
         elif reference is None:
             reason = f"no reference/{release}.yaml"
         elif profile is None:
             reason = f"reference/{release}.yaml has no profile {name}"
-        elif gpu is None:
-            reason = f"reference/{release}.yaml prices {name} by no GPU-hour (§4.6)"
+        elif not isinstance(profile, ProverProfile):
+            reason = f"reference/{release}.yaml prices no {profile.kind} profile"
         else:
-            basis = getattr(profile, "cost", None)
-            cost = (reference.costs or {}).get(basis) if basis else reference.cost
-            rate = cost.price_per_gpu_hour_usd.value if cost else None
-            reason = None if rate is not None else f"reference/{release}.yaml has no price"
+            units = profile.gpu.count if profile.gpu is not None else 1
+            try:
+                price = reference.basis(name)[1].price
+                rate, rate_unit = price.value, str(price.unit)
+            except IProofsError as e:
+                reason = e.message
+            else:
+                reason = None if rate else f"reference/{release}.yaml has no price for {name}"
         if reason is None and seconds is None:
             reason = "estimate_s is empty"
-        gpus = gpu.count if gpu is not None else None
-        usd = (None if reason is not None or seconds is None or rate is None or gpus is None
-               else seconds / 3600 * gpus * rate)  # fmt: skip
-        found.append(JobCost(job["id"], name, seconds, gpus, rate, usd, reason))
+        usd = (None if reason is not None or seconds is None or rate is None or units is None
+               else seconds / 3600 * units * rate)  # fmt: skip
+        found.append(JobCost(job["id"], name, seconds, units, rate, rate_unit, usd, reason))
     return found
 
 

@@ -25,6 +25,7 @@ class Unit(StrEnum):
     USD = "USD"
     USD_PER_1K_TOKEN = "USD/1k_token"
     USD_PER_GPU_HOUR = "USD/gpu_hour"
+    USD_PER_INSTANCE_HOUR = "USD/instance_hour"  # a CPU profile's price (§4.6)
     PERCENT = "%"
     PARAM_TOKEN_PER_S = "param_token/s"
     S_PER_BIT_TOKEN = "s/bit_token"

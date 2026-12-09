@@ -904,7 +904,7 @@ EOF
 
   log "hosted self-test (STANDARD.md §5.2)"
   env -u HF_TOKEN "$IP" machine-record --hosted "${GPU_ARGS[@]}" --provider "$PROVIDER" --selftest \
-    --results "$DEV" > "$OUT/selftest.json"
+    --profile "$PROFILE" --release "$RELEASE" --results "$DEV" > "$OUT/selftest.json"
   SELFTEST=$?
   log "self-test exit $SELFTEST"
   if [ "$MODE" != probe ] && [ "$SELFTEST" -ne 0 ]; then

@@ -63,7 +63,7 @@ from iproofs.glyph import (
     statement_petals,
 )
 from iproofs.level import constant_digests, constants_match, level_digest, level_file
-from iproofs.model import card_path
+from iproofs.model import GPU_PRICE, INSTANCE_PRICE, card_path
 from iproofs.proof_build import record_path
 from iproofs.provenance import file_digest
 from iproofs.quantity import TIME_UNITS, Grade, NullReason, Scope, SourceKind, Unit
@@ -79,7 +79,6 @@ NOT_STATED = "not stated"  # §4.4: the publisher's silence, printed as such
 MARKS, ADAPTER = "marks", "adapter"  # §4.3: where a generation part comes from
 NOT_ON_VERIFIER_HOST = "not measured on verifier-cpu-hosted"  # §4.2 #13
 NOT_READ_AT_PIN = "not read at the pin"  # §4.2 #20
-GPU_HOUR, INSTANCE_HOUR = "USD/gpu_hour", "USD/instance_hour"
 
 # ---------------------------------------------------------------- order rule (§9)
 
@@ -231,7 +230,7 @@ class Price:
 
     @property
     def unit(self) -> str:
-        return GPU_HOUR if self.gpu else INSTANCE_HOUR
+        return str(Unit.USD_PER_GPU_HOUR if self.gpu else Unit.USD_PER_INSTANCE_HOUR)
 
     def block(self) -> dict[str, object]:
         return {"profile": self.profile, "rate": self.rate, "unit": self.unit,
@@ -241,7 +240,8 @@ class Price:
 
 def price_of(root: Path, release: str, profile: str) -> Price:
     """§4.6: the price of `profile`: `profiles.<profile>.cost` names a basis of `costs`, else the
-    file's `cost`; a profile with no GPU is a CPU profile, priced per instance-hour."""
+    file's `cost`; a profile with no GPU is a CPU profile, priced per instance-hour, a GPU
+    profile per bound GPU-hour."""
     rel_path = f"reference/{release}.yaml"
     path = root / rel_path
     tree = load_yaml(path) if path.is_file() else {}
@@ -249,20 +249,18 @@ def price_of(root: Path, release: str, profile: str) -> Price:
     at = f"{rel_path}#/profiles/{profile}"
     if not isinstance(found, Mapping):
         return Price(profile, True, None, None, None, at, f"{rel_path} has no profile {profile}")
-    if found.get("gpu") is None:
-        return Price(profile, False, None, None, None, at,
-                     f"{rel_path} holds no instance price for the CPU profile "
-                     f"{profile}")  # fmt: skip
+    gpu = found.get("gpu") is not None
+    field, held = (GPU_PRICE, "GPU-hour") if gpu else (INSTANCE_PRICE, "instance-hour")
     basis = found.get("cost")
     entry = (tree.get("costs") or {}).get(basis) if basis else tree.get("cost")  # type: ignore[attr-defined]
     ref = f"{rel_path}#/costs/{basis}" if basis else f"{rel_path}#/cost"
-    q = entry.get("price_per_gpu_hour_usd") if isinstance(entry, Mapping) else None
+    q = entry.get(field) if isinstance(entry, Mapping) else None
     rate = q.get("value") if isinstance(q, Mapping) else None
     if not isinstance(rate, int | float) or isinstance(rate, bool) or rate <= 0:
-        return Price(profile, True, None, None, None, ref, f"{ref} holds no price per GPU-hour")
+        return Price(profile, gpu, None, None, None, ref, f"{ref} holds no price per {held}")
     date = entry.get("date") if isinstance(entry, Mapping) else None
-    return Price(profile, True, float(rate), str(basis or "cost"),
-                 None if date is None else str(date), f"{ref}/price_per_gpu_hour_usd")  # fmt: skip
+    return Price(profile, gpu, float(rate), str(basis or "cost"),
+                 None if date is None else str(date), f"{ref}/{field}")  # fmt: skip
 
 
 class Prices:
