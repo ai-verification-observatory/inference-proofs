@@ -2,10 +2,10 @@
 # Engine pin: (#136). Each entry is one serving configuration, keyed by workload, load
 # point and GPU count; engine_args are the SRV-3 allowlist only (the engine's defaults otherwise),
 # and the weights are the serving record that names the workload (workloads/serving/). --dtype is
-# the release's own dtype, its config.json torch_dtype as the serving record's shape.kv_dtype
-# states it (G2 SRV-3 checks it): bfloat16 for Meta's BF16 8B and for Meta's FP8 Maverick (its
-# unquantized layers and activations), float32 for GPT-2, which dtype auto would serve at
-# bfloat16. The adapter refuses an engine that resolves another dtype. Options and their
+# the dtype of the serving record's precision (iproofs.validate.precision.SERVE_DTYPES; G2 SRV-3
+# checks it): bfloat16 for Meta's BF16 8B and for Meta's FP8 Maverick (its unquantized layers
+# and activations), float32 for GPT-2's FP32, which dtype auto would serve at bfloat16. The
+# adapter refuses an engine that resolves another dtype. Options and their
 # documentation links: systems/ref-serve/README.md.
 schema: system/1
 name: ref-serve

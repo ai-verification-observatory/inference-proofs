@@ -87,16 +87,19 @@ def check(root: Path, files: Iterable[str], registry: SchemaRegistry) -> list[Fi
 
 
 SERVE_FLAGS = ("--tensor-parallel-size", "--max-model-len", "--max-num-seqs", "--dtype")
-DTYPES = ("bfloat16", "float16", "float32")  # `--dtype` values a release's torch_dtype names
+# §4.5: the engine's `--dtype` for each release precision a serving record names, the one map
+# from a release's precision to the dtype vLLM serves it at. An unquantized release is served
+# at its own dtype (GPT-2's FP32 needs it: at `--dtype auto` the engine serves an FP32 release
+# at bfloat16). An FP8 release's quantization config sets its FP8 layers; `--dtype` sets the
+# layers it leaves unquantized and the activations, bfloat16 in Meta's FP8 Maverick (its
+# record's precision statement).
+SERVE_DTYPES = {"FP32": "float32", "BF16": "bfloat16", "FP16": "float16", "FP8": "bfloat16"}
 
 
 def release_dtype(record: ServingModel) -> str | None:
-    """§4.5: the dtype the engine serves the release at: its config.json `torch_dtype`
-    (float32 when absent), which `iproofs serving pin` writes as `shape.kv_dtype` unless the
-    release quantizes its KV cache (iproofs.serving.shape_of); None then, the record does not
-    state it. For Meta's FP8 Maverick it is bfloat16, the dtype of its unquantized layers."""
-    kv = record.model.shape.kv_dtype
-    return kv if kv in DTYPES else None
+    """§4.5: the dtype the engine serves the release at, from the serving record's precision
+    (`SERVE_DTYPES`); None for a precision the map does not name."""
+    return SERVE_DTYPES.get(record.precision.name)
 
 
 def serve_entry_problems(entry: ReferenceWorkload, wl: Workload, dtype: str | None) -> list[str]:
@@ -113,7 +116,7 @@ def serve_entry_problems(entry: ReferenceWorkload, wl: Workload, dtype: str | No
     if len(args) % 2 or any(f not in SERVE_FLAGS for f in flags) or len(set(flags)) != len(flags):
         return [f"{entry.id}: engine_args {args} are not flag and value pairs of {SERVE_FLAGS}"]
     if dtype is None:
-        problems.append(f"{entry.id}: the serving record states no dtype for --dtype")
+        problems.append(f"{entry.id}: the serving record's precision maps to no --dtype")
     given = dict(zip(flags, values, strict=True))
     want = {"--tensor-parallel-size": str(entry.gpus),
             "--max-model-len": str(wl.shape.prompt_tokens + wl.shape.output_tokens),

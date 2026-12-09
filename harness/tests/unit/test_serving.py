@@ -289,18 +289,16 @@ def test_serve_entry_rules() -> None:
     assert len(serve_entry_problems(matched, wl, None)) == 2  # no dtype stated, --dtype given
 
 
-def test_release_dtype_from_the_record() -> None:
-    """§4.5: the release's dtype is its config.json torch_dtype as the record states it:
-    bfloat16 for the BF16 8B and the FP8 Maverick (its unquantized layers), float32 for GPT-2;
-    none for a release that quantizes its KV cache."""
+def test_release_dtype_from_the_precision() -> None:
+    """§4.5: the release's dtype follows the serving record's precision: bfloat16 for the BF16
+    8B and the FP8 Maverick (its unquantized layers), float32 for GPT-2; none for a precision
+    the map does not name."""
     assert release_dtype(record(LLAMA)) == "bfloat16"
     assert release_dtype(record(MAVERICK)) == "bfloat16"
     assert release_dtype(record("gpt2-fp32")) == "float32"
-    maverick = record(MAVERICK)
-    shape = dataclasses.replace(maverick.model.shape, kv_dtype="fp8")
-    model = dataclasses.replace(maverick.model, shape=shape)
-    cached = dataclasses.replace(maverick, model=model)
-    assert release_dtype(cached) is None
+    gpt2 = record("gpt2-fp32")
+    int4 = dataclasses.replace(gpt2, precision=dataclasses.replace(gpt2.precision, name="INT4"))
+    assert release_dtype(int4) is None
 
 
 def test_records_validate_in_the_tree(tmp_path: Path) -> None:
