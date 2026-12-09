@@ -60,7 +60,7 @@ def _generation(row: Mapping[str, Any], view: Mapping[str, Any]) -> str:
     """§4.3: what generates in a phase of its own, with the publisher's words linked, where the
     row holds a generation part."""
     gen = view["systems"][row["system"]].get("generation")
-    if not gen or not _has(row["figures"]["generation_usd_per_reply"]):
+    if not gen or not _has(row["figures"]["generation_seconds_per_reply"]):
         return ""
     words = html.escape(gen["words"], quote=False)
     quote = html.escape(gen["quote"], quote=False)
@@ -73,18 +73,18 @@ def _cost(row: Mapping[str, Any], view: Mapping[str, Any], W: Mapping[str, Any],
     split = row["split"]
     tol = split["tolerance"]
     adapter = split["source"] == "adapter" and tol is not None
-    parts = [figs["proving_usd_per_reply"], figs["generation_usd_per_reply"]]
+    parts = [figs["proving_seconds_per_reply"], figs["generation_seconds_per_reply"]]
     # §4.2 #7, #8 drawn (the one-time work, then a further reply): where both and the mark are
-    # stored, in USD
-    once_work, mark, total = (figs[k] for k in ("one_time_usd", "one_time_mark_replies",
-                                                "usd_per_reply"))  # fmt: skip
+    # stored, in held GPU-seconds
+    once_work, mark, total = (figs[k] for k in ("one_time_seconds", "one_time_mark_replies",
+                                                "held_seconds_per_reply"))  # fmt: skip
     once = (_has(once_work) and _has(mark) and _has(total)
             and min(once_work["value"], total["value"]) > 0)  # fmt: skip
     split_words = W["adapter_split"].format(tol=f"{(tol or 0) * 100:g}\u00a0%")
     parts_note = ""
     if once and all(_has(f) and f["value"] >= 0 for f in parts) and adapter:
         parts_note = re.sub(r"within [\d.]+ %", "within {tolerance} %", _said(split_words))
-    served = (rung["baseline"] or {}).get("usd_per_reply")
+    served = (rung["baseline"] or {}).get("seconds_per_reply")
     served_note = (
         n.scope.get(served.get("scope") or "", "") if once and served and _has(served) else ""
     )

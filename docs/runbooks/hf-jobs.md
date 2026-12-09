@@ -6,7 +6,7 @@ Hugging Face Jobs starts one container from a named image, with no inner Docker 
 
 ## Flavors
 
-Provider list prices and hardware from `hf jobs hardware` and [jobs-configuration](https://huggingface.co/docs/hub/jobs-configuration) (read 2026-11-09). These are what a job is billed, not the price a figure uses: that comes from `reference/<release>.yaml` (§4.6).
+Provider list prices and hardware from `hf jobs hardware` and [jobs-configuration](https://huggingface.co/docs/hub/jobs-configuration) (read 2026-11-09). These are what a job is billed. `iproofs plan check` reads the `USD per hour` column to estimate each job's cost before launch (§10.2): a planning number, never a figure. Figures are held GPU-seconds (§4.6).
 
 | Flavor | GPUs | vCPU | RAM | Disk | USD per hour | Used for |
 |---|---|---|---|---|---|---|
@@ -18,7 +18,7 @@ Provider list prices and hardware from `hf jobs hardware` and [jobs-configuratio
 | `h200x4` | 4x H200 | 92 | 1,024 GB | | 20.00 | `serving-h200x4-hosted` |
 | `h200x8` | 8x H200 | 184 | 2,048 GB | | 40.00 | `fidelity-h200x8-hosted` |
 
-A job binds the GPUs its profile names; any other GPU on the host is listed in the machine record and never priced (§2, held hardware).
+A job binds the GPUs its profile names; any other GPU on the host is listed in the machine record and never counted (§2, held hardware).
 
 ## One-time setup
 

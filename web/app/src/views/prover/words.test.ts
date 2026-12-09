@@ -37,15 +37,14 @@ describe('n and range', () => {
     expect(span(fig(0, { n: 2, min: 0, max: 0 }), 'gpus')).toBe('n = 2');
     expect(span(fig(null, { n: 2 }), 'gpus')).toBe('');
   });
-  it('in GPU-h', () => expect(span(fig(1780, { min: 3600, max: 7200 }), 'gpuh')).toBe('1.000 to 2.000 GPU-h'));
 });
 
 describe('a figure of the view', () => {
-  it('GPU-seconds in GPU-h, with its range', () =>
+  it('GPU-seconds, with its range', () =>
     expect(vfig({ value: 1780.2, unit: 'gpu_s', n: 3, stats: { min: 1700, max: 1800 } })).toEqual({
-      num: '0.4945',
-      unit: 'GPU-h',
-      range: '0.4722 to 0.5000',
+      num: '1,780',
+      unit: 'GPU-s',
+      range: '1,700 to 1,800',
       n: 3,
     }));
   it('a count is a whole number; ends that print alike are no range', () =>

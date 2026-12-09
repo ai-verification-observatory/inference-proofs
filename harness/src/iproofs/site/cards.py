@@ -2,9 +2,9 @@
 
 `summary` is `ip.json`. Every figure is a value the board stores, copied with its unit, n and
 range, or null with its reason, stored and in the site's words for it; nothing is computed here
-(AGENTS.md rule 3). Money is in USD on every row (STANDARD.md §4.6, §12), held seconds one step
-down. `as_json` is how every data file is written: one line of JSON, which the app checks against
-its schema when it reads it (web/app/src/data/).
+(AGENTS.md rule 3). Cost is in held GPU-seconds on every row (STANDARD.md §4.6, §12). `as_json` is
+how every data file is written: one line of JSON, which the app checks against its schema when it
+reads it (web/app/src/data/).
 """
 
 import json
@@ -21,16 +21,14 @@ Json = dict[str, Any]
 
 MACHINE = ("gpu_model", "gpus_bound", "cpu_model", "verifier_cpus", "provider")
 # a card's figure -> the row figure it copies (§4.2 #1 to #5, #10, #13, #14)
-FIGURES = {"usd_per_reply": "usd_per_reply", "generation_usd": "generation_usd_per_reply",
-           "proving_usd": "proving_usd_per_reply", "total_s": "held_seconds_per_reply",
+FIGURES = {"total_s": "held_seconds_per_reply",
            "generation_s": "generation_seconds_per_reply",
            "proving_s": "proving_seconds_per_reply", "total_x": "total_multiple",
            "proving_x": "proving_multiple", "tokens_per_s": "proved_tokens_per_second",
            "verify_s": "verify_seconds_per_reply",
            "proof_bytes": "proof_bytes_per_reply"}  # fmt: skip
 # the one-time work and its mark (§4.2 #7, #8)
-ONCE = {"usd": "one_time_usd", "seconds": "one_time_seconds",
-        "mark_replies": "one_time_mark_replies"}  # fmt: skip
+ONCE = {"seconds": "one_time_seconds", "mark_replies": "one_time_mark_replies"}
 # device use during prove (§4.2 #12): a card's name -> the row's device figure
 DEVICE = {"gpu_util_pct": "gpu_util_mean", "gpu_memory_mib": "gpu_memory_peak",
           "cpu_s_per_reply": "cpu_seconds_per_reply", "cpus_busy": "cpus_busy_mean",
@@ -85,8 +83,8 @@ def system(row: Mapping[str, Any], rung: Mapping[str, Any], view: Mapping[str, A
                       "ink": p["state"], "step": p["step"], "grade": n.step(p["step"], p["cause"]),
                       "reason": p.get("reason")} for p in row["glyph"]],
         **{k: fig(F[name], n) for k, name in FIGURES.items()},
-        # the profile the row ran on and its price per held unit (§4.6)
-        "profile": row["profile"], "price": row["price"],
+        # the profile the row ran on (§4.6)
+        "profile": row["profile"],
         "replies_per_proof": (row.get("proving_batch") or {}).get("replies"),
         "once": {**{k: fig(F[name], n) for k, name in ONCE.items()},
                  "setups": row["one_time_setups"]},
@@ -100,11 +98,10 @@ def system(row: Mapping[str, Any], rung: Mapping[str, Any], view: Mapping[str, A
         # §4.2 #19: the publisher's words on soundness at the pin, with their source
         "security": row["security"],
         "sessions": [{"slot": s["slot"], "run_id": s["run_id"], "units": s["units"],
-                      "usd_per_reply": s["usd_per_reply"],
                       "held_s_per_reply": s["held_seconds_per_reply"],
                       "generation_s_per_reply": s["generation_seconds_per_reply"],
-                      "total_x": s["total_multiple"], "one_time_s": s["one_time_seconds"],
-                      "one_time_usd": s["one_time_usd"]} for s in row["sessions"]],
+                      "total_x": s["total_multiple"],
+                      "one_time_s": s["one_time_seconds"]} for s in row["sessions"]],
         "machine": {k: machine.get(k) for k in MACHINE},
     }  # fmt: skip
 
@@ -118,10 +115,9 @@ def model(rung: Mapping[str, Any], view: Mapping[str, Any], n: Names) -> Json:
         "parameters_total": rung["parameters_total"],
         "parameters_active": rung["parameters_active"],
         "replies_per_session": rung["requests_per_session"],
-        "serving": {"usd_per_reply": fig(base.get("usd_per_reply"), n),
-                    "seconds": fig(base.get("seconds_per_reply"), n),
+        "serving": {"seconds": fig(base.get("seconds_per_reply"), n),
                     "tokens_per_s": fig(base.get("served_tokens_per_second"), n),
-                    "profile": base.get("profile"), "price": base.get("price"),
+                    "profile": base.get("profile"),
                     "gpu_model": base.get("gpu_model"), "gpus": base.get("gpus"),
                     "concurrency": base.get("concurrency"), "cause": base.get("cause"),
                     "ladder": [{"concurrency": x["concurrency"],

@@ -5,7 +5,7 @@
    Below it, what a prover's page reads of data/view.json beside what the card reads: data/view.ts spreads these shapes
    into its own (a row of a rung, a rung, the view, a system). */
 import { z } from 'zod/mini';
-import { Missing, Price } from './ip';
+import { Missing } from './ip';
 
 const str = z.string();
 const num = z.number();
@@ -115,9 +115,8 @@ const Kept = z.object({ run_id: opt(str), slot: opt(num), cause: opt(str) });
 export const viewRow = {
   honest_accepted: opt(num),
   record: opt(str),
-  /* the profile the row ran on and its price per held unit (STANDARD.md §4.6) */
+  /* the profile the row ran on (STANDARD.md §4.6) */
   profile: opt(str),
-  price: opt(Price),
   /* each counted session's own figures (§5.1) */
   sessions: opt(
     z.array(
@@ -125,7 +124,6 @@ export const viewRow = {
         slot: opt(num),
         run_id: opt(str),
         units: opt(num),
-        usd_per_reply: opt(num),
         held_seconds_per_reply: opt(num),
         cause: opt(str),
       }),
@@ -279,7 +277,6 @@ export const viewRung = {
     z.object({
       release: opt(z.object({ publisher: str, precision: str })),
       profile: opt(str),
-      price: opt(Price),
       gpus: opt(num),
       gpu: opt(str),
       concurrency: opt(num),

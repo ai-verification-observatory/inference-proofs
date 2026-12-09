@@ -78,7 +78,7 @@ describe('a row of figures with a figure missing', () => {
     expect(row.cause).toBeNull();
   });
   it('on the back: the one-time work says why; replies per proof missing are not stated', () => {
-    const s: Sys = { ...fp, replies_per_proof: null, once: { ...fp.once, usd: none('step_failed', FAILED) } };
+    const s: Sys = { ...fp, replies_per_proof: null, once: { ...fp.once, seconds: none('step_failed', FAILED) } };
     const row = proverBack(W, s, 'hand').figs;
     expect(row.items.map((f) => (f.value.at === 'nil' ? f.value.words : null))).toEqual(['not stated', 'not measured']);
     expect(row.cause).toMatchObject({ parts: ['one-time'], text: FAILED });
@@ -107,7 +107,7 @@ describe('the fit of a row with a figure missing', () => {
       );
   });
   it('holds the words of a missing figure in their column, at the small size of a card in hand', () => {
-    const s: Sys = { ...fp, proof_bytes: none('x', MISSING), once: { ...fp.once, usd: none('x', MISSING) } };
+    const s: Sys = { ...fp, proof_bytes: none('x', MISSING), once: { ...fp.once, seconds: none('x', MISSING) } };
     const front = proverFront(W, s, 'hand').figs.items[0]?.value;
     const back = proverBack(W, s, 'hand').figs.items[1]?.value;
     if (front?.at !== 'nil' || back?.at !== 'nil') throw new Error('not missing');

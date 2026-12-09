@@ -1,5 +1,5 @@
 /* The back of a prover's card: the same sheet, the other figure (generating and proving a reply, against serving it,
-   STANDARD.md §4.2 #4, the figure the order ranks by), the replies a proof covers and the one-time work in USD, our six
+   STANDARD.md §4.2 #4, the figure the order ranks by), the replies a proof covers and the one-time work in held GPU-seconds, our six
    checks, the line on a changed pin, the imprint. */
 import { check, type Sys } from '../model';
 import { type ProverBackView, proverBack } from '../model/prover';

@@ -1,8 +1,8 @@
 /* Sessions: one row a counted session (its slot, its run and the run's files, its one-time work and its cost a reply in
-   USD, its multiple, then its held seconds a reply, STANDARD.md §4.6, §5.1), and the sessions not counted: incomplete,
+   held GPU-seconds, its multiple, then its generation part, STANDARD.md §4.6, §5.1), and the sessions not counted: incomplete,
    or at another prover identity (archived). */
 import type { Ctx } from './ctx';
-import { count, num, sig } from './figures';
+import { count, num } from './figures';
 import { runName } from './names';
 
 /* a column of the table: its name, its word of the glossary, its unit */
@@ -21,7 +21,7 @@ export type SessionsView =
   | {
       kind: 'list';
       counted: string;
-      setups: { words: string; list: { key: string; record: string; usd: string | null }[] } | null;
+      setups: { words: string; list: { key: string; record: string; seconds: string }[] } | null;
       cols: Col[];
       rows: SessionRow[];
       kept: { words: string; runs: { key: string; what: string; run: string; cause: string }[] } | null;
@@ -37,19 +37,17 @@ export function sessionsView(c: Ctx): SessionsView {
   const list = s.sessions;
   if (!list.length) return { kind: 'none' };
   type X = (typeof list)[number];
-  const held = 'GPU-s/reply';
-  const n = (v: number | null, f: (v: number) => string): string | null => (v == null ? null : f(v));
+  const n = (v: number | null): string | null => (v == null ? null : num(v, 'gpus'));
   const cols: (Col & { get: (x: X) => string | null })[] = [
-    { name: 'One-time work', term: 'one-time work', unit: 'USD', get: (x) => n(x.one_time_usd, (v) => num(v, 'usd')) },
+    { name: 'One-time work', term: 'one-time work', unit: 'GPU-s', get: (x) => n(x.one_time_s) },
+    { name: 'Further reply', term: 'further reply', unit: 'GPU-s/reply', get: (x) => n(x.held_s_per_reply) },
     {
-      name: 'Further reply',
-      term: 'further reply',
-      unit: 'USD/reply',
-      get: (x) => n(x.usd_per_reply, (v) => num(v, 'usd')),
+      name: 'Cost vs serving',
+      term: 'cost vs serving',
+      unit: '×',
+      get: (x) => (x.total_x == null ? null : num(x.total_x, 'x')),
     },
-    { name: 'Cost vs serving', term: 'cost vs serving', unit: '×', get: (x) => n(x.total_x, (v) => num(v, 'x')) },
-    { name: 'Held', term: 'held hardware', unit: held, get: (x) => n(x.held_s_per_reply, sig) },
-    { name: 'Generation', term: 'generation', unit: held, get: (x) => n(x.generation_s_per_reply, sig) },
+    { name: 'Generation', term: 'generation', unit: 'GPU-s/reply', get: (x) => n(x.generation_s_per_reply) },
   ];
   const base = row ? `results/${view.release?.id}/${s.id}/` : null;
   const setups = s.once.setups;
@@ -67,7 +65,7 @@ export function sessionsView(c: Ctx): SessionsView {
     setups: setups.length
       ? {
           words: ` · ${setups.length === 1 ? '1 reused setup run' : `${count(setups.length)} reused setup runs`} `,
-          list: setups.map((u) => ({ key: u.id, record: u.record, usd: u.usd == null ? null : num(u.usd, 'usd') })),
+          list: setups.map((u) => ({ key: u.id, record: u.record, seconds: num(u.seconds, 'gpus') })),
         }
       : null,
     cols: cols.map(({ name, term, unit }) => ({ name, term, unit })),

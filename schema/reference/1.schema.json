@@ -1,7 +1,7 @@
 {
   "$defs": {
     "cost": {
-      "$comment": "STANDARD.md §4.6: one price basis; `cost` is the release's default basis, and a prover profile whose GPU model is priced apart names a basis of `costs`",
+      "$comment": "A price basis, held only by the reference files of releases before cost became held GPU-seconds (v0.1, v1.0), which stored runs priced themselves from. STANDARD.md §4.6 reads no price.",
       "additionalProperties": false,
       "properties": {
         "basis": {
@@ -69,7 +69,7 @@
           "uniqueItems": true
         },
         "readings": {
-          "$comment": "§4.6: the archived price readings; the validator recomputes the median (COST-1, §13)",
+          "$comment": "the archived price readings",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -195,7 +195,7 @@
           ]
         },
         "cost": {
-          "$comment": "§4.6: the basis in `costs` that prices this profile's GPU; absent, the profile uses `cost`",
+          "$comment": "the basis in `costs` that priced this profile's GPU, in the reference files of v0.1 and v1.0",
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "type": "string"
         },
@@ -352,7 +352,7 @@
           ]
         },
         "cost": {
-          "$comment": "§4.6: the basis in `costs` that prices this profile's GPU; absent, the profile uses `cost`",
+          "$comment": "the basis in `costs` that priced this profile's GPU, in the reference files of v0.1 and v1.0",
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "type": "string"
         },
@@ -519,7 +519,7 @@
       "$ref": "#/$defs/cost"
     },
     "costs": {
-      "$comment": "§4.6: further price bases, one per GPU model priced apart from `cost`, named by a prover profile's `cost`",
+      "$comment": "Further price bases of the same releases, named by a profile's `cost`",
       "additionalProperties": {
         "$ref": "#/$defs/cost"
       },
@@ -593,9 +593,8 @@
   "required": [
     "schema",
     "release",
-    "profiles",
-    "cost"
+    "profiles"
   ],
-  "title": "Reference profiles and cost basis: reference/<release>.yaml (STANDARD.md §4.6)",
+  "title": "Reference profiles: reference/<release>.yaml (STANDARD.md §4.6)",
   "type": "object"
 }

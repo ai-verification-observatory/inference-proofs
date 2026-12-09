@@ -1,5 +1,5 @@
 /* How the site prints a number: the one module every screen formats a figure with, the card's included: four
-   significant figures, one unit a quantity (USD, MB, s, GPU-h, GPU-s, %), money in USD and never in cents, a rate of
+   significant figures, one unit a quantity (GPU-s, MB, s, %), cost in held GPU-seconds, a rate of
    10,000 or more as an integer, a measured zero as "0". Nothing here rounds a figure the board holds to another value than the site prints. */
 
 /* x with n significant figures, en-US grouping; '' for a missing value */
@@ -42,15 +42,11 @@ export const params = (p: number): string => (p >= 1e9 ? `${trim(sig(p / 1e9, 3)
 
 /* the units a card prints (Card.fmt), for every view */
 export const fmt = Object.freeze({
-  /* money, in USD on every row (§4.6) */
-  usd: (x: number): string => `${x === 0 ? '0' : sig(x)} USD`,
   /* proof size, bytes in MB */
   mb: (b: number): string => `${sig(b / 1e6)} MB`,
   /* time to check, seconds */
   s: (s: number): string => `${sig(s)} s`,
-  /* one-time work, GPU-seconds in GPU-h */
-  gpuh: (s: number): string => `${s === 0 ? '0' : sig(s / 3600)} GPU-h`,
-  /* GPU time of a reply, GPU-seconds */
+  /* cost: held GPU-seconds, a reply's and the one-time work's (§4.6) */
   gpus: (s: number): string => `${s === 0 ? '0' : sig(s)} GPU-s`,
   /* the share of same tokens, one decimal */
   pct: (p: number): string => `${Number(p).toFixed(1)} %`,
@@ -78,9 +74,7 @@ export function plural(n: number, w: string): string {
 /* a number is not parted from the unit after it, nor a multiplication sign from its two sides: no-break spaces
    Markup may be passed: what stands inside a tag is left as it is. */
 const glue = (t: string): string =>
-  t
-    .replace(/(\d)\s(?=(?:(?:ms|s|GPU-s|GPU-h|USD|MB|bits?|tokens?|replies|nats)\b|%|×))/g, '$1 ')
-    .replace(/\s×\s(?=\S)/g, ' × ');
+  t.replace(/(\d)\s(?=(?:(?:ms|s|GPU-s|MB|bits?|tokens?|replies|nats)\b|%|×))/g, '$1 ').replace(/\s×\s(?=\S)/g, ' × ');
 export function nb(text: string | null | undefined): string {
   const t = String(text ?? '');
   return t.includes('<')

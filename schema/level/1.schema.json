@@ -520,7 +520,7 @@
       "type": "object"
     },
     "release": {
-      "$comment": "the release runs under this level belong to; reference/<release>.yaml holds the prices and profiles of its rows (STANDARD.md §4.6)",
+      "$comment": "the release runs under this level belong to; reference/<release>.yaml holds the profiles of its rows (STANDARD.md §4.6)",
       "pattern": "^v[0-9]+\\.[0-9]+$",
       "type": "string"
     },

@@ -1,4 +1,4 @@
-/* A model's page of figures, read from the board: serving one reply in USD with its held seconds (STANDARD.md §4.2 #9,
+/* A model's page of figures, read from the board: serving one reply in held GPU-seconds (STANDARD.md §4.2 #9,
    §4.6), the replies served at once, and the share of same tokens of its standard copies beside the provers run on
    it. */
 import type { Board, BoardSystem } from '../../app/board';
@@ -10,8 +10,8 @@ import { fmt, params } from '../../lib/format';
 export type Serving =
   /* no figure: the reason the board gives */
   | { kind: 'none'; cause: string }
-  /* one reply's cost in USD, and its held seconds beside it */
-  | { kind: 'one'; usd: string; held: string | null };
+  /* one reply's cost in held GPU-seconds */
+  | { kind: 'one'; held: string };
 export type FidRow = { key: string; name: string; pct: number; s: BoardSystem | null };
 export type Tick = { v: number; at: 'start' | 'mid' | 'end'; left: string; text: string };
 export type Figures = {
@@ -25,12 +25,9 @@ export type Figures = {
 
 export function figures(B: Board, r: Rung): Figures {
   const sv = r.serving;
-  const u = val(sv.usd_per_reply);
   const held = val(sv.seconds);
   const serving: Serving =
-    u == null
-      ? { kind: 'none', cause: sv.cause || 'not measured' }
-      : { kind: 'one', usd: fmt.usd(u), held: held == null ? null : fmt.gpus(held) };
+    held == null ? { kind: 'none', cause: sv.cause || 'not measured' } : { kind: 'one', held: fmt.gpus(held) };
   const rates = sv.ladder.flatMap((l) => (l.replies_per_gpu_s == null ? [] : [l.replies_per_gpu_s]));
   const mx = rates.length ? Math.max(...rates) : 1;
   const cps = copies(r);

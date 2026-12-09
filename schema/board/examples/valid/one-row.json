@@ -18,7 +18,6 @@
         "gpu_model": null,
         "gpus": null,
         "ladder": [],
-        "price": null,
         "profile": null,
         "run_id": null,
         "seconds_per_reply": {
@@ -52,22 +51,7 @@
           "unit": "token/gpu_s",
           "value": null
         },
-        "serving": "llama-4-maverick-17b-128e-instruct-fp8",
-        "usd_per_reply": {
-          "grade": "derived",
-          "note": "no baseline run stored",
-          "null_reason": "missing_input",
-          "scope": "serve.full_load",
-          "source": {
-            "inputs": [
-              "releases/v1.0/board.json#/rungs/0/baseline/seconds_per_reply"
-            ],
-            "kind": "derivation",
-            "ref": "derive:D-L1-USD@1.0.0"
-          },
-          "unit": "USD/request",
-          "value": null
-        }
+        "serving": "llama-4-maverick-17b-128e-instruct-fp8"
       },
       "constants": {
         "baseline": "sha256:b870e57771473be2b6eb6f5f67e135061c202ba6a854d89883cbfc08854d4b2c",
@@ -97,15 +81,6 @@
         "gpu_model": null,
         "gpus": 1,
         "ladder": [],
-        "price": {
-          "basis": "h200",
-          "cause": null,
-          "date": "2026-11-08",
-          "profile": "serving-h200x1-hosted",
-          "rate": 3.6,
-          "source": "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd",
-          "unit": "USD/gpu_hour"
-        },
         "profile": "serving-h200x1-hosted",
         "run_id": "2026-12-04-ref-serve-l1-l31-8b-p512-o512-serving-1",
         "seconds_per_reply": {
@@ -138,22 +113,7 @@
           "unit": "token/gpu_s",
           "value": 1024.0
         },
-        "serving": "llama-3.1-8b-instruct-bf16",
-        "usd_per_reply": {
-          "grade": "derived",
-          "null_reason": null,
-          "scope": "serve.full_load",
-          "source": {
-            "inputs": [
-              "releases/v1.0/board.json#/rungs/1/baseline/seconds_per_reply",
-              "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
-            ],
-            "kind": "derivation",
-            "ref": "derive:D-L1-USD@1.0.0"
-          },
-          "unit": "USD/request",
-          "value": 0.0005
-        }
+        "serving": "llama-3.1-8b-instruct-bf16"
       },
       "constants": {
         "baseline": "sha256:b870e57771473be2b6eb6f5f67e135061c202ba6a854d89883cbfc08854d4b2c",
@@ -479,30 +439,6 @@
             },
             "unit": "gpu_s/request",
             "value": 10.0
-          },
-          "generation_usd_per_reply": {
-            "grade": "derived",
-            "null_reason": null,
-            "scope": "prove.session",
-            "source": {
-              "inputs": [
-                "releases/v1.0/board.json#/rungs/1/rows/0/generation_seconds_per_reply",
-                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
-              ],
-              "kind": "derivation",
-              "ref": "derive:D-L1-USD@1.0.0"
-            },
-            "stats": {
-              "max": 0.01,
-              "mean": 0.01,
-              "median": 0.01,
-              "min": 0.01,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": null
-            },
-            "unit": "USD/request",
-            "value": 0.01
           },
           "glyph": [
             {
@@ -1040,8 +976,8 @@
             "scope": null,
             "source": {
               "inputs": [
-                "releases/v1.0/board.json#/rungs/1/rows/0/one_time_usd",
-                "releases/v1.0/board.json#/rungs/1/rows/0/usd_per_reply"
+                "releases/v1.0/board.json#/rungs/1/rows/0/one_time_seconds",
+                "releases/v1.0/board.json#/rungs/1/rows/0/held_seconds_per_reply"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-ONE-TIME-MARK@1.0.0"
@@ -1075,43 +1011,8 @@
             "value": 40.0
           },
           "one_time_setups": [],
-          "one_time_usd": {
-            "grade": "derived",
-            "null_reason": null,
-            "scope": "commit",
-            "source": {
-              "inputs": [
-                "results/v1.0/sash/2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1/run.json#/events",
-                "results/v1.0/sash/2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2/run.json#/events",
-                "results/v1.0/sash/2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3/run.json#/events",
-                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
-              ],
-              "kind": "derivation",
-              "ref": "derive:D-L1-ONE-TIME@1.0.0"
-            },
-            "stats": {
-              "max": 0.04,
-              "mean": 0.04,
-              "median": 0.04,
-              "min": 0.04,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": 0.0
-            },
-            "unit": "USD",
-            "value": 0.04
-          },
           "passed": true,
           "position": 1,
-          "price": {
-            "basis": "h200",
-            "cause": null,
-            "date": "2026-11-08",
-            "profile": "prover-h200-hosted",
-            "rate": 3.6,
-            "source": "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd",
-            "unit": "USD/gpu_hour"
-          },
           "profile": "prover-h200-hosted",
           "proof_bytes_per_reply": {
             "grade": "derived",
@@ -1179,8 +1080,8 @@
             "scope": "prove.session",
             "source": {
               "inputs": [
-                "releases/v1.0/board.json#/rungs/1/rows/0/proving_usd_per_reply",
-                "releases/v1.0/board.json#/rungs/1/baseline/usd_per_reply"
+                "releases/v1.0/board.json#/rungs/1/rows/0/proving_seconds_per_reply",
+                "releases/v1.0/board.json#/rungs/1/baseline/seconds_per_reply"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-PROVING-MULTIPLE@1.0.0"
@@ -1228,30 +1129,6 @@
             "unit": "gpu_s/request",
             "value": 10.0
           },
-          "proving_usd_per_reply": {
-            "grade": "derived",
-            "null_reason": null,
-            "scope": "prove.session",
-            "source": {
-              "inputs": [
-                "releases/v1.0/board.json#/rungs/1/rows/0/proving_seconds_per_reply",
-                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
-              ],
-              "kind": "derivation",
-              "ref": "derive:D-L1-USD@1.0.0"
-            },
-            "stats": {
-              "max": 0.01,
-              "mean": 0.01,
-              "median": 0.01,
-              "min": 0.01,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": null
-            },
-            "unit": "USD/request",
-            "value": 0.01
-          },
           "security": {
             "read_as": {
               "quotes": [
@@ -1271,39 +1148,33 @@
               "generation_seconds_per_reply": 10.0,
               "held_seconds_per_reply": 20.0,
               "one_time_seconds": 40.0,
-              "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-1",
               "slot": 1,
               "proving_multiple": 20.0,
               "total_multiple": 40.0,
-              "units": 1,
-              "usd_per_reply": 0.02
+              "units": 1
             },
             {
               "cause": null,
               "generation_seconds_per_reply": 10.0,
               "held_seconds_per_reply": 20.0,
               "one_time_seconds": 40.0,
-              "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-2",
               "slot": 2,
               "proving_multiple": 20.0,
               "total_multiple": 40.0,
-              "units": 1,
-              "usd_per_reply": 0.02
+              "units": 1
             },
             {
               "cause": null,
               "generation_seconds_per_reply": 10.0,
               "held_seconds_per_reply": 20.0,
               "one_time_seconds": 40.0,
-              "one_time_usd": 0.04,
               "run_id": "2026-12-01-sash-l1-l31-8b-p512-o512-prover-h200-hosted-3",
               "slot": 3,
               "proving_multiple": 20.0,
               "total_multiple": 40.0,
-              "units": 1,
-              "usd_per_reply": 0.02
+              "units": 1
             }
           ],
           "split": {
@@ -1331,8 +1202,8 @@
             "scope": "prove.session",
             "source": {
               "inputs": [
-                "releases/v1.0/board.json#/rungs/1/rows/0/usd_per_reply",
-                "releases/v1.0/board.json#/rungs/1/baseline/usd_per_reply"
+                "releases/v1.0/board.json#/rungs/1/rows/0/held_seconds_per_reply",
+                "releases/v1.0/board.json#/rungs/1/baseline/seconds_per_reply"
               ],
               "kind": "derivation",
               "ref": "derive:D-L1-MULTIPLE@1.0.0"
@@ -1348,30 +1219,6 @@
             },
             "unit": "ratio",
             "value": 40.0
-          },
-          "usd_per_reply": {
-            "grade": "derived",
-            "null_reason": null,
-            "scope": "prove.session",
-            "source": {
-              "inputs": [
-                "releases/v1.0/board.json#/rungs/1/rows/0/held_seconds_per_reply",
-                "reference/v1.0.yaml#/costs/h200/price_per_gpu_hour_usd"
-              ],
-              "kind": "derivation",
-              "ref": "derive:D-L1-USD@1.0.0"
-            },
-            "stats": {
-              "max": 0.02,
-              "mean": 0.02,
-              "median": 0.02,
-              "min": 0.02,
-              "n": 3,
-              "n_failed": 0,
-              "stdev": null
-            },
-            "unit": "USD/request",
-            "value": 0.02
           },
           "verify_seconds_per_reply": {
             "grade": "derived",
@@ -1507,7 +1354,6 @@
         "gpu_model": null,
         "gpus": null,
         "ladder": [],
-        "price": null,
         "profile": null,
         "run_id": null,
         "seconds_per_reply": {
@@ -1541,22 +1387,7 @@
           "unit": "token/gpu_s",
           "value": null
         },
-        "serving": "gpt2-fp32",
-        "usd_per_reply": {
-          "grade": "derived",
-          "note": "no baseline run stored",
-          "null_reason": "missing_input",
-          "scope": "serve.full_load",
-          "source": {
-            "inputs": [
-              "releases/v1.0/board.json#/rungs/2/baseline/seconds_per_reply"
-            ],
-            "kind": "derivation",
-            "ref": "derive:D-L1-USD@1.0.0"
-          },
-          "unit": "USD/request",
-          "value": null
-        }
+        "serving": "gpt2-fp32"
       },
       "constants": {
         "baseline": "sha256:b870e57771473be2b6eb6f5f67e135061c202ba6a854d89883cbfc08854d4b2c",

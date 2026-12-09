@@ -1238,9 +1238,10 @@ def machine_record_command(args: argparse.Namespace) -> int:
 
 def _release(root: Path, level: str | None = None) -> str:
     """The release a run belongs to. Under a level, the release the level file names (`v1.0` for
-    L1), whose reference file prices it (§4.6). Otherwise the newest `reference/vX.Y.yaml` older
-    than every release a level file names, so a run without `--level` stays in the release made
-    before levels (v0.1); a reference file for a later level release (v1.1) does not take it."""
+    L1), whose reference file holds its profiles (§4.6). Otherwise the newest
+    `reference/vX.Y.yaml` older than every release a level file names, so a run without `--level`
+    stays in the release made before levels (v0.1); a reference file for a later level release
+    (v1.1) does not take it."""
     from iproofs.serialize import load_yaml  # noqa: PLC0415
 
     owned: dict[str, str] = {}

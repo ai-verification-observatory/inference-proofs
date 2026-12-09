@@ -58,9 +58,9 @@ HERE = Path(__file__).resolve().parent
 SKIP = (".git", ".venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
         ".ruff_cache", ".hypothesis")  # fmt: skip
 SASH = "results/v1.0/sash"
-FIGURES = ("total_multiple", "proving_multiple", "held_seconds_per_reply", "usd_per_reply",
-           "generation_seconds_per_reply", "proving_seconds_per_reply", "one_time_usd",
-           "one_time_seconds", "one_time_mark_replies", "proved_tokens_per_second",
+FIGURES = ("total_multiple", "proving_multiple", "held_seconds_per_reply",
+           "generation_seconds_per_reply", "proving_seconds_per_reply", "one_time_seconds",
+           "one_time_mark_replies", "proved_tokens_per_second",
            "verify_seconds_per_reply")  # fmt: skip
 
 

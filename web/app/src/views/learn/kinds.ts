@@ -32,7 +32,7 @@ export const ctx = (s: BoardSystem): Ctx => ({
 export const has = (o: Figure | number | null | undefined): boolean => val(o) != null;
 
 /* the figures a step needs of the whole reply */
-export const whole = (c: Ctx): boolean => has(c.s.total_x) && has(c.s.usd_per_reply) && has(c.sv.usd_per_reply);
+export const whole = (c: Ctx): boolean => has(c.s.total_x) && has(c.s.total_s) && has(c.sv.seconds);
 export const perProof = (n: number): string => (n === 1 ? '1 reply' : `${n} replies`);
 
 export type Draw = {

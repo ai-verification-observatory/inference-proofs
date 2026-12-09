@@ -40,7 +40,7 @@ export function ModelHand({
 }) {
   const w = useCardWorld();
   const [raised, setRaised] = useState<string | null>(null);
-  const g = val(r.serving.usd_per_reply);
+  const g = val(r.serving.seconds);
   const form = formOf(h.n, table.per, open);
   const ids = h.cards.map((c) => c.s.id);
   const openIt = (from: HTMLElement): void => go(homeHref(order, r.id), { from });
@@ -74,7 +74,7 @@ export function ModelHand({
               <br />
               serving
             </dt>
-            <dd>{g == null ? <NilFig word="not measured" /> : <Fig text={fmt.usd(g)} />}</dd>
+            <dd>{g == null ? <NilFig word="not measured" /> : <Fig text={fmt.gpus(g)} />}</dd>
           </div>
         </dl>
       </header>

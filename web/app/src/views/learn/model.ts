@@ -64,7 +64,7 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
         serveOf(c),
         '',
         'Baseline serving cost per reply',
-        causeOf(c.sv.usd_per_reply, c.sv.cause),
+        causeOf(c.sv.seconds, c.sv.cause),
       ),
       terms: ['Serving baseline'],
       mean: [textOf('Every cost multiple below is divided by this baseline cost.')],
@@ -151,14 +151,14 @@ export function learnModel(b: Board, T: Texts, S: Steps, W: Words, w: World): Mo
     models: (c) => {
       const others: Other[] = b.rungs
         .filter((r) => r.id !== c.r.id)
-        .map((r) => ({ id: r.id, name: shortModel(r.model), serve: shown(r.serving.usd_per_reply, fmt.usd) }));
+        .map((r) => ({ id: r.id, name: shortModel(r.model), serve: shown(r.serving.seconds, fmt.gpus) }));
       const sv = serveOf(c);
       const lead: Line[] =
         sv == null
           ? [
               ...pre(`${c.name}’s multiples would be divided by the cost to serve one reply on ${c.model}`),
               ...nil,
-              ...post(causeOf(c.sv.usd_per_reply, c.sv.cause)),
+              ...post(causeOf(c.sv.seconds, c.sv.cause)),
             ]
           : [...pre(`${c.name}’s multiples are all divided by`), ...hero(sv), ...post(`${c.model}’s serving cost`)];
       return {

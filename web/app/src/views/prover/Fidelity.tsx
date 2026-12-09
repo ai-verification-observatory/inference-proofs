@@ -116,7 +116,7 @@ export function Fidelity({ c }: { c: Ctx }) {
           <p className="prover-lead">
             <Mark word={check.word} ink={check.ink} />
           </p>
-          <dl className="prover-usd is-ends">
+          <dl className="prover-pairs is-ends">
             <div>
               <dt>{T(s.name)}</dt>
               <dd>

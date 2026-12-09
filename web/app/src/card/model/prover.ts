@@ -58,7 +58,7 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     standing: st,
     on: onModel(w, s),
     place: place(st),
-    /* the lead (STANDARD.md §4.2 #5): the proving part alone against serving, in USD over USD */
+    /* the lead (STANDARD.md §4.2 #5): the proving part alone against serving, in held GPU-seconds over held GPU-seconds */
     proving: sentence({
       before: 'Proving one reply',
       figure: s.proving_x,
@@ -108,7 +108,7 @@ export type ProverBackView = {
 };
 export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
   const rp = s.replies_per_proof;
-  const texts = [rp == null ? null : String(rp), formatted(s.once.usd, fmt.usd)] as const;
+  const texts = [rp == null ? null : String(rp), formatted(s.once.seconds, fmt.gpus)] as const;
   const words = checkWords(s);
   return {
     name: backName(s.name),
@@ -135,7 +135,7 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
           missing: 'not stated',
           cause: '',
         },
-        { k: 'once', part: 'one-time', label: 'One-time work', text: texts[1], cause: causeOf(s.once.usd, null) },
+        { k: 'once', part: 'one-time', label: 'One-time work', text: texts[1], cause: causeOf(s.once.seconds, null) },
       ],
       38,
       size,

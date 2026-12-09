@@ -59,7 +59,7 @@
           "type": "object"
         },
         "estimate_s": {
-          "$comment": "STANDARD.md §10.2: the seconds the job holds its hardware, from the probe; its cost is this times the profile's rate",
+          "$comment": "STANDARD.md §10.2: the seconds the job holds its hardware, from the probe; its cost estimate is this times its flavor's list rate (docs/runbooks/hf-jobs.md), a planning number",
           "anyOf": [
             {
               "exclusiveMinimum": 0,
@@ -270,7 +270,7 @@
           ]
         },
         "release": {
-          "$comment": "the release the campaign feeds; reference/<release>.yaml prices its jobs",
+          "$comment": "the release the campaign feeds; reference/<release>.yaml holds its profiles",
           "anyOf": [
             {
               "pattern": "^[a-z0-9][a-z0-9.]*$",

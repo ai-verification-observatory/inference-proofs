@@ -1,6 +1,5 @@
 /* Cost, one fold down, the first list (records.ts conditions): how the figures were taken (the serving run, the proving
-   sessions and their held seconds, the split, writing, the verifier, the files of a proof, where it ran, the price per
-   held unit), or for a prover the view holds no row for, what the card's record says of its runs; and with either,
+   sessions and their held seconds, the split, writing, the verifier, the files of a proof, where it ran), or for a prover the view holds no row for, what the card's record says of its runs; and with either,
    from which reply the one-time work is a set share of the total and the device use during prove (STANDARD.md §4.2
    #8, #12, §4.6); last, each figure a record made before STANDARD.md took by an earlier method (§11.4). */
 import type { ReactNode } from 'react';
@@ -146,14 +145,6 @@ export function Conditions({ c }: { c: Ctx }) {
         ) : null}
       </Kv>
       <Earlier list={captured(c, COST_FIGURES)} />
-      {v.price.map((p) => (
-        <div key={p.words}>
-          <dt className="label">Price</dt>
-          <dd>
-            <b className="data">{p.n}</b> <span className="muted">{T(p.words)}</span>
-          </dd>
-        </div>
-      ))}
     </dl>
   );
 }

@@ -13,9 +13,9 @@ import yaml
 
 from fixtures.board import (
     PINS,
+    PROFILE,
     RELEASE,
     RUNG,
-    SETUP_PROFILE,
     SYSTEM,
     WORKLOAD,
     Tree,
@@ -162,11 +162,10 @@ def figures(r: dict[str, Any]) -> list[int]:
 
 
 def test_a_complete_passing_row_is_ranked(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Three sessions on one H200 at 3.6 USD an hour (0.001 USD a GPU-second): commit at 0 s,
-    prove at 40 s, generation marks at 40 and 90 s, five replies released at 100 to 140 s.
-    #1: (140 - 40) / 5 = 20 GPU-s a reply, 0.02 USD; #2: 50 / 5 = 10; #3: 10. The baseline
-    serves a reply in 0.5 GPU-s, 0.0005 USD: #4 = 0.02 / 0.0005 = 40, #5 = 0.01 / 0.0005 = 20.
-    #7: 40 GPU-s before prove, 0.04 USD; #8: ceil(19 x 0.04 / 0.02) = 38. #10: 512 / 20 = 25.6
+    """Three sessions on one H200: commit at 0 s, prove at 40 s, generation marks at 40 and
+    90 s, five replies released at 100 to 140 s. #1: (140 - 40) / 5 = 20 GPU-s a reply;
+    #2: 50 / 5 = 10; #3: 10. The baseline serves a reply in 0.5 GPU-s: #4 = 20 / 0.5 = 40,
+    #5 = 10 / 0.5 = 20. #7: 40 GPU-s before prove; #8: ceil(19 x 40 / 20) = 38. #10: 512 / 20 = 25.6
     tokens a GPU-second, #11: 512 / 0.5 = 1,024, whose ratio is #4. #12: 200 CPU-seconds over
     5 replies is 40 a reply, over the 100 s prove call 2 busy; #13: 2 s a reply on
     verifier-cpu-hosted."""
@@ -178,14 +177,12 @@ def test_a_complete_passing_row_is_ranked(tree: Tree, monkeypatch: pytest.Monkey
     assert value(r["held_seconds_per_reply"]) == 20.0
     assert r["held_seconds_per_reply"]["unit"] == "gpu_s/request"
     assert r["held_seconds_per_reply"]["stats"]["n"] == 3
-    assert math.isclose(value(r["usd_per_reply"]), 0.02)
     assert (value(r["generation_seconds_per_reply"]), value(r["proving_seconds_per_reply"])) == (
         10.0, 10.0)  # fmt: skip
     assert r["split"]["source"] == "marks"
     assert math.isclose(value(r["total_multiple"]), 40.0)
     assert math.isclose(value(r["proving_multiple"]), 20.0)
     assert r["proving_batch"]["replies"] == 1
-    assert math.isclose(value(r["one_time_usd"]), 0.04)
     assert (value(r["one_time_seconds"]), value(r["one_time_mark_replies"])) == (40.0, 38)
     rung = b["rungs"][1]
     served = value(rung["baseline"]["served_tokens_per_second"])
@@ -369,17 +366,6 @@ def test_rows_are_ordered_by_their_proving_multiples(
     assert math.isclose(value(rows[0]["proving_multiple"]), 8.0)
 
 
-def test_the_multiple_is_a_ratio_of_usd(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:
-    """§4.6: with the baseline on a profile priced at 1.8 USD an hour, its reply costs
-    0.5 x 1.8 / 3,600 = 0.00025 USD and the row's multiple is 0.02 / 0.00025 = 80, twice the
-    ratio of held seconds (40)."""
-    complete(tree, monkeypatch)
-    baseline(tree, monkeypatch, profile=SETUP_PROFILE)
-    b = board(tree)
-    assert b["rungs"][1]["baseline"]["price"]["rate"] == 1.8
-    assert math.isclose(value(row_of(b)["total_multiple"]), 80.0)
-
-
 def test_the_generation_phase_named_in_system_yaml(
     tree: Tree, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -427,13 +413,13 @@ def phases(ids: float, rest: float, call: float) -> Any:
 
 
 def setup_record(tree: Tree, setup_id: str, seconds: float) -> str:
-    """A setup record of `seconds` on one GPU of SETUP_PROFILE stored beside the sessions, its
+    """A setup record of `seconds` on one GPU of PROFILE stored beside the sessions, its
     digest returned."""
     folder = tree.root / "results" / RELEASE / SYSTEM / "_setups" / setup_id
     folder.mkdir(parents=True)
     path = folder / "setup.json"
     path.write_text(json.dumps({
-        "setup_id": setup_id, "profile": {"prover": SETUP_PROFILE},
+        "setup_id": setup_id, "profile": {"prover": PROFILE},
         "gpu_count": {"value": 1, "unit": "count"},
         "total_seconds": {"value": seconds, "unit": "s"},
         "gpu_seconds": {"value": gpu_seconds(1, seconds), "unit": "gpu_s"}}))  # fmt: skip
@@ -451,22 +437,16 @@ def reused(setup_id: str, digest: str, restore: float) -> Any:
 SETUP = "2026-12-01-setup-sash-x-1"
 
 
-def test_a_reused_setup_is_one_time_work_at_its_own_price(
-    tree: Tree, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """§4.2 #7: a setup of 1,000 GPU-s made on an H100 at 1.8 USD an hour (0.5 USD), restored
-    in 5 s, then commit at 0 s and prove at 40 s on the row's H200 at 3.6: one-time work
-    1,045 GPU-s, 0.045 + 0.5 = 0.545 USD; the mark is ceil(19 x 0.545 / 0.02) = 518 replies,
-    where the held seconds alone would give ceil(19 x 1,045 / 20) = 993."""
+def test_a_reused_setup_is_one_time_work(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:
+    """§4.2 #7: a setup of 1,000 GPU-s, restored in 5 s, then commit at 0 s and prove at 40 s:
+    one-time work 1,045 GPU-s; the mark is ceil(19 x 1,045 / 20) = 993 replies."""
     digest = setup_record(tree, SETUP, 1000.0)
     complete(tree, monkeypatch, run_edit=reused(SETUP, digest, 5.0))
     r = row_of(board(tree))
     assert value(r["one_time_seconds"]) == 1045.0
-    assert math.isclose(value(r["one_time_usd"]), 0.545)
-    assert value(r["one_time_mark_replies"]) == 518
+    assert value(r["one_time_mark_replies"]) == 993
     (made,) = r["one_time_setups"]
-    assert (made["id"], made["profile"], made["seconds"]) == (SETUP, SETUP_PROFILE, 1000.0)
-    assert math.isclose(made["usd"], 0.5)
+    assert (made["id"], made["profile"], made["seconds"]) == (SETUP, PROFILE, 1000.0)
 
 
 def test_a_setup_record_with_another_digest_stops_the_board(tree: Tree) -> None:
@@ -479,8 +459,8 @@ def test_a_setup_record_with_another_digest_stops_the_board(tree: Tree) -> None:
 def test_a_missing_setup_record_leaves_the_one_time_work_null(tree: Tree) -> None:
     three_sessions(tree, run_edit=reused(SETUP, "sha256:" + "0" * 64, 5.0))
     r = row_of(board(tree))
-    assert (value(r["one_time_usd"]), value(r["one_time_mark_replies"])) == (None, None)
-    assert "is not stored" in r["one_time_usd"]["note"]
+    assert (value(r["one_time_seconds"]), value(r["one_time_mark_replies"])) == (None, None)
+    assert "is not stored" in r["one_time_seconds"]["note"]
     assert 7 in figures(r)
 
 
@@ -545,8 +525,8 @@ def test_board_is_deterministic(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_stored_records_served_over_proved_is_the_total_multiple() -> None:
-    """On the stored v1.0 records: for every row priced at its baseline's rate, the served rate
-    over the proved one is the row's total multiple, and each cost's parts add up."""
+    """On the stored v1.0 records: for every row, the served rate over the proved one is the
+    row's total multiple, and each cost's parts add up."""
     b = build_board(ROOT, "v1.0", "L1", standard=STANDARD)
     assert SchemaRegistry.from_tree(ROOT / "schema").errors("board/2", b) == []
     seen = 0
@@ -555,7 +535,7 @@ def test_stored_records_served_over_proved_is_the_total_multiple() -> None:
         for r in rung["rows"]:
             served, proved = (value(base["served_tokens_per_second"]),
                               value(r["proved_tokens_per_second"]))  # fmt: skip
-            if served is None or proved is None or r["price"]["rate"] != base["price"]["rate"]:
+            if served is None or proved is None:
                 continue
             assert math.isclose(served / proved, value(r["total_multiple"]), rel_tol=1e-9)
             parts = (

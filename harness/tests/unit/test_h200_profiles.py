@@ -13,7 +13,6 @@ import pytest
 
 from iproofs import cli, provenance
 from iproofs.adapter import HostedRunner, image_environment
-from iproofs.errors import IProofsError
 from iproofs.model import ProverProfile, ServingProfile, VerifierProfile, load_reference
 from iproofs.provenance import Cpu, Host, Topology, check_profile, select_cpus, usable_topology
 from iproofs.schema import SchemaRegistry
@@ -217,25 +216,6 @@ def test_second_gpu_stays_idle(tmp_path: Path) -> None:
     assert env["CUDA_VISIBLE_DEVICES"] == "1"
     _, env = runner._command("verify", tmp_path / "io", None, 1, "15-22", [])
     assert env["CUDA_VISIBLE_DEVICES"] == ""
-
-
-def test_price_pointer_per_gpu_model() -> None:
-    """The H200 profiles cost from `costs.h200`, H100 profiles keep `cost` (§4.6)."""
-    assert REF.price_pointer("prover-h200") == "/costs/h200/price_per_gpu_hour_usd"
-    assert REF.price_pointer("prover-h200-hosted") == "/costs/h200/price_per_gpu_hour_usd"
-    assert REF.price_pointer("prover-h100") == "/cost/price_per_gpu_hour_usd"
-    assert REF.price_pointer("prover-h100-hosted") == "/cost/price_per_gpu_hour_usd"
-    assert REF.price_pointer("verifier-cpu") == "/cost/price_per_gpu_hour_usd"
-    assert REF.costs is not None
-    assert REF.costs["h200"].date == "2026-11-08"
-
-
-def test_price_pointer_unknown_basis() -> None:
-    broken = dataclasses.replace(
-        REF, profiles={"p": dataclasses.replace(profile("prover-h200"), cost="b300")}
-    )
-    with pytest.raises(IProofsError, match="not in `costs`"):
-        broken.price_pointer("p")
 
 
 def test_hf_jobs_names_stay_out_of_the_adapter_environment() -> None:

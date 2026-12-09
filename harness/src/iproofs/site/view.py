@@ -210,14 +210,12 @@ def _checks(raw: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-# §4.2 (the further reply #1 to #3 in held seconds and USD, the multiples #4 and #5, the one-time
+# §4.2 (the further reply #1 to #3 in held GPU-seconds, the multiples #4 and #5, the one-time
 # work and its mark #7 and #8, the proved rate #10, verify time #13 and proof size #14): the row's
 # figures by their board keys
-ROW_FIGURES = ("held_seconds_per_reply", "usd_per_reply",
-               "generation_seconds_per_reply", "generation_usd_per_reply",
-               "proving_seconds_per_reply", "proving_usd_per_reply",
-               "total_multiple", "proving_multiple",
-               "one_time_seconds", "one_time_usd", "one_time_mark_replies",
+ROW_FIGURES = ("held_seconds_per_reply", "generation_seconds_per_reply",
+               "proving_seconds_per_reply", "total_multiple", "proving_multiple",
+               "one_time_seconds", "one_time_mark_replies",
                "proved_tokens_per_second", "verify_seconds_per_reply",
                "proof_bytes_per_reply")  # fmt: skip
 # §4.2 #12: device use during prove, each a figure but the CPU model, which is a name
@@ -244,9 +242,8 @@ def _row(raw: dict[str, Any], at: str, board: str, rung: dict[str, Any]) -> dict
         "configuration": raw["configuration"],
         "commit": raw["commit"],
         "identity": raw["identity"],
-        # the profile the row ran on and its price per held unit (§4.6)
+        # the profile the row ran on (§4.6)
         "profile": raw["profile"],
-        "price": raw["price"],
         "checks": _checks(raw["checks"]),
         "glyph": _glyph(raw["glyph"]),
         "passed": raw["passed"],
@@ -286,12 +283,10 @@ def _baseline(raw: dict[str, Any], at: str, board: str) -> dict[str, Any]:
         "serving": raw["serving"],
         "run_id": raw["run_id"],
         "profile": raw["profile"],
-        "price": raw["price"],
         "gpus": raw["gpus"],
         "concurrency": raw["concurrency"],
         "cause": raw["cause"],
         "seconds_per_reply": figure(raw["seconds_per_reply"], f"{at}/seconds_per_reply", board),
-        "usd_per_reply": figure(raw["usd_per_reply"], f"{at}/usd_per_reply", board),
         # §4.2 #11: the reply tokens per held second it serves, with the board's note on what it
         # counts (one run, the timed replies, the GPUs)
         "served_tokens_per_second": figure(raw["served_tokens_per_second"],

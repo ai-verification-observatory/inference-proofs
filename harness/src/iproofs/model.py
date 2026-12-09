@@ -693,7 +693,7 @@ class ProverProfile(Document):
     kernel_min: str
     driver: str
     container_runtime: ContainerRuntime | HostedRuntime
-    cost: str | None = None  # a basis of `costs` (§4.6); None: the release's `cost`
+    cost: str | None = None  # the basis of `costs` that priced it (v0.1 and v1.0 only)
 
     @property
     def serving(self) -> bool:
@@ -705,7 +705,7 @@ class ProverProfile(Document):
 class ServingProfile(ProverProfile):
     """§4.6: a profile of `kind: serving`, binding `gpu.count` GPUs for production
     serving (§4.5). `pairs_with` names the prover profiles on its GPU model and tells it from
-    a prover profile when read; multiples are taken in USD (§4.6), so it sets nothing."""
+    a prover profile when read; it sets nothing."""
 
     gpu: GpuSpec
     pairs_with: tuple[str, ...]
@@ -742,6 +742,9 @@ class PriceReading(Document):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Cost(Document):
+    """A price basis of the reference files of v0.1 and v1.0, which their stored runs priced
+    themselves from; STANDARD.md §4.6 reads no price."""
+
     price_per_gpu_hour_usd: Quantity
     basis: str
     providers: tuple[str, ...]
@@ -756,20 +759,8 @@ class ReferenceFile(Document):
     schema: str
     release: str
     profiles: Mapping[str, ProverProfile | ServingProfile | VerifierProfile]
-    cost: Cost
-    costs: Mapping[str, Cost] | None = None  # §4.6: bases of GPU models priced apart
-
-    def price_pointer(self, profile: str) -> str:
-        """The JSON pointer of the price that costs a row on `profile` (§4.6)."""
-        found = self.profiles.get(profile)
-        basis = found.cost if isinstance(found, ProverProfile) else None
-        if basis is None:
-            return "/cost/price_per_gpu_hour_usd"
-        if basis not in (self.costs or {}):
-            raise IProofsError(
-                ErrorKind.CONFIG, f"profile {profile} names cost basis {basis!r}, not in `costs`"
-            )
-        return f"/costs/{basis}/price_per_gpu_hour_usd"
+    cost: Cost | None = None  # v0.1 and v1.0 only (Cost)
+    costs: Mapping[str, Cost] | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

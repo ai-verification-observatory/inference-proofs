@@ -24,8 +24,8 @@ figures:
   "1": {command: "prove", field: "run.json#/events, prove.start to the last proof.released", evidence: {run: "2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2"}}
   "2": {command: "prove: integer_model generation between /io/marks", field: "run.json marks generation.start, generation.end", evidence: {test: "systems/flashprove/tests/test_flashprove_level1.py::test_prove_generates_then_proves_the_whole_reply"}}
   "3": {command: "none: figure 1 less figure 2", field: "board.json row proving_seconds_per_reply", evidence: null}
-  "4": {command: "none: figure 1 over the baseline, in USD", field: "board.json row total_multiple", evidence: null}
-  "5": {command: "none: figure 3 over the baseline, in USD", field: "board.json row proving_multiple", evidence: null}
+  "4": {command: "none: figure 1 over the baseline, in held GPU-seconds", field: "board.json row total_multiple", evidence: null}
+  "5": {command: "none: figure 3 over the baseline, in held GPU-seconds", field: "board.json row proving_multiple", evidence: null}
   "6": {command: "none: the workload", field: "workloads/l1-maverick-p512-o512.yaml#/shape/batch_size", evidence: null}
   "7": {command: "commit", field: "run.json#/events commit.start to prove.start", evidence: {run: "2026-11-12-flashprove-l1-maverick-p512-o512-prover-h200-hosted-2"}}
   "8": {command: "none: figures 7 and 1", field: "board.json row one_time_mark_replies", evidence: null}

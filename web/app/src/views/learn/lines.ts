@@ -60,10 +60,10 @@ export type Body = Omit<Draft, 'terms' | 'mean'> & { terms: readonly Para[]; mea
 export const empty: Draft = { call: [], places: [], terms: [], mean: [], note: null, rule: null, deep: [] };
 
 /* a figure as Learn prints it: its numeral, then its unit where it ends on one of the card's units ('40.85×',
-   '0.0002848 USD'); a figure without one ('512 + 512') is all numeral */
+   '981.0 GPU-s'); a figure without one ('512 + 512') is all numeral */
 export type FigParts = { num: string; unit: { k: 'x' } | { k: 'unit'; t: string } | null };
 export function figParts(t: string): FigParts {
-  const m = /^(.*?)(×| (?:ms|s|MB|USD|GPU-h|GPU-s|%))$/.exec(t);
+  const m = /^(.*?)(×| (?:ms|s|MB|GPU-s|%))$/.exec(t);
   if (!m) return { num: t, unit: null };
   const u = m[2] ?? '';
   return { num: m[1] ?? '', unit: u === '×' ? { k: 'x' } : { k: 'unit', t: u.trim() } };

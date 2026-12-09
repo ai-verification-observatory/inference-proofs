@@ -33,16 +33,6 @@
         "ladder": {
           "$ref": "../board/1.schema.json#/$defs/serving_ladder"
         },
-        "price": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/price"
-            }
-          ]
-        },
         "profile": {
           "type": [
             "string",
@@ -68,9 +58,6 @@
         "serving": {
           "minLength": 1,
           "type": "string"
-        },
-        "usd_per_reply": {
-          "$ref": "#/$defs/value"
         }
       },
       "required": [
@@ -79,65 +66,11 @@
         "gpu_model",
         "gpus",
         "ladder",
-        "price",
         "profile",
         "run_id",
         "seconds_per_reply",
         "served_tokens_per_second",
-        "serving",
-        "usd_per_reply"
-      ],
-      "type": "object"
-    },
-    "price": {
-      "$comment": "STANDARD.md §4.6: the rate the profile's held hardware is priced at, from reference/<release>.yaml; rate null with the cause when the file holds none",
-      "additionalProperties": false,
-      "properties": {
-        "basis": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "cause": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "date": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "profile": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "rate": {
-          "exclusiveMinimum": 0,
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "source": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "unit": {
-          "const": "USD/gpu_hour"
-        }
-      },
-      "required": [
-        "basis",
-        "cause",
-        "date",
-        "profile",
-        "rate",
-        "source",
-        "unit"
+        "serving"
       ],
       "type": "object"
     },
@@ -310,9 +243,6 @@
         "generation_seconds_per_reply": {
           "$ref": "#/$defs/value"
         },
-        "generation_usd_per_reply": {
-          "$ref": "#/$defs/value"
-        },
         "glyph": {
           "$ref": "../board/1.schema.json#/$defs/row/properties/glyph"
         },
@@ -380,28 +310,17 @@
               "seconds": {
                 "minimum": 0,
                 "type": "number"
-              },
-              "usd": {
-                "minimum": 0,
-                "type": [
-                  "number",
-                  "null"
-                ]
               }
             },
             "required": [
               "id",
               "profile",
               "record",
-              "seconds",
-              "usd"
+              "seconds"
             ],
             "type": "object"
           },
           "type": "array"
-        },
-        "one_time_usd": {
-          "$ref": "#/$defs/value"
         },
         "passed": {
           "type": "boolean"
@@ -411,16 +330,6 @@
           "type": [
             "integer",
             "null"
-          ]
-        },
-        "price": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/price"
-            }
           ]
         },
         "profile": {
@@ -511,9 +420,6 @@
         "proving_seconds_per_reply": {
           "$ref": "#/$defs/value"
         },
-        "proving_usd_per_reply": {
-          "$ref": "#/$defs/value"
-        },
         "security": {
           "anyOf": [
             {
@@ -578,13 +484,6 @@
                   "null"
                 ]
               },
-              "one_time_usd": {
-                "minimum": 0,
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
               "run_id": {
                 "$ref": "../quantity/1.schema.json#/$defs/runId"
               },
@@ -616,13 +515,6 @@
                   "integer",
                   "null"
                 ]
-              },
-              "usd_per_reply": {
-                "minimum": 0,
-                "type": [
-                  "number",
-                  "null"
-                ]
               }
             },
             "required": [
@@ -630,13 +522,11 @@
               "generation_seconds_per_reply",
               "held_seconds_per_reply",
               "one_time_seconds",
-              "one_time_usd",
               "run_id",
               "slot",
               "proving_multiple",
               "total_multiple",
-              "units",
-              "usd_per_reply"
+              "units"
             ],
             "type": "object"
           },
@@ -719,9 +609,6 @@
           ]
         },
         "total_multiple": {
-          "$ref": "#/$defs/value"
-        },
-        "usd_per_reply": {
           "$ref": "#/$defs/value"
         },
         "verify_seconds_per_reply": {
@@ -823,7 +710,6 @@
         "device",
         "fidelity",
         "generation_seconds_per_reply",
-        "generation_usd_per_reply",
         "glyph",
         "held_seconds_per_reply",
         "identity",
@@ -832,10 +718,8 @@
         "one_time_mark_replies",
         "one_time_seconds",
         "one_time_setups",
-        "one_time_usd",
         "passed",
         "position",
-        "price",
         "profile",
         "proof_bytes_per_reply",
         "proved_precision",
@@ -843,14 +727,12 @@
         "proving_batch",
         "proving_multiple",
         "proving_seconds_per_reply",
-        "proving_usd_per_reply",
         "security",
         "sessions",
         "split",
         "system",
         "top_token",
         "total_multiple",
-        "usd_per_reply",
         "verify_seconds_per_reply",
         "workload",
         "verifier_inputs",

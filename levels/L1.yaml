@@ -32,7 +32,7 @@ baseline:
 order:
   margin: 0.10
 one_time_share: 0.05  # §4.2 #8: the share of the total the one-time work stops mattering at
-release: "v1.0"  # the release runs under this level belong to; reference/<release>.yaml prices them (§4.6)
+release: "v1.0"  # the release runs under this level belong to; reference/<release>.yaml holds their profiles (§4.6)
 fidelity:
   test: "paired-sign-flip"
   alpha: 0.05

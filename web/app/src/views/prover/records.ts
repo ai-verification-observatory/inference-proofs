@@ -1,9 +1,8 @@
 /* Cost, one fold down: how the figures were taken (the serving run, the proving sessions and their held seconds, the
-   split, the verifier's host, the files of a proof, where it ran, the price per held unit), the replies served at
+   split, the verifier's host, the files of a proof, where it ran), the replies served at
    once, and each figure's record with its labels (STANDARD.md §4.6, §12). */
 
 import { val } from '../../card/model';
-import type { Price } from '../../data/ip';
 import { fmt } from '../../lib/format';
 import type { Ctx } from './ctx';
 import { count, plain, plural, short, sig, span, vfig, vunit } from './figures';
@@ -29,7 +28,7 @@ function serving(c: Ctx): Serving | null {
   };
 }
 /* the proving sessions: the GPUs rented and held, the sessions on each side of the word of the glossary, and the held
-   seconds a reply (§4.6: the held hardware is what is priced) */
+   GPU-seconds a reply (§4.6: the held hardware is what is counted) */
 function proving(c: Ctx): { before: string; after: string } | null {
   const { row, vr, gpu, s } = c;
   const m = row?.machine ?? {};
@@ -37,12 +36,9 @@ function proving(c: Ctx): { before: string; after: string } | null {
   const bound = first(m.gpus_bound);
   if (bound == null) return null;
   const gpus =
-    vis != null && vis !== bound ? `${vis} × ${gpu} rented, ${bound} held and priced` : `${bound} × ${gpu} held`;
+    vis != null && vis !== bound ? `${vis} × ${gpu} rented, ${bound} held and counted` : `${bound} × ${gpu} held`;
   const held = val(s.total_s);
-  const per =
-    held == null
-      ? ''
-      : ` · ${fmt.gpus(held)} held a reply (${span(s.total_s, 'gpus')})`;
+  const per = held == null ? '' : ` · ${fmt.gpus(held)} held a reply (${span(s.total_s, 'gpus')})`;
   return {
     before: `${gpus}, ${m.sessions} `,
     after: ` of ${count(vr?.requests_per_session ?? 0)} replies${per}`,
@@ -122,25 +118,9 @@ export type Conditions = {
   verifying: { program: string; words: string } | null;
   size: { words: string; files: string } | null;
   ran: ReturnType<typeof ran>;
-  /* the price per held unit of the row's profile, and of the serving run's where it differs (§4.6) */
-  price: { n: string; words: string }[];
 };
-const PRICE_UNIT: Readonly<Record<Price['unit'], string>> = {
-  'USD/gpu_hour': 'USD/GPU-h',
-  'USD/instance_hour': 'USD/instance-h',
-};
-function priceLine(p: Price, what: string): { n: string; words: string } {
-  if (p.rate == null) return { n: 'none', words: `${what}, ${p.profile}${p.cause ? `: ${p.cause}` : ''}` };
-  return {
-    n: sig(p.rate),
-    words: `${PRICE_UNIT[p.unit]} · ${what}, ${p.profile}${p.date ? ` · as of ${p.date}` : ''}`,
-  };
-}
 export function conditions(c: Ctx): Conditions {
-  const { d, s } = c;
-  const prover = s.price;
-  const served = s.rungRef.serving.price;
-  const differs = served && (!prover || served.rate !== prover.rate || served.unit !== prover.unit);
+  const { d } = c;
   return {
     serving: serving(c),
     proving: proving(c),
@@ -149,10 +129,6 @@ export function conditions(c: Ctx): Conditions {
     verifying: verifying(c),
     size: size(c),
     ran: ran(c),
-    price: [
-      ...(prover ? [priceLine(prover, 'proving')] : []),
-      ...(served && differs ? [priceLine(served, 'serving')] : []),
-    ],
   };
 }
 export const commitWords = (x: string): string => short(x, 8);
@@ -183,7 +159,6 @@ const nameOf = (k: string): string =>
     .replace(/_/g, ' ')
     .replace(/\bgpu\b/g, 'GPU')
     .replace(/\bcpu(s?)\b/g, 'CPU$1')
-    .replace(/\busd\b/g, 'USD')
     .replace(/\bmultiple$/, 'vs serving');
 export type RecordRow = {
   /* the row's figures, then its device use (§4.2 #12) */

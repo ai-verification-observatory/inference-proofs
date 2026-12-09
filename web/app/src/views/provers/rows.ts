@@ -72,7 +72,7 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
         k: 'serving',
         part: '',
         name: 'Serving baseline',
-        get: num((s) => s.rungRef.serving.usd_per_reply, fmt.usd),
+        get: num((s) => s.rungRef.serving.seconds, fmt.gpus),
       },
     );
   } else if (any) rows.push({ kind: 'whole', k: 'model', part: 'model', both: !!(a && b), rung: any.rungRef });
@@ -111,7 +111,7 @@ export function ledgerRows(w: World, ip: Board['ip'], a: BoardSystem | null, b: 
           ? { kind: 'nil', word: 'not stated' }
           : { kind: 'fig', t: String(s.replies_per_proof), n: s.replies_per_proof },
     },
-    { k: 'once', part: 'one-time', name: 'One-time work', get: num((s) => s.once.usd, fmt.usd), bar: true },
+    { k: 'once', part: 'one-time', name: 'One-time work', get: num((s) => s.once.seconds, fmt.gpus), bar: true },
     { k: 'size', part: 'proof-size', name: 'Proof size', get: num((s) => s.proof_bytes, fmt.mb), bar: true },
     { k: 'verify', part: 'verify-time', name: 'Verify time', get: num((s) => s.verify_s, fmt.s), bar: true },
     {

@@ -8,7 +8,7 @@
      --u is one column and its gutter (a length: the sheet is a size container, so it also sets the columns of a table).
      Labels take 3 columns (a value starts at 3u) in Statement, Checks, Criteria and the lists of a fold;
      halves split at 6u (the two multiples, one-time work and one more proved reply);
-     thirds stand at 0, 4u, 8u (served, proving, writing; time to check, proof size, in USD);
+     thirds stand at 0, 4u, 8u (served, proving, writing; time to check, proof size);
      quarters at 0, 3u, 6u, 9u (the head's facts, the four cells of Fidelity).
 
    WEIGHT. A rule weighs its class and the one it stands in; a state, a place among siblings or a wrapper that refines it
@@ -806,7 +806,7 @@
   margin: 10px 0 6px;
 }
 .prover-lead .muted,
-.prover-usd .muted {
+.prover-pairs .muted {
   font-weight: 400;
 }
 .prover-routes {
@@ -886,26 +886,26 @@
 .prover-whole > [aria-hidden] {
   visibility: hidden;
 }
-.prover-usd {
+.prover-pairs {
   display: grid;
   gap: 6px;
   margin-top: 12px;
   font: 400 var(--text-m-m) / var(--leading-m) var(--font-mono);
   font-stretch: 87.5%;
 }
-.prover-usd > div {
+.prover-pairs > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 var(--spacing-s3);
 }
-.prover-usd dt {
+.prover-pairs dt {
   color: var(--color-muted);
 }
-.prover-usd dd {
+.prover-pairs dd {
   white-space: nowrap;
 }
-.prover-usd b {
+.prover-pairs b {
   font-weight: 600;
 }
 

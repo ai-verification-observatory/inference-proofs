@@ -65,7 +65,6 @@ describe('a figure as Learn prints it', () => {
   it('parts its numeral from the card’s units only', () => {
     expect(figParts('40.85×')).toEqual({ num: '40.85', unit: { k: 'x' } });
     expect(figParts('0.1918 GPU-s')).toEqual({ num: '0.1918', unit: { k: 'unit', t: 'GPU-s' } });
-    expect(figParts('0.0002848 USD')).toEqual({ num: '0.0002848', unit: { k: 'unit', t: 'USD' } });
     expect(figParts('512 + 512')).toEqual({ num: '512 + 512', unit: null });
   });
 });
@@ -107,14 +106,14 @@ describe('a step with no figure for this prover', () => {
     /* the rung as it was before its baseline ran */
     const missing = {
       v: null,
-      unit: 'USD/request',
+      unit: 'gpu_s/request',
       n: null,
       min: null,
       max: null,
       reason: 'missing_input',
       why: 'a number it is calculated from is missing',
     };
-    const gpt2 = { ...served, usd_per_reply: missing, cause: 'no baseline run stored' };
+    const gpt2 = { ...served, seconds: missing, cause: 'no baseline run stored' };
     const c = ctx({ ...noX, rungRef: { ...noX.rungRef, serving: gpt2 } });
     expect(whyNot(c, noX.proving_x)).toBe('no baseline run stored');
   });

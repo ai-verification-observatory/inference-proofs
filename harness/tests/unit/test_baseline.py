@@ -197,9 +197,8 @@ def test_batch_off_plan_failed(tmp_path: Path) -> None:
     assert got.concurrency == 1
 
 
-def test_a_ladder_without_a_profile_has_no_price(tmp_path: Path) -> None:
-    """§4.6: the baseline is priced at its profile's rate; a ladder that names none is no
-    baseline."""
+def test_a_ladder_without_a_profile_is_no_baseline(tmp_path: Path) -> None:
+    """§4.5: a ladder that names no profile is no baseline."""
     run_dir = ladder_run(tmp_path, RATES, 1)
     manifest = json.loads((run_dir / "manifest.json").read_text())
     del manifest["profile"]

@@ -108,7 +108,7 @@ describe('a figure missing', () => {
     /* the rung as it was before its baseline ran */
     const missing = {
       v: null,
-      unit: 'USD/request',
+      unit: 'gpu_s/request',
       n: null,
       min: null,
       max: null,
@@ -117,14 +117,14 @@ describe('a figure missing', () => {
     };
     const gpt2 = {
       ...served,
-      serving: { ...served.serving, usd_per_reply: missing, cause: 'no baseline run stored' },
+      serving: { ...served.serving, seconds: missing, cause: 'no baseline run stored' },
     };
     expect(modelFront(gpt2).lead).toMatchObject({ at: 'nil', cause: 'no baseline run stored' });
     const r = fp.rungRef;
     if (!r) throw new Error('no model');
     const unserved = {
       ...r,
-      serving: { ...r.serving, usd_per_reply: gpt2.serving.usd_per_reply, cause: 'no baseline run stored' },
+      serving: { ...r.serving, seconds: gpt2.serving.seconds, cause: 'no baseline run stored' },
     };
     const both = { ...noX, rungRef: unserved };
     expect(proverFront(W, both, 'hand').proving).toMatchObject({ cause: 'no baseline run stored' });

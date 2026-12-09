@@ -6,7 +6,7 @@ An entry not known yet is null. `iproofs validate` checks every plan's limits ag
 slowest stored call of their profile (§10.2); `iproofs plan check --job ID` refuses a job while
 any entry it rests on is empty (§10, §13), and `iproofs plan command` gives the `hf jobs run`
 argv `docs/runbooks/hf-job.sh launch` starts. Costs and slowest calls are computed from stored
-records and reference prices, never typed (AGENTS.md rule 3).
+records and the flavors' list rates, never typed (AGENTS.md rule 3).
 """
 
 import ast
@@ -28,6 +28,7 @@ GUARD = 3  # §10.2: a limit is at least 3 times the slowest measured call on it
 VERIFIER_PROFILE = "verifier-cpu-hosted"  # §6.4: where every verify of a stored proof runs
 IMAGE_PULL_S = 600  # the job's billed time before hf-job.sh starts (the image pull)
 SECTION = "STANDARD.md §10.2"
+FLAVORS = "docs/runbooks/hf-jobs.md"  # §10.2: the platform's list rate of each flavor
 REPOSITORY = "https://github.com/ai-verification-observatory/inference-proofs"
 # The job's command: clone this repository at IPROOFS_COMMIT and run hf-job.sh from it. The
 # work directory is /work as root, else /tmp/iproofs (the images' user 10001 has no home).
@@ -94,13 +95,13 @@ class Measured:
 
 @dataclass(frozen=True, slots=True)
 class JobCost:
-    """§10.2: a job's held seconds times its profile's rate, or why there is none."""
+    """§10.2: a job's seconds times its flavor's list rate, a planning number, or why there is
+    none."""
 
     job: str
-    profile: str
+    flavor: str
     seconds: float | None
-    gpus: int | None
-    usd_per_gpu_hour: float | None
+    usd_per_hour: float | None
     usd: float | None
     reason: str | None
 
@@ -375,7 +376,7 @@ def job_problems(plan: Plan, root: Path, registry: SchemaRegistry, job_id: str) 
     found += _job_limits(plan, job, system, ctx)
     found += _timeout(plan, job)
     found += _counted(job)
-    cost = next(c for c in plan_cost(plan, root, registry) if c.job == job_id)
+    cost = next(c for c in plan_cost(plan, root) if c.job == job_id)
     if cost.usd is None:
         found.append(f"job {job_id}: no cost: {cost.reason}")
     return found
@@ -524,38 +525,37 @@ def _counted(job: Mapping[str, Any]) -> list[str]:
 # ---------------------------------------------------------------- cost and command
 
 
-def plan_cost(plan: Plan, root: Path, registry: SchemaRegistry) -> list[JobCost]:
-    """§10.2: each job's estimate times its profile's bound GPUs and price per GPU-hour from
-    `reference/<release>.yaml`; computed, never stored."""
-    ctx = _Context(root, registry, {})
-    release = plan.release
-    reference = _reference(ctx, release) if release else None
+def flavor_rates(root: Path) -> dict[str, float]:
+    """§10.2: each flavor's list price per hour, from the table under `## Flavors` of
+    `docs/runbooks/hf-jobs.md`, read as the platform states it."""
+    path = root / FLAVORS
+    if not path.is_file():
+        raise IProofsError(ErrorKind.CONFIG, f"no {FLAVORS}: no flavor has a rate (§10.2)")
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")]
+            for line in path.read_text().split("## Flavors", 1)[-1].split("\n## ", 1)[0]
+            .splitlines() if line.startswith("|")]  # fmt: skip
+    if not rows or "USD per hour" not in rows[0]:
+        raise IProofsError(ErrorKind.CONFIG, f"{FLAVORS} has no flavor table with a "
+                           "`USD per hour` column (§10.2)")  # fmt: skip
+    at = rows[0].index("USD per hour")
+    return {r[0].strip("`"): float(r[at]) for r in rows[2:] if r[0].startswith("`")}
+
+
+def plan_cost(plan: Plan, root: Path) -> list[JobCost]:
+    """§10.2: each job's estimate times its flavor's list rate (`flavor_rates`); a planning
+    number, computed, never stored, never a figure."""
+    rates = flavor_rates(root)
     found = []
     for job in plan.jobs():
-        name, seconds = job["profile"], job["estimate_s"]
-        profile = reference.profiles.get(name) if reference else None
-        gpu = getattr(profile, "gpu", None)
+        flavor, seconds = str(job["flavor"]), job["estimate_s"]
+        rate = rates.get(flavor)
         reason = None
-        rate = None
-        if release is None:
-            reason = "the plan names no release"
-        elif reference is None:
-            reason = f"no reference/{release}.yaml"
-        elif profile is None:
-            reason = f"reference/{release}.yaml has no profile {name}"
-        elif gpu is None:
-            reason = f"reference/{release}.yaml prices {name} by no GPU-hour (§4.6)"
-        else:
-            basis = getattr(profile, "cost", None)
-            cost = (reference.costs or {}).get(basis) if basis else reference.cost
-            rate = cost.price_per_gpu_hour_usd.value if cost else None
-            reason = None if rate is not None else f"reference/{release}.yaml has no price"
-        if reason is None and seconds is None:
+        if rate is None:
+            reason = f"{FLAVORS} lists no flavor {flavor}"
+        elif seconds is None:
             reason = "estimate_s is empty"
-        gpus = gpu.count if gpu is not None else None
-        usd = (None if reason is not None or seconds is None or rate is None or gpus is None
-               else seconds / 3600 * gpus * rate)  # fmt: skip
-        found.append(JobCost(job["id"], name, seconds, gpus, rate, usd, reason))
+        usd = None if reason is not None else seconds / 3600 * rate
+        found.append(JobCost(job["id"], flavor, seconds, rate, usd, reason))
     return found
 
 

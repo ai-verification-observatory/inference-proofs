@@ -9,7 +9,7 @@ Each step names what it needs before it starts. Nothing is skipped: a figure fou
 1. `systems/<name>/plan.yaml` has an entry for every figure of §4.2 and every check of §6: the upstream command at the pin, the record field, and the evidence (a test, or the probe's run id once it exists). A figure the system cannot produce is decided by the owner and written in the plan before any session (§4.1).
 2. The CPU tests of §10.1 pass: the adapter's fixture tests, `perturb` on CPU, the controls against a stored proof, and a stub session that reaches `release board` with every figure.
 3. The plan states the prover identity, whether setup is deterministic, and what a change of image, adapter or harness would void (§10.3). Adapter review and CPU tests are finished before the image is built, so one image serves the whole campaign.
-4. `uv run iproofs plan check systems/<name>/plan.yaml` passes and prints each job's cost from the reference prices.
+4. `uv run iproofs plan check systems/<name>/plan.yaml` passes and prints each job's cost estimate from the flavors' list rates (`hf-jobs.md`).
 5. `uv run iproofs level check` passes, and the level file holds the system's workload under its rung and its `model_change`.
 
 ## 2. Probe (a few dollars)

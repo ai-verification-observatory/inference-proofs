@@ -256,7 +256,8 @@ def _as_input(value: object) -> Mapping[str, object] | None:
 
 
 def _gpus(root: Path, inputs: list[str], profile: str, lookup: Callable[[str], object]) -> int:
-    """GPU count of the run's profile, from the reference file a price input points into."""
+    """GPU count of the run's profile, from the reference file a stored run's price input points
+    into (v0.1 and v1.0 runs priced themselves)."""
     for pointer in inputs:
         file = pointer.partition("#")[0]
         if "price_per_gpu_hour_usd" in pointer and (root / file).is_file():

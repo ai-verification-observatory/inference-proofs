@@ -1,5 +1,4 @@
-/* Sessions (runs.ts): one row a counted session, its cost in USD then its held seconds, and the sessions not
-   counted. */
+/* Sessions (runs.ts): one row a counted session, its cost in held GPU-seconds, and the sessions not counted. */
 import { Fragment } from 'react';
 import { NoRecord, Rec, T, Term } from './bits';
 import type { Ctx } from './ctx';
@@ -50,13 +49,7 @@ export function Sessions({ c }: { c: Ctx }) {
                   <Fragment key={u.key}>
                     {i ? ', ' : null}
                     <Rec path={u.record}>
-                      {u.usd == null ? (
-                        'not priced'
-                      ) : (
-                        <>
-                          <b className="data">{u.usd}</b> USD
-                        </>
-                      )}
+                      <b className="data">{u.seconds}</b> GPU-s
                     </Rec>
                   </Fragment>
                 ))}

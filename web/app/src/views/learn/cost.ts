@@ -1,5 +1,5 @@
 /* What the steps of the cost say (Draft, lines.ts): proving one reply (the headline, the figure the order ranks by,
-   STANDARD.md §4.2 #5, §9), generating and proving one reply (#4), the one-time work (#7), each in USD. Pure; figures
+   STANDARD.md §4.2 #5, §9), generating and proving one reply (#4), the one-time work (#7), each in held GPU-seconds. Pure; figures
    through lib/format.ts. */
 import { causeOf } from '../../card/model';
 import type { Figure } from '../../data/ip';
@@ -15,10 +15,10 @@ export type Words = { D: LearnWords; PW: ProverWords };
 export type Env = { S: Steps; W: Words; NP: number; NR: number };
 
 /* the model's cost to serve one reply */
-export const serveOf = (c: Ctx): string | null => shown(c.sv.usd_per_reply, fmt.usd);
+export const serveOf = (c: Ctx): string | null => shown(c.sv.seconds, fmt.gpus);
 /* the cause of a missing figure, as a card prints it: the model's serving cause where the serving is what is
    missing, else the figure's own reason in the site's words */
-export const whyNot = (c: Ctx, f: Figure | null): string => causeOf(f, has(c.sv.usd_per_reply) ? null : c.sv.cause);
+export const whyNot = (c: Ctx, f: Figure | null): string => causeOf(f, has(c.sv.seconds) ? null : c.sv.cause);
 
 /* the share of one proof a reply is, under the proving cost */
 function share(proved: string | null, rp: number | null): string {
@@ -30,22 +30,22 @@ export function costBodies(_E: Env): Readonly<Record<string, (c: Ctx) => Draft>>
   return {
     writing: (c) => {
       const total = shown(c.s.total_x, fmt.x);
-      const usd = shown(c.s.usd_per_reply, fmt.usd);
+      const held = shown(c.s.total_s, fmt.gpus);
       const sv = serveOf(c);
       const call: Line[] =
-        whole(c) && total != null && usd != null && sv != null
+        whole(c) && total != null && held != null && sv != null
           ? [
               ...pre('Generating and proving one reply costs'),
               ...hero(total),
               ...post('plain serving'),
-              { k: 'sum', total: usd, serve: sv },
+              { k: 'sum', total: held, serve: sv },
             ]
           : [...pre('Generating and proving one reply, relative to serving'), ...nil, ...post(whyNot(c, c.s.total_x))];
       return {
         ...empty,
         places: [
-          { at: 'model', fig: shown(c.s.generation_usd, fmt.usd), lab: 'to generate it', lab2: '' },
-          { at: 'proof', fig: shown(c.s.proving_usd, fmt.usd), lab: 'to prove it', lab2: '' },
+          { at: 'model', fig: shown(c.s.generation_s, fmt.gpus), lab: 'to generate it', lab2: '' },
+          { at: 'proof', fig: shown(c.s.proving_s, fmt.gpus), lab: 'to prove it', lab2: '' },
         ],
         call,
         terms: ['Cost vs serving', 'Generation'],
@@ -53,7 +53,7 @@ export function costBodies(_E: Env): Readonly<Record<string, (c: Ctx) => Draft>>
       };
     },
     proving: (c) => {
-      const proved = shown(c.s.proving_usd, fmt.usd);
+      const proved = shown(c.s.proving_s, fmt.gpus);
       return {
         ...empty,
         places: [
@@ -75,10 +75,10 @@ export function costBodies(_E: Env): Readonly<Record<string, (c: Ctx) => Draft>>
       ...empty,
       call: figure(
         'Before proving any replies, the prover spends',
-        shown(c.s.once.usd, fmt.usd),
+        shown(c.s.once.seconds, fmt.gpus),
         'on one-time setup',
         'One-time setup cost',
-        causeOf(c.s.once.usd, null),
+        causeOf(c.s.once.seconds, null),
       ),
       terms: ['One-time work'],
       deep: [deepProver(c, 'cost', 'Cost')],

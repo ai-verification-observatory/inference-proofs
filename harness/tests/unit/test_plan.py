@@ -34,7 +34,7 @@ CALLS = ("info", "setup", "commit", "prove", "verify", "perturb", "mutate_reply"
 
 
 def complete() -> dict[str, Any]:
-    """The fake adapter's plan, every entry set, one run job on a priced H200 profile."""
+    """The fake adapter's plan, every entry set, one run job on the H200 flavor."""
     return {
         "schema": "plan/1",
         "system": "fake",
@@ -71,8 +71,9 @@ def complete() -> dict[str, Any]:
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
-    """The schemas, v1.0's prices and the fake system with an image pin."""
-    for rel in ("schema", "reference/v1.0.yaml"):
+    """The schemas, v1.0's profiles, the flavors' list rates and the fake system with an image
+    pin."""
+    for rel in ("schema", "reference/v1.0.yaml", "docs/runbooks/hf-jobs.md"):
         src, dst = ROOT / rel, tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)
@@ -116,8 +117,7 @@ def _set(path: str, value: object) -> Callable[[dict[str, Any]], None]:
         _set("jobs.0.args", ["fake", "fake-tiny-ci:1:level=L1:session=1:perturbed"]),  # no keep
         _set("jobs.0.args", ["fake", "fake-tiny-ci:1:level=L1:session=1:keep-proofs"]),  # no W'
         _set("jobs.0.args", ["sash", "fake-tiny-ci:1:keep-proofs:perturbed"]),  # another system
-        _set("jobs.0.profile", "verifier-cpu-hosted"),  # priced by no GPU-hour
-        _set("campaign.release", "v9.9"),  # no prices
+        _set("jobs.0.flavor", "h300"),  # no list rate
     ],
 )  # fmt: skip
 def test_each_refusal_is_config(tree: Path, edit: Callable[[dict[str, Any]], None]) -> None:
@@ -162,12 +162,12 @@ def test_a_limit_below_three_times_the_slowest_stored_call_is_refused(tree: Path
 
 
 def test_cost_hand_case(tree: Path) -> None:
-    """7,200 s on prover-h200-hosted, 1 GPU at 5.345 USD/gpu_hour (reference/v1.0.yaml):
-    2 h x 1 x 5.345 = 10.69 USD."""
+    """7,200 s on the h200 flavor at 5.00 USD an hour (docs/runbooks/hf-jobs.md):
+    2 h x 5.00 = 10.00 USD."""
     (tree / "systems/fake/plan.yaml").write_text(json.dumps(complete()))
-    (cost,) = plan_cost(load_plan(tree, "fake", REGISTRY), tree, REGISTRY)
-    assert (cost.gpus, cost.usd_per_gpu_hour, cost.reason) == (1, 5.345, None)
-    assert cost.usd == pytest.approx(10.69)
+    (cost,) = plan_cost(load_plan(tree, "fake", REGISTRY), tree)
+    assert (cost.flavor, cost.usd_per_hour, cost.reason) == ("h200", 5.0, None)
+    assert cost.usd == pytest.approx(10.0)
 
 
 def test_a_run_with_no_prove_limit_stops_before_any_container(

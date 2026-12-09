@@ -27,7 +27,6 @@ from iproofs.validate import (
     check_derived,
     check_index_derived,
     check_run_claim,
-    cost,
     precision,
 )
 from iproofs.validate.memo import Memo
@@ -505,7 +504,7 @@ def validate_tree(
     found += gate(g2_properties) + gate(partial(g2_plan, registry=registry))
     found += gate(g6_policy) + gate(g7_pins)
     found += g9_secrets(root, files, wanted, memo)
-    found += gate(partial(precision.check, registry=registry)) + gate(cost.check)
+    found += gate(partial(precision.check, registry=registry))
     if memo is not None:
         memo.save(whole=only is None)
     return sorted(found, key=lambda f: (f.gate, f.path.encode(), f.pointer))

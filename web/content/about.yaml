@@ -173,9 +173,10 @@ parts:
         id: corrections
         list:
           - >-
-            2026-12-09: One text, STANDARD.md, now holds the rules in place of the RFCs. Cost vs
-            serving is a further reply's cost in USD over serving's, with the one-time work
-            printed apart, and the steady-state, whole-session and prompt-side figures are gone.
+            2026-12-09: One text, STANDARD.md, now holds the rules in place of the RFCs. Every
+            prover row runs on one H200, whatever hardware its publisher measures on, and cost is
+            counted in held GPU-seconds: Cost vs serving is a further reply's GPU-seconds over
+            serving's, both on H200s, with the one-time work printed apart, and the steady-state, whole-session and prompt-side figures are gone.
             A row that passed but lacks a required figure now reads Incomplete and has no
             position, and the stated security level no longer decides a position. The level file
             now holds GPT-2's corrected count of 124,439,808 parameters, which the site already

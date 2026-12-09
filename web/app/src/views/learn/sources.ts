@@ -32,9 +32,9 @@ export function sources(
 ): Source[] {
   const { words, gtext } = T;
   const s = c.s;
-  const usd = (o: Parameters<typeof val>[0]): string => fmt.usd(val(o) ?? 0);
+  const gpus = (o: Parameters<typeof val>[0]): string => fmt.gpus(val(o) ?? 0);
   const passage = (k: keyof LearnWords['passages']): string => D.passages[k];
-  const why = causeOf(c.sv.usd_per_reply, c.sv.cause);
+  const why = causeOf(c.sv.seconds, c.sv.cause);
   const rows: Source[] =
     side === 'back'
       ? [
@@ -42,8 +42,8 @@ export function sources(
             part: 'proving',
             label: 'Proving one reply',
             r: textOf(
-              has(s.proving_usd) && has(c.sv.usd_per_reply)
-                ? `${usd(s.proving_usd)} proving ÷ ${usd(c.sv.usd_per_reply)} serving`
+              has(s.proving_s) && has(c.sv.seconds)
+                ? `${gpus(s.proving_s)} proving ÷ ${gpus(c.sv.seconds)} serving`
                 : 'Proving cost ÷ serving cost',
             ),
             step: 'proving',
@@ -69,8 +69,8 @@ export function sources(
             part: 'total',
             label: 'Generating and proving',
             r: textOf(
-              has(s.generation_usd) && has(s.proving_usd) && has(c.sv.usd_per_reply)
-                ? `${usd(s.generation_usd)} generation + ${usd(s.proving_usd)} proving ÷ ${usd(c.sv.usd_per_reply)} serving`
+              has(s.generation_s) && has(s.proving_s) && has(c.sv.seconds)
+                ? `${gpus(s.generation_s)} generation + ${gpus(s.proving_s)} proving ÷ ${gpus(c.sv.seconds)} serving`
                 : 'Generation + proving cost ÷ serving cost',
             ),
             step: 'writing',
@@ -103,8 +103,8 @@ export function sources(
             part: 'model',
             label: `On ${c.model}`,
             r: textOf(
-              has(c.sv.usd_per_reply)
-                ? `Serving one reply costs ${usd(c.sv.usd_per_reply)}`
+              has(c.sv.seconds)
+                ? `Serving one reply costs ${gpus(c.sv.seconds)}`
                 : `Serving one reply: not measured${why ? `, ${why}` : ''}`,
             ),
             step: 'models',
@@ -131,7 +131,7 @@ export function slot(w: World, c: Ctx, part: string): Slot | null {
     return { label, v: { k: 'fig', num: f.num, unit: f.unit } };
   };
   const of = (x: number | null, f: (n: number) => string): string | null => (x == null ? null : f(x));
-  if (part === 'one-time') return fig('One-time work', of(cval(s.once.usd), fmt.usd));
+  if (part === 'one-time') return fig('One-time work', of(cval(s.once.seconds), fmt.gpus));
   if (part === 'proof-size') return fig('Proof size', of(cval(s.proof_bytes), fmt.mb));
   if (part === 'verify-time') return fig('Verify time', of(cval(s.verify_s), fmt.s));
   if (part === 'fidelity') return fig('Token match', of(s.fidelity.percent, fmt.pct));

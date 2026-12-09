@@ -60,19 +60,9 @@ describe('fmt, the units a card prints', () => {
     expect(fmt.s(17.826308880980555)).toBe('17.83 s');
     expect(fmt.s(987.8363556586668)).toBe('987.8 s');
   });
-  it('gpuh', () => {
-    expect(fmt.gpuh(1780.0325803516666)).toBe('0.4945 GPU-h');
-    expect(fmt.gpuh(0)).toBe('0 GPU-h');
-  });
   it('gpus', () => {
     expect(fmt.gpus(7.837126473291675)).toBe('7.837 GPU-s');
     expect(fmt.gpus(0)).toBe('0 GPU-s');
-  });
-  it('usd: four figures, never cents', () => {
-    expect(fmt.usd(0.35308479951220173)).toBe('0.3531 USD');
-    expect(fmt.usd(6.400858797653899e-5)).toBe('0.00006401 USD');
-    expect(fmt.usd(7.351088167966649)).toBe('7.351 USD');
-    expect(fmt.usd(0)).toBe('0 USD');
   });
   it('pct, one decimal', () => {
     expect(fmt.pct(86.40407986111111)).toBe('86.4 %');

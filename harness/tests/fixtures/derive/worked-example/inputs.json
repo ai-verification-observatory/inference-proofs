@@ -15,7 +15,6 @@
     "tokens_covered_total": 5000,
     "verify_seconds_total": 25
   },
-  "price_usd_per_gpu_hour": 3.6,
   "releases_s": [
     85,
     95,

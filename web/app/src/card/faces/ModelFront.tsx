@@ -1,5 +1,5 @@
 /* The front of a model's card, the inverse print (ink everywhere, the figure on bare stock): what serving one reply
-   costs in USD, the provers run on it by standing, its standard copies. */
+   costs in held GPU-seconds, the provers run on it by standing, its standard copies. */
 import type { Rung } from '../../data/ip';
 import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';

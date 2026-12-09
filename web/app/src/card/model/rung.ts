@@ -59,7 +59,7 @@ type ModelFrontView = {
 };
 export function modelFront(r: Rung): ModelFrontView {
   const sv = r.serving;
-  const g = val(sv.usd_per_reply);
+  const g = val(sv.seconds);
   const hand = modelHand(r);
   const { n, p, shown } = hand;
   let lead: ServingLead;
@@ -69,10 +69,10 @@ export function modelFront(r: Rung): ModelFrontView {
       label: 'Serving one reply',
       words: NIL,
       size: nilSize(NIL, 15),
-      cause: causeOf(sv.usd_per_reply, sv.cause),
+      cause: causeOf(sv.seconds, sv.cause),
     };
   else {
-    const [numeral, unit] = splitUnit(fmt.usd(g));
+    const [numeral, unit] = splitUnit(fmt.gpus(g));
     const fit = leadSize(numeral, 28, 0.2 + em(unit) * 0.44);
     lead = { at: 'figure', label: 'Serving one reply', numeral, unit, size: fit, after: '' };
   }

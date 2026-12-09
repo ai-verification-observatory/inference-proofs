@@ -40,7 +40,7 @@ exit 0
 
 
 def plan(estimate_s: float | None) -> dict[str, object]:
-    """The fake adapter's plan with one job on a priced profile."""
+    """The fake adapter's plan with one job on the H200 flavor."""
     calls = ("info", "setup", "commit", "prove", "verify", "perturb", "mutate_reply")
     return {
         "schema": "plan/1",
@@ -85,7 +85,12 @@ def git(repo: Path, *argv: str) -> str:
 def checkout(tmp_path: Path, estimate_s: float | None = 600) -> tuple[Path, dict[str, str]]:
     """A clone of the tree `launch` reads, pushed to a bare remote, with the stubs on PATH."""
     repo = tmp_path / "repo"
-    for rel in ("schema", "reference/v1.0.yaml", "docs/runbooks/hf-job.sh"):
+    for rel in (
+        "schema",
+        "reference/v1.0.yaml",
+        "docs/runbooks/hf-job.sh",
+        "docs/runbooks/hf-jobs.md",
+    ):
         src, dst = ROOT / rel, repo / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)

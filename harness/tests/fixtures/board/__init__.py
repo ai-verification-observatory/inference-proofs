@@ -1,7 +1,7 @@
 """Synthetic Level 1 records for the checks and board tests (STANDARD.md). Not results.
 
 `Tree(root)` copies `levels/L1.yaml`, its beacon record and the schema tree into `root`,
-writes a price file whose profiles name their price basis (§4.6), each system's `system.yaml`
+writes a reference file of the profiles (§4.6), each system's `system.yaml`
 (forbidden flags, base, prover identity and W' digest, §11.1) and claim card (read at the pin,
 with a security level and a proved precision, §4.4), and holds the level as the tree read from
 the file.
@@ -52,8 +52,6 @@ PINS = {
 SHAPE = {"prompt_tokens": 512, "output_tokens": OUTPUT, "batch_size": 1,
          "batches_per_session": 5, "context_window": 1024}  # fmt: skip
 PROFILE = "prover-h200-hosted"  # every session's prover profile
-RATE = 3.6  # USD per GPU-hour of the h200 basis: a GPU-second costs 0.001 USD
-SETUP_PROFILE, SETUP_RATE = "prover-h100-hosted", 1.8  # a second basis, for a setup
 SECURITY = "at most 2^-128 per reply"  # the claim cards' stated security level
 # a valid manifest/1 under a level, the base of every session's manifest
 MANIFEST = json.loads((ROOT / "schema/manifest/examples/valid/level-session.json").read_text())
@@ -70,20 +68,11 @@ class Tree:
             shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)
         (root / "reference").mkdir()
         gpu = {"model": "NVIDIA H200", "form_factor": "SXM", "count": 1}
-
-        def cost(basis: str, rate: float) -> dict[str, object]:
-            return {"price_per_gpu_hour_usd": {
-                "value": rate, "unit": "USD/gpu_hour", "scope": None, "grade": "asserted",
-                "null_reason": None,
-                "source": {"kind": "reference_file", "ref": f"reference/v1.0.yaml#/costs/{basis}"}},
-                "date": "2026-11-08"}  # fmt: skip
-
         (root / "reference/v1.0.yaml").write_text(yaml.safe_dump({
-            "profiles": {PROFILE: {"gpu": dict(gpu), "cost": "h200"},
-                         "serving-h200x1-hosted": {"gpu": dict(gpu), "cost": "h200"},
-                         SETUP_PROFILE: {"gpu": {**gpu, "model": "NVIDIA H100"}, "cost": "h100"},
-                         "verifier-cpu-hosted": {"gpu": None, "cpu": {"logical_cpus": 16}}},
-            "costs": {"h200": cost("h200", RATE), "h100": cost("h100", SETUP_RATE)}}))  # fmt: skip
+            "profiles": {PROFILE: {"gpu": dict(gpu)},
+                         "serving-h200x1-hosted": {"gpu": dict(gpu)},
+                         "verifier-cpu-hosted": {"gpu": None,
+                                                 "cpu": {"logical_cpus": 16}}}}))  # fmt: skip
         for system in ("sash", "flashprove", "other"):
             path = root / "systems" / system / "system.yaml"
             path.parent.mkdir(parents=True)

@@ -5,7 +5,7 @@ A hand-computed case. The inputs are invented round numbers and describe no syst
 By hand, at `prove.session` (prove start 62.5 s to the last release at 125 s, 62.5 s, 5 proofs of 1,000 tokens, 5 requests):
 
 - `rate_prove.session` = 5,000 / 62.5 = 80 token/s; `seconds_per_token_prove.session` = 0.0125 s/token;
-- `cost_per_1k_tokens_prove.session` = 0.0125 × 1,000 × 3.6 / 3,600 = 0.0125 USD; `cost_per_request_prove.session` = 12.5 × 3.6 / 3,600 = 0.0125 USD;
+- in `run.json` only (a run no longer prices itself, STANDARD.md §4.6): `cost_per_1k_tokens_prove.session` = 0.0125 × 1,000 × 3.6 / 3,600 = 0.0125 USD; `cost_per_request_prove.session` = 12.5 × 3.6 / 3,600 = 0.0125 USD;
 - `seconds_per_active_weight_bit_token_prove.session` = 0.0125 / (8e9 × 8) = 1.953125e-13 s/bit_token;
 - `tokens_covered_per_proof` = 5,000 / 5 = 1,000 token; 2,000,000 B/request and 5 s/request to verify.
 

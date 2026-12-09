@@ -46,32 +46,17 @@ export const Criterion = z.object({
 });
 export type Criterion = z.infer<typeof Criterion>;
 
-/* a counted session's own figures (§5.1): held units, USD and held seconds a reply, its total multiple, its one-time
+/* a counted session's own figures (§5.1): held units, held GPU-seconds a reply, its total multiple, its one-time
    work */
 const Session = z.object({
   slot: z.nullable(z.number()),
   run_id: z.nullable(z.string()),
   units: z.nullable(z.number()),
-  usd_per_reply: z.nullable(z.number()),
   held_s_per_reply: z.nullable(z.number()),
   generation_s_per_reply: z.nullable(z.number()),
   total_x: z.nullable(z.number()),
   one_time_s: z.nullable(z.number()),
-  one_time_usd: z.nullable(z.number()),
 });
-
-/* the rate a profile's held hardware is priced at (STANDARD.md §4.6): per bound GPU-hour; rate null with the cause
-   where the reference file holds none */
-export const Price = z.object({
-  profile: z.string(),
-  rate: z.nullable(z.number()),
-  unit: z.literal('USD/gpu_hour'),
-  basis: z.nullable(z.string()),
-  date: z.nullable(z.string()),
-  source: z.string(),
-  cause: z.nullable(z.string()),
-});
-export type Price = z.infer<typeof Price>;
 
 /* a required figure of §4.2 the row lacks (§4.1): its number, its name and why */
 export const Missing = z.object({ figure: z.number(), name: z.string(), reason: z.string() });
@@ -91,10 +76,7 @@ export const System = z.object({
   checks: z.array(Check),
   checks_not_held: z.array(z.string()),
   criteria: z.array(Criterion),
-  /* §4.2 #1 to #5: USD a reply at the surface, held seconds one step down, the two multiples */
-  usd_per_reply: Fig,
-  generation_usd: Fig,
-  proving_usd: Fig,
+  /* §4.2 #1 to #5: held GPU-seconds a reply, its two parts, the two multiples */
   total_s: Fig,
   generation_s: Fig,
   proving_s: Fig,
@@ -104,10 +86,8 @@ export const System = z.object({
   verify_s: Fig,
   proof_bytes: Fig,
   profile: z.string(),
-  price: z.nullable(Price),
   replies_per_proof: z.nullable(z.number()),
   once: z.object({
-    usd: Fig,
     seconds: Fig,
     mark_replies: Fig,
     setups: z.array(
@@ -116,7 +96,6 @@ export const System = z.object({
         record: z.string(),
         profile: z.string(),
         seconds: z.number(),
-        usd: z.nullable(z.number()),
       }),
     ),
   }),
@@ -162,13 +141,11 @@ export const Rung = z.object({
   parameters_total: z.number(),
   parameters_active: z.number(),
   replies_per_session: z.number(),
-  /* §4.2 #9, #11: serving one reply at full load, in USD at the surface, held seconds and the rate one step down */
+  /* §4.2 #9, #11: serving one reply at full load, in held GPU-seconds, and the rate */
   serving: z.object({
-    usd_per_reply: Fig,
     seconds: Fig,
     tokens_per_s: Fig,
     profile: z.nullable(z.string()),
-    price: z.nullable(Price),
     gpu_model: z.nullable(z.string()),
     gpus: z.nullable(z.number()),
     concurrency: z.nullable(z.number()),

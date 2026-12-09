@@ -72,7 +72,6 @@ def test_a_model_holds_its_baseline(boarded: Boarded) -> None:
     board, _, ip = boarded
     for rung, model in zip(board["rungs"], ip["rungs"], strict=True):
         base, serving = rung["baseline"], model["serving"]
-        assert same(serving["usd_per_reply"], base["usd_per_reply"])
         assert same(serving["seconds"], base["seconds_per_reply"])
         assert same(serving["tokens_per_s"], base["served_tokens_per_second"])
 

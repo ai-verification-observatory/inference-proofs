@@ -164,7 +164,8 @@ def _amortised(h: int) -> Callable[[list[float], int], float]:
 
 
 def _cost(x: list[float], gpus: int) -> float:
-    """D-COST-1K-S: inputs (D-SPT-S, price, gpu_count); a run stored before run.json carried
+    """D-COST-1K-S, recomputed on stored records only (a run no longer prices itself, §4.6):
+    inputs (D-SPT-S, price, gpu_count); a run stored before run.json carried
     `inputs.gpu_count` names two inputs, and its GPU count is the profile's (`gpus`)."""
     return x[0] * 1000 * (x[2] if len(x) > 2 else gpus) * x[1] / 3600
 
@@ -188,7 +189,7 @@ COMPUTE: dict[str, Callable[[list[float], int], float]] = {
     # §6.1: a per-token figure times the tokens one request covers
     "D-TPR": _ratio,
     "D-GSPR-S": lambda x, gpus: x[0] * x[1] * x[2] / nonzero(x[3]),
-    "D-COST-REQ-S": lambda x, gpus: x[0] / 1000 * x[1] / nonzero(x[2]),
+    "D-COST-REQ-S": lambda x, gpus: x[0] / 1000 * x[1] / nonzero(x[2]),  # stored records only
     "D-BPR": _over,
     "D-VSPR": _over,
 }
@@ -200,7 +201,6 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
     run_json: str,
     harness_version: str,
     gpus: int,
-    price: Input,
     active_parameters: Input,
     weight_bits: Input,
     first_proof_tokens: Input,
@@ -209,13 +209,13 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
 ) -> dict[str, QuantityTree]:
     """Every repetition-level formula of §12 over one repetition's recorded metrics.
 
-    `price`, `active_parameters`, `weight_bits` and `first_proof_tokens` are (pointer,
-    quantity) pairs from the reference file, run.json `inputs` (the workload record's
+    `active_parameters`, `weight_bits` and `first_proof_tokens` are (pointer, quantity) pairs
+    from run.json `inputs` (the workload record's
     `model.parameters` and `precision.weight_bits` as copied at run time, §4.2 #20) and
     run.json `proofs[0]`; a quantity of None is a missing input. `gpu_count` is run.json
-    `inputs.gpu_count`, the profile's GPU count (INV-DERIVE-8), input of D-GSPT-S and
-    D-COST-1K-S; without it (a CPU-only test profile) D-COST-1K-S takes `gpus` and there is no
-    D-GSPT-S. Each formula is evaluated left to right as listed in FORMULAS (INV-DERIVE-5).
+    `inputs.gpu_count`, the profile's GPU count (INV-DERIVE-8), input of D-GSPT-S; without it
+    (a CPU-only test profile) there is no D-GSPT-S. Each formula is evaluated left to right as
+    listed in FORMULAS (INV-DERIVE-5).
     `reference` is true for a `kind: reference` system (§4.5), whose D-TPP and D-SPAB-S are null
     (INV-DERIVE-6, INV-DERIVE-7).
     """
@@ -238,13 +238,6 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
         tok = metric("tokens_covered_total")
         put(f"rate_{scope}", "D-RATE-S", Unit.TOKEN_PER_S, scope, [tok, sec])
         put(f"seconds_per_token_{scope}", "D-SPT-S", Unit.S_PER_TOKEN, scope, [sec, tok])
-        put(
-            f"cost_per_1k_tokens_{scope}",
-            "D-COST-1K-S",
-            Unit.USD_PER_1K_TOKEN,
-            scope,
-            [metric(f"seconds_per_token_{scope}"), price, *([gpu_count] if gpu_count else [])],
-        )
         if gpu_count is not None:  # a CPU-only test profile has no GPU count (INV-DERIVE-8)
             put(
                 f"gpu_seconds_per_token_{scope}",
@@ -261,13 +254,6 @@ def derive_repetition(  # noqa: PLR0913 (one keyword per formula input outside r
                 scope,
                 [metric(f"seconds_per_token_{scope}"), gpu_count, covered, requests],
             )
-        put(
-            f"cost_per_request_{scope}",
-            "D-COST-REQ-S",
-            Unit.USD_PER_REQUEST,
-            scope,
-            [metric(f"cost_per_1k_tokens_{scope}"), covered, requests],
-        )
         put(
             f"active_param_tokens_per_second_{scope}",
             "D-APT-S",
@@ -392,18 +378,14 @@ FORMULAS = {
     "D-L1-FURTHER-PROVING": "§4.2 #3: D-L1-FURTHER - D-L1-FURTHER-GENERATION, pooled the same way",
     "D-L1-FURTHER-PROVING-ADAPTER": "§4.2 #3: D-L1-FURTHER - D-L1-FURTHER-GENERATION-ADAPTER, "
     "pooled the same way",
-    "D-L1-USD": "§4.6: held GPU-seconds * the price per bound GPU-hour / 3600",
-    "D-L1-MULTIPLE": "§4.2 #4: USD per reply / the baseline's USD per reply",
-    "D-L1-PROVING-MULTIPLE": "§4.2 #5: the proving part's USD per reply / the baseline's USD "
+    "D-L1-MULTIPLE": "§4.2 #4: D-L1-FURTHER / the baseline's held GPU-seconds per reply",
+    "D-L1-PROVING-MULTIPLE": "§4.2 #5: D-L1-FURTHER-PROVING / the baseline's held GPU-seconds "
     "per reply",
-    "D-L1-ONE-TIME": "§4.2 #7: mean over counted sessions of ((prove.start - commit.start) + "
-    "the restore's seconds) * held units * the row's price + the stored setup's held seconds * "
-    "its profile's price, all / 3600",
     "D-L1-ONE-TIME-SECONDS": "§4.2 #7: mean over counted sessions of ((prove.start - "
     "commit.start) + the restore's seconds) * held units + the stored setup's held seconds",
-    "D-L1-ONE-TIME-MARK": "§4.2 #8: ceil((1 - one_time_share) / one_time_share * D-L1-ONE-TIME "
-    "/ the USD per reply), the fewest replies at which the one-time work is at most "
-    "one_time_share of the total",
+    "D-L1-ONE-TIME-MARK": "§4.2 #8: ceil((1 - one_time_share) / one_time_share * "
+    "D-L1-ONE-TIME-SECONDS / D-L1-FURTHER), the fewest replies at which the one-time work is "
+    "at most one_time_share of the total",
     "D-L1-BASELINE-RATE": "§4.5: r_c = timed replies / (timed span * gpus) at concurrency c",
     "D-L1-BASELINE": "§4.5: 1 / r_c at full load, the lowest c with r_c >= (1 - plateau) * max r",
     "D-L1-FURTHER-TOKENS": "§4.2 #10: the request's output_tokens / D-L1-FURTHER; range "
@@ -636,33 +618,28 @@ def held_seconds(prove_start_ns: int, times_ns: Sequence[int], units: int) -> fl
     return (max(times_ns) - prove_start_ns) / 1e9 * units
 
 
-def usd(seconds: float, rate: float) -> float:
-    """§4.6: held GPU-seconds priced at `rate` USD per bound GPU-hour."""
-    return seconds * rate / 3600
-
-
 def one_time_seconds(
     commit_start_ns: int, prove_start_ns: int, units: int, restore_seconds: float = 0.0
 ) -> float:
     """§4.2 #7: the session's own part of the one-time work in held seconds: from the start of
     `commit` to the start of `prove` (the commit call and the harness taking its files), plus the
     restore of a stored setup, on `units`. A stored setup's own held seconds are added by the
-    caller, priced at the setup's profile."""
+    caller."""
     if prove_start_ns < commit_start_ns or restore_seconds < 0:
         raise IProofsError(ErrorKind.INTERNAL, "§4.2: prove started before commit")
     return ((prove_start_ns - commit_start_ns) / 1e9 + restore_seconds) * units
 
 
-def one_time_mark(one_time_usd: float, reply_usd: float, share: float) -> int:
+def one_time_mark(one_time: float, reply: float, share: float) -> int:
     """§4.2 #8: the fewest replies at which the one-time work F is at most `share` of the
-    total, ceil((1 - s) / s x F / c), F and c in USD. Computed in rationals of the values as
-    printed (their shortest decimal form), so s = 0.05 gives the factor 19 and a reader who
-    recomputes the mark from the printed F and c gets the same count."""
+    total, ceil((1 - s) / s x F / c), F and c in held GPU-seconds. Computed in rationals of the
+    values as printed (their shortest decimal form), so s = 0.05 gives the factor 19 and a reader
+    who recomputes the mark from the printed F and c gets the same count."""
     s = Fraction(str(share))
-    if not 0 < s < 1 or one_time_usd < 0 or reply_usd <= 0:
+    if not 0 < s < 1 or one_time < 0 or reply <= 0:
         raise IProofsError(ErrorKind.INTERNAL, "§4.2's mark needs 0 < s < 1 and a positive "
                            "cost per reply")  # fmt: skip
-    return math.ceil((1 - s) / s * Fraction(str(one_time_usd)) / Fraction(str(reply_usd)))
+    return math.ceil((1 - s) / s * Fraction(str(one_time)) / Fraction(str(reply)))
 
 
 # §4.3: an adapter's reported split is taken only when the prove phases it reports sum to the
@@ -691,8 +668,7 @@ def phases_within(phases: Mapping[str, float], call_seconds: float,
 
 def served_rate(tokens: int, seconds_per_reply: float) -> float:
     """§4.2 #10, #11: the request's reply tokens over held seconds per reply (the proved
-    rate over c, the served rate over b). Served over proved is the total multiple where both
-    are priced at one rate per GPU."""
+    rate over c, the served rate over b). Served over proved is the total multiple."""
     if tokens < 1 or seconds_per_reply <= 0:
         raise IProofsError(ErrorKind.INTERNAL, "§4.2 needs a positive held time per reply and "
                            "a request with reply tokens")  # fmt: skip

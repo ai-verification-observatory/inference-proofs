@@ -3251,9 +3251,6 @@ class Runner:
             m["verify_seconds_total"] = measured(sum(walls), Unit.S, Scope.VERIFY, vref, None)
         gpu_q = self._gpu_count(job)  # INV-DERIVE-8, the input of D-GSPT-S
         gpus = int(str(gpu_q["value"])) if gpu_q is not None else 0
-        pointer = job.reference.price_pointer(job.spec.profile)  # §4.6
-        price_ptr = f"{job.reference_file}#{pointer}"
-        price_q = json.loads(json.dumps(_price_tree(self.root / job.reference_file, pointer)))
         # §3: the workload's asserted inputs, as copied into run.json `inputs`
         inputs = asserted_inputs(job.workload)
         first = (
@@ -3269,7 +3266,6 @@ class Runner:
             run_json=run_json,
             harness_version=__version__,
             gpus=gpus,
-            price=(price_ptr, price_q),
             active_parameters=(
                 f"{run_json}#/inputs/active_parameters_per_token",
                 inputs["active_parameters_per_token"],
@@ -3299,18 +3295,6 @@ def _statistic(values: list[float], unit: Unit, scope: Scope | None, ref: str) -
         "median": statistics.median(values),  # §2
     }
     return q
-
-
-def _price_tree(path: Path, pointer: str) -> dict[str, object]:
-    """The price quantity at `pointer` (`/cost/...` or `/costs/<basis>/...`) of a reference file."""
-    from iproofs.schema import parse_tree  # noqa: PLC0415
-
-    node: object = parse_tree(path)
-    for part in pointer.strip("/").split("/"):
-        assert isinstance(node, dict)
-        node = node[part]
-    assert isinstance(node, dict)
-    return node
 
 
 def _utc_now() -> str:

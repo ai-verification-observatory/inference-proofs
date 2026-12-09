@@ -42,7 +42,6 @@ from iproofs.derive import (
     phases_within,
     pooled_per_reply,
     served_rate,
-    usd,
     whole_phases,
 )
 from iproofs.errors import ErrorKind, IProofsError
@@ -197,8 +196,8 @@ def _pooled(pairs: Sequence[tuple[float | None, int]], unit: Unit, formula: str,
 def _map(q: QuantityTree, f: Callable[[float], float], unit: Unit, formula: str,
          inputs: Sequence[str], cause: str | None,
          decreasing: bool = False) -> QuantityTree:  # fmt: skip
-    """`f` of a pooled or mean figure and of its range, at the figure's own scope: a price, a
-    division by the baseline or the request's tokens over it. Null when `q` is, or with
+    """`f` of a pooled or mean figure and of its range, at the figure's own scope: a division by
+    the baseline or the request's tokens over it. Null when `q` is, or with
     `cause` when the other operand is missing. `decreasing` swaps the range's ends."""
     v, scope = q.get("value"), q.get("scope")
     if not isinstance(v, int | float) or cause is not None:
@@ -215,65 +214,6 @@ def _map(q: QuantityTree, f: Callable[[float], float], unit: Unit, formula: str,
         out["stats"] = _stats(int(stats["n"]), f(float(v)), min(low, high), max(low, high),
                               f(float(stats["median"])))  # fmt: skip
     return out
-
-
-# ---------------------------------------------------------------- price (§4.6)
-
-
-@dataclass(frozen=True, slots=True)
-class Price:
-    """§4.6: the rate a profile's held hardware is priced at, per bound GPU-hour, from
-    `reference/<release>.yaml`. `rate` is None with `cause` when the file holds no price for the
-    profile."""
-
-    profile: str
-    rate: float | None
-    basis: str | None
-    date: str | None
-    ref: str
-    cause: str | None = None
-
-    def block(self) -> dict[str, object]:
-        return {"profile": self.profile, "rate": self.rate, "unit": str(Unit.USD_PER_GPU_HOUR),
-                "basis": self.basis, "date": self.date, "source": self.ref,
-                "cause": self.cause}  # fmt: skip
-
-
-def price_of(root: Path, release: str, profile: str) -> Price:
-    """§4.6: the price of `profile`: `profiles.<profile>.cost` names a basis of `costs`, else the
-    file's `cost`. Every prover row runs on a GPU profile; a profile with no GPU has no price."""
-    rel_path = f"reference/{release}.yaml"
-    path = root / rel_path
-    tree = load_yaml(path) if path.is_file() else {}
-    found = (tree.get("profiles") or {}).get(profile)  # type: ignore[attr-defined]
-    at = f"{rel_path}#/profiles/{profile}"
-    if not isinstance(found, Mapping):
-        return Price(profile, None, None, None, at, f"{rel_path} has no profile {profile}")
-    if found.get("gpu") is None:
-        return Price(profile, None, None, None, at, f"{profile} holds no GPU to price")
-    basis = found.get("cost")
-    entry = (tree.get("costs") or {}).get(basis) if basis else tree.get("cost")  # type: ignore[attr-defined]
-    ref = f"{rel_path}#/costs/{basis}" if basis else f"{rel_path}#/cost"
-    q = entry.get("price_per_gpu_hour_usd") if isinstance(entry, Mapping) else None
-    rate = q.get("value") if isinstance(q, Mapping) else None
-    if not isinstance(rate, int | float) or isinstance(rate, bool) or rate <= 0:
-        return Price(profile, None, None, None, ref, f"{ref} holds no price per GPU-hour")
-    date = entry.get("date") if isinstance(entry, Mapping) else None
-    return Price(profile, float(rate), str(basis or "cost"),
-                 None if date is None else str(date), f"{ref}/price_per_gpu_hour_usd")  # fmt: skip
-
-
-class Prices:
-    """The profiles' prices of one release, each read once."""
-
-    def __init__(self, root: Path, release: str) -> None:
-        self.root, self.release = root, release
-        self._found: dict[str, Price] = {}
-
-    def __call__(self, profile: str) -> Price:
-        if profile not in self._found:
-            self._found[profile] = price_of(self.root, self.release, profile)
-        return self._found[profile]
 
 
 # ---------------------------------------------------------------- sessions' figures (§4.2, §4.3)
@@ -414,17 +354,6 @@ class SessionFigures:
             return None
         return self.one_time + (self.setup.seconds if self.setup else 0.0)
 
-    def one_time_usd(self, prices: Callable[[str], Price], profile: str) -> float | None:
-        rate = prices(profile).rate
-        if self.one_time is None or rate is None:
-            return None
-        if self.setup is None:
-            return usd(self.one_time, rate)
-        setup_rate = prices(self.setup.profile).rate
-        if setup_rate is None:
-            return None
-        return usd(self.one_time, rate) + usd(self.setup.seconds, setup_rate)
-
 
 def session_figures(s: Session, n: int, *, units: int | None, phase: str | None,
                     root: Path) -> SessionFigures:  # fmt: skip
@@ -504,16 +433,15 @@ def _baseline_ok(root: Path, run: RunView, serving: str) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class Baseline:
-    """§4.5 as the rows read it: `seconds` and `usd` per reply, each None with `cause`."""
+    """§4.5 as the rows read it: held GPU-seconds per reply, None with `cause`."""
 
     seconds: float | None
-    usd: float | None
     cause: str | None
 
 
 def _baseline(
     root: Path, runs: Sequence[RunView], level: object, rung: object, index: str,
-    prices: Callable[[str], Price], tokens: int,
+    tokens: int,
 ) -> tuple[dict[str, object], Baseline, list[RunView]]:  # fmt: skip
     """The rung's baseline block (§4.2 #9, #11), what the rows read of it, and the runs read.
     The first run by start time of the rung's serving record under the level's constants that
@@ -544,24 +472,19 @@ def _baseline(
         block: dict[str, object] = {
             "serving": serving, "run_id": None, "profile": None, "gpus": None,
             "concurrency": None, "gpu_model": None, "ladder": [], "cause": cause,
-            "price": None, "seconds_per_reply": null,
-            "usd_per_reply": _map(null, float, Unit.USD_PER_REQUEST, "D-L1-USD", [ref], cause),
+            "seconds_per_reply": null,
             "served_tokens_per_second": _map(null, float, Unit.TOKEN_PER_GPU_S,
                                              "D-L1-SERVED-RATE", [ref, tokens_ref], cause),
         }  # fmt: skip
-        return block, Baseline(None, None, cause), mine
+        return block, Baseline(None, cause), mine
     run, load = found
     q = dict(load.gpu_seconds_per_reply)
-    price = prices(load.profile)
     b = q.get("value")
     model = run.get("manifest", "machine", "gpu", "model")
     timed = int_of(field_of(level, "baseline"), "timed_batches", 0)
     note = (f"one serving run at full load: {timed:,} timed batches of {load.concurrency:,} "
             f"replies on {load.gpus:,} GPU(s); one rate over the batches' span, "
             "no range")  # fmt: skip
-    rate = price.rate
-    cost = _map(q, lambda v: usd(v, rate) if rate else 0.0, Unit.USD_PER_REQUEST, "D-L1-USD",
-                [ref, price.ref], price.cause)  # fmt: skip
     served = _map(q, lambda v: served_rate(tokens, v), Unit.TOKEN_PER_GPU_S,
                   "D-L1-SERVED-RATE", [ref, tokens_ref],
                   None if tokens else "no request tokens")  # fmt: skip
@@ -572,19 +495,10 @@ def _baseline(
         "concurrency": load.concurrency,
         "gpu_model": str(model) if isinstance(model, str) and model else None,
         "ladder": [{"concurrency": c, "replies_per_gpu_second": dict(r)} for c, r in load.ladder],
-        "cause": None, "price": price.block(), "seconds_per_reply": q,
-        "usd_per_reply": cost, "served_tokens_per_second": served,
+        "cause": None, "seconds_per_reply": q, "served_tokens_per_second": served,
     }  # fmt: skip
-    value = cost.get("value")
-    return (
-        block,
-        Baseline(
-            float(b) if isinstance(b, int | float) else None,
-            float(value) if isinstance(value, int | float) else None,
-            None if isinstance(value, int | float) else str(cost.get("note")),
-        ),
-        mine,
-    )
+    seconds = float(b) if isinstance(b, int | float) and b > 0 else None
+    return block, Baseline(seconds, None if seconds else str(q.get("note"))), mine
 
 
 # ---------------------------------------------------------------- fidelity
@@ -780,15 +694,15 @@ def _precision(card: Mapping[str, Any] | None, root: Path,
 
 # §4.2 by number: the row's keys that hold the figure ("baseline." keys are the rung's)
 REQUIRED: tuple[tuple[int, str, tuple[str, ...]], ...] = (
-    (1, "cost of a further reply", ("held_seconds_per_reply", "usd_per_reply")),
-    (2, "generation part", ("generation_seconds_per_reply", "generation_usd_per_reply")),
-    (3, "proving part", ("proving_seconds_per_reply", "proving_usd_per_reply")),
+    (1, "cost of a further reply", ("held_seconds_per_reply",)),
+    (2, "generation part", ("generation_seconds_per_reply",)),
+    (3, "proving part", ("proving_seconds_per_reply",)),
     (4, "total multiple", ("total_multiple",)),
     (5, "proving multiple", ("proving_multiple",)),
     (6, "proving batch", ("proving_batch",)),
-    (7, "one-time work", ("one_time_usd", "one_time_seconds")),
+    (7, "one-time work", ("one_time_seconds",)),
     (8, "one-time mark", ("one_time_mark_replies",)),
-    (9, "baseline", ("baseline.seconds_per_reply", "baseline.usd_per_reply")),
+    (9, "baseline", ("baseline.seconds_per_reply",)),
     (10, "proved rate", ("proved_tokens_per_second",)),
     (11, "served rate", ("baseline.served_tokens_per_second",)),
     (12, "device use", ("device.gpu_util_mean", "device.gpu_memory_peak",
@@ -888,16 +802,15 @@ class _RowTree:
     """The row's §4.2 figures as `board/2` holds them, each null with its cause where the
     records cannot give it."""
 
-    def __init__(self, row: _Row, index: str, baseline: Baseline,  # noqa: PLR0913
-                 prices: Callable[[str], Price], *, tokens: int, tokens_ref: str,
-                 share: float, standard: str, verifier_cpus: int | None) -> None:  # fmt: skip
-        self.row, self.index, self.baseline, self.prices = row, index, baseline, prices
+    def __init__(self, row: _Row, index: str, baseline: Baseline, *, tokens: int,
+                 tokens_ref: str, share: float, standard: str,
+                 verifier_cpus: int | None) -> None:  # fmt: skip
+        self.row, self.index, self.baseline = row, index, baseline
         self.tokens, self.tokens_ref, self.share = tokens, tokens_ref, share
         self.verifier_cpus = verifier_cpus  # §4.6: the CPUs of verifier-cpu-hosted
         # §11.4: (figures, note, run id) of each figure captured by an older method
         self.captured: list[capture.Found] = []
         self.not_recorded = f"{NOT_RECORDED} {standard}"
-        self.price = prices(row.profile) if row.profile else None
 
     def _at(self, name: str) -> str:
         return f"{self.index}/{name}"
@@ -905,22 +818,12 @@ class _RowTree:
     def _runs(self, pointer: str) -> list[str]:
         return [f"{f.session.path}/{pointer}" for f in self.row.figures]
 
-    def _price_cause(self) -> str | None:
-        if self.price is None:
-            return "no profile recorded"
-        return self.price.cause
-
-    def _usd(self, q: QuantityTree, name: str) -> QuantityTree:
-        rate = self.price.rate if self.price else None
-        return _map(q, lambda v: usd(v, rate or 0.0), Unit.USD_PER_REQUEST, "D-L1-USD",
-                    [self._at(name), self.price.ref if self.price else "(no profile)"],
-                    self._price_cause())  # fmt: skip
-
     def _over_baseline(self, q: QuantityTree, name: str, formula: str) -> QuantityTree:
-        b = self.baseline.usd
+        """A held-GPU-seconds figure over the baseline's (§4.2 #4, #5)."""
+        b = self.baseline.seconds
         cause = None if b else (self.baseline.cause or "no baseline")
-        return _map(q, lambda v: v / (b or 1.0), Unit.RATIO, formula,
-                    [self._at(name), f"{self.index.rsplit('/rows/', 1)[0]}/baseline/usd_per_reply"],
+        base = f"{self.index.rsplit('/rows/', 1)[0]}/baseline/seconds_per_reply"
+        return _map(q, lambda v: v / (b or 1.0), Unit.RATIO, formula, [self._at(name), base],
                     cause)  # fmt: skip
 
     def costs(self) -> dict[str, object]:
@@ -947,21 +850,17 @@ class _RowTree:
         if source == ADAPTER and self.row.phase is not None:
             self.captured += capture.split([f.session.run for f in figs], self.row.phase,
                                            self.row.plan_line)  # fmt: skip
-        cost = self._usd(held, "held_seconds_per_reply")
-        proving_usd = self._usd(proving, "proving_seconds_per_reply")
         out: dict[str, object] = {
             "held_seconds_per_reply": held,
-            "usd_per_reply": cost,
             "generation_seconds_per_reply": generation,
-            "generation_usd_per_reply": self._usd(generation, "generation_seconds_per_reply"),
             "split": {"source": source,
                       "phase": self.row.phase if source == ADAPTER else None,
                       "sessions": [f.check for f in figs if f.check is not None],
                       "cause": None if source else mixed or why},
             "proving_seconds_per_reply": proving,
-            "proving_usd_per_reply": proving_usd,
-            "total_multiple": self._over_baseline(cost, "usd_per_reply", "D-L1-MULTIPLE"),
-            "proving_multiple": self._over_baseline(proving_usd, "proving_usd_per_reply",
+            "total_multiple": self._over_baseline(held, "held_seconds_per_reply",
+                                                  "D-L1-MULTIPLE"),
+            "proving_multiple": self._over_baseline(proving, "proving_seconds_per_reply",
                                                     "D-L1-PROVING-MULTIPLE"),
             "proved_tokens_per_second": _map(
                 held, lambda v: served_rate(self.tokens, v), Unit.TOKEN_PER_GPU_S,
@@ -972,7 +871,7 @@ class _RowTree:
 
     def one_time(self, cost: QuantityTree) -> dict[str, object]:
         """§4.2 #7, #8."""
-        figs, profile = self.row.figures, self.row.profile
+        figs = self.row.figures
         causes = sorted({f"slot {f.session.slot}: {f.one_time_cause}" for f in figs
                          if f.one_time_cause})  # fmt: skip
         why = "; ".join(causes) or "no counted session"
@@ -981,27 +880,18 @@ class _RowTree:
         refs = [*events, *(s.record for s in setups.values())]
         seconds = _mean([f.one_time_seconds for f in figs], Unit.GPU_S, Scope.COMMIT,
                         "D-L1-ONE-TIME-SECONDS", refs, why)  # fmt: skip
-        priced = [f.one_time_usd(self.prices, profile) if profile else None for f in figs]
-        unpriced = self._price_cause() or next(
-            (c for s in setups.values() if (c := self.prices(s.profile).cause)), None
-        )
-        money = _mean(priced, Unit.USD, Scope.COMMIT, "D-L1-ONE-TIME",
-                      [*refs, self.price.ref if self.price else "(no profile)"],
-                      why if causes else unpriced or why)  # fmt: skip
-        f_usd, c_usd = money.get("value"), cost.get("value")
-        mark_cause = None if isinstance(f_usd, int | float) and isinstance(c_usd, int | float) \
-            and c_usd > 0 else "no one-time work or no cost per reply in USD"  # fmt: skip
+        f, c = seconds.get("value"), cost.get("value")
+        mark_cause = None if isinstance(f, int | float) and isinstance(c, int | float) \
+            and c > 0 else "no one-time work or no cost per reply"  # fmt: skip
         mark = _quantity(
-            None if mark_cause else one_time_mark(float(f_usd), float(c_usd), self.share),  # type: ignore[arg-type]
+            None if mark_cause else one_time_mark(float(f), float(c), self.share),  # type: ignore[arg-type]
             Unit.COUNT, None, "D-L1-ONE-TIME-MARK",
-            [self._at("one_time_usd"), self._at("usd_per_reply")], mark_cause)  # fmt: skip
+            [self._at("one_time_seconds"), self._at("held_seconds_per_reply")],
+            mark_cause)  # fmt: skip
         return {
-            "one_time_usd": money,
             "one_time_seconds": seconds,
             "one_time_setups": [
-                {"id": s.id, "record": s.record, "profile": s.profile, "seconds": s.seconds,
-                 "usd": None if (r := self.prices(s.profile).rate) is None
-                 else usd(s.seconds, r)}
+                {"id": s.id, "record": s.record, "profile": s.profile, "seconds": s.seconds}
                 for s in sorted(setups.values(), key=lambda s: s.id)],
             "one_time_mark_replies": mark,
         }  # fmt: skip
@@ -1074,24 +964,21 @@ class _RowTree:
 
     def sessions(self) -> list[dict[str, object]]:
         """Each counted session's own figures, per reply and once."""
-        b, rate = self.baseline.usd, self.price.rate if self.price else None
+        b = self.baseline.seconds
         out: list[dict[str, object]] = []
         for f in self.row.figures:
-            spent = None if f.per_reply is None or rate is None else usd(f.per_reply, rate)
+            spent = f.per_reply
             # §4.2 #3, #5: the session's proving part, the held seconds less its generation
-            proving = None if rate is None or f.held is None or f.generation is None \
-                else usd((f.held - f.generation) / f.replies, rate)  # fmt: skip
+            proving = None if f.held is None or f.generation is None \
+                else (f.held - f.generation) / f.replies  # fmt: skip
             out.append({
                 "slot": f.session.slot, "run_id": f.session.run_id, "units": f.units,
                 "held_seconds_per_reply": f.per_reply,
                 "generation_seconds_per_reply": None if f.generation is None
                 else f.generation / f.replies,
-                "usd_per_reply": spent,
                 "total_multiple": None if spent is None or not b else spent / b,
                 "proving_multiple": None if proving is None or not b else proving / b,
                 "one_time_seconds": f.one_time_seconds,
-                "one_time_usd": f.one_time_usd(self.prices, self.row.profile)
-                if self.row.profile else None,
                 "cause": f.cause,
             })  # fmt: skip
         return out
@@ -1149,7 +1036,6 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
     position: int | None,
     baseline: Baseline,
     baseline_block: Mapping[str, object],
-    prices: Callable[[str], Price],
     scored: Mapping[str, object] | None,
     kl: Mapping[str, object] | None,
     tokens: int,
@@ -1160,10 +1046,10 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
     verifier_cpus: int | None,
     replies: int,
 ) -> dict[str, object]:
-    t = _RowTree(row, index, baseline, prices, tokens=tokens, tokens_ref=tokens_ref,
-                 share=share, standard=standard, verifier_cpus=verifier_cpus)  # fmt: skip
+    t = _RowTree(row, index, baseline, tokens=tokens, tokens_ref=tokens_ref, share=share,
+                 standard=standard, verifier_cpus=verifier_cpus)  # fmt: skip
     costs = t.costs()
-    cost = costs["usd_per_reply"]
+    cost = costs["held_seconds_per_reply"]
     assert isinstance(cost, dict)
     card = _at_pin(row.card, row.commit)
     batch = _batch_size(root, row.workload)
@@ -1175,7 +1061,6 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
         "commit": row.commit,
         "identity": row_identity(root, row.system),
         "profile": row.profile,
-        "price": t.price.block() if t.price else None,
         "checks": row.checks,
         "passed": row.passed,
         "position": position,
@@ -1245,7 +1130,7 @@ def _system_yaml(root: Path, system: str, *keys: str) -> object:
 
 
 def _rows(root: Path, release: str, level: object, rung: object, n: int,
-          stored: StoredFidelity, prices: Prices) -> list[_Row]:  # fmt: skip
+          stored: StoredFidelity) -> list[_Row]:  # fmt: skip
     """The rung's rows: each system run on it, its sessions, checks, petals and the figures of
     its counted sessions."""
     rung_id = str(field_of(rung, "id"))
@@ -1299,7 +1184,6 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
     if not isinstance(margin, int | float) or not isinstance(share, int | float):
         raise IProofsError(ErrorKind.CONFIG, f"level {level_id(level)} has no order.margin or "
                            "one_time_share")  # fmt: skip
-    prices = Prices(root, release)
     reference = root / "reference" / f"{release}.yaml"
     verifier_cpus = capture.verifier_cpus(load_yaml(reference) if reference.is_file() else {})
     runs = [RunView.read(p) for p in release_run_dirs(root, release)]
@@ -1313,10 +1197,10 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
         rung_id = str(field_of(rung, "id"))
         n = int_of(rung, "requests_per_session", 0)
         base = f"releases/{release}/board.json#/rungs/{ri}"
-        baseline_block, baseline, read = _baseline(root, runs, level, rung, base, prices, tokens)
+        baseline_block, baseline, read = _baseline(root, runs, level, rung, base, tokens)
         dates |= {r.run_id[:10] for r in read}
         stored = rung_bar(root, release, level, rung_id)
-        rows = _rows(root, release, level, rung, n, stored, prices)
+        rows = _rows(root, release, level, rung, n, stored)
         for r in rows:
             s = r.sessions
             dates |= {x.run_id[:10] for x in (*s.all, *s.archived, *(x for x, _ in s.ineligible))}
@@ -1332,7 +1216,7 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
         def tree(row: _Row, j: int, position: int | None) -> dict[str, object]:
             return _row_tree(row, index=f"{base}/rows/{j}", position=position,  # noqa: B023
                              baseline=baseline, baseline_block=baseline_block,  # noqa: B023
-                             prices=prices, scored=scored,  # noqa: B023
+                             scored=scored,  # noqa: B023
                              kl=kls[row.system],  # noqa: B023
                              tokens=tokens,
                              tokens_ref=tokens_ref, share=float(share), standard=standard,

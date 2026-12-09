@@ -1,4 +1,4 @@
-Each row runs on the hardware its publisher documents its own figures on, and is priced at the rental price of the [[held hardware]] for as long as it is held. The [[harness]] measures timing from outside the container [rather than trusting the system's own timers](repo:STANDARD.md#42-table-of-required-figures), and every system is held to the same [statement](/statement). Each model has its own table, and we never rank systems across models ([out of scope](repo:STANDARD.md#13-out-of-scope)): a 400B [[mixture of experts|mixture-of-experts]] model like Llama 4 Maverick and a dense 8B model have very different serving costs and proving scaling curves.
+Every prover row runs on one H200, whatever hardware its publisher measures on, and its cost is the [[held hardware]]'s GPU-seconds for as long as it is held. The [[harness]] measures timing from outside the container [rather than trusting the system's own timers](repo:STANDARD.md#42-table-of-required-figures), and every system is held to the same [statement](/statement). Each model has its own table, and we never rank systems across models ([out of scope](repo:STANDARD.md#13-out-of-scope)): a 400B [[mixture of experts|mixture-of-experts]] model like Llama 4 Maverick and a dense 8B model have very different serving costs and proving scaling curves.
 
 ## Fixed before the runs
 
@@ -24,7 +24,7 @@ Soundness and weight secrecy are [not tested](/checks#not-tested), because black
 A row with a required figure missing has no position: it is listed as Incomplete, with the figure and the reason, and the gap is ours to close ([required figures](repo:STANDARD.md#41-the-rule)). A figure that records made before STANDARD.md cannot give reads "not recorded before STANDARD.md", with the commit of the text in force.
 :::
 
-An exact-match proof certifies only [the committed copy's own greedy reply](/statement#integer-arithmetic), so the system must first generate every reply using that copy. [[multiple|Cost vs serving]] includes that generation: it divides the cost of a [[further reply]] by the cost of serving the same reply, both in USD. Beside it, [[proving vs serving|Proving vs serving]] leaves the generation out ([required figures](repo:STANDARD.md#42-table-of-required-figures)). Work done once, such as the commit call or a reused setup, is printed apart as [[one-time work]] in USD, never divided by the replies, with the number of replies after which it is at most 5 % of the total.
+An exact-match proof certifies only [the committed copy's own greedy reply](/statement#integer-arithmetic), so the system must first generate every reply using that copy. [[multiple|Cost vs serving]] includes that generation: it divides the cost of a [[further reply]] by the cost of serving the same reply, both in held GPU-seconds on H200s. Beside it, [[proving vs serving|Proving vs serving]] leaves the generation out ([required figures](repo:STANDARD.md#42-table-of-required-figures)). Work done once, such as the commit call or a reused setup, is printed apart as [[one-time work]] in held GPU-seconds, never divided by the replies, with the number of replies after which it is at most 5 % of the total.
 
 :::figure session
 :::
@@ -34,7 +34,7 @@ FlashProve generates replies through its [integer-model package](https://github.
 :::measured baselines
 :::
 
-The serving engine runs with its default settings and three flags, rather than custom tuning. It also serves the publisher's original release precision while provers run quantized copies, so the cost multiple reflects that difference too. Cost is the rental price of the hardware a job holds, for as long as it holds it, never weighted by how busy it was. Every prover runs on one H200, whatever hardware its publisher measures on. A GPU is priced per bound GPU-hour, a price that includes the host's share of CPU and memory, at the median on-demand list price of at least three named providers ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
+The serving engine runs with its default settings and three flags, rather than custom tuning. It also serves the publisher's original release precision while provers run quantized copies, so the cost multiple reflects that difference too. Cost is the GPU-seconds a job holds, for as long as it holds them, never weighted by how busy the GPU was; the host's CPUs and memory come with the GPU and are not counted apart. The serving baseline runs on H200s too and is counted per GPU, so each multiple is a ratio of GPU-seconds ([hardware](repo:STANDARD.md#46-the-hardware-a-row-runs-on)).
 
 ## Order and the glyph
 

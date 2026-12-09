@@ -184,7 +184,7 @@ class Level(Document):
     baseline: Baseline
     order: Order
     one_time_share: float  # §4.2 #8
-    release: str  # its runs' release; reference/<release>.yaml prices them (§4.6)
+    release: str  # its runs' release; reference/<release>.yaml holds their profiles (§4.6)
     fidelity: Fidelity
     kl: Kl
     rungs: tuple[Rung, ...]
@@ -665,7 +665,7 @@ def check_level(root: Path, level: Level, *, registry: SchemaRegistry | None = N
     if b.prompts < (b.warmup_batches + b.timed_batches) * max(b.ladder):
         problems.append("baseline.prompts is below (warmup + timed) x the largest rung (§4.5)")
     if not (root / "reference" / f"{level.release}.yaml").is_file():
-        problems.append(f"release: no reference/{level.release}.yaml prices the level's runs")
+        problems.append(f"release: no reference/{level.release}.yaml holds the level's profiles")
     for rung in level.rungs:
         problems += _rung_problems(root, level, rung, reg)
     path = beacon_file(root, level.id)

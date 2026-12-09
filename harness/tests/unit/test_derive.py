@@ -48,8 +48,7 @@ def worked_example() -> tuple[dict[str, QuantityTree], dict[str, QuantityTree]]:
     releases = [round(r * NS) for r in inputs["releases_s"]]
     metrics: dict[str, QuantityTree] = {k: q(k, v) for k, v in inputs["metrics"].items()}
     metrics |= scope_seconds(events, releases, run_json=RUN)
-    out = derive(metrics, price=inputs["price_usd_per_gpu_hour"], gpus=inputs["gpus"],
-                 params=inputs["active_parameters_per_token"],
+    out = derive(metrics, gpus=inputs["gpus"], params=inputs["active_parameters_per_token"],
                  bits=inputs["weight_bits"])  # fmt: skip
     return metrics, out
 
@@ -57,19 +56,16 @@ def worked_example() -> tuple[dict[str, QuantityTree], dict[str, QuantityTree]]:
 def derive(
     metrics: dict[str, QuantityTree],
     *,
-    price: float = 3.6,
     gpus: int = 1,
     params: float = 8e9,
     bits: float | None = 8.0,
     reference: bool = False,
 ) -> dict[str, QuantityTree]:
-    price_ref = "reference/v0.1.yaml#/cost/price_per_gpu_hour_usd"
     return derive_repetition(
         metrics,
         run_json=RUN,
         harness_version="0.1.0",
         gpus=gpus,
-        price=(price_ref, asserted(price, Unit.USD_PER_GPU_HOUR, price_ref)),
         active_parameters=(PARAMS_REF, asserted(params, Unit.COUNT, PARAMS_REF)),
         weight_bits=(
             BITS_REF,
@@ -86,8 +82,7 @@ GPUS_REF = f"{RUN}#/inputs/gpu_count"
 
 def test_gpu_seconds_per_token_x4() -> None:
     """D-GSPT = D-SPT x gpus, 0.0125 x 1 on the worked example and 0.0125 x 4 on a 4-GPU
-    profile (fixture values); D-COST-1K reads the same `inputs.gpu_count` pointer, so
-    0.0125 x 1,000 x 4 x 3.60 / 3,600 = 0.05."""
+    profile (fixture values)."""
     metrics, out = worked_example()
     assert out["gpu_seconds_per_token_prove.session"]["value"] == 0.0125
     x4 = derive(dict(metrics), gpus=4)
@@ -99,9 +94,6 @@ def test_gpu_seconds_per_token_x4() -> None:
         "derived",
     )
     assert gspt["source"]["inputs"] == [f"{RUN}#/metrics/seconds_per_token_prove.session", GPUS_REF]  # type: ignore[index]
-    cost = x4["cost_per_1k_tokens_prove.session"]
-    assert cost["value"] == pytest.approx(0.05, rel=1e-12)
-    assert cost["source"]["inputs"][2] == GPUS_REF  # type: ignore[index]
     spt = x4["seconds_per_token_prove.session"]
     inputs = [(f"{RUN}#/metrics/seconds_per_token_prove.session", spt),
               (GPUS_REF, asserted(4, Unit.COUNT, GPUS_REF))]  # fmt: skip
@@ -109,21 +101,28 @@ def test_gpu_seconds_per_token_x4() -> None:
 
 
 def test_gspt_without_gpu_count_is_absent() -> None:
-    """A CPU-only test profile records no GPU count: no D-GSPT-S, and D-COST-1K-S keeps its
-    two stored inputs and the profile's count (a run stored before 2026-11-09 recomputes so)."""
+    """A CPU-only test profile records no GPU count: no D-GSPT-S. A run prices nothing."""
     metrics, _ = worked_example()
     out = derive_repetition(
         metrics, run_json=RUN, harness_version="0.1.0", gpus=2,
-        price=("p", asserted(3.6, Unit.USD_PER_GPU_HOUR, "p")),
         active_parameters=(PARAMS_REF, asserted(8e9, Unit.COUNT, PARAMS_REF)),
         weight_bits=(BITS_REF, asserted(8.0, Unit.BIT_PER_WEIGHT, BITS_REF)),
         first_proof_tokens=("t", None),
     )  # fmt: skip
-    assert not [k for k in out if k.startswith("gpu_seconds")]
-    assert out["cost_per_1k_tokens_prove.session"]["value"] == pytest.approx(0.025, rel=1e-12)
-    source = out["cost_per_1k_tokens_prove.session"]["source"]
-    assert isinstance(source, dict)
-    assert len(source["inputs"]) == 2
+    assert not [k for k in out if k.startswith(("gpu_seconds", "cost_"))]
+
+
+def test_a_stored_cost_recomputes_with_the_profiles_gpus() -> None:
+    """A run stored before 2026-11-09 names two inputs of D-COST-1K-S (no GPU count): G4 takes
+    the profile's 2 GPUs, 0.0125 x 1,000 x 2 x 3.6 / 3,600 = 0.025 USD."""
+    spt = derive(worked_example()[0])["seconds_per_token_prove.session"]
+    price = asserted(3.6, Unit.USD_PER_GPU_HOUR, "p")
+    stored = {"value": 0.025, "unit": "USD/1k_token", "scope": "prove.session",
+              "grade": "derived", "null_reason": None,
+              "source": {"kind": "derivation", "ref": "derive:D-COST-1K-S@0.1.0",
+                         "inputs": ["s", "p"]}}  # fmt: skip
+    again = recompute(stored, [("s", spt), ("p", price)], 2)
+    assert again["value"] == pytest.approx(0.025, rel=1e-12)
 
 
 def test_worked_example() -> None:
@@ -193,7 +192,6 @@ def test_null_input_reason_propagates() -> None:
     out = derive(metrics)
     assert out["rate_prove.session"]["value"] is None
     assert out["rate_prove.session"]["null_reason"] == "setup_reused"
-    assert out["cost_per_1k_tokens_prove.session"]["null_reason"] == "setup_reused"
 
 
 def test_missing_input_is_missing_input() -> None:
@@ -315,7 +313,7 @@ def test_seconds_per_active_weight_bit_recorded_null_bits() -> None:
     null_bits = {**asserted(8.0, Unit.BIT_PER_WEIGHT, BITS_REF), "value": None,
                  "null_reason": "missing_input"}  # fmt: skip
     out = derive_repetition(
-        metrics, run_json=RUN, harness_version="0.1.0", gpus=1, price=("p", None),
+        metrics, run_json=RUN, harness_version="0.1.0", gpus=1,
         active_parameters=(PARAMS_REF, asserted(8e9, Unit.COUNT, PARAMS_REF)),
         weight_bits=(BITS_REF, null_bits), first_proof_tokens=("t", None),
     )  # fmt: skip

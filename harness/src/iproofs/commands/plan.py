@@ -66,13 +66,13 @@ def plan_check(args: argparse.Namespace) -> int:
     if plan.system is not None:
         for line in describe_limits(plan, measured.get(plan.system, {})):
             print(line)
-    costs = plan_cost(plan, root, registry)
+    costs = plan_cost(plan, root)
     for c in costs:
-        shown = (f"{c.seconds:g} s x {c.gpus} GPU x {c.usd_per_gpu_hour:g} USD/gpu_hour = "
-                 f"{c.usd:.2f} USD" if c.usd is not None else f"no cost: {c.reason}")  # fmt: skip
-        print(f"job {c.job} on {c.profile}: {shown}")
+        shown = (f"{c.seconds:g} s x {c.usd_per_hour:g} USD/hour = {c.usd:.2f} USD"
+                 if c.usd is not None else f"no cost: {c.reason}")  # fmt: skip
+        print(f"job {c.job} on {c.flavor}: {shown}")
     total, unpriced = total_usd(costs)
-    print(f"campaign: {total:.2f} USD over {len(costs) - unpriced} priced jobs; "
+    print(f"campaign estimate: {total:.2f} USD over {len(costs) - unpriced} priced jobs; "
           f"{unpriced} without a cost")  # fmt: skip
     problems = (job_problems(plan, root, registry, args.job) if args.job
                 else plan_problems(plan, root, registry, measured=measured))  # fmt: skip

@@ -58,7 +58,7 @@ Several open-source systems can now cryptographically prove that a language mode
 | Variable | Why published results diverge | How this benchmark controls it |
 |---|---|---|
 | **Model** | An 8B dense model vs a 400B mixture-of-experts model at a different precision | One ladder of open-weights models chosen by us, each pinned by public source and content hash, and one fixed request on every rung |
-| **Hardware** | Each team's own GPU, driver, and CPU setup | Named hardware profiles with full machine records, priced at the median list price of at least 3 providers |
+| **Hardware** | Each team's own GPU, driver, and CPU setup | One H200 for every prover row, named hardware profiles with full machine records |
 | **Timing rule** | "Proving time" may or may not include start-up, weight commitment, or batching | One timing rule, measured by our harness from outside the prover container |
 | **Claim** | One proof binds the weights, another samples activations, a third checks a single layer | A claim card per system, copied from the system's own documentation |
 
@@ -71,7 +71,7 @@ The first three differences can be standardized away. The fourth cannot: two sys
 
 For one fixed request (512 prompt tokens, then a 512-token greedy reply, every reply token checked) on one open-weights model, [STANDARD.md](STANDARD.md) answers three questions:
 
-1. **Cost.** How many times more proving a reply costs than serving the same reply without a proof, on the hardware each one holds, in USD; the whole proved reply, generation included, beside it.
+1. **Cost.** How many times more proving a reply costs than serving the same reply without a proof, on the hardware each one holds, in held GPU-seconds; the whole proved reply, generation included, beside it.
 2. **Checks.** Whether the proof stands up to six tests we run ourselves.
 3. **Fidelity.** How close the proved replies are to the publisher's own model.
 
@@ -92,7 +92,7 @@ Every number stored in this repository is one `quantity/1` object, so none appea
 ```jsonc
 {
   "value": …,                 // null only with a reason
-  "unit": "USD/request",      // one unit per quantity on every row and page
+  "unit": "gpu_s/request",    // one unit per quantity on every row and page
   "scope": "prove.session",   // which harness clock events bound it
   "grade": "derived",         // measured, derived or asserted
   "null_reason": null,
@@ -108,7 +108,7 @@ Every number stored in this repository is one `quantity/1` object, so none appea
 |---|---|
 | `measured` | recorded directly by our harness |
 | `derived` | computed in CI from a named formula |
-| `asserted` | a fixed input (for example, a GPU price) with its source and date |
+| `asserted` | a fixed input (for example, a model's parameter count) with its source and date |
 
 | Word | Use |
 |---|---|
@@ -154,7 +154,7 @@ Four criteria are computed from quoted facts in `systems/<name>/properties.yaml`
 flowchart LR
     L["Plan<br/>systems/&lt;name&gt;/plan.yaml"] --> H
     W["Workload<br/>model hash · prompt digest"] --> H
-    P["Hardware profile<br/>GPU · CPUs · price"] --> H
+    P["Hardware profile<br/>GPU · CPUs"] --> H
     H["iproofs run<br/>binds GPU and CPUs,<br/>checks the host"] --> A
     subgraph A["Adapter container · pinned commit"]
         direction LR
@@ -262,7 +262,7 @@ inference-proofs/
 ├── harness/        the iproofs Python package and its tests
 ├── systems/        one adapter per system (Dockerfile, system.yaml, claim.yaml, properties.yaml, plan.yaml)
 ├── workloads/      pinned models, prompt corpus, and serving records
-├── reference/      hardware profiles, prices, and rung plans
+├── reference/      hardware profiles and rung plans
 ├── results/        append-only run directories, one per run
 ├── releases/       frozen releases and their boards
 ├── preview/        development records for the next release and the script that builds their board

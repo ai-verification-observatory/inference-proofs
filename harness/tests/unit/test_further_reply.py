@@ -1,5 +1,5 @@
 """STANDARD.md §4.2 #1 to #11 as the derivation computes them, on hand-computed cases: the cost
-of a further reply pooled over sessions, its price in USD, the one-time work and its mark, the
+of a further reply pooled over sessions, the one-time work and its mark, the
 adapter's generation split and the two rates whose ratio is the total multiple."""
 
 import math
@@ -14,7 +14,6 @@ from iproofs.derive import (
     phases_within,
     pooled_per_reply,
     served_rate,
-    usd,
     whole_phases,
 )
 from iproofs.errors import IProofsError
@@ -40,12 +39,6 @@ def test_a_further_reply_runs_from_prove_start_to_the_last_reply() -> None:
         held_seconds(150 * NS, times, 2)
 
 
-def test_usd_is_held_seconds_at_the_hourly_rate() -> None:
-    """3,600 held seconds at 3.6 USD per GPU-hour are 3.6 USD; 42 are 0.042."""
-    assert usd(3600.0, 3.6) == 3.6
-    assert math.isclose(usd(42.0, 3.6), 0.042)
-
-
 def test_one_time_work_of_a_session() -> None:
     """Commit at 0 s, prove at 35 s, two GPUs: 70 held seconds; restoring a setup in 5 s adds
     10."""
@@ -56,7 +49,7 @@ def test_one_time_work_of_a_session() -> None:
 
 
 def test_the_one_time_mark() -> None:
-    """F = 0.07 USD, c = 0.042 USD a reply, s = 5 %: ceil(19 x 0.07 / 0.042) = ceil(31.67) = 32,
+    """F = 0.07 GPU-s, c = 0.042 GPU-s a reply, s = 5 %: ceil(19 x 0.07 / 0.042) = ceil(31.67) = 32,
     and at 32 replies F is at most 5 % of the total, at 31 it is not. At exactly 5 % (F = c =
     0.019, 19 replies) the factor is the rational 19, not a float above it. s = 10 %:
     ceil(9 x 0.07 / 0.042) = 15."""
@@ -93,8 +86,8 @@ def test_served_over_proved_is_the_held_time_ratio() -> None:
 
 def test_formula_ids_are_registered() -> None:
     assert {"D-L1-FURTHER", "D-L1-FURTHER-GENERATION", "D-L1-FURTHER-GENERATION-ADAPTER",
-            "D-L1-FURTHER-PROVING", "D-L1-FURTHER-PROVING-ADAPTER", "D-L1-USD", "D-L1-MULTIPLE",
-            "D-L1-PROVING-MULTIPLE", "D-L1-ONE-TIME", "D-L1-ONE-TIME-SECONDS",
+            "D-L1-FURTHER-PROVING", "D-L1-FURTHER-PROVING-ADAPTER", "D-L1-MULTIPLE",
+            "D-L1-PROVING-MULTIPLE", "D-L1-ONE-TIME-SECONDS",
             "D-L1-ONE-TIME-MARK", "D-L1-BASELINE", "D-L1-FURTHER-TOKENS", "D-L1-SERVED-RATE",
             "D-L1-CPU-PER-REPLY", "D-L1-CPUS-BUSY", "D-L1-HOST-MEMORY",
             "D-L1-VERIFY-PER-REPLY"} <= set(FORMULAS)  # fmt: skip

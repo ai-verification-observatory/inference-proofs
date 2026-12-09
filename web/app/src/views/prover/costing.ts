@@ -1,16 +1,16 @@
 /* Cost, the words and figures around its drawings: what the section covers, one-time work and one more proved reply in
-   USD (STANDARD.md §4.2 #1 to #8, §4.6), the notes under the parts of a reply, time to check, proof size, the price per
-   held unit, and the lines one fold down: from which reply the one-time work is a set share of the total, and the
+   held GPU-seconds (STANDARD.md §4.2 #1 to #8, §4.6), the notes under the parts of a reply, time to check, proof size,
+   and the lines one fold down: from which reply the one-time work is a set share of the total, and the
    device use during prove (#12). */
 
 import { val } from '../../card/model';
 import type { Figure } from '../../data/ip';
 import { type Ctx, figureOf } from './ctx';
-import { count, type Kind, num, plain, plural, sig, span } from './figures';
+import { count, type Kind, num, plain, plural, span } from './figures';
 import { fill } from './grading';
 
-/* a setup run every session loads, with its cost */
-export type Setup = { key: string; record: string; usd: string | null };
+/* a setup run every session loads, with its held GPU-seconds */
+export type Setup = { key: string; record: string; seconds: string };
 
 export type CostView = {
   /* what the section covers, between its two words of the glossary (the second only with a row) */
@@ -25,8 +25,6 @@ export type CostView = {
   sizeNote: string | null;
   /* §4.2 #14: the verifier inputs given once, outside proof size, each with its size */
   inputsNote: string | null;
-  /* the price per held unit the row's figures are priced at (§4.6), or why there is none */
-  price: { name: string; n: string | null; unit: string; nil: string | null };
   summary: string;
 };
 export function costView(c: Ctx): CostView {
@@ -38,17 +36,16 @@ export function costView(c: Ctx): CostView {
   const tile = (k: string): string | null => dc?.tiles.find((x) => x.k === k)?.note || null;
   const setups = s.once.setups;
   const sp = row?.split;
-  const p = s.price;
   return {
     covers: `${n ? ` · ${plural(n, 'session')}` : ''}${bound ? ` · ${bound} × ${gpu}` : ''}${row ? ' · ' : ''}`,
     ours: !!row,
     setups: setups.length
       ? {
           words: `including ${setups.length === 1 ? '1 reused setup run' : `${count(setups.length)} reused setup runs`} `,
-          list: setups.map((u) => ({ key: u.id, record: u.record, usd: u.usd == null ? null : num(u.usd, 'usd') })),
+          list: setups.map((u) => ({ key: u.id, record: u.record, seconds: num(u.seconds, 'gpus') })),
         }
       : null,
-    servedSub: val(r.serving.usd_per_reply) == null ? r.serving.cause || '' : dc?.served_note || '',
+    servedSub: val(r.serving.seconds) == null ? r.serving.cause || '' : dc?.served_note || '',
     routes: dc?.routes
       ? 'Generating and proving inside this system costs the total multiple; serving elsewhere and proving afterwards costs only the proving share (not benchmarked here).'
       : null,
@@ -59,12 +56,6 @@ export function costView(c: Ctx): CostView {
     verifyNote: tile('Verify time'),
     sizeNote: tile('Proof size'),
     inputsNote: inputsWords(row?.verifier_inputs ?? []),
-    price: {
-      name: p?.unit === 'USD/instance_hour' ? `${s.profile}, per instance-h` : `${gpu}, per GPU-h`,
-      n: p?.rate == null ? null : sig(p.rate),
-      unit: 'USD',
-      nil: p?.rate == null ? p?.cause || 'not priced' : null,
-    },
     summary: dc?.summary || 'Held time, hardware and serving',
   };
 }

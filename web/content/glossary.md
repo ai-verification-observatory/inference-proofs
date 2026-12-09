@@ -64,11 +64,11 @@ A control is a deliberately modified input (a negative control) that a working v
 
 ### Cost vs serving
 
-Cost vs serving is the ratio between what one more proved reply costs, generation included, and what serving the same reply without a proof costs at full load. Both sides are in USD per reply, each at the rental price of the [[held hardware]] it runs on: a [[further reply]] on the proving side, the [[serving baseline]] on the other. The held seconds behind each side sit one step down, under Cost on a system page. See [the cost rule](/checks#multiple) for details.
+Cost vs serving is the ratio between what one more proved reply costs, generation included, and what serving the same reply without a proof costs at full load. Both sides are in held GPU-seconds per reply on H200s: a [[further reply]] on the [[held hardware|held]] H200 on the proving side, the [[serving baseline]] counted per GPU of its serving profile on the other. See [the cost rule](/checks#multiple) for details.
 
 ### Device use
 
-What the hardware does during the `prove` call: mean GPU utilisation and peak GPU memory, CPU-seconds per reply, mean CPUs busy, peak host memory, and the CPU model. It shows which hardware does the work, so the price basis can be judged ([required figures](repo:STANDARD.md#42-table-of-required-figures)). It sits one step down, under Cost on a system page.
+What the hardware does during the `prove` call: mean GPU utilisation and peak GPU memory, CPU-seconds per reply, mean CPUs busy, peak host memory, and the CPU model. It shows how much of the held H200 and its host the prover uses ([required figures](repo:STANDARD.md#42-table-of-required-figures)). It sits one step down, under Cost on a system page.
 
 ### Exact match
 
@@ -112,7 +112,7 @@ FRI (Fast Reed-Solomon Interactive Oracle Proof of Proximity) is a protocol for 
 
 ### Further reply
 
-What one more proved reply costs once the [[one-time work]] is done: the held time from the start of the `prove` call to the last reply's proof, generation included, summed over the counted [[session]]s and divided by their replies, then priced in USD at the rental price of the [[held hardware]]. Cost vs serving is taken over it, split into generation and [[proving vs serving|proving]] under Cost on a system page ([the cost rule](/checks#multiple)).
+What one more proved reply costs once the [[one-time work]] is done: the held time from the start of the `prove` call to the last reply's proof, generation included, summed over the counted [[session]]s and divided by their replies, in GPU-seconds of the [[held hardware]]. Cost vs serving is taken over it, split into generation and [[proving vs serving|proving]] under Cost on a system page ([the cost rule](/checks#multiple)).
 
 ### Generation
 
@@ -148,7 +148,7 @@ The benchmark software (the Python package `iproofs`), which launches each syste
 
 ### Held hardware
 
-The hardware a job binds, and what it is priced on: its GPUs. Every prover row holds one H200, whatever its publisher measures on. Held seconds count every second the hardware is held, busy or not, so two GPUs held for one second are two held seconds. Extra GPUs on a rented host are listed, never priced ([price](repo:STANDARD.md#46-price-and-the-hardware-a-row-runs-on)).
+The hardware a job binds, and what its cost counts: its GPUs. Every prover row holds one H200, whatever its publisher measures on. Held seconds count every second the hardware is held, busy or not, so two GPUs held for one second are two held GPU-seconds. Extra GPUs on a rented host are listed, never counted ([hardware](repo:STANDARD.md#46-the-hardware-a-row-runs-on)).
 
 ### Incomplete
 
@@ -216,7 +216,7 @@ The unique polynomial, linear in each individual variable, that agrees with a ta
 
 ### Multiple
 
-A cost in USD divided by the serving baseline's USD per reply at full load. Two are printed: Proving vs serving, the proving part of a [[further reply]], which a row is ranked by, and Cost vs serving, the whole further reply with generation included, printed beside it. A row ranks above another only when its proving multiple is at most 0.9 times the other's and its highest session is below the other's lowest ([order rule](/checks#order)).
+A cost in held GPU-seconds per reply divided by the serving baseline's GPU-seconds per reply at full load. Two are printed: Proving vs serving, the proving part of a [[further reply]], which a row is ranked by, and Cost vs serving, the whole further reply with generation included, printed beside it. A row ranks above another only when its proving multiple is at most 0.9 times the other's and its highest session is below the other's lowest ([order rule](/checks#order)).
 
 ### Next step
 
@@ -244,7 +244,7 @@ Whether the proved copy of a model computes with integers, fixed-point numbers (
 
 ### One-time work
 
-Work a system does once, whatever the request, that every later reply reuses: committing to the weights, and a setup run a session reuses. It is printed apart in USD, its held seconds one step down, never divided by the replies, with the number of replies after which it is at most 5 % of the total ([the cost rule](/checks#multiple)).
+Work a system does once, whatever the request, that every later reply reuses: committing to the weights, and a setup run a session reuses. It is printed apart in held GPU-seconds, never divided by the replies, with the number of replies after which it is at most 5 % of the total ([the cost rule](/checks#multiple)).
 
 ### Operator
 
@@ -296,7 +296,7 @@ The software that generates a proof (and, by extension, the party running it). T
 
 ### Proving vs serving
 
-The proving part of a [[further reply]] (the further reply less its generation) in USD, divided by the [[serving baseline]]'s USD per reply. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. The figure a row is ranked by, with Cost vs serving printed beside it ([the cost rule](/checks#multiple)).
+The proving part of a [[further reply]] (the further reply less its generation) in held GPU-seconds, divided by the [[serving baseline]]'s GPU-seconds per reply. It reads what proving costs once the reply's tokens exist, and depends on how many replies one proof covers, which the row states. The figure a row is ranked by, with Cost vs serving printed beside it ([the cost rule](/checks#multiple)).
 
 ### Publisher
 
@@ -360,7 +360,7 @@ A bit-length measure of how hard it is for a cheating prover to get a false proo
 
 ### Serving baseline
 
-What serving the benchmark request costs without a proof, in USD per reply, using the model publisher's release at [full load](/checks#multiple) on the fewest H200 GPUs that hold it. Its GPU-seconds per reply sit one step down.
+What serving the benchmark request costs without a proof, in GPU-seconds per reply counted per GPU, using the model publisher's release at [full load](/checks#multiple) on the fewest H200 GPUs that hold it.
 
 ### Session
 
@@ -404,7 +404,7 @@ The basic unit of text a language model processes, typically a word or subword r
 
 ### Tokens per second
 
-The request's 512 reply tokens divided by the held seconds one reply takes, reported per GPU (`tokens/s per GPU`, with the GPU model named). A row's proved rate over [[further reply|further replies]] and its model's served rate from the [[serving baseline]] at full load are each taken on the hardware they hold. On the same GPU at the same price, dividing the served rate by the proved rate gives [[cost vs serving|Cost vs serving]]. Because raw rates depend on the hardware, they are never used to rank systems.
+The request's 512 reply tokens divided by the held seconds one reply takes, reported per GPU (`tokens/s per GPU`, with the GPU model named). A row's proved rate over [[further reply|further replies]] and its model's served rate from the [[serving baseline]] at full load are each taken on the hardware they hold. Both run on H200s, so dividing the served rate by the proved rate gives [[cost vs serving|Cost vs serving]]. Because raw rates depend on the hardware, they are never used to rank systems.
 
 ### Trust assumptions
 

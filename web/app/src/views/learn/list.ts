@@ -27,7 +27,7 @@ export function stepList(ip: IP): Step[] {
       lit: ['prompt', 'model', 'reply'],
       brk: [['prompt', 'reply']],
       mark: 'model',
-      nil: (c) => !has(c.sv.usd_per_reply),
+      nil: (c) => !has(c.sv.seconds),
     },
     {
       id: 'statement',
@@ -75,7 +75,7 @@ export function stepList(ip: IP): Step[] {
       lit: ['once', 'model'],
       brk: [['once', 'once']],
       born: ['once'],
-      nil: (c) => !has(c.s.once.usd),
+      nil: (c) => !has(c.s.once.seconds),
     },
     {
       id: 'proof-size',
@@ -158,7 +158,7 @@ export function stepList(ip: IP): Step[] {
       mark: 'model',
       lit: ['model'],
       brk: [['model', 'model']],
-      nil: (c) => !has(c.sv.usd_per_reply),
+      nil: (c) => !has(c.sv.seconds),
     },
     { id: 'card', ch: 5, title: 'Reading the card', final: true, lit: [], brk: [] },
   ];

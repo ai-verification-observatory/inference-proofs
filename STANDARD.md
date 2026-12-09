@@ -45,7 +45,7 @@ Why: `systems/fake` (a keyed hash over the loaded weights) passes all six checks
 - **Request.** 512 prompt tokens, then a 512-token greedy reply. End-of-sequence tokens do not stop generation (`ignore_eos`). Every reply token is checked by the verifier.
 - **Session.** One cold-start job: fresh container, weights fetched and checked against their digest, `setup` (or a stored setup restored), `commit`, then one `prove` call given all `N` requests at once.
 - **Slot.** Each rung has 3 slots. Slot `k` proves prompts `[(k−1)·N, k·N)` of the rung's prompt stream.
-- **Held hardware.** The GPUs a job binds (§4.6). Extra GPUs on a rented host are listed, never priced.
+- **Held hardware.** The GPUs a job binds (§4.6). Extra GPUs on a rented host are listed, never counted.
 - **Prover identity.** What decides the proof (§11.1).
 - **Release (of a model).** The trainer's published weights, or a public copy of them pinned by revision with every file's sha256 recorded, where the trainer's repository is gated. The copy is named on the rung page.
 - **Reference.** The release run greedily in the reference engine (§7.1).
@@ -91,15 +91,15 @@ All timing comes from the harness monotonic clock. A proof is released when the 
 
 | # | Figure | Definition | Unit, scope | Why |
 |---|---|---|---|---|
-| 1 | Cost of a further reply `c` | Held-hardware seconds from the start of `prove` to the release of the session's last reply, over its `N` replies. Pooled over sessions: Σ held seconds ÷ Σ replies. Generation included wherever it happens (§4.3). Fixed work inside `prove` (weight or key load) is charged to `c`, so `N` prints with `c`; where the adapter marks it, it moves to `F`. | `gpu_s/request`, and USD/reply; scope `prove.session`; range, `n` | What a provider pays per reply once the one-time work exists |
+| 1 | Cost of a further reply `c` | Held-hardware seconds from the start of `prove` to the release of the session's last reply, over its `N` replies. Pooled over sessions: Σ held seconds ÷ Σ replies. Generation included wherever it happens (§4.3). Fixed work inside `prove` (weight or key load) is charged to `c`, so `N` prints with `c`; where the adapter marks it, it moves to `F`. | `gpu_s/request`; scope `prove.session`; range, `n` | The hardware time a reply takes once the one-time work exists |
 | 2 | Generation part | Held seconds spent writing the reply's tokens, per reply (§4.3). | same as 1 | Separates serving from proving |
 | 3 | Proving part | `c` less generation | same as 1 | What proving adds once the tokens exist |
-| 4 | Total multiple | `c_USD / b_USD` (§4.5) | ratio; range over the same `b` | Cost of a proved reply, generation included, relative to serving; printed beside the ranking figure, it orders nothing |
-| 5 | Proving multiple | proving part in USD ÷ `b_USD` | ratio; range | The headline and the ranking figure (§9): what proving adds once the reply exists, for a provider who serves elsewhere and proves afterwards |
+| 4 | Total multiple | `c / b` (§4.5), both in held GPU-seconds per reply | ratio; range over the same `b` | Cost of a proved reply, generation included, relative to serving; printed beside the ranking figure, it orders nothing |
+| 5 | Proving multiple | proving part ÷ `b` | ratio; range | The headline and the ranking figure (§9): what proving adds once the reply exists, for a provider who serves elsewhere and proves afterwards |
 | 6 | Proving batch | The workload's `shape.batch_size` | count | The proving part depends on it |
-| 7 | One-time work `F` | Held seconds from the start of `commit` to the start of `prove` (the commit call and the harness taking its files). With a stored setup: add the setup job's held seconds priced at its own profile's rate, and the restore time × held units. `info` and `setup` calls of the session are outside. Never divided by `N`. | `gpu_s`, scope `commit`; USD; mean, range, `n` | Work done once per pin and model, reused by every reply |
-| 8 | One-time mark | Fewest replies at which `F` is at most `one_time_share` (0.05) of the total: `ceil((1 − s)/s × F / c)`, `F` the mean over sessions and `c` pooled, both in USD | count | When `F` stops mattering |
-| 9 | Baseline `b` | §4.5 | `gpu_s/request`, USD/reply; one run, no range | The denominator |
+| 7 | One-time work `F` | Held seconds from the start of `commit` to the start of `prove` (the commit call and the harness taking its files). With a stored setup: add the setup job's held seconds and the restore time × held units. `info` and `setup` calls of the session are outside. Never divided by `N`. | `gpu_s`, scope `commit`; mean, range, `n` | Work done once per pin and model, reused by every reply |
+| 8 | One-time mark | Fewest replies at which `F` is at most `one_time_share` (0.05) of the total: `ceil((1 − s)/s × F / c)`, `F` the mean over sessions and `c` pooled, both in held GPU-seconds | count | When `F` stops mattering |
+| 9 | Baseline `b` | §4.5, counted per GPU of its serving profile | `gpu_s/request`; one run, no range | The denominator |
 | 10 | Proved rate | `512 / c` (pooled), range from the extreme sessions | `token/gpu_s` | Throughput in the prover's own unit |
 | 11 | Served rate | `512 / b` | `token/gpu_s`, one run | Served ÷ proved equals the total multiple |
 | 12 | Device use | During `prove`: mean GPU utilisation (NVML `utilization.gpu`, the share of each sample period with any kernel running, an upper bound on use; 20 Hz, time-weighted), peak GPU memory (NVML), CPU-seconds per reply (the job cgroup's `cpu.stat usage_usec` over the call), mean CPUs busy (CPU-seconds ÷ call seconds), peak host memory (the job cgroup's anonymous memory sampled at 20 Hz during the call), CPU model | %, MiB, `cpu_s/request`, count, GiB; mean, min, max, `n` | Shows how much of the held H200 and its host the prover uses (§4.6) |
@@ -133,11 +133,10 @@ Figures 18 to 20 and the claim card are copied from the publisher's documents at
 - Batches run one after another, each submitted when the previous one's last reply arrives; the timed span runs from the last warm-up reply to the last timed reply, on the harness clock. Engine start-up and the warm-up batch are excluded. `r_c` = 3·`c` replies ÷ (timed span × GPUs). Full load is the lowest `c` with `r_c ≥ 0.95 × max r`. If that is the top of the ladder, the rate was still rising: the rung has no baseline ("not saturated") until the ladder grows. `b = 1 / r` at full load.
 - Why: the multiple compares against an engine a provider would actually run, at the load where it is cheapest per reply.
 
-### 4.6 Price and the hardware a row runs on
+### 4.6 The hardware a row runs on
 
-- **Price.** Cost is the rental price of the held hardware for as long as it is held, never weighted by utilisation. A GPU profile is priced per bound GPU-hour at the median on-demand list price of at least 3 named providers for that GPU and form factor; that price includes the host's share of CPU and memory, which are not priced again. An offer for `g` GPUs counts as its price ÷ `g`; the median of an even count is the mean of the two middle readings. The price basis and its read date live in `reference/<release>.yaml`. A new price reading reruns nothing: USD figures are recomputed.
-- **Multiples are taken in USD.** Prover and baseline on the same GPU at the same price give the same multiple as the GPU-seconds ratio. Cost parts print in one unit for every row on a rung: USD per reply, with held seconds and the hardware named one step down.
-- **One machine.** Every prover row runs on `prover-h200-hosted`, one H200, whatever hardware its publisher measures on. A prover that works on the CPUs still holds the H200 and is priced for it; device use (§4.2 #12) shows how much of the hardware it used. Why: the machine is fixed for every row, as it already is within a class (zkvm-inference's publisher measures on an L40S); a machine chosen per prover would tune each prover, and fairness would then require searching every prover's best hardware.
+- **Cost is held GPU-seconds.** The bound GPUs × the seconds they are held, never weighted by utilisation. The host's CPUs and memory come with the GPU and are not counted apart. Provers and baselines all run on H200s, so a multiple is a ratio of GPU-seconds. Cost parts print in GPU-seconds for every row, with the hardware named one step down.
+- **One machine.** Every prover row runs on `prover-h200-hosted`, one H200, whatever hardware its publisher measures on. A prover that works on the CPUs still holds the H200 and is charged for it; device use (§4.2 #12) shows how much of the hardware it used. Why: the machine is fixed for every row, as it already is within a class (zkvm-inference's publisher measures on an L40S); a machine chosen per prover would tune each prover, and fairness would then require searching every prover's best hardware.
 - **Profiles** (`reference/<release>.yaml`):
 
 | Profile | Hardware | Use |
@@ -331,7 +330,7 @@ A CPU test shows each on fixtures:
 
 ### 10.2 Cost estimate and time limits
 
-From the probe: seconds per call, held units, the price (§4.6), so each job's cost is written as seconds × rate, and the whole campaign's sum. Every time limit, per call (`time_limits_s` in `systems/<name>/plan.yaml`, per profile) and per job, is a hang guard of at least 3 times the slowest measured call on that machine class, set again when the machine changes. The harness has no default call limit: each comes from the plan. A job that cannot save partial results gets the platform's maximum.
+From the probe: seconds per call and held units. A job's cost estimate is its seconds × the platform's list rate for its flavor (`docs/runbooks/hf-jobs.md`), and the campaign's is the sum: a planning number, never a figure. Every time limit, per call (`time_limits_s` in `systems/<name>/plan.yaml`, per profile) and per job, is a hang guard of at least 3 times the slowest measured call on that machine class, set again when the machine changes. The harness has no default call limit: each comes from the plan. A job that cannot save partial results gets the platform's maximum.
 
 ### 10.3 What a change would void
 
@@ -394,7 +393,6 @@ Each stored output keys on the calls that made it: a setup on its own calls; ses
   - an image rebuild over the same base;
   - a harness, board or site change: figures are recomputed from stored records. A change to how a record is captured (clock, release watcher, samplers, trace) lists the stored records it affects; those records keep counting and print the difference as a note (§11.4). Merge accepts parts made at different harness commits;
   - reading a new figure from stored records, including upstream's raw output;
-  - a new price reading;
   - editing a claim card, the properties file, a README, or level text outside the constants of §3 to §9;
   - relabelling, renaming, reformatting.
 
@@ -430,7 +428,7 @@ A record made before this standard has no log of keyed calls: it is keyed on its
 ## 12. Publication
 
 - Every number carries unit, timing scope, grade (`measured`, `derived` or `asserted`) and source, and is null only with a reason. A system page shows scope and `n` with it. The ladder, Compare and share cards print a figure with its unit alone, its labels in its title.
-- One unit per quantity on every row and page; money in USD.
+- One unit per quantity on every row and page; cost in held GPU-seconds.
 - Ranges and `n`, never a single best run. A failed run is recorded with its exit code and last lines. Nothing is rounded to another value; a measured zero prints as 0.
 - Every derived number is computed by `iproofs.derive` from stored records and recomputed by CI.
 - Stored records are never edited or removed; a correction is a new record. Large files live outside git by digest.
@@ -450,7 +448,6 @@ Gates that protect a number:
 - documents valid against their schemas; claim cards and properties files quoted at the pin;
 - no secrets, hosts or personal data;
 - prompts from the stored beacon round;
-- the price recomputed from its providers;
 - serving engine flags and precision rules;
 - records append-only;
 - site data equals what the harness writes from stored records;

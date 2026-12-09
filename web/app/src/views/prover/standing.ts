@@ -1,5 +1,5 @@
 /* The head of a prover's page: the standing as the title, the card's own figure (the total multiple, STANDARD.md §4.2
-   #4) restated with what the card does not print (its n, its range, its parts in USD), the proving multiple one size
+   #4) restated with what the card does not print (its n, its range, its parts in GPU-seconds), the proving multiple one size
    down with the replies a proof covers, the figures an incomplete row lacks, the stated security level beside the
    position (§9), then the facts. */
 import type { BoardSystem } from '../../app/board';
@@ -72,20 +72,20 @@ export type HeadView = {
   /* why serving has no figure, under each multiple */
   cause: string | null;
   per: string;
-  /* the parts of a further reply, in USD */
+  /* the parts of a further reply, in held GPU-seconds */
   sum: string | null;
   rate: string | null;
 };
 export function headView(c: Ctx): HeadView {
   const { s, gpu } = c;
   const r = s.rungRef;
-  const served = val(r.serving.usd_per_reply);
-  const gen = val(s.generation_usd);
-  const prov = val(s.proving_usd);
+  const served = val(r.serving.seconds);
+  const gen = val(s.generation_s);
+  const prov = val(s.proving_s);
   const tps = val(s.tokens_per_s);
   const parts =
     gen != null && prov != null && served != null
-      ? `${num(gen, 'usd')} USD generation + ${num(prov, 'usd')} USD proving, vs. ${num(served, 'usd')} USD serving`
+      ? `${num(gen, 'gpus')} GPU-s generation + ${num(prov, 'gpus')} GPU-s proving, vs. ${num(served, 'gpus')} GPU-s serving`
       : null;
   return {
     standing: standingWords(s),
