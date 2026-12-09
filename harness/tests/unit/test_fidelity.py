@@ -1,10 +1,9 @@
-"""RFC-0018 FI-3 to FI-6: matched prefix, the sign-flip test, the bar and the row states."""
+"""STANDARD.md §7.2, §7.3 and §8.4: matched leading tokens, the sign-flip test, the bar, the
+row states and the step tests, from hand-built replies and from the stored fidelity runs."""
 
 import hashlib
 import itertools
 import json
-import math
-import struct
 from pathlib import Path
 
 import pytest
@@ -13,29 +12,25 @@ from iproofs.fidelity import (
     NOT_RESOLVED,
     NOT_RUN,
     ControlResult,
-    Header,
     SignFlipRule,
     Threshold,
     build_fidelity,
     choose_bar,
     kl_quantity,
     matched_prefix,
-    mean_kl_against_base,
     pair_seed,
     parse_kl,
-    read_kl_base,
     row_replies,
-    run_slots,
+    rung_bar,
     score_control,
     score_row,
-    scored_texts,
     session_replies,
     sign_flip_p,
     step_tests,
+    stored_controls,
     thresholds,
-    with_steps,
 )
-from iproofs.schema import SchemaRegistry
+from iproofs.level import load_level
 
 ROOT = Path(__file__).resolve().parents[3]
 RANDOMNESS = "ab" * 32
@@ -203,7 +198,7 @@ def test_step_test_scaling_hand_counted() -> None:
 
 
 def test_step_test_is_paired_by_prompt() -> None:
-    """FI-4 pairs by prompt (L1.yaml `paired-sign-flip`). Controls a = b = [10, 0, 4]: sums
+    """§7.3 pairs by prompt (L1.yaml `paired-sign-flip`). Controls a = b = [10, 0, 4]: sums
     [20, 0, 8], T = 28 / 6. The row [11, 1, 5] is one token above both controls on every
     prompt: d = 2 s - (a + b) = [2, 2, 2], only the observed vector reaches 6, p = 1 / 8. The
     unpaired test against the fixed T (d = 6 s - 28 = [38, -22, 2], observed 18) counts the
@@ -254,7 +249,7 @@ def test_thresholds_name_the_level_controls() -> None:
     assert none["green"].value is None
 
 
-def test_document_validates_and_carries_the_states() -> None:
+def test_document_carries_the_states() -> None:
     specs = [
         ({"id": "reference-2", "kind": "honest", "recipe": "rerun"}, replies([512] * N)),
         (
@@ -264,30 +259,14 @@ def test_document_validates_and_carries_the_states() -> None:
         ({"id": "q2_k", "kind": "damaged", "recipe": "quantize"}, replies([10] * N)),
         ({"id": "smaller-model", "kind": "damaged", "recipe": "other_model"}, None),
     ]
-    header = Header(
-        {"id": "L1", "digest": "sha256:" + "1" * 64},
-        "llama-3.1-8b",
-        "sha256:" + "2" * 64,
-        {
-            "tool": "llama.cpp",
-            "repo": "ggml-org/llama.cpp",
-            "commit": "cd959bae99ff4bed22bef2604f45241c09bbb8c8",
-            "image": "local/ref-fidelity@sha256:" + "3" * 64,
-        },
-        "results/v1.0/fidelity/llama-3.1-8b/reference.jsonl",
-        "sha256:" + "4" * 64,
-        1,
-    )
     doc = build_fidelity(
-        header,
         RULE,
         REFERENCE,
         [(spec, r, None if r else "no replies", None) for spec, r in specs],
         {"sash": replies([512] * N), "flashprove": None},
+        engine={"tool": "llama.cpp"},
         missing_cause={"flashprove": NOT_RUN},
     )
-    registry = SchemaRegistry.from_tree(ROOT / "schema")
-    assert registry.errors("fidelity/1", json.loads(json.dumps(doc))) == []
     assert doc["bar"] == {"control": "q2_k", "mean_prefix": 10.0}
     rows = doc["rows"]
     assert isinstance(rows, dict)
@@ -295,20 +274,12 @@ def test_document_validates_and_carries_the_states() -> None:
     controls = doc["controls"]
     assert isinstance(controls, list)
     assert [c["status"] for c in controls] == ["ok", "ok", "ok", "failed"]
-    # T_green = (15 * 512 + 15 * 480) / 30 = 496; no Q4_K_M on this rung: no T_upper
-    assert doc["slots"] == 1
+    # T_green = (512 + 480) / 2 = 496; no Q4_K_M on this rung: no T_upper
     assert doc["steps"]["green"]["value"] == 496.0  # type: ignore[index]
     assert doc["steps"]["upper"]["value"] is None  # type: ignore[index]
     tests = rows["sash"]["step_tests"]
-    assert (tests["green"]["p"], tests["upper"]) == (1 / 2**15, None)  # d = 480 on every prompt
+    assert (tests["green"]["p"], tests["upper"]) == (1 / 2**15, None)  # d = 32 on every prompt
     assert rows["flashprove"]["step_tests"] is None
-    # a record scored before the step tests existed gets the same ones from its stored scores
-    stored = {k: v for k, v in doc.items() if k not in ("slots", "steps")}
-    stored["rows"] = {
-        system: {k: v for k, v in row.items() if k != "step_tests"} for system, row in rows.items()
-    }
-    assert with_steps(stored, [spec for spec, _ in specs], 1, RANDOMNESS) == doc
-    assert with_steps(doc, [], None, RANDOMNESS) == doc  # one that holds them is left as it is
 
 
 def test_kl_quantity_labels() -> None:
@@ -322,7 +293,7 @@ def test_kl_quantity_labels() -> None:
 
 
 def test_row_replies_join_proofs_and_order_slots() -> None:
-    """FI-6: a request's proofs join in record order; slot k answers prompts [(k-1)N, kN)."""
+    """§7.2: a request's proofs join in record order; slot k answers prompts [(k-1)N, kN)."""
 
     def run(first: int) -> dict[str, object]:
         return {"proofs": [
@@ -344,63 +315,39 @@ def test_row_replies_join_proofs_and_order_slots() -> None:
     assert row_replies({1: [[1], [2]]}, 2, 2) is None  # slot 2 has no session
 
 
-def kl_base_file(path: Path, records: list[tuple[float, float, list[int]]], n_vocab: int) -> None:
-    """A llama.cpp `--kl-divergence-base` file: n_ctx 4 (one scored position per chunk), one
-    chunk per record, each record two float32 then the codes padded to an even count."""
-    n_ctx, n_chunk = 4, len(records)
-    data = b"_logits_" + struct.pack("<Iii", n_ctx, n_vocab, n_chunk)
-    data += struct.pack(f"<{n_ctx * n_chunk}i", *range(10, 10 + n_ctx * n_chunk))
-    for scale, min_lp, codes in records:
-        padded = codes + [0] * (2 * ((n_vocab + 1) // 2) - n_vocab)
-        data += struct.pack("<ff", scale, min_lp) + struct.pack(f"<{len(padded)}H", *padded)
-    path.write_bytes(data)
-
-
-def test_kl_against_a_llama_cpp_base_file(tmp_path: Path) -> None:
-    """The base holds p = (1/2, 1/4, 1/4) twice: scale ln 2, min -2 ln 2, codes (1, 0, 0). A
-    uniform copy gives KL = 1/2 ln(3/2) + 1/2 ln(3/4) = 0.0588915; a copy equal to the base
-    gives 0 (to float16 rounding). Mean over the two scored tokens: 0.0294457."""
-    ln2 = math.log(2)
-    path = tmp_path / "kl-base.kld"
-    kl_base_file(path, [(ln2, -2 * ln2, [1, 0, 0])] * 2, 3)
-    uniform = struct.pack("<3e", *[-1.0] * 3)
-    same = struct.pack("<3e", -ln2, -2 * ln2, -2 * ln2)
-    mean, count = mean_kl_against_base(path, lambda c: [uniform, same][c])
-    assert count == 2
-    assert abs(mean - (0.5 * math.log(1.5) + 0.5 * math.log(0.75)) / 2) < 2e-4
-    base = read_kl_base(path)
-    assert (base.first, base.scored) == (2, 1)
-    assert scored_texts(base, 1) == [[1, 11, 12, 13], [1, 15, 16, 17]]
-    with pytest.raises(ValueError, match="float16"):
-        mean_kl_against_base(path, lambda c: uniform + uniform)
-
-
 def test_a_controls_part_supplies_the_controls_a_vllm_run_left_out(tmp_path: Path) -> None:
-    """FI-9: the quantize controls a vLLM run records as not run take the controls part's
+    """§7.1: the quantize controls a vLLM run records as not run take the controls part's
     outcome; a control neither ran keeps the vLLM run's cause."""
-    import json  # noqa: PLC0415
-    from types import SimpleNamespace  # noqa: PLC0415
-
-    from iproofs.commands.fidelity import _controls  # noqa: PLC0415
-
     (tmp_path / "replies").mkdir()
     for ident in ("reference-2", "q8_0"):
         (tmp_path / "replies" / f"{ident}.jsonl").write_text("[1, 2]\n")
     ok = {"status": "ok", "cause": None}
     (tmp_path / "status.json").write_text(json.dumps({"controls": {"reference-2": ok}}))
     (tmp_path / "status-controls.json").write_text(json.dumps({"controls": {"q8_0": ok}}))
-    record = {"not_run": {"q8_0": "run in llama.cpp by the controls part",
-                          "drop": "not run: the 16-bit file in llama.cpp"}}  # fmt: skip
-    rung = SimpleNamespace(controls=[
-        SimpleNamespace(id="reference-2", kind="honest", recipe="rerun"),
-        SimpleNamespace(id="q8_0", kind="honest", recipe="quantize"),
-        SimpleNamespace(id="drop", kind="damaged", recipe="drop_blocks"),
-    ])  # fmt: skip
+    not_run = {"q8_0": "run in llama.cpp by the controls part",
+               "drop": "not run: the 16-bit file in llama.cpp"}  # fmt: skip
+    controls = [{"id": "reference-2", "kind": "honest", "recipe": "rerun"},
+                {"id": "q8_0", "kind": "honest", "recipe": "quantize"},
+                {"id": "drop", "kind": "damaged", "recipe": "drop_blocks"}]  # fmt: skip
     got = {spec["id"]: (replies, cause) for spec, replies, cause, _ in
-           _controls(rung, tmp_path, "results/x", record)}  # type: ignore[arg-type]  # fmt: skip
+           stored_controls(tmp_path, controls, "results/x", not_run)}  # fmt: skip
     assert got["reference-2"] == ([[1, 2]], None)
     assert got["q8_0"] == ([[1, 2]], None)
     assert got["drop"] == (None, "not run: the 16-bit file in llama.cpp")
+
+
+def test_the_8b_records_give_the_stored_bar_and_controls() -> None:
+    """The stored 8B run records, scored in memory, give the bar, the controls' scores and the
+    step thresholds the archived fidelity.json of 2026-11-12 holds."""
+    stored = rung_bar(ROOT, "v1.0", load_level(ROOT, "L1"), "llama-3.1-8b")
+    assert stored.fidelity is not None
+    doc = stored.fidelity.document([])
+    archived = json.loads((ROOT / "results/v1.0/fidelity/llama-3.1-8b/fidelity.json").read_text())
+    assert doc["bar"] == archived["bar"]
+    assert [(c["id"], c["status"], c["scores"]) for c in doc["controls"]] == [  # type: ignore[attr-defined]
+        (c["id"], c["status"], c["scores"]) for c in archived["controls"]
+    ]
+    assert [t["p"] for t in doc["bar_tests"]] == [t["p"] for t in archived["bar_tests"]]  # type: ignore[attr-defined]
 
 
 def test_honest_q8_0_is_shown_above_t_upper_on_the_8b_rung() -> None:
@@ -408,8 +355,9 @@ def test_honest_q8_0_is_shown_above_t_upper_on_the_8b_rung() -> None:
     a row, are shown above T_upper, the Q8_0 and Q4_K_M midpoint. Paired by prompt, d_i =
     q8_i - q4_i and p = 8 / 2^15; the unpaired test against a fixed T gave p = 0.21, so an
     honest 8-bit copy could not reach amber in part."""
-    doc = json.loads((ROOT / "results/v1.0/fidelity/llama-3.1-8b/fidelity.json").read_text())
-    scores = {c["id"]: tuple(c["scores"]) for c in doc["controls"]}
+    stored = rung_bar(ROOT, "v1.0", load_level(ROOT, "L1"), "llama-3.1-8b")
+    assert stored.fidelity is not None
+    scores = {c.id: c.scores for _, c in stored.fidelity.controls}
     specs = [
         {"id": "reference-2", "kind": "honest", "recipe": "rerun"},
         {"id": "q8_0", "kind": "honest", "recipe": "quantize", "type": "Q8_0"},
@@ -420,21 +368,3 @@ def test_honest_q8_0_is_shown_above_t_upper_on_the_8b_rung() -> None:
     found = step_tests("q8_0", scores["q8_0"], thresholds(pairs, 15), RULE)["upper"]
     assert found is not None
     assert (found.method, found.p) == ("exact", 8 / 2**15)
-
-
-def test_run_slots_counts_every_part_and_no_vllm_run() -> None:
-    """FM-5's guard: the highest llama.cpp slot count over the rung's run records; a vLLM record
-    gives no count, since its entrypoint sends every prompt in one generate call, whatever
-    `slots` says.
-    The stored Maverick records say `slots: 1` for the vLLM run and 16 for its controls."""
-    llama = {"engine": {"tool": "llama.cpp"}, "slots": 1}
-    assert run_slots([llama]) == (1, None)
-    assert run_slots([llama, {**llama, "slots": 16}]) == (16, None)
-    folder = ROOT / "results/v1.0/fidelity"
-    eight = [json.loads((folder / "llama-3.1-8b/fidelity-run.json").read_text())]
-    assert run_slots(eight) == (1, None)
-    runs = sorted((folder / "llama-4-maverick").glob("fidelity-run*.json"))
-    maverick = [json.loads(p.read_text()) for p in runs]
-    found, cause = run_slots(maverick)
-    assert found is None
-    assert cause is not None

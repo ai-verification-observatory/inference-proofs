@@ -1,6 +1,7 @@
 """The six checks (STANDARD.md §6): states from synthetic stored records."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,6 @@ from fixtures.board import (
     Tree,
     controls,
     fidelity,
-    fidelity_row,
     session,
     three_sessions,
     trace,
@@ -40,7 +40,7 @@ def states(tree: Tree) -> dict[str, tuple[str, str | None]]:
 
 def test_all_six_held(tree: Tree) -> None:
     three_sessions(tree)
-    fidelity(tree, {SYSTEM: fidelity_row()})
+    fidelity(tree)
     found = checks(tree)
     assert list(found) == list(CHECKS)
     assert {k: v.state for k, v in found.items()} == dict.fromkeys(CHECKS, "held")
@@ -95,11 +95,11 @@ def test_run_refusal_record_fails_the_slot_at_once(tree: Tree) -> None:
 
 
 def test_a_refusal_at_another_upstream_commit_decides_nothing(tree: Tree) -> None:
-    """§5.1 (amended 2026-11-15): a refusal record made at another upstream commit (SASH's at
+    """§5.1: a refusal record made at another upstream commit (SASH's at
     eb95bfa, whose run was never imported) is a record of that pin; the row at its own commit
     is decided by its own sessions."""
     three_sessions(tree)
-    fidelity(tree, {SYSTEM: fidelity_row()})
+    fidelity(tree)
     folder = tree.root / "results" / RELEASE / SYSTEM / "refusals"
     folder.mkdir(parents=True)
     record = {"run_id": "2026-11-11-sash-not-imported", "upstream": {"commit": "e" * 40}}
@@ -112,7 +112,7 @@ def test_a_refusal_at_another_upstream_commit_decides_nothing(tree: Tree) -> Non
 
 def test_run_weakening_flag_fails(tree: Tree) -> None:
     three_sessions(tree, argv=["--unsound-skip-argmax"])
-    fidelity(tree, {SYSTEM: fidelity_row()})
+    fidelity(tree)
     assert states(tree)["run"] == ("failed", None)
 
 
@@ -235,20 +235,34 @@ def test_missing_trace_is_not_run(tree: Tree) -> None:
 # ---------------------------------------------------------------- FIDELITY and §6.1
 
 
-def test_fidelity_from_the_rung_file(tree: Tree) -> None:
+def test_fidelity_from_the_rung_records(tree: Tree) -> None:
+    """§7.3: the counted sessions' replies against the bar the stored controls set (Q3_K_S,
+    200 matched leading tokens)."""
     three_sessions(tree)
     assert states(tree)["fidelity"] == ("undecided", "not run")
-    fidelity(tree, {SYSTEM: fidelity_row("failed")})
+    fidelity(tree)
+    assert states(tree)["fidelity"] == ("held", None)
+    fidelity(tree, row=100)
     assert states(tree)["fidelity"] == ("failed", None)
-    fidelity(tree, {SYSTEM: fidelity_row("undecided", "not resolved")}, bar=False)
+    fidelity(tree, row=200)  # level with the bar on every prompt
     assert states(tree)["fidelity"] == ("undecided", "not resolved")
+    damaged = ("q3_k_s", "q2_k", "drop-every-4th-block", "smaller-model")
+    fidelity(tree, prefix=dict.fromkeys(damaged))  # no damaged control ran: no bar
+    assert states(tree)["fidelity"] == ("undecided", "not resolved")
+
+
+def test_fidelity_needs_a_session_in_every_slot(tree: Tree) -> None:
+    paths = three_sessions(tree)
+    fidelity(tree)
+    shutil.rmtree(paths[2])
+    assert states(tree)["fidelity"] == ("undecided", "not run")
 
 
 def test_system_limit_from_the_level_file(tree: Tree) -> None:
     """§6.1: a limit recorded under systems.<id>.limits.<check> makes the check undecided,
     `system limit`, with the publisher's sentence; the row cannot pass."""
     three_sessions(tree)
-    fidelity(tree, {SYSTEM: fidelity_row()})
+    fidelity(tree)
     systems = tree.level["systems"]
     assert isinstance(systems, dict)
     systems[SYSTEM]["limits"] = {"prompt": {"words": "the verifier takes no prompt",
@@ -361,7 +375,7 @@ def test_an_ineligible_session_never_counts(tree: Tree) -> None:
     first = session(tree, 2, 2, traces=trace(gpu=True))
     session(tree, 3, 3)
     later = session(tree, 2, 4, manifest_edit=local_base)
-    fidelity(tree, {SYSTEM: fidelity_row()})
+    fidelity(tree)
     rows = row_sessions(tree.root, RELEASE, tree.level, RUNG, SYSTEM)
     assert rows.counted[2].path.endswith(first.name)
     assert [(s.path.split("/")[-1], r) for s, r in rows.ineligible] == [

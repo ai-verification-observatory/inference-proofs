@@ -26,8 +26,8 @@ every prompt, and the KL values measured from the passes' lists.
    results/v1.0/sash/_setups/<setup id>/setup.json, byte for byte, so the digest the sessions
    recorded still matches. The runs of `preview/ref-serve` and `preview/zkvm-inference` go in by
    `iproofs results import`, in the order of their directory names. Each rung directory of
-   `preview/fidelity` is copied to results/v1.0/fidelity/ and scored against the sessions now
-   in the copy (`iproofs fidelity score`, which writes its fidelity.json). Each rung directory of
+   `preview/fidelity` is copied to results/v1.0/fidelity/; the board scores the sessions now in
+   the copy against it when it is built (§7.2, §7.3). Each rung directory of
    `preview/teacher-forced` goes to results/v1.0/teacher-forced/ and is scored the same way
    (`iproofs fidelity score --part teacher-forced`, which writes its teacher-forced.json).
 3. Builds the board (`iproofs release board v1.0 --standard COMMIT`, the checkout's last commit of
@@ -127,13 +127,12 @@ def import_runs(tree: Path, iproofs: Any) -> list[str]:
     return done
 
 
-def score_fidelity(tree: Path, iproofs: Any) -> list[str]:
+def copy_fidelity(tree: Path) -> list[str]:
     """Each rung of preview/fidelity: its run records into the copy's results/v1.0/fidelity,
-    then the scores of §7 from them and the sessions the copy holds."""
+    which the board scores the copy's sessions against (§7.2, §7.3)."""
     done = []
     for src in sorted(p for p in (HERE / "fidelity").iterdir() if p.is_dir()):
         shutil.copytree(src, tree / "results" / "v1.0" / "fidelity" / src.name)
-        iproofs("fidelity", "score", "--level", "L1", "--rung", src.name, "--release", "v1.0")
         done.append(src.name)
     return done
 
@@ -191,7 +190,7 @@ def main() -> None:
         subprocess.run(["uv", "run", "--project", str(src), "iproofs", *args], cwd=tree, check=True)
 
     print("runs imported:", ", ".join(import_runs(tree, iproofs)))
-    print("fidelity scored:", ", ".join(score_fidelity(tree, iproofs)))
+    print("fidelity runs copied:", ", ".join(copy_fidelity(tree)))
     print("teacher-forced scored:", ", ".join(score_teacher_forced(tree, iproofs)))
     standard = subprocess.check_output(
         ["git", "-C", str(src), "log", "-1", "--format=%H", "--", "STANDARD.md"], text=True

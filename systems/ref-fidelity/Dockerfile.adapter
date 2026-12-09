@@ -1,6 +1,6 @@
 # ref-fidelity with this checkout's adapter file over the pinned build: the image the 8B
 # teacher-forced passes ran (llama.cpp and every tool in it unchanged, by digest), plus the
-# entrypoint that writes each prompt of a teacher-forced pass as it finishes (RFC-0018 FI-14),
+# entrypoint that writes each prompt of a teacher-forced pass as it finishes (§7.4),
 # so a pass that is stopped keeps what it finished. Minutes to build: no layer below is rebuilt.
 # Build with the systems/ directory as context (the images workflow, dockerfile Dockerfile.adapter):
 #   docker build --build-arg IPROOFS_ADAPTER_COMMIT=$(git rev-parse HEAD) \

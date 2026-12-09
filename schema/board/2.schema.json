@@ -268,7 +268,47 @@
           "type": "object"
         },
         "fidelity": {
-          "$ref": "../board/1.schema.json#/$defs/row/properties/fidelity"
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$comment": "STANDARD.md §4.2 #15, §7.2, §7.3: the row's matched leading tokens over its counted sessions and its two tests against the bar; null without a reply of a counted session in every slot",
+              "additionalProperties": false,
+              "properties": {
+                "mean_prefix": {
+                  "type": "number"
+                },
+                "n": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "p_above_bar": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "p_below_bar": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "n",
+                "mean_prefix",
+                "p_above_bar",
+                "p_below_bar"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "generation_seconds_per_reply": {
           "$ref": "#/$defs/value"
@@ -698,6 +738,27 @@
         "workload": {
           "minLength": 1,
           "type": "string"
+        },
+        "details": {
+          "$comment": "STANDARD.md §4.8: details printed below the figures they explain, null where not measured",
+          "additionalProperties": false,
+          "properties": {
+            "kl": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$comment": "STANDARD.md §7.5: the KL the system's own code gives, from the rung's top-token block",
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kl"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -705,6 +766,7 @@
         "checks",
         "commit",
         "configuration",
+        "details",
         "device",
         "fidelity",
         "generation_seconds_per_reply",
@@ -751,7 +813,133 @@
           "$ref": "../quantity/1.schema.json#/$defs/levelRef/properties/constants"
         },
         "fidelity": {
-          "$ref": "../board/1.schema.json#/$defs/rung/properties/fidelity"
+          "$comment": "STANDARD.md §7.1 to §7.3, §4.8: the rung's fidelity, computed from its stored run records whenever the board is built",
+          "additionalProperties": false,
+          "properties": {
+            "bar": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "control": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "mean_prefix": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "control",
+                    "mean_prefix"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "cause": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "controls": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "honest",
+                      "damaged"
+                    ]
+                  },
+                  "kl": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/value"
+                      }
+                    ]
+                  },
+                  "mean_prefix": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "ok",
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "status",
+                  "mean_prefix",
+                  "kl"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "runs": {
+              "$comment": "each fidelity run record of the rung: its path, its part (null for fidelity-run.json), its engine and the requests it served at once (§7.1)",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "engine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "part": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "record": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "slots": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "record",
+                  "part",
+                  "engine",
+                  "slots"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "runs",
+            "bar",
+            "controls",
+            "cause"
+          ],
+          "type": "object"
         },
         "id": {
           "minLength": 1,

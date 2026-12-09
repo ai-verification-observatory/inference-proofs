@@ -44,7 +44,6 @@ On a laptop, from the downloaded bucket folders:
 uv run iproofs results import JOB_RUN --release <release>      # a session, into results/<release>/<system>/
 uv run iproofs results import JOB_RUN --release <release> \
   --add-to results/<release>/<system>/<run id>                  # its later controls and reverify/
-uv run iproofs fidelity score --level L1 --rung <rung> --release <release>
 uv run iproofs release board <release>
 uv run iproofs site data --board releases/<release>/board.json
 uv run iproofs validate --all

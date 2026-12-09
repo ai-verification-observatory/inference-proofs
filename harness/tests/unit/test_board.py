@@ -20,7 +20,6 @@ from fixtures.board import (
     WORKLOAD,
     Tree,
     fidelity,
-    fidelity_row,
     properties2,
     session,
     teacher_forced,
@@ -136,7 +135,7 @@ def complete(tree: Tree, monkeypatch: pytest.MonkeyPatch, systems: tuple[str, ..
         three_sessions(tree, **{"system": system, "workload": workload,
                                 "generation": (40.0, 90.0), **kw})  # fmt: skip
         tree.workload(workload)
-    fidelity(tree, dict.fromkeys(systems, fidelity_row()))
+    fidelity(tree)
     teacher_forced(tree, systems)
     baseline(tree, monkeypatch)
 
@@ -237,7 +236,7 @@ def test_rows_are_ordered_by_their_total_multiples(
     three_sessions(tree, system="other", workload="l1-other", generation=(40.0, 90.0),
                    groups=((100, 1), (150, 1), (200, 1), (220, 1), (240, 1)))  # fmt: skip
     tree.workload("l1-other")
-    fidelity(tree, {SYSTEM: fidelity_row(), "other": fidelity_row()})
+    fidelity(tree)
     (tree.root / "results" / RELEASE / "teacher-forced").rename(tree.root / "old-teacher-forced")
     teacher_forced(tree, (SYSTEM, "other"))
     b = board(tree)

@@ -1,7 +1,7 @@
 """The Level 1 board (STANDARD.md §4, §9): `releases/<release>/board.json`, schema `board/2`.
 
-`build_board` reads stored records only (the release's runs, the rungs' `fidelity.json` and
-`teacher-forced.json`, the baseline runs, the claim cards and `reference/<release>.yaml`) and
+`build_board` reads stored records only (the release's runs, the rungs' fidelity run records
+and `teacher-forced.json`, the baseline runs, the claim cards and `reference/<release>.yaml`) and
 returns a `board/2` tree; it writes nothing and reads no clock, so the same records give the same
 bytes. Every row carries the twenty figures of §4.2 or lists the ones it lacks, with the reason
 (§4.1). The order rule (§9) is a set of pure functions over `RowSummary` values.
@@ -22,7 +22,6 @@ from iproofs.checks import (
     RowSessions,
     Session,
     checks_from,
-    fidelity_path,
     field_of,
     int_of,
     level_id,
@@ -45,8 +44,15 @@ from iproofs.derive import (
     whole_phases,
 )
 from iproofs.errors import ErrorKind, IProofsError
-from iproofs.fidelity import run_slots as fidelity_run_slots
-from iproofs.fidelity import with_steps as fidelity_with_steps
+from iproofs.fidelity import (
+    RowResult,
+    StoredFidelity,
+    fidelity_dir,
+    row_fidelity,
+    row_replies,
+    rung_bar,
+    session_replies,
+)
 from iproofs.glyph import (
     HOLLOW,
     NOT_READ,
@@ -583,50 +589,30 @@ def _baseline(
 # ---------------------------------------------------------------- fidelity
 
 
-def _fidelity(
-    root: Path, release: str, rung: str
-) -> tuple[dict[str, object], dict[str, object] | None]:
-    """The rung's fidelity block and its `fidelity.json`, None when not stored."""
-    path = fidelity_path(root, release, rung)
-    if not path.is_file():
-        none: dict[str, object] = {"path": None, "bar": None, "controls": [],
-                                    "cause": "no fidelity.json stored"}  # fmt: skip
-        return none, None
-    doc = json.loads(path.read_text())
-    controls = [{"id": str(c.get("id")), "kind": str(c.get("kind")),
-                 "status": "ok" if c.get("status") == "ok" else "failed",
-                 "mean_prefix": c.get("mean_prefix"), "kl": c.get("kl")}
-                for c in doc.get("controls") or [] if isinstance(c, dict)]  # fmt: skip
-    bar = doc.get("bar")
-    records = _run_records(path.parent)
-    slots, slots_cause = fidelity_run_slots(records)
-    block: dict[str, object] = {
-        "path": rel(root, path),
-        "bar": {"control": str(bar["control"]), "mean_prefix": bar["mean_prefix"]}
-        if isinstance(bar, dict) else None,
+def _fidelity(stored: StoredFidelity) -> dict[str, object]:
+    """The rung's fidelity block (§7.1 to §7.3, the control KL of §4.8): each run record of the
+    rung with its engine and batching, the controls, the bar, or why there is none."""
+    rung = stored.fidelity
+    runs = [{"record": r["record"], "part": r["part"], "engine": r["engine"],
+             "slots": r["slots"]} for r in stored.runs]  # fmt: skip
+    if rung is None:
+        return {"runs": runs, "bar": None, "controls": [], "cause": stored.cause}
+    controls = [{"id": c.id, "kind": c.kind, "status": c.status, "mean_prefix": c.mean_prefix,
+                 "kl": dict(c.kl) if c.kl else None} for _, c in rung.controls]  # fmt: skip
+    bar = rung.bar
+    return {
+        "runs": runs,
+        "bar": None if bar is None else {"control": bar.control, "mean_prefix": bar.mean_prefix},
         "controls": controls,
-        "cause": None if isinstance(bar, dict) else "no damaged control that every honest "
-        "control scores above",
-        # each part of the fidelity run, its engine and the slot count it stores
-        "runs": [{"part": r.get("part"), "engine": (r.get("engine") or {}).get("tool"),
-                  "slots": r.get("slots")} for r in records],
-        "slots": slots,
-        "slots_cause": slots_cause,
-    }  # fmt: skip
-    return block, doc if isinstance(doc, dict) else None
-
-
-def _run_records(folder: Path) -> list[dict[str, Any]]:
-    """The rung's fidelity run records: `fidelity-run.json`, then each part's."""
-    paths = [folder / "fidelity-run.json", *sorted(folder.glob("fidelity-run-*.json"))]
-    return [json.loads(p.read_text()) for p in paths if p.is_file()]
+        "cause": None
+        if bar is not None
+        else "no damaged control that every honest control scores above",
+    }
 
 
 def _proved_replies(sessions: RowSessions, level: object, n: int) -> list[list[int]] | None:
     """A row's proved replies in prompt order, from its counted sessions; None unless each of
     the level's slots has a session of n accepted replies."""
-    from iproofs.fidelity import row_replies, session_replies  # noqa: PLC0415
-
     by_slot = {}
     for slot, session in sessions.counted.items():
         found = session_replies(session.run.run)
@@ -643,7 +629,7 @@ def _teacher_forced(
     replies; None when not stored. No check or position reads it."""
     from iproofs.teacher_forced import board_block, scoring_file  # noqa: PLC0415
 
-    base = fidelity_path(root, release, rung).parent
+    base = fidelity_dir(root / "results", release, rung)
     folder = root / "results" / release / "teacher-forced" / rung
     path = scoring_file(folder, "teacher-forced")  # the scoring in force
     if not path.is_file():
@@ -660,18 +646,22 @@ def _teacher_forced(
         raise IProofsError(ErrorKind.INTEGRITY, str(e)) from e
 
 
-def _row_fidelity(row: object) -> dict[str, object] | None:
-    if not isinstance(row, dict):
+def _row_fidelity(found: RowResult) -> dict[str, object] | None:
+    """§4.2 #15: the row's matched leading tokens and its two tests against the bar; None
+    without scores."""
+    if not found.scores:
         return None
-    scores = row.get("scores")
-    return {
-        "n": len(scores) if isinstance(scores, list) else 0,
-        "mean_prefix": row.get("mean_prefix"),
-        "p_above_bar": row.get("p_above_bar"),
-        "p_below_bar": row.get("p_below_bar"),
-        "kl": row.get("kl"),
-        "kl_note": row.get("kl_note"),
-    }
+    return {"n": len(found.scores), "mean_prefix": found.mean_prefix,
+            "p_above_bar": found.p_above_bar, "p_below_bar": found.p_below_bar}  # fmt: skip
+
+
+def _details(block: Mapping[str, object] | None, system: str) -> dict[str, object]:
+    """§4.8: the row's details where measured: the KL of §7.5, computed by the system's own
+    code, from the rung's top-token block; null where not measured."""
+    rows = block.get("rows") if block else None
+    found = rows.get(system) if isinstance(rows, Mapping) else None
+    kl = found.get("kl") if isinstance(found, Mapping) else None
+    return {"kl": dict(kl) if isinstance(kl, Mapping) else None}
 
 
 def _top_token(block: Mapping[str, object] | None, system: str) -> dict[str, object] | None:
@@ -825,6 +815,7 @@ class _Row:
     passed: bool
     petals: list[dict[str, object]]
     card: Mapping[str, Any] | None
+    fidelity: RowResult
 
 
 def _metric(f: SessionFigures, name: str) -> float | None:
@@ -1071,7 +1062,6 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
     baseline: Baseline,
     baseline_block: Mapping[str, object],
     prices: Callable[[str], Price],
-    fidelity_rows: Mapping[str, object],
     top_token: Mapping[str, object] | None,
     tokens: int,
     tokens_ref: str,
@@ -1108,7 +1098,7 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
         "proof_bytes_per_reply": _mean(
             [_metric(f, "proof_bytes_per_request") for f in row.figures], Unit.B_PER_REQUEST,
             None, "D-BPR", t._runs("run.json#/metrics/proof_bytes_per_request"), "not recorded"),
-        "fidelity": _row_fidelity(fidelity_rows.get(row.system)),
+        "fidelity": _row_fidelity(row.fidelity),
         "top_token": _top_token(top_token, row.system),
         "security": _security(card),
         "proved_precision": _precision(card, root, row.workload),
@@ -1120,6 +1110,7 @@ def _row_tree(  # noqa: PLR0913 (the row's context, all keyword-only)
               for s, reasons in row.sessions.ineligible)],
         "archived_sessions": [{"run_id": s.run_id, "slot": s.slot}
                               for s in row.sessions.archived],
+        "details": _details(top_token, row.system),
     }  # fmt: skip
     tree["incomplete"] = incomplete(tree, baseline_block)
     return tree
@@ -1138,33 +1129,15 @@ def _summary(row: _Row, tree: Mapping[str, object]) -> RowSummary:
 # ---------------------------------------------------------------- the board
 
 
-def _with_steps(
-    root: Path, release: str, level: object, rung: object, doc: dict[str, object] | None
-) -> dict[str, object] | None:
-    """A `fidelity.json` scored before the step tests existed gets them computed from its own
-    stored scores (stored records are never written again)."""
-    if doc is None or "steps" in doc:
-        return doc
-    randomness = beacon_randomness(root, level_id(level))
-    if randomness is None:
-        return doc  # no beacon record: the petal reads "no step tests stored"
-    folder = fidelity_path(root, release, str(field_of(rung, "id"))).parent
-    slots, slots_cause = fidelity_run_slots(_run_records(folder))
-    controls: Sequence[object] = field_of(rung, "controls") or ()  # type: ignore[assignment]
-    specs = [{k: field_of(c, k) for k in ("id", "kind", "recipe", "type")} for c in controls]
-    return fidelity_with_steps(doc, specs, slots, randomness, slots_cause)
-
-
 def _system_yaml(root: Path, system: str, *keys: str) -> object:
     return _key(root / "systems" / system / "system.yaml", *keys)
 
 
 def _rows(root: Path, release: str, level: object, rung: object, n: int,
-          fidelity_doc: Mapping[str, object] | None, prices: Prices) -> list[_Row]:  # fmt: skip
+          stored: StoredFidelity, prices: Prices) -> list[_Row]:  # fmt: skip
     """The rung's rows: each system run on it, its sessions, checks, petals and the figures of
     its counted sessions."""
     rung_id = str(field_of(rung, "id"))
-    alpha = field_of(field_of(level, "fidelity"), "alpha")
     rows = []
     for system, workload in sorted(_workloads(rung).items()):
         sessions = row_sessions(root, release, level, rung_id, system)
@@ -1186,9 +1159,10 @@ def _rows(root: Path, release: str, level: object, rung: object, n: int,
             record_path(release, system) if build is not None else None,
         )  # fmt: skip
         fid = states["fidelity"]
+        scored = row_fidelity(stored, system, {k: s.run.run for k, s in sessions.counted.items()})
+        doc = None if stored.fidelity is None else stored.fidelity.document([scored])
         petals["faithful_model"] = faithful_model(
-            fid.state, fid.cause, fidelity_doc, system, _policy(root, system, configuration),
-            float(alpha) if isinstance(alpha, int | float) else None,
+            fid.state, fid.cause, doc, system, _policy(root, system, configuration),
             str(field_of(field_of(rung, "reference"), "dtype")), _weight_bits(root, workload),
         )  # fmt: skip
         profile = _profile(first.run)
@@ -1201,7 +1175,7 @@ def _rows(root: Path, release: str, level: object, rung: object, n: int,
                          figures,
                          {name: states[name].tree() for name in CHECKS},
                          all(states[name].state == HELD for name in CHECKS), glyph(petals),
-                         _card(root, system, configuration)))  # fmt: skip
+                         _card(root, system, configuration), scored))  # fmt: skip
     return rows
 
 
@@ -1227,11 +1201,8 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
         base = f"releases/{release}/board.json#/rungs/{ri}"
         baseline_block, baseline, read = _baseline(root, runs, level, rung, base, prices, tokens)
         dates |= {r.run_id[:10] for r in read}
-        fidelity_block, fidelity_doc = _fidelity(root, release, rung_id)
-        fidelity_doc = _with_steps(root, release, level, rung, fidelity_doc)
-        fidelity_rows = fidelity_doc.get("rows") if fidelity_doc else None
-        fidelity_rows = fidelity_rows if isinstance(fidelity_rows, dict) else {}
-        rows = _rows(root, release, level, rung, n, fidelity_doc, prices)
+        stored = rung_bar(root, release, level, rung_id)
+        rows = _rows(root, release, level, rung, n, stored, prices)
         for r in rows:
             s = r.sessions
             dates |= {x.run_id[:10] for x in (*s.all, *s.archived, *(x for x, _ in s.ineligible))}
@@ -1242,8 +1213,8 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
         def tree(row: _Row, j: int, position: int | None) -> dict[str, object]:
             return _row_tree(row, index=f"{base}/rows/{j}", position=position,  # noqa: B023
                              baseline=baseline, baseline_block=baseline_block,  # noqa: B023
-                             prices=prices, fidelity_rows=fidelity_rows,  # noqa: B023
-                             top_token=teacher_forced, tokens=tokens,  # noqa: B023
+                             prices=prices, top_token=teacher_forced,  # noqa: B023
+                             tokens=tokens,
                              tokens_ref=tokens_ref, share=float(share), standard=standard,
                              root=root)  # fmt: skip
 
@@ -1260,7 +1231,7 @@ def build_board(root: Path, release: str, level: object, *, standard: str) -> di
             "constants": constant_digests(root, level, rung_id),
             "systems_run": len(rows),
             "baseline": baseline_block,
-            "fidelity": fidelity_block,
+            "fidelity": _fidelity(stored),
             "rows": [tree(by_system[s.system], j, p) for j, (s, p) in enumerate(ordered)],
         }
         if teacher_forced is not None:  # printed figures only; absent while not scored
@@ -1318,15 +1289,6 @@ def _policy(root: Path, system: str, configuration: object) -> str | None:
     card = card_path(root, system, configuration)
     found = None if card is None else _key(card, "coverage", "policy", "kind")
     return found if isinstance(found, str) else None
-
-
-def beacon_randomness(root: Path, level: str) -> str | None:
-    """The beacon round's randomness that seeds the step tests (`levels/<id>-beacon.json`)."""
-    path = root / "levels" / f"{level}-beacon.json"
-    if not path.is_file():
-        return None
-    found = json.loads(path.read_text()).get("randomness")
-    return str(found) if isinstance(found, str) else None
 
 
 def _workloads(rung: object) -> dict[str, str]:

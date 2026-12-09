@@ -1,5 +1,5 @@
 """`iproofs fidelity run --teacher-forced` and `score --part teacher-forced`: the parts that
-decide what a record may be used for (RFC-0018 FI-14, FI-15)."""
+decide what a record may be used for (STANDARD.md §7.4)."""
 
 import argparse
 import json
@@ -104,8 +104,8 @@ def test_a_control_not_run_keeps_its_cause(tmp_path: Path) -> None:
 
 def test_only_keeps_the_named_controls_and_the_reference_call() -> None:
     calls: list[Call] = [
-        ("reference", Path("m"), [{"id": "reference-2"}, {"id": "q8_0"}], True, {}),
-        ("other_model", Path("o"), [{"id": "smaller-model"}], True, {}),
+        ("reference", Path("m"), [{"id": "reference-2"}, {"id": "q8_0"}], {}),
+        ("other_model", Path("o"), [{"id": "smaller-model"}], {}),
     ]
     not_run: dict[str, str] = {}
     kept = cmd._only(calls, not_run, {"q8_0"})
@@ -221,7 +221,7 @@ def test_a_finished_system_run_is_a_pass_of_every_prompt(tmp_path: Path) -> None
 
 
 def test_the_scoring_in_force_is_the_highest_numbered(tmp_path: Path) -> None:
-    """APP-1: a later scoring is a new file; the board must read it, not the merged one."""
+    """§12: a later scoring is a new file; the board must read it, not the merged one."""
     assert scoring_file(tmp_path, "teacher-forced") == tmp_path / "teacher-forced.json"
     for name in ("teacher-forced.json", "teacher-forced-2.json", "teacher-forced-10.json",
                  "teacher-forced-draft.json", "kl.json"):  # fmt: skip

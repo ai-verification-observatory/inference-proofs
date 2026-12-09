@@ -2,7 +2,7 @@
 
 Every state is computed from stored records only (§6.1): the release's sessions at the row's
 prover identity (`run.json`, `manifest.json`, `controls.json`, `verify-trace/*.json`), the
-rung's `fidelity.json`, reproduction records
+rung's fidelity run records (`iproofs.fidelity`), reproduction records
 `results/<release>/<system>/reproductions/<check>.json` (§6.5) and refusal records
 `results/<release>/<system>/refusals/slot-<k>.json` (§5.1). No reviewer sets a state. Nothing
 here writes a file or reads a clock.
@@ -17,6 +17,7 @@ from pathlib import Path
 
 from iproofs.controls import LEVEL_SUITE, seeded_index, system_failure
 from iproofs.errors import ErrorKind, IProofsError
+from iproofs.fidelity import row_fidelity, rung_bar
 from iproofs.identity import base_of, of_run
 from iproofs.level import constants_match
 from iproofs.runview import RunView, ineligible
@@ -413,7 +414,7 @@ def refusals(
     `results/<release>/<system>/refusals/slot-<k>.json` (schema `refusal/1`) made at the upstream
     commit the row runs now (`active_commits`) and whose `run_id` is an incomplete run of that
     slot at that commit. A record made at another upstream commit is a record of that pin and is
-    not read here (amended 2026-11-15), nor is one whose run is of another rung's workload. A
+    not read here, nor is one whose run is of another rung's workload. A
     record at the row's commit naming another run is refused, so it cannot stand for a run it
     does not describe."""
     out: dict[int, str] = {}
@@ -840,32 +841,23 @@ def no_weight_file_state(sessions: RowSessions) -> CheckState:
 # ---------------------------------------------------------------- FIDELITY (§7.3)
 
 
-def fidelity_path(root: Path, release: str, rung: str) -> Path:
-    return root / "results" / release / "fidelity" / rung / "fidelity.json"
-
-
-# The constants a fidelity record used and must share with the level to count (§3.1)
-FIDELITY_CONSTANTS = ("request", "prompts", "fidelity")
-
-
-def fidelity_state(root: Path, release: str, level: object, rung: str, system: str) -> CheckState:
-    """FIDELITY: the row's state as the rung's `fidelity.json` computed it."""
-    path = fidelity_path(root, release, rung)
-    if not path.is_file():
-        return _undecided(NOT_RUN, (), "no fidelity.json for the rung")
-    doc = json.loads(path.read_text())
-    where = (rel(root, path),)
-    if constants_match(root, level, rung, doc.get("level"), FIDELITY_CONSTANTS):
-        return _undecided(NOT_RUN, where, "fidelity.json used other level constants")
-    row = (doc.get("rows") or {}).get(system)
-    if not isinstance(row, dict):
-        return _undecided(NOT_RUN, where, "fidelity.json has no row for the system")
-    state, cause = row.get("state"), row.get("cause")
-    if state in (HELD, FAILED):
-        return CheckState(str(state), None, where)
-    if state == UNDECIDED and cause in _CAUSE_ORDER:
-        return _undecided(str(cause), where)
-    return _undecided(NOT_RESOLVED, where, f"fidelity.json state {state!r}")
+def fidelity_state(
+    root: Path, release: str, level: object, rung: str, system: str, sessions: RowSessions
+) -> CheckState:
+    """FIDELITY: the row's counted sessions scored against the rung's stored fidelity run,
+    `not run` without one or without three counted sessions, `not resolved` without a bar."""
+    stored = rung_bar(root, release, level, rung)
+    if stored.fidelity is None:
+        return _undecided(NOT_RUN, stored.evidence, stored.cause)
+    found = row_fidelity(stored, system, {k: s.run.run for k, s in sessions.counted.items()})
+    if not found.scores:
+        return _undecided(NOT_RUN, stored.evidence, "no accepted reply of a counted session in "
+                          "every slot")  # fmt: skip
+    if found.state in (HELD, FAILED):
+        return CheckState(found.state, None, stored.evidence)
+    return _undecided(NOT_RESOLVED, stored.evidence,
+                      None if stored.fidelity.bar else "no damaged control that every honest "
+                      "control scores above")  # fmt: skip
 
 
 # ---------------------------------------------------------------- the row
@@ -935,7 +927,7 @@ def checks_from(
         ),
         "reply": reply,
         "no_weight_file": no_weight_file_state(sessions),
-        "fidelity": fidelity_state(root, release, level, rung, system),
+        "fidelity": fidelity_state(root, release, level, rung, system, sessions),
     }
     if not sessions.counted:  # §6.1: the checks run against counted sessions' proofs
         for name in ("model", "prompt", "reply", "no_weight_file"):

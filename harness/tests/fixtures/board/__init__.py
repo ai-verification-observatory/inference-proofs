@@ -1,17 +1,19 @@
 """Synthetic Level 1 records for the checks and board tests (STANDARD.md). Not results.
 
-`Tree(root)` copies `levels/L1.yaml` and the schema tree into `root`, writes a price file
-whose profiles name their price basis (§4.6), each system's `system.yaml` (forbidden flags,
-base, prover identity and W' digest, §11.1) and claim card (read at the pin, with a security
-level and a proved precision, §4.4), and holds the level as the tree read from the file.
+`Tree(root)` copies `levels/L1.yaml`, its beacon record and the schema tree into `root`,
+writes a price file whose profiles name their price basis (§4.6), each system's `system.yaml`
+(forbidden flags, base, prover identity and W' digest, §11.1) and claim card (read at the pin,
+with a security level and a proved precision, §4.4), and holds the level as the tree read from
+the file.
 `session(...)` writes one session's run directory in the shape the runner records under a
 level (`manifest.level` with the constants it used (§3.1), `manifest.session.slot`,
 `manifest.identity`, `manifest.profile.prover`, the device metrics of `prove`,
 `verify-trace/<proof_id>.json` and a re-verify on verifier-cpu-hosted), its manifest a valid
 `manifest/1` eligible for the release (§5.1) unless the test edits it (`manifest_edit`);
 `controls(...)` builds a `controls.json` whose C1, C2, C3 and P1 trials the test chooses, each
-record made at the row's identity; `teacher_forced(...)` stores a rung's top-token scoring
-(§4.2 #16).
+record made at the row's identity; `fidelity(...)` stores a rung's fidelity run records (§7.1),
+which the checks and the board score the sessions against; `teacher_forced(...)` stores a
+rung's top-token scoring (§4.2 #16).
 """
 
 import copy
@@ -62,7 +64,7 @@ class Tree:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        for rel in ("levels/L1.yaml", "schema"):
+        for rel in ("levels/L1.yaml", "levels/L1-beacon.json", "schema"):
             src, dst = ROOT / rel, root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(src, dst) if src.is_dir() else shutil.copy(src, dst)
@@ -348,42 +350,47 @@ def three_sessions(tree: Tree, **kw: object) -> list[Path]:
             for s in (1, 2, 3)]  # fmt: skip
 
 
+# each control's matched leading tokens on every prompt: the honest ones above the damaged ones
+CONTROL_PREFIX = {"reference-2": 510, "q8_0": 480, "q4_k_m": 450, "q3_k_s": 200, "q2_k": 100,
+                  "drop-every-4th-block": 50, "smaller-model": 10}  # fmt: skip
+
+
 def fidelity(
     tree: Tree,
-    rows: dict[str, dict[str, object]],
-    bar: bool = True,
+    row: int = OUTPUT,
     *,
-    controls: Sequence[Mapping[str, object]] | None = None,
-    steps: Mapping[str, object] | None = None,
-    slots: int | None = None,
+    prefix: Mapping[str, int | None] | None = None,
+    level: Mapping[str, object] | None = None,
 ) -> Path:
-    """The rung's fidelity.json; `controls`, `steps` and `slots` replace or add those fields
-    (the default keeps the two controls with no scores and writes no steps or slots)."""
-    path = tree.root / "results" / RELEASE / "fidelity" / RUNG / "fidelity.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    doc: dict[str, object] = {
-           "schema": "fidelity/1", "level": tree.level_block(), "rung": RUNG,
-           "controls": [{"id": "q8_0", "kind": "honest", "mean_prefix": 480.0, "status": "ok",
-                         "scores": [], "kl": None},
-                        {"id": "q3_k_s", "kind": "damaged", "mean_prefix": 200.0, "status": "ok",
-                         "scores": [], "kl": None}],
-           "bar": {"control": "q3_k_s", "mean_prefix": 200.0} if bar else None,
-           "test": {"alpha": 0.05, "exact_up_to": 20, "resamples": 1000},
-           "rows": rows}  # fmt: skip
-    if controls is not None:
-        doc["controls"] = [dict(c) for c in controls]
-    if steps is not None:
-        doc["steps"] = dict(steps)
-    if slots is not None:
-        doc["slots"] = slots
-    path.write_text(json.dumps(doc))
+    """The rung's fidelity run records (§7.1): `fidelity-run.json` made under the tree's level
+    (or `level`), a reference whose first `row` tokens are the sessions' token 7 (so every
+    reply of a row scores `row`), and each control's replies matching the reference on their
+    first `prefix[id]` tokens (CONTROL_PREFIX by default; None: the control failed)."""
+    base = tree.root / "results" / RELEASE / "fidelity" / RUNG
+    (base / "replies").mkdir(parents=True, exist_ok=True)
+    prompts = 15  # 3 slots of 5
+    reference = [7] * row + [9] * (OUTPUT - row)
+
+    def lines(reply: list[int]) -> str:
+        return "".join(json.dumps(reply) + "\n" for _ in range(prompts))
+
+    (base / "reference.jsonl").write_text(lines(reference))
+    status: dict[str, dict[str, object]] = {}
+    for cid, k in {**CONTROL_PREFIX, **(prefix or {})}.items():
+        if k is None:
+            status[cid] = {"status": "failed", "cause": "the build failed"}
+            continue
+        (base / "replies" / f"{cid}.jsonl").write_text(lines(reference[:k] + [11] * (OUTPUT - k)))
+        status[cid] = {"status": "ok", "cause": None}
+    (base / "status.json").write_text(json.dumps({"controls": status}))
+    record = {"schema": "fidelity-run/1", "release": RELEASE, "rung": RUNG,
+              "level": dict(level or tree.level_block()), "prompts_digest": "sha256:" + "0" * 64,
+              "engine": {"tool": "llama.cpp", "repo": "ggml-org/llama.cpp", "commit": "c" * 40,
+                         "image": None},
+              "slots": 1, "not_run": {}}  # fmt: skip
+    path = base / "fidelity-run.json"
+    path.write_text(json.dumps(record))
     return path
-
-
-def fidelity_row(state: str = "held", cause: str | None = None) -> dict[str, object]:
-    return {"scores": [500] * 15, "mean_prefix": 500.0, "p_above_bar": 0.001,
-            "p_below_bar": 0.999, "state": state, "cause": cause, "kl": None,
-            "kl_note": "not measured"}  # fmt: skip
 
 
 def teacher_forced(tree: Tree, systems: Sequence[str], prompts: int = 15) -> Path:
@@ -394,8 +401,9 @@ def teacher_forced(tree: Tree, systems: Sequence[str], prompts: int = 15) -> Pat
 
     fid = tree.root / "results" / RELEASE / "fidelity" / RUNG
     fid.mkdir(parents=True, exist_ok=True)
-    (fid / "reference.jsonl").write_text("".join(json.dumps([7] * OUTPUT) + "\n"
-                                                 for _ in range(prompts)))  # fmt: skip
+    if not (fid / "reference.jsonl").is_file():  # `fidelity(...)` may have stored it
+        (fid / "reference.jsonl").write_text("".join(json.dumps([7] * OUTPUT) + "\n"
+                                                     for _ in range(prompts)))  # fmt: skip
     folder = tree.root / "results" / RELEASE / "teacher-forced" / RUNG
     (folder / "top").mkdir(parents=True)
     score = OUTPUT - 1

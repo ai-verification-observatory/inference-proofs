@@ -1,4 +1,4 @@
-"""ref-fidelity's teacher-forced pass (RFC-0018 FI-10 to FI-13) on CPU against a scripted
+"""ref-fidelity's teacher-forced pass (STANDARD.md §7.4) on CPU against a scripted
 llama-server: one request per reply position, token ids in, the generated token and the
 `n_probs` list out."""
 

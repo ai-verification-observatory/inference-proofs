@@ -1,17 +1,17 @@
 """`iproofs fidelity run --teacher-forced` and `iproofs fidelity score --part teacher-forced`
-(RFC-0018 FI-10 to FI-15).
+(STANDARD.md §7.4, §7.5).
 
 `run` feeds each of the rung's prompts followed by the stored reference reply to one engine and
 stores, under `results/<release>/teacher-forced/<rung>/`, the top token at every reply
 position (`top/<id>.jsonl`), the lists of most probable tokens (`raw/<id>/<prompt>.topk`, which
 stay outside the repository) and its record (`run-<name>.json`). The engine is the reference
 image (the reference itself and the controls it builds, in llama.cpp or vLLM), or with
-`--system` a system's own code through its adapter's `score` subcommand (AD-7), in a scoring
+`--system` a system's own code through its adapter's `score` subcommand (§7.4), in a scoring
 image whose upstream commit must be the one the row's counted sessions ran.
 
 `score` runs on a CPU: agreement and the tests from the stored top tokens, KL from the stored
 values (`kl.json`), which `--raw DIR` measures first from the lists. It writes
-`teacher-forced.json` in that folder and never writes `fidelity.json` (APP-1).
+`teacher-forced.json` in that folder (§12: a later scoring is a new file).
 """
 
 import argparse
@@ -36,7 +36,7 @@ LEFT_OUT = "not run: left out of this job (--only)"
 SCORED = "teacher-forced.json"
 KL_VALUES = "kl.json"
 NOT_STORED = "not-stored.json"
-# FI-13: whose computation a row's figures are, printed with them
+# §7.4: whose computation a row's figures are, printed with them
 COMPUTED_BY = {
     "sash": "SASH's witness extractor (harness.witness.extract --head), the program that "
     "writes the prover's input, run on the reference reply; no proof is made of these ids",
@@ -46,7 +46,7 @@ COMPUTED_BY = {
     "zkvm-inference": "the publisher's `intgpt2 greedy` command on the prompt and the reply's "
     "own tokens up to each position; it prints token ids and no probability, and no proof is "
     "made of these ids",
-    "deepprove": "nothing: the adapter has no `score` step (RFC-0018 AD-7)",
+    "deepprove": "nothing: the adapter has no `score` step",
 }
 
 
@@ -60,9 +60,11 @@ def tf_dir(results: Path, release: str, rung: str) -> Path:
 
 def _stored_reference(root: Path, args: argparse.Namespace, level: "Level", rung: "Rung"
                       ) -> tuple[Path, list[list[int]]]:  # fmt: skip
-    """FI-10 feeds the stored reference replies (FI-1, FI-9), from the repository's results."""
-    path = fid.fidelity_dir(root / "results", args.release, rung.id) / "reference.jsonl"
-    replies = fid._read_jsonl(path)
+    """§7.4 feeds the stored reference replies (§7.1), from the repository's results."""
+    from iproofs.fidelity import fidelity_dir, read_replies  # noqa: PLC0415
+
+    path = fidelity_dir(root / "results", args.release, rung.id) / "reference.jsonl"
+    replies = read_replies(path)
     want = level.sessions.slots * rung.requests_per_session
     if len(replies) != want or {len(r) for r in replies} != {level.request.output_tokens}:
         raise IProofsError(ErrorKind.INTEGRITY, f"{path}: not {want} replies of "
@@ -89,7 +91,7 @@ def _sessions_pin(root: Path, args: argparse.Namespace, level: "Level", rung: "R
     if not runs:
         raise IProofsError(ErrorKind.CONFIG, f"{system} has no counted session on {rung.id} in "
                            f"{args.release}: nothing names the commit to score")  # fmt: skip
-    # FI-14: the system's own proved reply to prompt 0 (slot 1's first request), which the
+    # §7.4: the system's own proved reply to prompt 0 (slot 1's first request), which the
     # scoring path must reproduce token for token before any reference reply is scored
     first = sessions.counted.get(1)
     own = session_replies(first.run.run) if first is not None else None
@@ -154,7 +156,7 @@ def _system_calls(  # noqa: PLR0913, PLR0915, PLR0917 (one adapter flow, read to
     rung: "Rung", io: Path, requests: Sequence[Mapping[str, object]],
     part: dict[str, Any], first_prompt: Sequence[int],
 ) -> None:  # fmt: skip
-    """AD-7: `info`, the steps `score` needs (`--before`), then `score`. Fills `part` with the
+    """§7.4: `info`, the steps `score` needs (`--before`), then `score`. Fills `part` with the
     record's parts as each becomes known, so a run stopped during `score` can still store the
     requests that finished (`_system_record`). The image's upstream commit must be the counted
     sessions'."""
@@ -259,7 +261,7 @@ def _system_record(  # noqa: PLR0913, PLR0917 (the record's parts, as the caller
     prompts; a run stopped during `score` (`stopped`: why) keeps the prompts whose requests
     finished, so no finished work is lost, and its record says how many (`prompts`), which makes
     it a trial that `fidelity score` reads no pass from. Request 0 is the system's own proved
-    reply (FI-14): nothing is stored unless its top tokens are that reply."""
+    reply (§7.4): nothing is stored unless its top tokens are that reply."""
     own = part.get("own")
     k = _finished(io) if part.get("scoring") and (part.get("ok") or stopped) else 0
     check: dict[str, Any] | None = None
@@ -312,7 +314,7 @@ def _collect_system(io: Path, out: Path, system: str, n: int, lo: int = 0,
     seconds where the adapter records them, as `seconds-<system>.json`."""
     (out / "top").mkdir(parents=True, exist_ok=True)
     lines = []
-    for i in range(n):  # request i + 1: request 0 is the system's own reply (FI-14)
+    for i in range(n):  # request i + 1: request 0 is the system's own reply (§7.4)
         doc = json.loads((io / "score" / f"{i + 1}.json").read_text())
         lines.append(json.dumps({"failed": doc["failed"]} if "failed" in doc else doc["top"],
                                 separators=(",", ":")))  # fmt: skip
@@ -369,19 +371,20 @@ def _only(calls: list[fid.Call], not_run: dict[str, str], only: set[str] | None)
     if only is None:
         return calls
     kept: list[fid.Call] = []
-    for name, models, controls, replies, extra in calls:
+    for name, models, controls, extra in calls:
         chosen = [c for c in controls if c["id"] in only]
         for c in controls:
             if c["id"] not in only:
                 not_run[str(c["id"])] = LEFT_OUT
         if chosen or name == "reference":
-            kept.append((name, models, chosen, replies, extra))
+            kept.append((name, models, chosen, extra))
     return kept
 
 
 def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in order)
     """`iproofs fidelity run --teacher-forced`. Prints the record's path; exit 4 when the pass
     did not run (a failed call), 0 otherwise (a failed control or prompt is recorded)."""
+    from iproofs.fidelity import RUN_RECORD, read_replies  # noqa: PLC0415
     from iproofs.level import load_level, record_level, rung_prompts  # noqa: PLC0415
     from iproofs.provenance import file_digest, git_state  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
@@ -392,14 +395,14 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
     registry = SchemaRegistry.from_tree(root / "schema")
     level = load_level(root, args.level, registry=registry)
     rung = level.rung(args.rung)
-    stream = fid._read_jsonl(args.prompts_dir / "prompts.jsonl")
+    stream = read_replies(args.prompts_dir / "prompts.jsonl")
     prompts = rung_prompts(stream, level, rung)
     reference_path, replies = _stored_reference(root, args, level, rung)
     work = args.work or Path("fidelity-work") / args.release / rung.id
     io = work / "io"
     io.mkdir(parents=True, exist_ok=True)
     prompts_digest = write_jsonl(io / "prompts-all.jsonl", prompts)
-    stored = json.loads((reference_path.parent / fid.RUN_RECORD).read_text())
+    stored = json.loads((reference_path.parent / RUN_RECORD).read_text())
     if stored["prompts_digest"] != prompts_digest:
         raise IProofsError(ErrorKind.INTEGRITY, "these prompts are not the ones the stored "
                            "reference replies answer")  # fmt: skip
@@ -522,12 +525,12 @@ def run(args: argparse.Namespace) -> int:  # noqa: PLR0915 (one record, built in
         record["server_args"] = list(args.server_arg)
     calls, not_run, reference_record, _ = fid._plan(args, root, registry, rung, work)
     only = {x for x in args.only.split(",") if x} if args.only else None
-    calls = _only([c for c in calls if c[0] != "file"], not_run, only)
+    calls = _only(calls, not_run, only)
     shutil.rmtree(io / "fidelity", ignore_errors=True)
     records = [info]
     part |= {"said": said, "commit": commit, "image": image, "not_run": not_run,
              "reference_record": reference_record, "records": records, "calls": calls}  # fmt: skip
-    for call, models, controls, _, extra in calls:
+    for call, models, controls, extra in calls:
         job = {**common, **extra, "call": call, "controls": controls}
         rec, _ = fid._call(containers, image, io, job, models, args, call)
         records.append(rec)
@@ -572,7 +575,7 @@ def _pass_of(  # noqa: PLR0912 (each way a pass can be stored, in order)
     parts: list[tuple[int, int, str]] = []  # offset, prompts, record name
     for name, run in runs:
         # a run that left the control out says so; a run that leaves it to another part
-        # (FI-9) names that part, which is the cause only while no part's run speaks of it
+        # (§7.1) names that part, which is the cause only while no part's run speaks of it
         if ident in run.get("not_run", {}) and (
             cause != LEFT_OUT or name.startswith("run-controls")
         ):
@@ -630,7 +633,7 @@ def _pass_of(  # noqa: PLR0912 (each way a pass can be stored, in order)
 
 
 def _measure(tf: Path, raw: Path, ids: Sequence[str], n: int) -> dict[str, Any]:
-    """FI-12 from the lists under `raw` (one directory per id), written to kl.json."""
+    """§7.5 from the lists under `raw` (one directory per id), written to kl.json."""
     from iproofs.teacher_forced import REST_FLOOR, TOP_K, measure_kl, raw_digest  # noqa: PLC0415
 
     reference = raw / "reference"
@@ -643,7 +646,7 @@ def _measure(tf: Path, raw: Path, ids: Sequence[str], n: int) -> dict[str, Any]:
 
 
 def _scoring_files(tf: Path, args: argparse.Namespace) -> tuple[Path, Path, Path | None]:
-    """The scoring to write, the KL values it reads, and the scoring it replaces. APP-1: a
+    """The scoring to write, the KL values it reads, and the scoring it replaces. §12: a
     merged scoring is not edited; `--scoring K` writes the next one. Without it the scoring in
     force is written again."""
     from iproofs.teacher_forced import scoring_file  # noqa: PLC0415
@@ -663,8 +666,13 @@ def _scoring_files(tf: Path, args: argparse.Namespace) -> tuple[Path, Path, Path
 
 def score(args: argparse.Namespace) -> int:
     """`iproofs fidelity score --part teacher-forced [--raw DIR]`: prints the document's path."""
-    from iproofs.checks import FIDELITY_CONSTANTS  # noqa: PLC0415
-    from iproofs.fidelity import SignFlipRule  # noqa: PLC0415
+    from iproofs.fidelity import (  # noqa: PLC0415
+        FIDELITY_CONSTANTS,
+        RUN_RECORD,
+        SignFlipRule,
+        fidelity_dir,
+        read_replies,
+    )
     from iproofs.level import constants_match, load_beacon, load_level, record_level  # noqa: PLC0415
     from iproofs.provenance import file_digest  # noqa: PLC0415
     from iproofs.schema import SchemaRegistry  # noqa: PLC0415
@@ -675,15 +683,15 @@ def score(args: argparse.Namespace) -> int:
     registry = SchemaRegistry.from_tree(root / "schema")
     level = load_level(root, args.level, registry=registry)
     rung = level.rung(args.rung)
-    base = fid.fidelity_dir(root / "results", args.release, rung.id)
+    base = fidelity_dir(root / "results", args.release, rung.id)
     tf = tf_dir(root / "results", args.release, rung.id)
-    ref = f"results/{args.release}/{DIR}/{rung.id}"  # how records name it (RFC-0012)
+    ref = f"results/{args.release}/{DIR}/{rung.id}"  # how records name it (§12)
     runs = _runs(tf)
     if not runs:
         raise IProofsError(ErrorKind.CONFIG, f"no run record under {tf}: run `iproofs fidelity "
                            "run --teacher-forced`")  # fmt: skip
-    stored = json.loads((base / fid.RUN_RECORD).read_text())
-    reference = fid._read_jsonl(base / "reference.jsonl")
+    stored = json.loads((base / RUN_RECORD).read_text())
+    reference = read_replies(base / "reference.jsonl")
     reference_digest = file_digest(base / "reference.jsonl")
     n = len(reference)
     ids = ["reference", *[c.id for c in rung.controls], *sorted(rung.workloads)]

@@ -76,10 +76,10 @@
         "request": "sha256:b6ae878ed270bd05589628ed1d5b5351d23db14f19eac24b5e93b5b8aa661daf"
       },
       "fidelity": {
+        "runs": [],
         "bar": null,
-        "cause": "no fidelity.json stored",
         "controls": [],
-        "path": null
+        "cause": "no fidelity run stored for the rung"
       },
       "id": "llama-4-maverick",
       "model": "Llama 4 Maverick 17B-128E Instruct",
@@ -162,11 +162,18 @@
         "request": "sha256:b6ae878ed270bd05589628ed1d5b5351d23db14f19eac24b5e93b5b8aa661daf"
       },
       "fidelity": {
+        "runs": [
+          {
+            "record": "results/v1.0/fidelity/llama-3.1-8b/fidelity-run.json",
+            "part": null,
+            "engine": "llama.cpp",
+            "slots": 1
+          }
+        ],
         "bar": {
           "control": "q3_k_s",
           "mean_prefix": 200.0
         },
-        "cause": null,
         "controls": [
           {
             "id": "q8_0",
@@ -183,10 +190,7 @@
             "status": "ok"
           }
         ],
-        "path": "results/v1.0/fidelity/llama-3.1-8b/fidelity.json",
-        "runs": [],
-        "slots": null,
-        "slots_cause": "no fidelity run record"
+        "cause": null
       },
       "id": "llama-3.1-8b",
       "model": "Llama 3.1 8B Instruct",
@@ -440,10 +444,8 @@
             }
           },
           "fidelity": {
-            "kl": null,
-            "kl_note": "not measured",
-            "mean_prefix": 500.0,
             "n": 15,
+            "mean_prefix": 500.0,
             "p_above_bar": 0.001,
             "p_below_bar": 0.999
           },
@@ -1379,7 +1381,10 @@
             "unit": "s/request",
             "value": 2.0
           },
-          "workload": "l1-l31-8b-p512-o512"
+          "workload": "l1-l31-8b-p512-o512",
+          "details": {
+            "kl": null
+          }
         }
       ],
       "systems_run": 1,
@@ -1491,10 +1496,10 @@
         "request": "sha256:b6ae878ed270bd05589628ed1d5b5351d23db14f19eac24b5e93b5b8aa661daf"
       },
       "fidelity": {
+        "runs": [],
         "bar": null,
-        "cause": "no fidelity.json stored",
         "controls": [],
-        "path": null
+        "cause": "no fidelity run stored for the rung"
       },
       "id": "gpt-2",
       "model": "GPT-2",

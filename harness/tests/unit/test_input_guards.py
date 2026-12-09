@@ -1,6 +1,6 @@
-"""Inputs the harness must refuse or read right: NaN log-probabilities, a KL base with no scored
-token, inverted generation marks, an empty provider, shards that do not tile the prompts, GGUF
-headers, Lean's zero-axiom line, `--repetitions` and the release a run's prover CPUs come from."""
+"""Inputs the harness must refuse or read right: NaN log-probabilities, inverted generation
+marks, an empty provider, shards that do not tile the prompts, GGUF headers, Lean's zero-axiom
+line, `--repetitions` and the release a run's prover CPUs come from."""
 
 import json
 import math
@@ -14,7 +14,6 @@ from iproofs.board import _baseline_ok
 from iproofs.commands.teacher_forced import _pass_of
 from iproofs.derive import MARKS_OUT_OF_ORDER, generation_seconds
 from iproofs.errors import IProofsError
-from iproofs.fidelity import KL_BASE_MAGIC, _log_softmax_f16, read_kl_base
 from iproofs.gguf import read_header
 from iproofs.proof_build import axioms_of
 from iproofs.runview import RunView
@@ -25,20 +24,7 @@ ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = SchemaRegistry.from_tree(ROOT / "schema")
 
 
-# ---------------------------------------------------------------- fidelity and teacher-forced KL
-
-
-def test_a_nan_after_the_first_value_is_refused() -> None:
-    blob = struct.pack("<3e", 0.0, math.nan, -1.0)
-    with pytest.raises(ValueError, match="NaN"):
-        _log_softmax_f16(blob, 3)
-
-
-def test_a_kl_base_with_no_scored_token_is_refused(tmp_path: Path) -> None:
-    path = tmp_path / "base.kld"
-    path.write_bytes(KL_BASE_MAGIC + struct.pack("<Iii", 2, 4, 1) + struct.pack("<2i", 1, 2))
-    with pytest.raises(ValueError, match="n_ctx 2"):
-        read_kl_base(path)
+# ---------------------------------------------------------------- teacher-forced KL
 
 
 def test_position_kl_refuses_nan_and_positive_infinity() -> None:
