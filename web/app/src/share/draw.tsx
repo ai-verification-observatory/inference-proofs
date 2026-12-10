@@ -47,15 +47,12 @@ export function alt(w: World, s: Sys): string {
     const name = s.incomplete.find((m) => m.figure === FIGURE[x.part])?.name;
     return name && said.includes(name) ? [] : [`${x.label}: ${v.words}.`];
   });
-  /* who publishes it, as the head draws it */
-  const pub = f.publisher;
-  const by = !pub ? [] : [pub.kind === 'person' ? `By ${pub.handle} on GitHub.` : `By ${pub.name}.`];
   /* the criteria by grade, in the card's order of first meeting: "Mostly met: Integrity, Fidelity." */
   const grades = new Map<string, string[]>();
   for (const c of f.criteria) grades.set(c.grade, [...(grades.get(c.grade) ?? []), c.name]);
   const criteria = [...grades].map(([k, names]) => `${k}: ${names.join(', ')}.`);
   const stamp = `${edition(w)}, data through ${w.ip.release.date}.`;
-  return [`${said}${note}`, ...by, ...figs, ...criteria, stamp].join(' ');
+  return [`${said}${note}`, ...figs, ...criteria, stamp].join(' ');
 }
 
 /* the marks the site serves (web/app/public/), as text, by their path there */

@@ -27,7 +27,7 @@ function place(st: Standing): Place | null {
 export type Publisher =
   | { kind: 'organisation'; name: string; mark: string | null }
   | { kind: 'person'; name: string; handle: string };
-function publisher(w: World, s: Sys): Publisher | null {
+export function publisher(w: World, s: Sys): Publisher | null {
   const p = w.view?.systems[s.id]?.publisher;
   if (!p) return null;
   return p.kind === 'person' && p.handle

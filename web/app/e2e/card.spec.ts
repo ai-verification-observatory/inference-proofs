@@ -27,12 +27,13 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
-/* /app/ is the old app (from git, with its icons in /og/), /lab/ the lab, /lab/data/ the data the new card reads,
-   /fonts/ the faces */
+/* /app/ and /og/ come from the old app; /lab/ serves the lab and /lab/data/ its data. Fonts and publisher marks
+   come from the new app's public files. */
 function fileOf(p: string): string | null {
   const old = oldTree();
   let f: string | null = null;
-  if (p.startsWith('/fonts/')) f = path.join(WEB, 'app', 'public', p);
+  if (p.startsWith('/fonts/') || p.startsWith('/members/') || p.startsWith('/publishers/'))
+    f = path.join(WEB, 'app', 'public', p);
   else if (p.startsWith('/og/')) f = path.join(old, p);
   else if (p.startsWith('/app/')) f = path.join(old, p);
   else if (p.startsWith('/lab/data/')) f = path.join(WEB, 'app', 'data', p.slice('/lab/data/'.length));
@@ -257,6 +258,25 @@ for (const c of CARDS)
       });
     }
 
+test('publisher marks load on the full prover cards', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = await openNew(page);
+  for (const [id, mark, description] of [
+    ['flashprove', 'Anthropic', /Published by Anthropic\./],
+    ['sash', 'SASH', /Published by SASH\./],
+    ['zkvm-inference', 'GitHub', /Published by \S+ on GitHub\./],
+  ] as const) {
+    await drawNew(page, { kind: 'prover', id, size: 'table', side: 'front', w: 256 });
+    const host = page.locator('#host');
+    const image = host.getByAltText(mark, { exact: true });
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+    await expect(image).toBeVisible();
+    await expect(host.getByRole('button')).toHaveAccessibleDescription(description);
+  }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 /* A figure missing from a row (no board holds one today, and the old card printed no cause): the new card alone, at
    every size, on the data with FlashProve's proof size and one-time work missing for a reason. "Not measured" stays in
    its column and every word of the row clear of the next column; the cause stands under the row on one line, inside the print; the
@@ -478,17 +498,13 @@ for (const c of [
     });
 
 test('a turn sent back half way comes back from where it is', async ({ browser }) => {
-  const a = await browser.newPage();
   const b = await browser.newPage();
-  await Promise.all([openOld(a), openNew(b)]);
+  await openNew(b);
   const spec: Spec = { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' };
-  await drawOld(a, spec);
-  await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  /* the old card turned and sent back as soon (its own turn, a CSS transition, sent back from where it is) */
-  await turnOld(a, 'back');
-  await turnOld(a, 'front');
   await drawNew(b, spec);
   await b.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const name = 'card-turned-back-half-way.png';
+  reference(name, await stable(b, 'allow'));
   const run = await film(b, 'back', 60);
   const f = run.frames;
   expect(run.sent).toBeGreaterThan(0);
@@ -497,12 +513,11 @@ test('a turn sent back half way comes back from where it is', async ({ browser }
   expect(went).toBeLessThan(-10);
   expect(went).toBeGreaterThan(-170);
   expect(turns(f)).toBeLessThanOrEqual(2);
-  /* at rest within 500 ms of the second gesture, on the front, as the old card is drawn there */
+  /* at rest within 500 ms of the second gesture, with the same front as before the turn */
   expect(restsAt(f, run.sent)).toBeLessThan(500);
   expect(await b.locator('#host [style]').count()).toBe(0);
-  reference('card-turned-back-half-way.png', await stable(a, 'allow'));
-  await looksAsReference(b.locator('#host'), 'card-turned-back-half-way.png', { animations: 'allow' });
-  await Promise.all([a.close(), b.close()]);
+  await looksAsReference(b.locator('#host'), name, { animations: 'allow' });
+  await b.close();
 });
 
 test.describe('under reduced motion', () => {
