@@ -2,14 +2,13 @@
    card holds, and its place among the provers that passed on its model. */
 import type { Check } from '../../data/ip';
 import { nth } from '../../lib/format';
-import { em } from '../../lib/measure';
 import { line, SMALL, SMALL_PX, TABLE_MIN } from './fit';
-import { checkName, isOpen, rungOf, shortModel } from './read';
+import { checkName, isOpen, rungOf } from './read';
 import type { Sys, World } from './types';
 
-/* A place among the ranked provers on this model: "2nd of 3 ranked". With one ranked there is no place to print. A
-   prover that passed and lacks a required figure is incomplete and has no place (STANDARD.md §4.1, §9): it names the
-   first figure it lacks. */
+/* A place among the ranked provers on this model: "2nd of 3" printed, "2nd of 3 ranked" heard. With one ranked there is
+   no place to print. A prover that passed and lacks a required figure is incomplete and has no place (STANDARD.md §4.1,
+   §9): it names the first figure it lacks. */
 export type Rank =
   | { at: 'placed'; n: number; of: number; word: string; long: string; short: string }
   | { at: 'incomplete'; figure: string; reason: string };
@@ -18,6 +17,8 @@ export type Standing = {
   passed: boolean;
   /* the full sentence */
   detail: string;
+  /* every form, the fullest first (besideModel fits them beside the model's name) */
+  forms: readonly string[];
   /* the fullest forms that fit beside the chip on a card in hand, on a card on the table (280 px and up) and on the
      narrowest card on the table (256 px) */
   long: string;
@@ -72,6 +73,7 @@ function forms(s: Sys, held: Check[], failed: Check[], und: Check[], ours: boole
   else if (ours)
     all = [
       one,
+      named,
       `${und.length} of ${n} checks not run yet`,
       `${und.length} checks not run yet`,
       `${und.length} not run yet`,
@@ -94,14 +96,8 @@ function rankOf(w: World, s: Sys): Rank | null {
   const r = rungOf(w, s);
   const ranked = r ? r.systems.filter((x) => x.position != null).length : 0;
   if (ranked <= 1) return null;
-  const word = nth(s.position);
-  /* on the narrowest card on the table the tail is cut to "of 3" when the line has no room for "of 3 ranked" */
-  const onW = line(`on ${r ? shortModel(r.model) : s.rung}`, 800, 0.035) * SMALL_PX;
-  /* the place in its box, measured at the weight it is printed at (card.css .ipc-rank b) */
-  const box = (Math.max(1.36, em(word.toUpperCase(), 800) + 0.44) + 0.36) * SMALL_PX;
-  const long = `of ${ranked} ranked`;
-  const fits = onW + 8 + box + line(long, 800, 0.035) * SMALL_PX <= TABLE_MIN * 0.888;
-  return { at: 'placed', n: s.position, of: ranked, word, long, short: fits ? long : `of ${ranked}` };
+  const tail = `of ${ranked}`;
+  return { at: 'placed', n: s.position, of: ranked, word: nth(s.position), long: tail, short: tail };
 }
 
 /* The standing in words, with what is missing counted from the record's checks. A check not decided says whose move it
@@ -124,6 +120,7 @@ export function standing(w: World, s: Sys): Standing {
     word: s.standing,
     passed: s.passed,
     detail: all[0] ?? '',
+    forms: all,
     long: fitted(88.8 - chip * SMALL.hand - 2.6, SMALL.hand),
     mid: fitted(280 * 0.888 - chipPx - 8, SMALL_PX),
     short: fitted(TABLE_MIN * 0.888 - chipPx - 8, SMALL_PX),
@@ -135,6 +132,22 @@ export function standing(w: World, s: Sys): Standing {
     open: ours ? 'not run yet' : 'not decided',
     ours,
     rank: rankOf(w, s),
+  };
+}
+
+/* The words of a standing not passed beside the model's name, on its line of a prover's front: the fullest form that
+   fits each width of card, with the model's name as wide as it is printed (a name too long for the shortest form is cut,
+   never the standing's words). */
+export type Beside = { long: string; mid: string; short: string };
+export function besideModel(st: Standing, model: string): Beside {
+  const name = line(model, 800, 0.035);
+  const last = st.forms[st.forms.length - 1] ?? '';
+  const fitted = (room: number, size: number): string =>
+    st.forms.find((f) => (name + line(f, 800, 0.035)) * size <= room) ?? last;
+  return {
+    long: fitted(88.8 - 2.4, SMALL.hand),
+    mid: fitted(280 * 0.888 - 8, SMALL_PX),
+    short: fitted(TABLE_MIN * 0.888 - 8, SMALL_PX),
   };
 }
 

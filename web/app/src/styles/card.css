@@ -11,8 +11,8 @@
 
    Ink: black at full strength, or not printed. Nothing on a card is washed out: the part pointed at is bracketed (.ipc-key). */
 
-/* A value of the data is a custom property a class of lib/vars.ts sets: --m on the card, --ns --ls --fs --as on the
-   print, --z on a slab, --ux --uy --ua on a card under a pile, --nf (a small card's name, in px) and --mw (a small
+/* A value of the data is a custom property a class of lib/vars.ts sets: --m on the card, --ns --ls --fs on the print,
+   --z on a slab, --ux --uy --ua on a card under a pile, --nf (a small card's name, in px) and --mw (a small
    card's figure, in px). The moves (src/card/motion) write on the layers while they run and leave nothing at rest. */
 
 .ipc {
@@ -381,6 +381,57 @@
   justify-content: space-between;
   gap: calc(var(--u) * 2.4);
   margin-top: calc(var(--u) * 2.5);
+  /* the chip's height: a passed card prints no chip and keeps the row (its filled field says it) */
+  min-height: calc(var(--fd) * 1.36);
+}
+.ipc-stc {
+  flex: none;
+  display: flex;
+  margin-left: auto;
+}
+/* who publishes it: an organisation's mark in the ink (black on the stock), or GitHub's mark and a person's account in
+   the mono */
+.ipc-pub {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+  height: calc(var(--fd) * 1.36);
+}
+.ipc-pub-m {
+  display: block;
+  height: calc(var(--fd) * 0.92);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+  filter: brightness(0);
+}
+.ipc-pub-gh {
+  flex: none;
+  display: block;
+  height: calc(var(--fd) * 1.06);
+  width: auto;
+  filter: brightness(0);
+}
+.ipc-pub-h {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 calc(var(--fd) * 0.86) / 1 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+.ipc-pub-n {
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* what a card not passed lacks, beside the model: its words keep their width, the model's name is cut first */
+.ipc-miss {
+  flex: none;
+  display: flex;
 }
 .ipc-det {
   display: flex;
@@ -586,8 +637,8 @@
   }
 }
 
-/* ---- the list: five criteria on the face, six checks on the back, under a head that says whose they are,
-   each row ending in a cell of the colour bar ---- */
+/* ---- the list: five criteria on the face (no head: the rows say what they are), six checks on the back under a
+   head, each row ending in a cell of the colour bar ---- */
 .ipc-crit {
   flex: 1;
   min-height: 0;
@@ -596,6 +647,9 @@
   padding: 0 0 calc(var(--u) * 0.7);
   display: flex;
   flex-direction: column;
+}
+.ipc-crit.is-bare {
+  padding-top: calc(var(--u) * 1.1);
 }
 .ipc-ch {
   flex: none;
@@ -629,28 +683,8 @@
   bottom: max(1px, calc(var(--u) * 0.34));
   width: max(8px, calc(var(--u) * 2.7));
 }
-/* a card in hand prints each criterion's question, and says when the grade rests on our reading */
-.ipc-ask {
-  display: none;
-  grid-column: 1 / span 2;
-  font: 800 max(14px, calc(var(--u) * var(--as, 3.3))) / 0.9 var(--font-disp);
-  letter-spacing: 0.02em;
-  margin-top: max(4px, calc(var(--u) * 1.1));
-  white-space: nowrap;
-}
-.ipc-rd {
-  display: none;
-  font: 800 var(--fq) / 0.8 var(--font-disp);
-  letter-spacing: 0.02em;
-  text-transform: none;
-  padding-right: 0.5em;
-  border-right: var(--hair) solid var(--ink);
-}
+/* a card in hand rules its rows apart */
 @container (min-width: 400px) {
-  .ipc-ask,
-  .ipc-rd {
-    display: block;
-  }
   .ipc-cr:before {
     content: "";
     position: absolute;
@@ -658,6 +692,9 @@
     right: calc(max(8px, var(--u) * 2.7) + var(--u) * 2.2);
     top: calc(var(--hair) * -0.5);
     border-top: var(--hair) solid rgba(10, 11, 15, 0.22);
+  }
+  .ipc-crit.is-bare .ipc-cr:first-child:before {
+    content: none;
   }
 }
 

@@ -1,5 +1,6 @@
 /* The share picture of a prover's page (og:image): the prover's card cut wide, a ticket of 1200 by 630 on the night
-   ground. The head holds the name and the standing; under it the band of the model's ink holds the cost of proving
+   ground. The head holds the name, who publishes it and the model it ran (with the chip and what is missing of a
+   prover not passed); under it the band of the model's ink holds the cost of proving
    one reply, and beside the band stand the three figures and the five criteria; the site's mark and the release stand
    under the ticket. It prints what the front of the card prints (card/model proverFront), in the card's words, and
    nothing else (web/DEPTH.md, depth 0).
@@ -11,7 +12,7 @@ import type { CSSProperties } from 'react';
 import { Ts } from '../card/faces/Ts';
 import { edition, ink, proverFront, rungOf, type Sys, type World } from '../card/model';
 import { line } from '../card/model/fit';
-import type { Place } from '../card/model/prover';
+import type { Place, Publisher } from '../card/model/prover';
 import type { Fig } from '../card/model/row';
 import { em } from '../lib/measure';
 
@@ -40,8 +41,36 @@ const T = {
 /* the small size's tracking (share.css .shr-lab), and the width of a line set in it, in px */
 const TRACK = 0.035;
 const small = (t: string): number => line(t, 800, TRACK) * T.small;
-/* "our reading" before a grade, in em of the row's size: the words at 0.82 em, their rule and the gaps */
-const READING = (em('our reading', 800) + 11 * 0.02) * 0.82 + 1.05;
+/* A publisher's mark as the picture draws it: the file inlined (the picture's document loads nothing but its faces,
+   and its stamp then covers the mark) and its width over its height. An organisation's own, or GitHub's beside a
+   person's account. */
+export type Art = { src: string; ratio: number };
+/* the mark's height and the account's size, in the small size (share.css .shr-pub-m, .shr-pub-gh, .shr-pub-h) */
+const MARK = 0.92;
+const GH = 1.06;
+const HANDLE = 0.86;
+
+function Pub({ pub, art }: { pub: Publisher; art: Art | null }) {
+  if (pub.kind === 'person')
+    return (
+      <span className="shr-pub">
+        {art ? <img className="shr-pub-gh" src={art.src} alt="" /> : null}
+        <span className="shr-pub-h">{pub.handle}</span>
+      </span>
+    );
+  return (
+    <span className="shr-pub">
+      {art ? <img className="shr-pub-m" src={art.src} alt="" /> : <span className="shr-d">{pub.name}</span>}
+    </span>
+  );
+}
+/* its width in px */
+function pubWide(pub: Publisher | null, art: Art | null): number {
+  if (!pub) return 0;
+  if (pub.kind === 'person')
+    return (art ? art.ratio * GH * T.small + 0.45 * T.small : 0) + em(pub.handle, 500, 'mono') * HANDLE * T.small;
+  return art ? art.ratio * MARK * T.small : small(pub.name);
+}
 
 /* custom properties as a style: a number is a length in px, a string (the ink) is written as it is */
 const set = (v: Record<`--${string}`, number | string>): CSSProperties =>
@@ -79,7 +108,7 @@ function Figure({ fig }: { fig: Fig }) {
   );
 }
 
-export function Share({ w, s }: { w: World; s: Sys }) {
+export function Share({ w, s, art = null }: { w: World; s: Sys; art?: Art | null }) {
   const f = proverFront(w, s, 'hand');
   const st = f.standing;
   const p = f.proving;
@@ -87,7 +116,11 @@ export function Share({ w, s }: { w: World; s: Sys }) {
   /* the head: the name takes the room the standing leaves, on one line (the chip and its gap: share.css .shr-chip,
      .shr-st) */
   const chip = (line(st.word, 800, 0.05) + 0.8) * T.small;
-  const standing = Math.max(chip + 12 + small(st.long), small(f.on) + rankWide(f.place));
+  const miss = f.miss ? 22 + small(f.miss.long) : 0;
+  const standing = Math.max(
+    pubWide(f.publisher, art) + (st.passed ? 0 : 22 + chip),
+    small(f.on) + rankWide(f.place) + miss,
+  );
   const nameRoom = T.wide - 2 * T.pad - standing - T.gap;
   const ns = Math.min(T.name, nameRoom / em(f.name.text.toUpperCase()));
 
@@ -111,11 +144,7 @@ export function Share({ w, s }: { w: World; s: Sys }) {
   }
   const cause = f.figs.cause?.text ?? '';
   const cs = cause ? Math.max(T.cause, Math.min(T.small, side / line(cause, 800, TRACK))) : T.small;
-  const widest = Math.max(
-    ...f.criteria.rows.map(
-      (c) => line(c.name, 800, TRACK) + line(c.grade, 800, TRACK) + (c.reading ? READING : 0) + 0.8,
-    ),
-  );
+  const widest = Math.max(...f.criteria.map((c) => line(c.name, 800, TRACK) + line(c.grade, 800, TRACK) + 0.8));
   const rs = Math.min(T.row, (side - 28) / widest);
 
   return (
@@ -142,12 +171,13 @@ export function Share({ w, s }: { w: World; s: Sys }) {
           <span className="shr-name">{f.name.text}</span>
           <span className="shr-id">
             <span className="shr-st">
-              <span className={`shr-chip ${st.passed ? 'is-green' : 'is-hollow'}`}>{st.word}</span>
-              <span className="shr-d">{st.long}</span>
+              {f.publisher ? <Pub pub={f.publisher} art={art} /> : null}
+              {st.passed ? null : <span className="shr-chip is-hollow">{st.word}</span>}
             </span>
             <span className="shr-on">
               <span className="shr-d">{f.on}</span>
               {f.place ? <Rank place={f.place} /> : null}
+              {f.miss ? <span className="shr-d">{f.miss.long}</span> : null}
             </span>
           </span>
         </div>
@@ -181,14 +211,10 @@ export function Share({ w, s }: { w: World; s: Sys }) {
               {cause ? <span className="shr-lab shr-cause">{cause}</span> : null}
             </div>
             <div className="shr-crit">
-              <span className="shr-lab shr-ch">{f.criteria.head}</span>
-              {f.criteria.rows.map((c) => (
+              {f.criteria.map((c) => (
                 <span key={c.id} className="shr-cr">
                   <span className="shr-d">{c.name}</span>
-                  <span className="shr-gr shr-d">
-                    {c.reading ? <span className="shr-rd">our reading</span> : null}
-                    {c.grade}
-                  </span>
+                  <span className="shr-gr shr-d">{c.grade}</span>
                   <i className={`shr-cell ${c.ink}`} />
                 </span>
               ))}

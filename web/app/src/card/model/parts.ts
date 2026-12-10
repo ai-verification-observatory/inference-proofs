@@ -71,8 +71,10 @@ export function partSide(w: World, it: Item, part: string, up: Side, size: Size 
 export function printed(it: Item, part: string, keep: Keep): boolean {
   return !keep || keep.has(part) || nested(it, part).some((k) => keep.has(k));
 }
-/* the part a view points at, when it is printed on the side that is up */
+/* the part a view points at, when it is printed on the side that is up. A passed prover's front prints no standing:
+   its filled field says it, so pointing at its standing points at the field */
 export function markOf(w: World, it: Item, size: Size, side: Side, mark: string | null, look: MarkLook): Mark {
-  const part = mark == null ? undefined : parts(w, it, size)[side].find((x) => x === mark);
+  const to = mark === 'standing' && side === 'front' && it.kind === 'prover' && it.data.passed ? 'proving' : mark;
+  const part = to == null ? undefined : parts(w, it, size)[side].find((x) => x === to);
   return part === undefined ? NO_MARK : { at: 'part', part, side, look };
 }

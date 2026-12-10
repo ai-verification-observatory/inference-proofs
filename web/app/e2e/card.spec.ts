@@ -216,9 +216,11 @@ const SIZES: { size: Spec['size']; w?: number }[] = [
 const SIDES: Spec['side'][] = ['front', 'back'];
 /* faces drawn anew on purpose, so no longer held to the old card's picture: the unprinted side of a card (a system not
    run, the top card of a pile) is the back of a playing card since 2026-12-02, at the full sizes (a small card is as
-   it was) */
-const redrawn = (s: Spec): boolean =>
-  (s.kind === 'pile' || (s.kind === 'notrun' && s.side === 'front')) && (s.size === 'hand' || s.size === 'table');
+   it was); a prover's two sides print fewer words since 2026-12-10 (no standing on a passed front, no head or question
+   over the criteria, the model without "on", the place "of 3"), at the full sizes (RFC-0018 Q57) */
+const redrawn = (s: Pick<Spec, 'kind' | 'side' | 'size'>): boolean =>
+  (s.kind === 'pile' || s.kind === 'prover' || (s.kind === 'notrun' && s.side === 'front')) &&
+  (s.size === 'hand' || s.size === 'table');
 
 test.use({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 });
 test.describe.configure({ mode: 'parallel' });
@@ -466,10 +468,12 @@ for (const c of [
       expect([...new Set(f.flatMap((x) => x.props))].sort()).toEqual(['opacity', 'transform']);
       /* at rest: the old card's picture of that side, and no style left on the card */
       expect(await b.locator('#host [style]').count()).toBe(0);
-      reference(`card-turned-${c.kind}-${c.id}-${to}.png`, await stable(a, 'allow'));
-      await looksAsReference(b.locator('#host'), `card-turned-${c.kind}-${c.id}-${to}.png`, {
-        animations: 'allow',
-      });
+      if (!redrawn({ ...c, side: to })) {
+        reference(`card-turned-${c.kind}-${c.id}-${to}.png`, await stable(a, 'allow'));
+        await looksAsReference(b.locator('#host'), `card-turned-${c.kind}-${c.id}-${to}.png`, {
+          animations: 'allow',
+        });
+      }
       await Promise.all([a.close(), b.close()]);
     });
 
@@ -602,28 +606,43 @@ for (const w of WORK)
     }
     await Promise.all([a.waitForTimeout(w.wait), b.waitForTimeout(w.wait)]);
     const name = `card-work-${w.name}.png`;
-    reference(name, await stable(a, 'allow'));
-    await looksAsReference(b.locator('#host'), name, { animations: 'allow' });
+    if (!redrawn(w.spec)) {
+      reference(name, await stable(a, 'allow'));
+      await looksAsReference(b.locator('#host'), name, { animations: 'allow' });
+    } else {
+      /* a redrawn face has no old picture: the new card is held to what the acts asked of it */
+      const end: Act['new'] = Object.assign({}, ...w.acts.map((x) => x.new));
+      const id = end.id ?? w.spec.id;
+      const got = await b.evaluate((side) => {
+        const card = document.querySelector<HTMLElement>('#host .ipc');
+        const face = card?.querySelector(`.ipc-${side}`);
+        const named = (sel: string): string[] =>
+          [...(face?.querySelectorAll(sel) ?? [])].map((n) => n.getAttribute('data-part') ?? '');
+        return {
+          id: card?.dataset['id'],
+          size: card?.dataset['size'],
+          name: face?.querySelector('.ipc-name')?.textContent,
+          marked: named('[data-part].is-marked'),
+          printed: named('[data-part]:not(.is-unprinted)'),
+        };
+      }, w.spec.side);
+      const rec = (ownIp() as IPShape).rungs.flatMap((r) => r.systems).find((s) => s.id === id);
+      expect(got).toMatchObject({ id, size: end.size ?? w.spec.size, name: rec?.name });
+      if (end.mark) expect(got.marked).toEqual([end.mark]);
+      if (end.show) expect(got.printed).toEqual(expect.arrayContaining(end.show));
+      if (end.show) expect(got.printed.length).toBeLessThan(10);
+    }
     await Promise.all([a.close(), b.close()]);
   });
 
 /* the part under the pointer, told only once the pointer has really moved over the card, then as it crosses parts:
-   wherever the pointer stands more than a pixel from the edge of a part, in both cards, both have told the same part
-   last (on an edge, a hundredth of a px of type decides, which no reader sees) */
+   wherever the pointer stands inside a part and more than a pixel from the edge of every part, the card has told the
+   innermost part under it last (on an edge, a hundredth of a px of type decides, which no reader sees). Held to the
+   card's own print, not the old card's: a prover's front is redrawn (redrawn) */
 test('the part under the pointer', async ({ browser }) => {
-  const a = await browser.newPage();
   const b = await browser.newPage();
-  await Promise.all([openOld(a), openNew(b)]);
-  const spec: Spec = { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' };
-  await drawOld(a, spec);
-  await drawNew(b, spec);
-  await a.evaluate(() => {
-    const told: (string | null)[] = [];
-    window.told = told;
-    document.addEventListener('ipc:part', (e) => {
-      if (e instanceof CustomEvent) told.push(e.detail.part);
-    });
-  });
+  await openNew(b);
+  await drawNew(b, { kind: 'prover', id: 'flashprove', size: 'hand', side: 'front' });
   const path = [
     [100, 60],
     [120, 120],
@@ -634,45 +653,47 @@ test('the part under the pointer', async ({ browser }) => {
     [200, 700],
     [700, 500],
   ] as const;
-  /* the pointer moved in four steps a leg, and at each step: the part told last, and how near a part's edge it is */
-  type Step = { told: string; edge: number };
-  const walk = async (page: Page, told: () => Promise<(string | null)[]>): Promise<Step[]> => {
-    const out: Step[] = [];
-    let at: readonly [number, number] = [0, 0];
-    for (const to of path) {
-      for (let k = 1; k <= 4; k++) {
-        const x = at[0] + ((to[0] - at[0]) * k) / 4;
-        const y = at[1] + ((to[1] - at[1]) * k) / 4;
-        await page.mouse.move(x, y);
-        const edge = await page.evaluate(
-          ([x, y]) =>
-            Math.min(
-              Infinity,
-              ...[...document.querySelectorAll('#host .ipc [data-part]')].map((n) => {
-                const r = n.getBoundingClientRect();
-                const dx = Math.max(r.left - x, x - r.right);
-                const dy = Math.max(r.top - y, y - r.bottom);
-                return Math.abs(dx <= 0 && dy <= 0 ? Math.max(dx, dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0)));
-              }),
-            ),
-          [x, y] as const,
-        );
-        const list = await told();
-        out.push({ told: String(list.at(-1) ?? 'nothing yet'), edge });
-      }
-      at = to;
+  /* the pointer moved in four steps a leg, and at each step: the part told last, the innermost part under it, and how
+     near a part's edge it is */
+  type Step = { told: string; under: string | null; edge: number };
+  const steps: Step[] = [];
+  let at: readonly [number, number] = [0, 0];
+  for (const to of path) {
+    for (let k = 1; k <= 4; k++) {
+      const x = at[0] + ((to[0] - at[0]) * k) / 4;
+      const y = at[1] + ((to[1] - at[1]) * k) / 4;
+      await b.mouse.move(x, y);
+      const seen = await b.evaluate(
+        ([x, y]) => {
+          let edge = Infinity;
+          let under: { part: string; area: number } | null = null;
+          for (const n of document.querySelectorAll('#host .ipc-front [data-part]')) {
+            const r = n.getBoundingClientRect();
+            const dx = Math.max(r.left - x, x - r.right);
+            const dy = Math.max(r.top - y, y - r.bottom);
+            const inside = dx <= 0 && dy <= 0;
+            edge = Math.min(edge, Math.abs(inside ? Math.max(dx, dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0))));
+            const area = r.width * r.height;
+            if (inside && (!under || area < under.area)) under = { part: n.getAttribute('data-part') ?? '', area };
+          }
+          return { edge, under: under?.part ?? null, told: String(window.lab?.told.at(-1) ?? 'nothing yet') };
+        },
+        [x, y] as const,
+      );
+      steps.push(seen);
     }
-    return out;
-  };
-  const old = await walk(a, () => a.evaluate(() => window.told ?? []));
-  const now = await walk(b, () => b.evaluate(() => window.lab?.told ?? []));
-  const apart = old.flatMap((o, i) => {
-    const n = now[i];
-    return n && o.edge > 1 && n.edge > 1 && o.told !== n.told ? [`step ${i}: old ${o.told}, new ${n.told}`] : [];
-  });
+    at = to;
+  }
+  const apart = steps.flatMap((s, i) =>
+    s.under && s.edge > 1 && s.told !== 'nothing yet' && s.told !== s.under
+      ? [`step ${i}: told ${s.told}, under ${s.under}`]
+      : [],
+  );
   expect(apart).toEqual([]);
-  expect(new Set(now.map((n) => n.told)).size).toBeGreaterThan(4);
-  await Promise.all([a.close(), b.close()]);
+  /* nothing is told before the pointer has moved over the card, and something is from then on */
+  expect(steps.findIndex((s) => s.told !== 'nothing yet')).toBeLessThan(8);
+  expect(new Set(steps.map((s) => s.told)).size).toBeGreaterThan(4);
+  await b.close();
 });
 
 /* a card answering the pointer follows it all the way: swept from its left edge to its right, it leans the other way
@@ -706,8 +727,7 @@ test('a card leans after the pointer across it', async ({ browser }) => {
 /* Every card the data holds, at every size: what the old card fitted in this browser (its own canvas measured the
    type) is what the new card prints here (one table of the faces, Chrome's). The words of the print with their line
    breaks are the same; how each name is set (long, on two lines) is the same; the type sizes of the print (every
-   element whose size is not its parent's: a name, a lead, the figures of a row, the questions, a small card's name)
-   and the width of a small card's figure block are within SIZE_OFF of the old card's (another engine's canvas sets the
+   element whose size is not its parent's: a name, a lead, the figures of a row, a small card's name) and the width of a small card's figure block are within SIZE_OFF of the old card's (another engine's canvas sets the
    faces up to 1.5% apart from Chrome's: no one sees a size 2% apart). */
 const SIZE_OFF = 0.02;
 type Fit = { sizes: { what: string; px: number | null }[]; text: string };
@@ -739,6 +759,11 @@ async function fitOf(page: Page): Promise<Fit> {
 const near = (a: Fit['sizes'][number], b: Fit['sizes'][number]): boolean =>
   a.what === b.what && (a.px === null || b.px === null ? a.px === b.px : Math.abs(a.px - b.px) <= SIZE_OFF * b.px);
 const shown = (f: Fit): string => f.sizes.map((x) => (x.px === null ? x.what : `${x.what} ${x.px}`)).join(', ');
+/* the sizes of a fit that a redrawn face shares with the old one: its name, its lead and its row of figures */
+const fitted = (f: Fit): Fit => ({
+  text: '',
+  sizes: f.sizes.filter((x) => /^ipc-(name|lead|v|fl|x|figs|fig)\b/.test(x.what)),
+});
 /* every card of the data the two pages hold, at every size: the cards whose fit differs, and how */
 async function fitsApart(a: Page, b: Page): Promise<string[]> {
   const ids = await a.evaluate(() => {
@@ -759,9 +784,12 @@ async function fitsApart(a: Page, b: Page): Promise<string[]> {
         const s: Spec = { kind, id, size, side: 'front' };
         await drawOld(a, s);
         await drawNew(b, s);
-        const [old, now] = await Promise.all([fitOf(a), fitOf(b)]);
+        const [drawnOld, drawnNow] = await Promise.all([fitOf(a), fitOf(b)]);
+        /* a redrawn face prints other words: its name, lead and figures are still set as the old card set them */
+        const old = redrawn(s) ? fitted(drawnOld) : drawnOld;
+        const now = redrawn(s) ? fitted(drawnNow) : drawnNow;
         const at = `${s.kind} ${s.id} ${s.size}`;
-        if (now.text !== old.text)
+        if (!redrawn(s) && now.text !== old.text)
           off.push(`${at}: the words\n  old ${JSON.stringify(old.text)}\n  new ${JSON.stringify(now.text)}`);
         if (now.sizes.length !== old.sizes.length || now.sizes.some((x, i) => !near(x, old.sizes[i] ?? x)))
           off.push(`${at}: the sizes\n  old ${shown(old)}\n  new ${shown(now)}`);
@@ -842,6 +870,7 @@ function vary(x: unknown, r: () => number, key = ''): unknown {
   if (typeof x === 'number' && key === 'percent') return r() * 100;
   return x;
 }
+type IPShape = { rungs: { systems: { id: string; name: string }[] }[] };
 const ownIp = (): unknown => JSON.parse(readFileSync(path.join(WEB, 'app', 'data', 'ip.json'), 'utf8'));
 for (let seed = 1; seed <= 8; seed++)
   test(`every card at every size, other words and figures (board ${seed}): fitted as the old card fitted it`, async ({

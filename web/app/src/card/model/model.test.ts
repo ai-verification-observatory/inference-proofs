@@ -9,6 +9,7 @@ import { type Check, IP } from '../../data/ip';
 import { View } from '../../data/view';
 import {
   ask,
+  besideModel,
   checkWords,
   copies,
   figSize,
@@ -16,6 +17,7 @@ import {
   ink,
   label,
   leadSize,
+  markOf,
   miniWide,
   modelFront,
   nameSize,
@@ -193,7 +195,7 @@ describe('standing', () => {
       n: 2,
       of: 3,
       word: '2nd',
-      long: 'of 3 ranked',
+      long: 'of 3',
       short: 'of 3',
     });
     /* alone in its rank: no place to print */
@@ -206,13 +208,17 @@ describe('standing', () => {
     });
     expect(standing(W, { ...fp, passed: false, position: null, incomplete: [miss] }).rank).toBeNull();
   });
-  it('a place whose tail fits beside its box as the box is printed (at 800), not at 900', () => {
-    const r = fp.rungRef;
-    if (!r) throw new Error('no model');
-    /* "10TH" at 800 leaves room for "of 128 ranked" on the narrowest card on the table; at 900 it would not */
-    const all = Array.from({ length: 128 }, (_, i) => ({ ...fp, id: `p${i}`, position: i + 1 }));
-    const tenth = { ...fp, position: 10, rungRef: { ...r, model: 'Model MMWW', systems: all } };
-    expect(standing(W, tenth).rank).toMatchObject({ word: '10th', long: 'of 128 ranked', short: 'of 128 ranked' });
+  it('what a prover not passed lacks, the fullest form that fits beside the model as wide as it is printed', () => {
+    const held = fp.checks.map((c, i) => (i === 1 ? { ...c, state: 'undecided' as const, cause: 'not run' } : c));
+    const st = standing(W, { ...fp, passed: false, position: null, standing: 'Not passed yet', checks: held });
+    const short = besideModel(st, 'GPT-2');
+    expect([short.long, short.mid, short.short]).toEqual([st.forms[0], st.forms[0], st.forms[0]]);
+    /* a long name takes a shorter form on the narrowest card, never a longer one on a wider card */
+    const long = besideModel(st, 'Llama 3.1 8B Instruct Turbo Long');
+    const at = (f: string): number => st.forms.indexOf(f);
+    expect(at(long.short)).toBeGreaterThan(0);
+    expect(at(long.long)).toBeLessThanOrEqual(at(long.mid));
+    expect(at(long.mid)).toBeLessThanOrEqual(at(long.short));
   });
 });
 
@@ -336,6 +342,13 @@ describe('the parts of the print', () => {
     expect(partSide(W, { kind: 'prover', data: fp }, 'proving', 'back')).toBe('front');
     expect(partSide(W, { kind: 'prover', data: fp }, 'total', 'front')).toBe('back');
     expect(parts(W, { kind: 'prover', data: fp }, 'mini')).toEqual({ front: [], back: [] });
+  });
+  it("pointing at a passed front's standing points at its filled field; elsewhere at the standing", () => {
+    const at = (data: Sys, side: 'front' | 'back') =>
+      markOf(W, { kind: 'prover', data }, 'hand', side, 'standing', 'key');
+    expect(at(fp, 'front')).toEqual({ at: 'part', part: 'proving', side: 'front', look: 'key' });
+    expect(at(fp, 'back')).toEqual({ at: 'part', part: 'standing', side: 'back', look: 'key' });
+    expect(at({ ...fp, passed: false }, 'front')).toEqual({ at: 'part', part: 'standing', side: 'front', look: 'key' });
   });
   it('a part is printed when it, or a part inside it, is kept', () => {
     const it = { kind: 'prover', data: fp } as const;
