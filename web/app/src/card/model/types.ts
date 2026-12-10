@@ -42,9 +42,7 @@ export type PartName =
   | 'one-time'
   | 'checks'
   | `check:${string}`
-  | 'pin'
-  | 'ps'
-  | 'rs';
+  | 'pin';
 export type Parts = { front: PartName[]; back: PartName[] };
 
 /* the parts printed (the `show` prop): every part, or the parts kept and the parts around them */

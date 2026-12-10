@@ -1,8 +1,7 @@
 /* The parts of a full card's print, by side, in the order of the print. A prover's front: name standing model position
    proving replies-per-proof proof-size verify-time fidelity criteria criterion:<id> imprint; its back: name model
-   standing total replies-per-proof one-time checks check:<id> pin imprint. A model prints its name, the two sides of
-   serving when the board holds one (ps, rs) and its imprint; a system not run its imprint, and its name on the back. A
-   small card and a pile have no parts. */
+   standing total replies-per-proof one-time checks check:<id> pin imprint. A model prints its name and its imprint; a system not run
+   its imprint, and its name on the back. A small card and a pile have no parts. */
 import { assertNever } from '../../lib/assert';
 import { perProof, pinLine, val } from './read';
 import { standing } from './standing';
@@ -40,11 +39,8 @@ export function parts(w: World, it: Item, size: Size = 'table'): Parts {
       back.push('imprint');
       return { front, back };
     }
-    case 'model': {
-      const sv = it.data.serving;
-      const sides = val(sv.prompt_gpu_s) != null || val(sv.reply_gpu_s) != null;
-      return { front: sides ? ['name', 'ps', 'rs', 'imprint'] : ['name', 'imprint'], back: ['name', 'imprint'] };
-    }
+    case 'model':
+      return { front: ['name', 'imprint'], back: ['name', 'imprint'] };
     case 'notrun':
       return { front: ['imprint'], back: ['name', 'imprint'] };
     case 'pile':

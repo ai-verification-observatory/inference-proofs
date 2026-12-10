@@ -127,7 +127,7 @@ export function pinLine(w: World, s: Sys): string | null {
   return `PR #${pin.pull}${pin.by_owner ? ', written by this project’s owner' : ''}${pin.merged ? '' : `, not merged by ${s.name}`}`;
 }
 /* why a multiple is missing: the model's serving baseline, when that is what is missing */
-export const noBase = (r: Rung | null): string | null => (r && val(r.serving.gpu_s) == null ? r.serving.cause : null);
+export const noBase = (r: Rung | null): string | null => (r && val(r.serving.seconds) == null ? r.serving.cause : null);
 /* the cause printed after "not measured": the one the record names first (a model's serving baseline that is missing,
    which is what a multiple is divided by), else the figure's own reason in the site's words, else none */
 export const causeOf = (f: Figure | null, first: string | null): string => first || f?.why || '';

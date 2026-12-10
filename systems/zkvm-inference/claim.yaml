@@ -1,4 +1,4 @@
-# zkvm-inference claim card (RFC-0002). Every value is copied from darshankabariya/zkvm-inference at
+# zkvm-inference claim card (STANDARD.md §4.4). Every value is copied from darshankabariya/zkvm-inference at
 # the pinned commit, or is "not stated" where that repository is silent (INV-CLAIM-2). Each source was
 # read at the pin on 2026-12-03 (AUDIT.md).
 # Upstream states no security level: "Research code: two models proved end to end; no security claim yet."
@@ -61,6 +61,22 @@ residual:
   - "that the float model you serve would give the same reply"
   - "that the check inside the program is sound: its specification is a draft with a sketch of an argument"
   - "the guest code is unaudited"
+# STANDARD.md §4.2 #20: computed from the format the publisher states (SPEC-0003 §5.2): each weight
+# is an int8 matrix entry, and each matrix row carries one int32 multiplier (ATTN_M, PROJ_M, FC_M,
+# MPROJ_M, HEAD_M, and EMB_M for HEAD_W read as the embedding); iproofs.formats computes the bits
+# a weight takes from GPT-2's shape (config.json at the workload's revision). Biases, LayerNorm
+# gains and the position table are not counted. Scope part: activations entering a linear layer
+# are bounded by A(n), 2^14 - 1 or 2^12 - 1 for GPT-2 (SPEC-0003 §3), not 8 bits.
+precision:
+  scope: "part"
+  computed:
+    format: "int8-matrices-int32-row-scales"
+    shape: {layers: 12, d_model: 768, d_mlp: 3072, vocab: 50257}
+    shape_source: "https://huggingface.co/openai-community/gpt2/blob/607a30d783dfa663caf39e06633721c8d4cfcd7e/config.json"
+  quote: >-
+    int8 matrices, directly after the last int32 array, in this order. Each is stored row after row,
+    one byte per entry, two's complement
+  source: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/specs/SPEC-0003-integer-gpt2.md#L289-L290"
 availability: "research"
 sources:
   relation: "https://github.com/darshankabariya/zkvm-inference/blob/b428baf966918c88d967ab99ba1d1b359343deef/INTEGRATION.md#L14-L15"

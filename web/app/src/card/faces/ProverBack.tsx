@@ -1,5 +1,6 @@
-/* The back of a prover's card: the same sheet, the other figure (writing a reply this prover's way, then proving it),
-   the replies a proof covers and the one-time work, our six checks, the line on a changed pin, the imprint. */
+/* The back of a prover's card: the same sheet, the other figure (generating and proving a reply, against serving it,
+   STANDARD.md §4.2 #4, the figure the order ranks by), the replies a proof covers and the one-time work in held GPU-seconds, our six
+   checks, the line on a changed pin, the imprint. */
 import { check, type Sys } from '../model';
 import { type ProverBackView, proverBack } from '../model/prover';
 import { Chip } from './Chip';

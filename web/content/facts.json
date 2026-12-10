@@ -107,17 +107,17 @@
     },
     "deepprove": {
       "code": "restricted_licence",
+      "licence": {
+        "name": "Lagrange's software licence agreement (proprietary)",
+        "url": "https://github.com/Lagrange-Labs/deep-prove/blob/099797630784ee3868d5755de439c2826439f4ff/LICENSE"
+      },
       "models": [
         "GPT-2, Gemma 3, Llama 2",
         "google/gemma-3-1b-it (model id as given)",
         "meta-llama/Llama-2-7b-hf (model id as given)"
       ],
       "name": "DeepProve",
-      "reason": "no public verifier",
-      "reason_source": {
-        "url": "https://github.com/Lagrange-Labs/deep-prove/blob/9d1a53e2ef49ffa2c902b8689cd3c58057a4e662/deep-prove/src/bin/cli/main.rs#L221-L235",
-        "words": "deep-prove-cli verify takes only the proof file and verifies against a verifier key embedded inside that file, with no documented way to derive the key from model weights alone (checked at 9d1a53e2)."
-      },
+      "reason": "not yet run",
       "status": {
         "state": "active"
       },
