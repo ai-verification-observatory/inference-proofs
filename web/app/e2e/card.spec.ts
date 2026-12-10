@@ -368,10 +368,11 @@ for (const z of SIZES)
    no jump when it starts, sent back from where it is with no jump, quiet under reduced motion */
 type Frame = { t: number; angle: number | null; turning: boolean; props: string[] };
 /* the card turned to a side by the lab, then sampled at every frame until it is at rest: the angle the card is drawn
-   at, its flag, and every property written in a style attribute of the card; `back` sends it back after that many ms */
-async function film(page: Page, to: 'back' | 'front', back?: number): Promise<{ frames: Frame[]; sent: number }> {
+   at, its flag, and every property written in a style attribute of the card; `reverseAt` sends it back after the
+   card has turned at least that many degrees. */
+async function film(page: Page, to: 'back' | 'front', reverseAt?: number): Promise<{ frames: Frame[]; sent: number }> {
   return page.evaluate(
-    ({ to, back }) =>
+    ({ to, reverseAt }) =>
       new Promise<{ frames: Frame[]; sent: number }>((done) => {
         const el = document.querySelector<HTMLElement>('#host .ipc');
         const turn = el?.querySelector<HTMLElement>('.ipc-turn');
@@ -389,6 +390,7 @@ async function film(page: Page, to: 'back' | 'front', back?: number): Promise<{ 
           frames.push({ t, angle: angle(), turning: el.classList.contains('is-turning'), props: [...props] });
         };
         const t0 = performance.now();
+        const start = to === 'back' ? 0 : -180;
         let sent = -1;
         lab.turn(to);
         sample(0);
@@ -396,7 +398,7 @@ async function film(page: Page, to: 'back' | 'front', back?: number): Promise<{ 
         /* a frame is stamped with the time the browser gives it (the time its moves are drawn for) */
         const tick = (now: number): void => {
           const t = now - t0;
-          if (back != null && sent < 0 && t >= back) {
+          if (reverseAt != null && sent < 0 && Math.abs((angle() ?? start) - start) >= reverseAt) {
             sent = t;
             lab.turn(to === 'back' ? 'front' : 'back');
           }
@@ -408,7 +410,7 @@ async function film(page: Page, to: 'back' | 'front', back?: number): Promise<{ 
         };
         requestAnimationFrame(tick);
       }),
-    { to, back },
+    { to, reverseAt },
   );
 }
 /* when the card is at rest after `from` ms, on the clock a move runs by: the time between two frames drawn, counted up
@@ -505,7 +507,7 @@ test('a turn sent back half way comes back from where it is', async ({ browser }
   await b.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const name = 'card-turned-back-half-way.png';
   reference(name, await stable(b, 'allow'));
-  const run = await film(b, 'back', 60);
+  const run = await film(b, 'back', 45);
   const f = run.frames;
   expect(run.sent).toBeGreaterThan(0);
   /* it went part of the way, then came back from there: no frame jumps, it never reached the back */
