@@ -149,7 +149,7 @@ Figures 18 to 20 and the claim card are copied from the publisher's documents at
 
 ### 4.7 Configuration
 
-A row's configuration (verifier, batch size, copies per device, documented flags) is the publisher's documented setting for this request. Where documentation offers a choice, we take the one the publisher names as default. If the row fails a check (§7) at the default, we try the other documented settings that could make it pass: the row shows the first setting that passes every check, and each run that failed stays in its details with its result. Where the publisher documents a GPU backend or build, the row uses it, since the H200 is held either way (§4.6). Copies per device and a documented batch flag may be set only to fill the held hardware, chosen from the probe (§10.4) before any session. The choice is written in the plan.
+A row's configuration (verifier, batch size, copies per device, documented flags) is the publisher's documented setting for this request. Where documentation offers a choice, we take the one the publisher names as default. Where the publisher documents a GPU backend or build, the row uses it, since the H200 is held either way (§4.6). Copies per device and a documented batch flag may be set only to fill the held hardware, chosen from the probe (§10.4) before any session. The choice is written in the plan.
 
 ### 4.8 Details (not required) and what is not measured
 
