@@ -30,9 +30,10 @@ build), read by nothing here.
    `<stem>-<slot>` (its directory, and `run_id` in run.json, manifest.json and each
    reverify*/reverify.json; nothing else in a record changes). The setup record goes to
    results/v1.0/sash/_setups/<setup id>/setup.json, byte for byte, so the digest the sessions
-   recorded still matches. The runs of `preview/ref-serve`, `preview/zkvm-inference` and
-   `preview/deepprove` go in by `iproofs results import`, in the order of their directory names,
-   and DeepProve's setup record beside them the same way. Each rung directory of
+   recorded still matches. The runs of `preview/ref-serve` and `preview/zkvm-inference` go in by
+   `iproofs results import`, in the order of their directory names. `preview/deepprove` is not
+   imported: DeepProve is off the site at Lagrange's request while they fix the worker's
+   quantization (2026-12-10). Each rung directory of
    `preview/fidelity` is copied to results/v1.0/fidelity/; the board scores the sessions now in
    the copy against it when it is built (§7.2, §7.3). Each rung directory of
    `preview/top-token` goes to results/v1.0/top-token/, where the board and
@@ -120,11 +121,11 @@ def place_sessions(tree: Path) -> list[str]:
     return ids
 
 
-IMPORTED = ("ref-serve", "zkvm-inference", "deepprove")
+IMPORTED = ("ref-serve", "zkvm-inference")
 
 
 def import_runs(tree: Path, iproofs: Any) -> list[str]:
-    """Each run directory of preview/ref-serve, preview/zkvm-inference and preview/deepprove,
+    """Each run directory of preview/ref-serve and preview/zkvm-inference,
     into the copy's results/v1.0 under the next free run id (`iproofs results import`: slot-1 to
     slot-3 take -1 to -3). A system's setup/setup.json, the record its sessions loaded, goes to
     results/v1.0/<system>/_setups/<setup id>/setup.json byte for byte, so the digest the
