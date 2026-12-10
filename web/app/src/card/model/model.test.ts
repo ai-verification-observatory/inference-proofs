@@ -9,7 +9,6 @@ import { type Check, IP } from '../../data/ip';
 import { View } from '../../data/view';
 import {
   ask,
-  besideModel,
   checkWords,
   copies,
   figSize,
@@ -147,13 +146,13 @@ describe('standing', () => {
     });
     expect(standing(W, fp).rank).toBeNull();
   });
-  it('checks not run yet are ours, and the forms shorten to fit', () => {
+  it('checks not run yet are ours, and the count fits throughout the header', () => {
     const st = standing(WNotRun, notRun);
     expect(words(notRun, WNotRun)).toEqual({
       detail: '4 of 6 checks not run yet',
       long: '4 of 6 checks not run yet',
-      mid: '4 checks not run yet',
-      short: '4 not run yet',
+      mid: '4 of 6 checks not run yet',
+      short: '4 of 6 checks not run yet',
     });
     expect([st.word, st.cause, st.ours, st.passed]).toEqual(['Not passed yet', 'not run', true, false]);
   });
@@ -178,8 +177,8 @@ describe('standing', () => {
     ).toEqual({
       detail: '1 of 6 checks failed, 2 not run yet',
       long: '1 of 6 checks failed, 2 not run yet',
-      mid: '1 failed, 2 not run yet',
-      short: '1 failed, 2 not run yet',
+      mid: '1 of 6 checks failed, 2 not run yet',
+      short: '1 of 6 checks failed, 2 not run yet',
     });
   });
   it('a place among the ranked provers, the figure an incomplete one lacks, or none', () => {
@@ -207,18 +206,6 @@ describe('standing', () => {
       reason: 'not read at the pin',
     });
     expect(standing(W, { ...fp, passed: false, position: null, incomplete: [miss] }).rank).toBeNull();
-  });
-  it('what a prover not passed lacks, the fullest form that fits beside the model as wide as it is printed', () => {
-    const held = fp.checks.map((c, i) => (i === 1 ? { ...c, state: 'undecided' as const, cause: 'not run' } : c));
-    const st = standing(W, { ...fp, passed: false, position: null, standing: 'Not passed yet', checks: held });
-    const short = besideModel(st, 'GPT-2');
-    expect([short.long, short.mid, short.short]).toEqual([st.forms[0], st.forms[0], st.forms[0]]);
-    /* a long name takes a shorter form on the narrowest card, never a longer one on a wider card */
-    const long = besideModel(st, 'Llama 3.1 8B Instruct Turbo Long');
-    const at = (f: string): number => st.forms.indexOf(f);
-    expect(at(long.short)).toBeGreaterThan(0);
-    expect(at(long.long)).toBeLessThanOrEqual(at(long.mid));
-    expect(at(long.mid)).toBeLessThanOrEqual(at(long.short));
   });
 });
 
@@ -325,8 +312,8 @@ describe('the parts of the print', () => {
     expect(p.front).toEqual([
       'name',
       'standing',
-      'model',
       'proving',
+      'model',
       'replies-per-proof',
       'proof-size',
       'verify-time',

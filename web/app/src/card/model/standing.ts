@@ -17,9 +17,9 @@ export type Standing = {
   passed: boolean;
   /* the full sentence */
   detail: string;
-  /* every form, the fullest first (besideModel fits them beside the model's name) */
+  /* every form, the fullest first */
   forms: readonly string[];
-  /* the fullest forms that fit beside the chip on a card in hand, on a card on the table (280 px and up) and on the
+  /* the fullest forms that fit in the header on a card in hand, on a card on the table (280 px and up) and on the
      narrowest card on the table (256 px) */
   long: string;
   mid: string;
@@ -112,8 +112,6 @@ export function standing(w: World, s: Sys): Standing {
   const ours = cause === 'not run';
   const all = forms(s, held, failed, und, ours);
   /* widths: in hundredths of the card for a card in hand; in px at the floors of the narrowest card on the table */
-  const chip = line(s.standing, 800, 0.05) + 0.8;
-  const chipPx = chip * SMALL_PX;
   const last = all[all.length - 1] ?? '';
   const fitted = (room: number, size: number): string => all.find((f) => line(f, 800, 0.035) * size <= room) ?? last;
   return {
@@ -121,9 +119,9 @@ export function standing(w: World, s: Sys): Standing {
     passed: s.passed,
     detail: all[0] ?? '',
     forms: all,
-    long: fitted(88.8 - chip * SMALL.hand - 2.6, SMALL.hand),
-    mid: fitted(280 * 0.888 - chipPx - 8, SMALL_PX),
-    short: fitted(TABLE_MIN * 0.888 - chipPx - 8, SMALL_PX),
+    long: fitted(88.8, SMALL.hand),
+    mid: fitted(280 * 0.888, SMALL_PX),
+    short: fitted(TABLE_MIN * 0.888, SMALL_PX),
     failed: failed.length,
     held,
     und,
@@ -132,22 +130,6 @@ export function standing(w: World, s: Sys): Standing {
     open: ours ? 'not run yet' : 'not decided',
     ours,
     rank: rankOf(w, s),
-  };
-}
-
-/* The words of a standing not passed beside the model's name, on its line of a prover's front: the fullest form that
-   fits each width of card, with the model's name as wide as it is printed (a name too long for the shortest form is cut,
-   never the standing's words). */
-export type Beside = { long: string; mid: string; short: string };
-export function besideModel(st: Standing, model: string): Beside {
-  const name = line(model, 800, 0.035);
-  const last = st.forms[st.forms.length - 1] ?? '';
-  const fitted = (room: number, size: number): string =>
-    st.forms.find((f) => (name + line(f, 800, 0.035)) * size <= room) ?? last;
-  return {
-    long: fitted(88.8 - 2.4, SMALL.hand),
-    mid: fitted(280 * 0.888 - 8, SMALL_PX),
-    short: fitted(TABLE_MIN * 0.888 - 8, SMALL_PX),
   };
 }
 

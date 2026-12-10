@@ -5,7 +5,7 @@ import { formatted, type Sentence, sentence } from './figure';
 import { type NameFit, nameSize } from './fit';
 import { causeOf, checkInk, checkName, checksHead, gradeInk, noBase, perProof, pinLine, ranOn, rungOf } from './read';
 import { type FigRow, figRow } from './row';
-import { type Beside, besideModel, checkWords, type Standing, standing } from './standing';
+import { checkWords, type Standing, standing } from './standing';
 import type { Size, Sys, World } from './types';
 
 /* a name set to fit the head of a side: front 13.4 (6.2 on two lines), back 9.2 (4.3) */
@@ -40,8 +40,6 @@ export type ProverFrontView = {
   publisher: Publisher | null;
   standing: Standing;
   on: string;
-  /* a standing not passed, in words beside the model's name (its chip stands beside the publisher) */
-  miss: Beside | null;
   place: Place | null;
   proving: Sentence;
   figs: FigRow;
@@ -55,13 +53,11 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     formatted(s.verify_s, fmt.s),
     formatted(s.fidelity.percent, fmt.pct),
   ] as const;
-  const on = ranOn(w, s);
   return {
     name: frontName(s.name),
     publisher: publisher(w, s),
     standing: st,
-    on,
-    miss: st.passed ? null : besideModel(st, on),
+    on: ranOn(w, s),
     place: place(st),
     /* the lead (STANDARD.md §4.2 #5): the proving part alone against serving, in held GPU-seconds over held GPU-seconds */
     proving: sentence({

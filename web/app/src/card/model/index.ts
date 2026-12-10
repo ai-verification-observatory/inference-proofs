@@ -27,6 +27,6 @@ export {
 } from './read';
 export { modelBack, modelFront } from './rung';
 export { small } from './small';
-export { besideModel, checkWords, type Rank, type Standing, standing } from './standing';
+export { checkWords, type Rank, type Standing, standing } from './standing';
 export * from './types';
 export { world } from './world';

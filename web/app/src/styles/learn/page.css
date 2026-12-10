@@ -238,6 +238,14 @@
   opacity: 0.14;
   visibility: visible;
 }
+.learn .ipc .ipc-field.is-unprinted > .ipc-field-title {
+  opacity: 1;
+}
+.learn .ipc .ipc-field.is-unprinted :is(.ipc-field-operation, .ipc-field-separator),
+.learn .ipc .ipc-field-model.is-unprinted {
+  opacity: 0.14;
+  visibility: visible;
+}
 /* the side that is down shows nothing (WebKit draws what is made visible again on a face turned away) */
 .learn .ipc[data-side="front"]:not(.is-turning) .ipc-back .is-unprinted,
 .learn .ipc[data-side="front"]:not(.is-turning) .ipc-back .ipc-field.is-unprinted > *,

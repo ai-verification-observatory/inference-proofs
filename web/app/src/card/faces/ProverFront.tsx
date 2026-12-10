@@ -1,7 +1,7 @@
 /* The front of a prover's card: its name, who publishes it and its standing, the model it ran, the cost of proving one
    reply against serving it (STANDARD.md §4.2 #5), three figures, the five criteria with their grades, the imprint.
    Shown, not told (web/DEPTH.md): a passed card prints no chip, its filled field says it; a card not passed prints its
-   chip beside the publisher and what is missing beside the model, so the layout is the same for every card. */
+   chip beside the publisher and what is missing in the header. The model names the cost band. */
 
 import { criterion, type Sys } from '../model';
 import type { Place, ProverFrontView, Publisher } from '../model/prover';
@@ -70,21 +70,21 @@ export function ProverFront({ p, s }: { p: Print; s: Sys }) {
             {st.passed ? null : <Chip passed={st.passed} word={st.word} />}
           </Part>
         </span>
-        <span className="ipc-on">
-          <Part p={p} name="model" className="ipc-onl ipc-d" k="on">
-            {f.on}
-          </Part>
-          {f.place ? <Rank p={p} place={f.place} /> : null}
-          {f.miss ? (
-            <span className="ipc-miss">
-              <span className="ipc-det ipc-d is-long">{f.miss.long}</span>
-              <span className="ipc-det ipc-d is-mid">{f.miss.mid}</span>
-              <span className="ipc-det ipc-d is-short">{f.miss.short}</span>
-            </span>
-          ) : null}
-        </span>
+        {f.place || !st.passed ? (
+          <span className="ipc-on ipc-prover-detail">
+            {f.place ? (
+              <Rank p={p} place={f.place} />
+            ) : (
+              <>
+                <span className="ipc-det ipc-d is-long">{st.long}</span>
+                <span className="ipc-det ipc-d is-mid">{st.mid}</span>
+                <span className="ipc-det ipc-d is-short">{st.short}</span>
+              </>
+            )}
+          </span>
+        ) : null}
       </span>
-      <Field p={p} part="proving" k="lead" back={false} passed={st.passed} sentence={f.proving} />
+      <Field p={p} part="proving" k="lead" back={false} passed={st.passed} sentence={f.proving} model={f.on} />
       <Figs p={p} row={f.figs} two={false} />
       <Criteria p={p} list={f.criteria} />
       <Foot p={p} right="" date />
