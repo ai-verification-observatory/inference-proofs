@@ -67,7 +67,8 @@ const OURS = /^\/(\?|$|axes|side|not-run|m\/)/;
 describe('every address of these views, as the old app titled it', () => {
   const list = Object.entries(TITLES).filter(([a]) => OURS.test(a));
   it('covers the five views', () => {
-    expect(list.length).toBeGreaterThan(60);
+    for (const view of [/^\/(\?|$)/, /^\/axes\//, /^\/side/, /^\/not-run/, /^\/m\//])
+      expect(list.filter(([a]) => view.test(a)).length, String(view)).toBeGreaterThan(1);
   });
   for (const [address, title] of list) {
     it(address, () => {

@@ -906,3 +906,18 @@ def test_reverify_split_by_proof_merges_into_one_record(tmp_path: Path) -> None:
         )
     with pytest.raises(IProofsError, match="no proof"):
         reverify_run(verifier_host, run_dir, ["req-99"])
+
+
+def test_a_probe_proves_the_slots_first_batch_only(tmp_path: Path) -> None:
+    """§10.4: the probe proves the first batch of the slot's prompts and records that many
+    requests, so it is never a complete session."""
+    probe = dataclasses.replace(LEVEL, probe=True)
+    run_dir = level_runner(os.environ["PATH"], level=probe).run(spec(tmp_path / "results"))
+    run, manifest = read(run_dir, "run.json"), read(run_dir, "manifest.json")
+    assert run["status"] == "completed", run["failure"]
+    assert manifest["session"]["requests"] == 2  # the fake's batch
+    assert sorted(p["request_index"] for p in run["proofs"]) == [0, 1]
+    wl = load_workload("fake-tiny-ci", root=ROOT, registry=REGISTRY)
+    slot = materialise_prompts(ROOT, wl, model_dir(ROOT, wl), 7, slot=2)
+    proved = [json.loads(line) for line in (run_dir / "io/prompts.jsonl").read_text().splitlines()]
+    assert proved == slot[:2]

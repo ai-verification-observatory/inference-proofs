@@ -234,6 +234,7 @@ class LevelRun:
     warmup_batches: int = 0  # and the count of distinct ladder prompts (`baseline.prompts`)
     timed_batches: int = 0
     ladder_prompts: int = 0
+    probe: bool = False  # §10.4: the slot's first batch only, never a complete session
 
     def block(self) -> dict[str, object]:
         """The `level` block a record of this run stores (schema `levelRef`)."""
@@ -248,10 +249,13 @@ def level_run(
     system: str,
     workload: str,
     slot: int | None,
+    *,
+    probe: bool = False,
 ) -> LevelRun:
     """`iproofs run --level ID --session K`: the level file, the rung on which `system` runs
     `workload`, and slot K. A workload on no rung, or a slot outside 1..slots, is `config`.
-    Without a slot (`--load ladder`, §4.5) the rung is the one any system runs `workload` on."""
+    Without a slot (`--load ladder`, §4.5) the rung is the one any system runs `workload` on.
+    `probe` (§10.4) proves the slot's first batch only (one request at batch size 1)."""
     from iproofs.level import (  # noqa: PLC0415 (Level 1 only)
         beacon_file,
         constant_digests,
@@ -280,7 +284,8 @@ def level_run(
                     constant_digests(root, level, rung.id), rung.id, slot,
                     level.sessions.slots, rung.requests_per_session,
                     level.request.prompt_tokens, level.request.output_tokens, beacon,
-                    tuple(b.ladder), b.warmup_batches, b.timed_batches, b.prompts)  # fmt: skip
+                    tuple(b.ladder), b.warmup_batches, b.timed_batches, b.prompts,
+                    probe)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -1194,6 +1199,8 @@ class Runner:
                 f"{job.spec.workload} lists no proving system whose token rule a reference row"
                 " counts by (§4.5)",
             )
+        if self.level is not None and self.level.probe:  # §10.4: one batch
+            job.run_shape = (_run_shape(job)[0], 1)
         batch, batches = _run_shape(job)
         count = batch * batches
         if self.level is not None and self.load == "ladder":
@@ -1208,7 +1215,9 @@ class Runner:
         io = job.staging / "io"
         io.mkdir()
         job.prompt_set_digest = write_jsonl(io / "prompts.jsonl", job.prompts)
-        if count != job.workload.prompts.count and self.load != "ladder":  # §3.2: extended set
+        probe = self.level is not None and self.level.probe
+        if count != job.workload.prompts.count and self.load != "ladder" and not probe:
+            # §3.2: an extended set
             prefix = job.staging / "logs/prompt-prefix.jsonl"
             job.prompt_prefix_digest = write_jsonl(
                 prefix, job.prompts[: job.workload.prompts.count]
@@ -1281,9 +1290,10 @@ class Runner:
         return prompts
 
     def _level_prompts(self, job: Job, count: int) -> list[list[int]]:
-        """§5.1: slot k's N prompts of the rung's stream. The workload's shape is
-        the level's request and its prompt count (one session) is the rung's N, or `config`
-        before any step. A `beacon-window/1` workload draws with the stored beacon record."""
+        """§5.1: slot k's N prompts of the rung's stream, or its first batch for a probe
+        (§10.4). The workload's shape is the level's request and its prompt count (one session)
+        is the rung's N, or `config` before any step. A `beacon-window/1` workload draws with the
+        stored beacon record."""
         lv, wl = self.level, job.workload
         assert lv is not None
         assert wl is not None
@@ -1291,7 +1301,7 @@ class Runner:
         self._level_shape(job)
         if lv.slot is None:
             raise IProofsError(ErrorKind.CONFIG, "a level session needs --session (§5.1)")
-        if wl.prompts.count != lv.requests or count != lv.requests:
+        if wl.prompts.count != lv.requests or (count != lv.requests and not lv.probe):
             raise IProofsError(ErrorKind.CONFIG, f"{wl.id} proves {count} prompts of a set of "
                                f"{wl.prompts.count}; a {lv.id} session of rung {lv.rung} "
                                f"proves {lv.requests}")  # fmt: skip
@@ -1302,7 +1312,7 @@ class Runner:
                                    f"no levels/{lv.id}-beacon.json is stored yet")  # fmt: skip
             seed = lv.beacon
         job.seed = generator_seed(wl, seed)  # the manifest's prompt_seed
-        return materialise_prompts(self.root, wl, job.models, seed, slot=lv.slot)
+        return materialise_prompts(self.root, wl, job.models, seed, slot=lv.slot)[:count]
 
     def _resolve_inputs(
         self, job: Job, log: JsonlLogger | None = None, *, models: bool = True
@@ -3124,7 +3134,7 @@ class Runner:
         if lv.beacon is not None and job.workload is not None \
                 and job.workload.prompts.generator == BEACON_WINDOW:  # fmt: skip
             beacon = {"round": lv.beacon["round"], "seed": f"0x{job.seed:016x}"}
-        requests = lv.requests if lv.slot is not None else len(job.prompts)
+        requests = lv.requests if lv.slot is not None and not lv.probe else len(job.prompts)
         return {"level": dict(job.level),
                 "session": {"slot": lv.slot, "rung": lv.rung, "requests": requests,
                             "beacon": beacon}}  # fmt: skip
@@ -3872,9 +3882,13 @@ def prepare_perturbed(runner: Runner, spec: JobSpec, cache: Path, change: str) -
     own `perturb` subcommand with the level's model change (`systems.<id>.model_change`) into
     `<cache>/perturbed/<system>/<model digest>/`, refused when its `info` does not list it; the
     setup and commit of W' run as control C3 with that perturbation in their job, and the commit
-    record and its files are stored under `results/<release>/<system>/_controls/<workload>/`.
-    Once per workload per release; W' stays in the cache on this host. Refused: a W' whose
-    digest is not the one `system.yaml` `w_prime` records, when it records one."""
+    record and its verifier files are stored under
+    `results/<release>/<system>/_controls/<workload>/`. Once per workload per release; W' stays
+    in the cache on this host. Refused: a W' whose digest is not the one `system.yaml` `w_prime`
+    records, when it records one. The record keeps the prover files' digests, not their bytes:
+    C3 verifies with W''s verifier files and P1 proves with the session's own commitment, so
+    nothing reads them, and a prover key can run to gigabytes (DeepProve's, about 8.5 GiB),
+    which git never holds (§12)."""
     import tempfile  # noqa: PLC0415
 
     out = perturbed_dir(Path(spec.results_root), spec.release, spec.system, spec.workload)
@@ -3922,7 +3936,9 @@ def prepare_perturbed(runner: Runner, spec: JobSpec, cache: Path, change: str) -
         if errors:
             raise IProofsError(ErrorKind.INTERNAL, "perturbed.json: " + "; ".join(errors))
         out.mkdir(parents=True)
-        shutil.copytree(job.staging / COMMITMENT_STORE, out / "commitment")
+        verifier = STORE_SIDES["verifier_files"]
+        shutil.copytree(job.staging / COMMITMENT_STORE / verifier,
+                        out / COMMITMENT_STORE / verifier)  # fmt: skip
         if job.raw:
             shutil.copytree(job.staging / RAW_DIR, out / RAW_DIR)
         write_json(out / "perturbed.json", record)

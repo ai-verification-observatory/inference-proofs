@@ -50,7 +50,9 @@
 # docs/runbooks/level-1.md) adds `level=L1` (the run is one session of the level; REPETITIONS
 # must be 1), `session=K` (its slot, 1 to 3) and `ladder` (a production-serving ladder run), for
 # example `l1-l31-8b-p512-o512:1:level=L1:session=1:keep-proofs` or
-# `l1-l31-8b-p512-o512:1:level=L1:ladder`. A session step (`session=K`) needs keep-io or
+# `l1-l31-8b-p512-o512:1:level=L1:ladder`, and `probe` (with `session=K`: the probe of STANDARD.md
+# §10.4, the slot's first batch only, never a complete session), for example
+# `l1-gpt2-p512-o512:1:level=L1:session=1:probe:keep-proofs`. A session step (`session=K`) needs keep-io or
 # keep-proofs: a counted session verifies nothing in its job, its verify is a `reverify` job
 # on verifier-cpu-hosted (§5.1, §6.4).
 # `perturbed` first commits the level's changed weights
@@ -1243,6 +1245,7 @@ for step in "$@"; do
       from=*) extra+=(--prompts-from "${IPROOFS_UPLOAD_DIR:-/upload}/${flag#from=}") ;;
       level=*) extra+=(--level "${flag#level=}"); level_step=1; RELEASE=v1.0 ;;
       session=*) extra+=(--session "${flag#session=}") ;;
+      probe) extra+=(--probe) ;;  # STANDARD.md §10.4: the slot's first batch only
       ladder) extra+=(--load ladder) ;;
       perturbed) ;;  # handled below: the Model check's W' is committed before the run
       setup=*) setup_from=${flag#setup=}; setup_from=${setup_from%/} ;;  # checked above
