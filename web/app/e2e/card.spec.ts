@@ -277,6 +277,22 @@ test('publisher marks load on the full prover cards', async ({ browser }) => {
   await page.close();
 });
 
+test('the model and cost label fit the band on both faces at the narrowest table width', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = await openNew(page);
+  for (const id of ['flashprove', 'sash', 'zkvm-inference'])
+    for (const side of SIDES) {
+      await drawNew(page, { kind: 'prover', id, size: 'table', side, w: 256 });
+      const field = page.locator(`#host .ipc-${side} .ipc-field`);
+      const title = field.locator('.ipc-field-title');
+      await expect(title.locator('[data-part="model"]')).toBeVisible();
+      const overflow = await title.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(overflow, `${id} ${side}`).toBeLessThanOrEqual(1);
+    }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 /* A figure missing from a row (no board holds one today, and the old card printed no cause): the new card alone, at
    every size, on the data with FlashProve's proof size and one-time work missing for a reason. "Not measured" stays in
    its column and every word of the row clear of the next column; the cause stands under the row on one line, inside the print; the

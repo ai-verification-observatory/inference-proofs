@@ -108,7 +108,7 @@ body {
     inset 0 0 0 1px rgba(10, 11, 15, 0.13);
 }
 
-/* ---- the head: the name, and against the right margin the standing over the model ---- */
+/* ---- the head: the name, and against the right margin the publisher and standing ---- */
 .shr-hd {
   flex: none;
   display: flex;
@@ -164,11 +164,6 @@ body {
   letter-spacing: 0;
   white-space: nowrap;
 }
-.shr-on {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
 /* a place among the provers that passed on this model: the place in a black box, then of how many */
 .shr-rank {
   display: flex;
@@ -202,6 +197,9 @@ body {
   justify-content: space-between;
   padding: 28px var(--pad) 30px;
   background: var(--m);
+}
+.shr-field > .shr-lab {
+  overflow-wrap: anywhere;
 }
 /* a prover that has not passed: the bare stock between two rules of the ink */
 .shr-field.is-open {

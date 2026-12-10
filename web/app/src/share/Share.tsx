@@ -1,9 +1,8 @@
 /* The share picture of a prover's page (og:image): the prover's card cut wide, a ticket of 1200 by 630 on the night
-   ground. The head holds the name, who publishes it and the model it ran (with the chip and what is missing of a
-   prover not passed); under it the band of the model's ink holds the cost of proving
-   one reply, and beside the band stand the three figures and the five criteria; the site's mark and the release stand
-   under the ticket. It prints what the front of the card prints (card/model proverFront), in the card's words, and
-   nothing else (web/DEPTH.md, depth 0).
+   ground. The head holds the name, who publishes it and the standing. The band's label names the model and its
+   figure gives the cost of proving one reply. The three figures and five criteria stand beside the band, with the
+   site's mark and the release under the ticket. It follows the front of the card (card/model proverFront) and
+   web/DEPTH.md, depth 0.
 
    Every size fitted here is in px, from the faces' table (lib/measure.ts), and is set as a custom property in a style
    attribute: the picture's document is painted once and never served (draw.tsx), so the pages' rule against style
@@ -84,11 +83,11 @@ function Rank({ place }: { place: Place }) {
     </span>
   );
 }
-/* the width of the place with the gap before it (share.css .shr-on, .shr-rank) */
+/* the width of the place (share.css .shr-rank) */
 function rankWide(place: Place | null): number {
   if (!place) return 0;
   const box = place.word ? Math.max(1.36, em(place.word.toUpperCase(), 800) + 0.46) * T.small + 0.36 * T.small : 0;
-  return 22 + box + small(place.long);
+  return box + small(place.long);
 }
 
 function Figure({ fig }: { fig: Fig }) {
@@ -116,11 +115,8 @@ export function Share({ w, s, art = null }: { w: World; s: Sys; art?: Art | null
   /* the head: the name takes the room the standing leaves, on one line (the chip and its gap: share.css .shr-chip,
      .shr-st) */
   const chip = (line(st.word, 800, 0.05) + 0.8) * T.small;
-  const miss = f.miss ? 22 + small(f.miss.long) : 0;
-  const standing = Math.max(
-    pubWide(f.publisher, art) + (st.passed ? 0 : 22 + chip),
-    small(f.on) + rankWide(f.place) + miss,
-  );
+  const miss = st.passed ? 0 : small(st.detail);
+  const standing = Math.max(pubWide(f.publisher, art) + (st.passed ? 0 : 22 + chip), rankWide(f.place), miss);
   const nameRoom = T.wide - 2 * T.pad - standing - T.gap;
   const ns = Math.min(T.name, nameRoom / em(f.name.text.toUpperCase()));
 
@@ -174,18 +170,15 @@ export function Share({ w, s, art = null }: { w: World; s: Sys; art?: Art | null
               {f.publisher ? <Pub pub={f.publisher} art={art} /> : null}
               {st.passed ? null : <span className="shr-chip is-hollow">{st.word}</span>}
             </span>
-            <span className="shr-on">
-              <span className="shr-d">{f.on}</span>
-              {f.place ? <Rank place={f.place} /> : null}
-              {f.miss ? <span className="shr-d">{f.miss.long}</span> : null}
-            </span>
+            {f.place ? <Rank place={f.place} /> : null}
+            {st.passed ? null : <span className="shr-d">{st.detail}</span>}
           </span>
         </div>
         <div className="shr-bd">
           <div className={st.passed ? 'shr-field' : 'shr-field is-open'}>
+            <span className="shr-lab is-wrap">{`${p.at === 'figure' ? p.before : p.noun} · ${f.on}`}</span>
             {p.at === 'figure' ? (
               <>
-                <span className="shr-lab">{p.before}</span>
                 <span className="shr-lead">
                   {p.numeral}
                   <span className="shr-x">×</span>
@@ -197,7 +190,6 @@ export function Share({ w, s, art = null }: { w: World; s: Sys; art?: Art | null
               </>
             ) : (
               <>
-                <span className="shr-lab">{p.noun}</span>
                 <span className="shr-lead is-nil">{p.words}</span>
                 <span className="shr-lab is-wrap">{p.cause}</span>
               </>
