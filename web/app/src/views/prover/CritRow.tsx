@@ -9,12 +9,12 @@ import { Html } from '../../frame/Html';
 import { A } from '../../frame/link';
 import { Grade } from '../../frame/pieces';
 import { cx } from '../../lib/cx';
+import { AgreementBars } from './AgreementBars';
 import { html, ReadFrom, T, X } from './bits';
 import type { Ctx } from './ctx';
 import { Fold } from './Fold';
 import type { CritView, Step } from './grading';
 import { useLit } from './Sec';
-import { TokenBars } from './TokenBars';
 
 function Track({ v }: { v: CritView }) {
   return (
@@ -88,7 +88,7 @@ function Body({ c, v }: { c: Ctx; v: CritView }) {
         </p>
       ) : null}
       {x?.extra ? <X h={x.extra} id={s.id} /> : null}
-      {v.c.id === 'faithful_model' ? <TokenBars c={c} g={g} /> : null}
+      {v.c.id === 'faithful_model' ? <AgreementBars c={c} g={g} /> : null}
       {x?.evidence ? (
         <Fold
           at={`criteria/${v.slug}-evidence`}

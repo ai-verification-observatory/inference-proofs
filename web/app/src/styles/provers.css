@@ -1648,38 +1648,7 @@ html[data-client] .provers-plane:not(.is-laid) .provers-plot > * {
   gap: var(--spacing-s3);
   margin-top: var(--spacing-s4);
 }
-.provers-two {
-  display: flex;
-  gap: 3px;
-  margin-top: var(--spacing-s3);
-}
-.provers-two i {
-  display: block;
-  height: 22px;
-  background: var(--m);
-  min-width: 0;
-}
-/* the two sides of serving, to scale (ModelFigures.tsx sets --provers-f) */
-.provers-two i,
-.provers-split > div {
-  flex: var(--provers-f);
-}
-.provers-split {
-  display: flex;
-  gap: 3px;
-  margin-top: 10px;
-}
-.provers-split > div {
-  min-width: 0;
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  align-content: start;
-}
-.provers-split dd {
-  margin: 0;
-  display: flex;
-}
+
 .provers-lad {
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
@@ -2070,19 +2039,7 @@ a.provers-fn:active {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     }
   }
-  .provers-split {
-    display: grid;
-    gap: 0;
-    border-top: 1px solid var(--color-hair);
-  }
-  .provers-split > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--spacing-s4);
-    padding: 9px 0 8px;
-    border-bottom: 1px solid var(--color-hair);
-  }
+
   .provers-minis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

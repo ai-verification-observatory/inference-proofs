@@ -7,11 +7,12 @@ import { line, SMALL, SMALL_PX, TABLE_MIN } from './fit';
 import { checkName, isOpen, rungOf, shortModel } from './read';
 import type { Sys, World } from './types';
 
-/* A place among the provers that passed on this model: "2nd of 3 passed". With one passed there is no place to print.
-   A prover that passed and has no place says so: "not ranked". */
+/* A place among the ranked provers on this model: "2nd of 3 ranked". With one ranked there is no place to print. A
+   prover that passed and lacks a required figure is incomplete and has no place (STANDARD.md §4.1, §9): it names the
+   first figure it lacks. */
 export type Rank =
   | { at: 'placed'; n: number; of: number; word: string; long: string; short: string }
-  | { at: 'unranked'; of: number };
+  | { at: 'incomplete'; figure: string; reason: string };
 export type Standing = {
   word: string;
   passed: boolean;
@@ -88,18 +89,19 @@ function forms(s: Sys, held: Check[], failed: Check[], und: Check[], ours: boole
 
 function rankOf(w: World, s: Sys): Rank | null {
   if (!s.passed) return null;
+  const miss = s.incomplete[0];
+  if (s.position == null) return miss ? { at: 'incomplete', figure: miss.name, reason: miss.reason } : null;
   const r = rungOf(w, s);
-  const passed = r ? r.systems.filter((x) => x.passed).length : 0;
-  if (s.position == null) return { at: 'unranked', of: passed };
-  if (passed <= 1) return null;
+  const ranked = r ? r.systems.filter((x) => x.position != null).length : 0;
+  if (ranked <= 1) return null;
   const word = nth(s.position);
-  /* on the narrowest card on the table the tail is cut to "of 3" when the line has no room for "of 3 passed" */
+  /* on the narrowest card on the table the tail is cut to "of 3" when the line has no room for "of 3 ranked" */
   const onW = line(`on ${r ? shortModel(r.model) : s.rung}`, 800, 0.035) * SMALL_PX;
   /* the place in its box, measured at the weight it is printed at (card.css .ipc-rank b) */
   const box = (Math.max(1.36, em(word.toUpperCase(), 800) + 0.44) + 0.36) * SMALL_PX;
-  const long = `of ${passed} passed`;
+  const long = `of ${ranked} ranked`;
   const fits = onW + 8 + box + line(long, 800, 0.035) * SMALL_PX <= TABLE_MIN * 0.888;
-  return { at: 'placed', n: s.position, of: passed, word, long, short: fits ? long : `of ${passed}` };
+  return { at: 'placed', n: s.position, of: ranked, word, long, short: fits ? long : `of ${ranked}` };
 }
 
 /* The standing in words, with what is missing counted from the record's checks. A check not decided says whose move it

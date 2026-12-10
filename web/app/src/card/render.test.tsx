@@ -57,7 +57,7 @@ describe('a card drawn on the server', () => {
     const fp = B.systems[0];
     if (!fp) throw new Error('no prover');
     const html = draw({ kind: 'prover', data: fp, size: 'hand', side: 'front', show: ['proving'], mark: 'proving' });
-    expect(html).toMatch(/class="ipc-field is-marked" data-part="proving"/);
+    expect(html).toMatch(/class="ipc-field[^"]* is-marked" data-part="proving"/);
     expect(html).toMatch(/class="ipc-foot is-unprinted" data-part="imprint"/);
     expect(html).toMatch(/class="ipc-key" aria-hidden="true"/);
     expect(html).toMatch(/class="ipc ipc-prover v\w+ has-mark"/);

@@ -1,4 +1,4 @@
-# CI-only workload for the fake systems (RFC-0013 §G10). The model is toy test data in
+# CI-only workload for the fake systems (STANDARD.md §13). The model is toy test data in
 # systems/fake/model at commit 64168df9fd07; the corpus is the CI fixture corpus in
 # harness/tests/fixtures/prompts (entries corpus-a and corpus-b).
 schema: "workload/1"

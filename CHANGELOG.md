@@ -1,10 +1,22 @@
 # Changelog
 
-All notable changes to the harness, schemas, and methodology are recorded here. This file follows [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), with an added `Methodology` section for methodology updates referencing their RFCs ([docs/spec/09-release-and-versioning.md §CHANGELOG discipline](docs/spec/09-release-and-versioning.md#changelog-discipline)).
+All notable changes to the harness, schemas, and methodology are recorded here. This file follows [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), with an added `Methodology` section: each release lists what changed in what is measured, citing the sections of `STANDARD.md`, then what changed in the code. Released entries are history and cite the RFCs in force when they were written; the RFCs are in git history at commit `f83961b4`.
 
 Every pull request that changes the public API, a schema, or the methodology adds an entry under `Unreleased`. Entries state plainly what changed, and every number includes its labels (AGENTS.md rule 2).
 
 ## [Unreleased]
+
+### Methodology
+
+- `STANDARD.md` replaces `rfcs/`, `docs/SPEC.md`, `docs/spec/` and `docs/PRD.md`: one text says what is measured, why and how.
+- Every prover row runs on `prover-h200-hosted` (one H200), whatever its publisher measures on (§4.6). The CPU prover profile, its instance-hour price and the probe on each candidate are gone.
+- Cost is held GPU-seconds (§4.2, §4.6): no figure is in USD and no price is read. The multiples are ratios of held GPU-seconds over the baseline's, counted per GPU of its H200 serving profile; the one-time mark is computed from GPU-seconds. A job's cost estimate before launch is its seconds × its flavor's list rate (`docs/runbooks/hf-jobs.md`), a planning number (§10.2).
+- The FIDELITY check and the Fidelity criterion both read top-token agreement over fresh positions (§7.3, §7.4, §8.4): the check against the best damaged copy, the criterion's thresholds at the honest copies' midpoints. Matched leading tokens are a detail (§7.2).
+
+### Changed
+
+- Shared repeated JSON Schema definitions for claim scope, source records, controls and release figures. Existing documents use the same fields and validation rules.
+- `board/2` and the site's data drop every USD field and the price blocks; `plan/1` drops `hardware`; `reference/1` no longer requires `cost` (v0.1 and v1.0 keep theirs). Runs no longer record `cost_per_1k_tokens_*` or `cost_per_request_*`; stored ones still recompute. Gates COST-1 and COST-2 are removed.
 
 ## [1.0.0] - 2026-12-02
 

@@ -1,4 +1,4 @@
-# zkvm-inference (RFC-0005). Values and their upstream sources: systems/zkvm-inference/README.md.
+# zkvm-inference (systems/README.md). Values and their upstream sources: systems/zkvm-inference/README.md.
 schema: "system/1"
 name: "zkvm-inference"
 kind: "prover"
@@ -7,12 +7,22 @@ upstream:
   repo: "darshankabariya/zkvm-inference"
   url: "https://github.com/darshankabariya/zkvm-inference"
   commit: "b428baf966918c88d967ab99ba1d1b359343deef"
-# RFC-0014 B7: built by the images workflow (run 47231696372) from adapter commit 8877ec00..., a clean
+# STANDARD.md §11.1: built by the images workflow (run 47231696372) from adapter commit 8877ec00..., a clean
 # tree; public, so a hosted job pulls it by this digest.
 image:
   repository: "ghcr.io/ai-verification-observatory/zkvm-inference"
   digest: "sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c"
-# l1-gpt2-p512-o512 (RFC-0018): one proof per request (README.md §One proof per request)
+# STANDARD.md §11.1: the prover base, the image its stored records ran, so they keep
+# counting together (§11.4)
+base:
+  repository: "ghcr.io/ai-verification-observatory/zkvm-inference"
+  digest: "sha256:6e3f0581c86f3e68dce63c030550eb7a13406ece8633b34ac635980809cc8c3c"
+# the row's prover identity, `iproofs identity` of its sessions (preview/zkvm-inference/slot-1)
+identity:
+  session: "legacy:sha256:6010bc9d129a10cf088756d85980752b6ddd721dadb009bef60056608f769071"
+# the W' model digest `perturb` reaches with the level's model change (§6.2)
+w_prime: "sha256:6def79d975344c11029d428a4a8587acd320815b1581db8889f27b3ac5e3554f"
+# l1-gpt2-p512-o512 (STANDARD.md §3.1): one proof per request (README.md §One proof per request)
 workloads: ["l1-gpt2-p512-o512"]
 profile: "prover-h200-hosted"
 deterministic_proofs: false  # not stated upstream
@@ -21,8 +31,6 @@ incremental_proofs: true
 proofs:
   granularity: "request"
   tokens_covered: "prompt_plus_output"
-  steady_boundary: "first_proof"
-  steady_approximate: false
   # the verifier reads the one part, reply.proof, whole
   verify_reads: "all"
 # options that exist only for the verifier's own tests (crates/README.md L392-L394 at the pin); the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The MODEL check's weight change for SASH (RFC-0018 CH-2; levels/L1.yaml
+"""The MODEL check's weight change for SASH (STANDARD.md §6.2; levels/L1.yaml
 systems.sash.model_change), on a CPU, standard library only.
 
 SASH loads the BF16 checkpoint and quantizes every layer matrix at load: one scale per output
@@ -30,6 +30,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any, BinaryIO
 
 INT8_MAX = 127
 EPS = 1e-30  # quant.py qscale's clamp_min
@@ -60,7 +61,10 @@ def bf16_ceil(x: float) -> float:
 
 def scale(row: Sequence[int]) -> float:
     """quant.py qscale over one output channel: bf16_ceil(max(max |w|, eps) / 127), float32."""
-    top = max(abs(bf16(b)) for b in row)
+    return _scale_from_max(max(abs(bf16(b)) for b in row))
+
+
+def _scale_from_max(top: float) -> float:
     return bf16_ceil(f32(max(top, f32(EPS)) / INT8_MAX))
 
 
@@ -93,9 +97,12 @@ class Change:
 def smallest_change(row: Sequence[int], col: int) -> Change | None:
     """The fewest BF16 steps on row[col] that change its code with the scale unchanged; up wins a
     tie. None for the weight that sets the scale, or when no such step exists."""
-    s = scale(row)
-    w = row[col]
-    if abs(bf16(w)) == max(abs(bf16(b)) for b in row):
+    top = max(abs(bf16(b)) for b in row)
+    return _change(row[col], col, top, _scale_from_max(top))
+
+
+def _change(w: int, col: int, top: float, s: float) -> Change | None:
+    if abs(bf16(w)) == top:
         return None
     before = code(bf16(w), s)
     best: Change | None = None
@@ -105,10 +112,11 @@ def smallest_change(row: Sequence[int], col: int) -> Change | None:
             bits, n = step(bits, up), n + 1
             if bits & EXPONENT == EXPONENT or (best and n >= abs(best.steps)):
                 break
-            changed = [*row[:col], bits, *row[col + 1 :]]
-            if scale(changed) != s:  # the weight would set the scale: every code could move
+            # A different column still holds the old maximum. Only a new maximum can move s.
+            value = bf16(bits)
+            if abs(value) > top and _scale_from_max(abs(value)) != s:
                 break
-            after = code(bf16(bits), s)
+            after = code(value, s)
             if after != before:
                 best = Change(col, w, bits, n if up else -n, s, before, after)
                 break
@@ -116,16 +124,29 @@ def smallest_change(row: Sequence[int], col: int) -> Change | None:
 
 
 def best_in_row(row: Sequence[int]) -> Change | None:
-    found = [c for c in (smallest_change(row, j) for j in range(len(row))) if c is not None]
-    return min(found, key=lambda c: (abs(c.steps), c.col), default=None)
+    top = max((abs(bf16(b)) for b in row), default=0.0)
+    s = _scale_from_max(top)
+    best = None
+    for col, w in enumerate(row):
+        change = _change(w, col, top, s)
+        if change and (best is None or abs(change.steps) < abs(best.steps)):
+            best = change
+            if abs(best.steps) == 1:  # first column at the minimum possible distance
+                break
+    return best
+
+
+def read_header(f: BinaryIO) -> tuple[int, dict[str, Any]]:
+    size = int.from_bytes(f.read(8), "little")
+    return size, json.loads(f.read(size))
 
 
 def read_row(path: Path, tensor: str, row: int) -> tuple[int, list[int]]:
     """(file offset of the row's first element, its BF16 patterns) from a safetensors file: an
     8-byte little-endian header length, the JSON header, then the data."""
     with path.open("rb") as f:
-        size = int.from_bytes(f.read(8), "little")
-        info = json.loads(f.read(size))[tensor]
+        size, header = read_header(f)
+        info = header[tensor]
         if info["dtype"] != "BF16" or len(info["shape"]) != 2:
             raise SystemExit(f"weight_change: {tensor} is {info['dtype']} {info['shape']}, "
                              "not a BF16 matrix")  # fmt: skip

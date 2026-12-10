@@ -1,8 +1,10 @@
-"""Validation checks behind the CI gates (RFC-0013)."""
+"""Validation checks behind the repository gates (STANDARD.md §13)."""
 
+import copy
 import dataclasses
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
+from functools import lru_cache
 from pathlib import Path
 
 from iproofs.errors import ErrorKind, IProofsError
@@ -14,7 +16,7 @@ NOT_STATED = "not stated"
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Finding:
-    """One gate failure, printed in the RFC-0013 §Failure message format."""
+    """One gate failure, one line: `<gate> <path>[#pointer] <rule>: <message> (fix: <hint>)`."""
 
     gate: str
     path: str
@@ -37,7 +39,7 @@ class Finding:
         return f"{level}{self.gate} {where} {self.rule}: {self.message}{fix}"
 
 
-# Card fields that state a fact about the system and so need a source (RFC-0002 §Fields).
+# Card fields that state a fact about the system and so need a source (§4.4).
 SOURCED_FIELDS = (
     "relation",
     "relation_formal",
@@ -76,7 +78,7 @@ def _at(tree: Mapping[str, object], path: str) -> object:
 
 
 def check_claim(path: Path, root: Path, registry: SchemaRegistry) -> list[Finding]:
-    """RFC-0002 §Validation, in order: schema, sources, upstream pin, forbidden flags."""
+    """The claim card (§4.4), in order: schema, sources at the pin, pin, forbidden flags."""
     rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
     try:
         card = load(path, registry)
@@ -189,7 +191,7 @@ def check_run_claim(
     problems = []
     if card.configuration != claim.configuration:
         problems.append(f"card configuration is {card.configuration!r}")
-    if claim.card_version > card.card_version:  # versions only increase (RFC-0002 rule 5)
+    if claim.card_version > card.card_version:  # card versions only increase
         problems.append(
             f"card_version {claim.card_version} is newer than the card's {card.card_version}"
         )
@@ -211,21 +213,37 @@ def resolve(root: Path, pointer: str, run_dir: Path | None = None) -> object:
     """Value at `<repo-relative file>#<json pointer>`, or None when it does not exist. A
     pointer resolves only inside the repository or, given one, the checked run's directory
     (a run written outside the repository points into itself by absolute path)."""
-    file, _, frag = pointer.partition("#")
-    path = (root / file).resolve()
-    inside = [root.resolve(), *([run_dir.resolve()] if run_dir else [])]
-    if not any(path.is_relative_to(d) for d in inside) or not path.is_file():
-        return None  # a pointer outside the repository resolves to nothing
-    node: object = parse_tree(path) if path.suffix in {".json", ".yaml", ".yml"} else None
-    for part in [p for p in frag.split("/") if p]:
-        key = part.replace("~1", "/").replace("~0", "~")
-        if isinstance(node, Mapping) and key in node:
-            node = node[key]
-        elif isinstance(node, list) and key.isdigit() and int(key) < len(node):
-            node = node[int(key)]
-        else:
+    return _resolver(root, run_dir)(pointer)
+
+
+def _resolver(root: Path, run_dir: Path | None) -> Callable[[str], object]:
+    """Read each referenced document once while checking a record. Bound memory on large indexes."""
+    root = root.resolve()
+    allowed = (root, run_dir.resolve()) if run_dir is not None else (root,)
+
+    @lru_cache(maxsize=32)
+    def document(file: str) -> object:
+        path = (root / file).resolve()
+        if path.suffix not in {".json", ".yaml", ".yml"} or not any(
+            path.is_relative_to(d) for d in allowed
+        ):
             return None
-    return node
+        return parse_tree(path) if path.is_file() else None
+
+    def lookup(pointer: str) -> object:
+        file, _, frag = pointer.partition("#")
+        node = document(file)
+        for part in filter(None, frag.split("/")):
+            key = part.replace("~1", "/").replace("~0", "~")
+            if isinstance(node, Mapping) and key in node:
+                node = node[key]
+            elif isinstance(node, list) and key.isdigit() and int(key) < len(node):
+                node = node[int(key)]
+            else:
+                return None
+        return copy.deepcopy(node)  # the cached tree stays as parsed
+
+    return lookup
 
 
 def _as_input(value: object) -> Mapping[str, object] | None:
@@ -233,24 +251,27 @@ def _as_input(value: object) -> Mapping[str, object] | None:
     if isinstance(value, Mapping) and "value" in value:
         return value
     if isinstance(value, int | float) and not isinstance(value, bool):
-        return {"value": value, "tier": "reported", "source": {"kind": "harness", "ref": ""}}
+        return {"value": value, "source": {"kind": "harness", "ref": ""}}
     return None
 
 
-def _gpus(root: Path, inputs: list[str], profile: str) -> int:
-    """GPU count of the run's profile, from the reference file a price input points into."""
+def _gpus(root: Path, inputs: list[str], profile: str, lookup: Callable[[str], object]) -> int:
+    """GPU count of the run's profile, from the reference file a stored run's price input points
+    into (v0.1 and v1.0 runs priced themselves)."""
     for pointer in inputs:
         file = pointer.partition("#")[0]
         if "price_per_gpu_hour_usd" in pointer and (root / file).is_file():
-            gpu = resolve(root, f"{file}#/profiles/{profile}/gpu")
+            gpu = lookup(f"{file}#/profiles/{profile}/gpu")
             return int(gpu["count"]) if isinstance(gpu, Mapping) else 0
     return 0
 
 
-def _substituted_row(root: Path, doc: Mapping[str, object]) -> bool:
-    """Is the run a reference row with a declared precision substitution (RFC-0015 PM-2): as
+def _substituted_row(
+    root: Path, doc: Mapping[str, object], registry: SchemaRegistry | None
+) -> bool:
+    """Is the run a reference row with a declared precision substitution (PM-2, §4.5): as
     system.yaml declares it now, or as the run recorded it (a row stored before the declaration
-    was withdrawn, such as the plain-serving runs of RFC-0015 SRV-10, keeps its flags)?"""
+    was withdrawn, such as the plain-serving runs, keeps its flags)?"""
     from iproofs.validate.precision import substituted  # noqa: PLC0415
 
     workload = doc.get("workload")
@@ -261,26 +282,43 @@ def _substituted_row(root: Path, doc: Mapping[str, object]) -> bool:
         isinstance(q, Mapping) and (q.get("quality") or {}).get("precision_substituted")
         for q in metrics.values()
     )
-    registry = SchemaRegistry.from_tree(root / "schema")
-    return recorded or substituted(root, str(doc.get("system")), str(workload.get("id")), registry)
+    return recorded or substituted(
+        root,
+        str(doc.get("system")),
+        str(workload.get("id")),
+        registry or SchemaRegistry.from_tree(root / "schema"),
+    )
 
 
-def check_derived(path: Path, root: Path) -> list[Finding]:
+def check_derived(path: Path, root: Path, registry: SchemaRegistry | None = None) -> list[Finding]:
     """G4: every derived quantity recomputes bit for bit from its stored inputs."""
+    doc = parse_tree(path)
+    metrics = doc.get("metrics")
+    quantities = (
+        (f"/metrics/{name}", q)
+        for name, q in (sorted(metrics.items()) if isinstance(metrics, Mapping) else ())
+        if isinstance(q, Mapping) and q.get("grade") == "derived"
+    )
+    return _check_quantities(path, root, quantities, run=doc, registry=registry)
+
+
+def _check_quantities(
+    path: Path,
+    root: Path,
+    quantities: Iterable[tuple[str, Mapping[str, object]]],
+    *,
+    run: Mapping[str, object] | None = None,
+    registry: SchemaRegistry | None = None,
+) -> list[Finding]:
     from iproofs.derive import UnknownFormula, recompute  # noqa: PLC0415 (layer 3)
 
     full = path.resolve()
     rel = full.relative_to(root).as_posix() if full.is_relative_to(root) else str(path)
-    doc = parse_tree(path)
-    profile = str(doc.get("profile", ""))
-    metrics = doc.get("metrics")
+    lookup = _resolver(root, full.parent if run is not None else None)
+    reference = run is not None and run.get("system_kind") == "reference"
+    substituted = run is not None and _substituted_row(root, run, registry)
     found: list[Finding] = []
-    row_flag = _substituted_row(root, doc)
-    reference_row = doc.get("system_kind") == "reference"
-    for name, q in sorted(metrics.items()) if isinstance(metrics, Mapping) else []:
-        if not isinstance(q, Mapping) or q.get("grade") != "derived":
-            continue
-        where = f"/metrics/{name}"
+    for where, q in quantities:
         source = q.get("source")
         raw = source.get("inputs", []) if isinstance(source, Mapping) else None
         if not isinstance(raw, list):
@@ -291,7 +329,7 @@ def check_derived(path: Path, root: Path) -> list[Finding]:
             )
             continue
         pointers = [str(p) for p in raw]
-        inputs = [(p, _as_input(resolve(root, p, full.parent))) for p in pointers]
+        inputs = [(p, _as_input(lookup(p))) for p in pointers]
         missing = [p for p, v in inputs if v is None]
         # A value derived from inputs that no longer resolve cannot be checked (DER-3). A null
         # stored with missing_input, or an all-failed statistic, is recomputed as it is.
@@ -303,7 +341,10 @@ def check_derived(path: Path, root: Path) -> list[Finding]:
             )
             continue
         try:
-            fresh = recompute(q, inputs, _gpus(root, pointers, profile), reference=reference_row)
+            gpus = (
+                _gpus(root, pointers, str(run.get("profile", "")), lookup) if run is not None else 0
+            )
+            fresh = recompute(q, inputs, gpus, reference=reference)
         except UnknownFormula as e:
             found.append(
                 Finding("G4", rel, "DER-2", f"unknown formula {e}", ErrorKind.INTEGRITY, where)
@@ -321,17 +362,21 @@ def check_derived(path: Path, root: Path) -> list[Finding]:
                 )
             )
             continue
-        if row_flag:  # RFC-0015 PM-2 flags every quantity of the row, inputs or not
+        if substituted:  # PM-2 (§4.5) flags every quantity of the row, inputs or not
             fresh["quality"] = {**(fresh.get("quality") or {}), "precision_substituted": True}  # type: ignore[dict-item]
-        if fresh != q:
+        # a record made before STANDARD.md carries `tier`, which no formula writes (§12)
+        if fresh != {k: v for k, v in q.items() if k != "tier"}:
             formula = str(source.get("ref")) if isinstance(source, Mapping) else ""
+            stored, computed = repr(q.get("value")), repr(fresh.get("value"))
+            if run is not None:
+                stored += f" ({q['null_reason']})"
+                computed += f" ({fresh['null_reason']})"
             found.append(
                 Finding(
                     "G4",
                     rel,
                     "DER-1",
-                    f"{formula} inputs {pointers}: stored {q['value']!r} ({q['null_reason']}) != "
-                    f"recomputed {fresh['value']!r} ({fresh['null_reason']})",
+                    f"{formula} inputs {pointers}: stored {stored} != recomputed {computed}",
                     ErrorKind.INTEGRITY,
                     where,
                 )
@@ -377,9 +422,9 @@ def check_controls_summary(path: Path, root: Path) -> list[Finding]:
 
 def _index_statistics(doc: Mapping[str, object]) -> list[tuple[str, Mapping[str, object]]]:
     """(pointer, quantity) of every aggregate statistic across repetitions (D-STAT) a release
-    index stores, the figures RFC-0013 §G4 recomputes there. Other formulas in an index
-    (overheads, provider spread, freeze-time values) are computed by the freeze from files that
-    may since have changed, so only a new freeze recomputes them."""
+    index stores, the figures G4 recomputes there (§12, §13). The v0.1 index's other formulas
+    (overheads, provider spread) were computed when it was made, from files that have changed
+    since; a published release is a fixed file (§12), so they are not recomputed."""
     out: list[tuple[str, Mapping[str, object]]] = []
     configurations = doc.get("configurations")
     for i, c in enumerate(configurations if isinstance(configurations, list) else []):
@@ -394,61 +439,5 @@ def _index_statistics(doc: Mapping[str, object]) -> list[tuple[str, Mapping[str,
 
 def check_index_derived(path: Path, root: Path) -> list[Finding]:
     """G4 on releases/*/index.json: every aggregate statistic across repetitions recomputes bit
-    for bit from the run values it points at (RFC-0013 §G4)."""
-    from iproofs.derive import UnknownFormula, recompute  # noqa: PLC0415 (layer 3)
-
-    full = path.resolve()
-    rel = full.relative_to(root).as_posix() if full.is_relative_to(root) else str(path)
-    found: list[Finding] = []
-    for where, q in _index_statistics(parse_tree(path)):
-        source = q.get("source")
-        raw = source.get("inputs", []) if isinstance(source, Mapping) else None
-        if not isinstance(raw, list):
-            found.append(
-                Finding(
-                    "G4", rel, "DER-3", "source.inputs is not a list", ErrorKind.INTEGRITY, where
-                )
-            )
-            continue
-        pointers = [str(p) for p in raw]
-        inputs = [(p, _as_input(resolve(root, p))) for p in pointers]
-        missing = [p for p, v in inputs if v is None]
-        if missing and q.get("value") is not None:
-            found.append(
-                Finding(
-                    "G4", rel, "DER-3", f"inputs missing: {missing}", ErrorKind.INTEGRITY, where
-                )
-            )
-            continue
-        try:
-            fresh = recompute(q, inputs, 0)  # D-STAT reads no GPU count
-        except UnknownFormula as e:
-            found.append(
-                Finding("G4", rel, "DER-2", f"unknown formula {e}", ErrorKind.INTEGRITY, where)
-            )
-            continue
-        except (IProofsError, LookupError, TypeError, ValueError, ZeroDivisionError) as e:
-            found.append(
-                Finding(
-                    "G4",
-                    rel,
-                    "DER-3",
-                    f"inputs {pointers} do not recompute: {e}",
-                    ErrorKind.INTEGRITY,
-                    where,
-                )
-            )
-            continue
-        if fresh != q:
-            found.append(
-                Finding(
-                    "G4",
-                    rel,
-                    "DER-1",
-                    f"{source['ref'] if isinstance(source, Mapping) else ''} inputs {pointers}: "
-                    f"stored {q.get('value')!r} != recomputed {fresh.get('value')!r}",
-                    ErrorKind.INTEGRITY,
-                    where,
-                )
-            )
-    return found
+    for bit from the run values it points at (§13)."""
+    return _check_quantities(path, root, _index_statistics(parse_tree(path)))

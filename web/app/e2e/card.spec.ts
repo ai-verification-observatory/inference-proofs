@@ -268,7 +268,7 @@ function missingOn(x: unknown): unknown {
   const o = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, missingOn(v)]));
   if (o['id'] !== 'flashprove') return o;
   const once = o['once'];
-  return { ...o, proof_bytes: NONE, once: once && typeof once === 'object' ? { ...once, gpu_s: NONE } : once };
+  return { ...o, proof_bytes: NONE, once: once && typeof once === 'object' ? { ...once, seconds: NONE } : once };
 }
 type RowLook = { cause: { text: string; lines: number; spill: number } | null; cells: number; out: string[] };
 for (const z of SIZES)

@@ -1,5 +1,5 @@
-/* The front of a prover's card: its name and standing, the cost of proving one reply against serving it, three figures,
-   the five criteria with their grades, the imprint. */
+/* The front of a prover's card: its name and standing, the cost of proving one reply against serving it (STANDARD.md
+   §4.2 #5), three figures, the five criteria with their grades, the imprint. */
 
 import { cx } from '../../lib/cx';
 import { vars } from '../../lib/vars';

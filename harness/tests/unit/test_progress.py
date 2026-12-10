@@ -1,4 +1,4 @@
-"""docs/spec/05 §Progress output: stderr lines derived from the records harness.jsonl holds."""
+"""Progress output: stderr lines derived from the records harness.jsonl holds."""
 
 import io
 import json
