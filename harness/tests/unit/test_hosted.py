@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -25,7 +26,7 @@ from iproofs.model import (
     ProverProfile,
 )
 from iproofs.provenance import Host, check_profile
-from iproofs.runner import GpuEnvironment
+from iproofs.runner import GpuEnvironment, Runner
 from iproofs.schema import SchemaRegistry
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -230,6 +231,21 @@ def test_gpu_environment() -> None:
     lost = Host(FIXTURE, run=lambda _: None, nvml=lambda i: {"pci_bus_id": "00000000:99:00.0"})
     with pytest.raises(IProofsError, match="no NUMA node"):
         GpuEnvironment(0, lost, n_prover=1)
+
+
+def test_a_gpu_host_records_its_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """§4.6, §6.4: a job on a host holding a GPU records its machine with the prover's CPUs
+    only; it binds no verifier, so there is no overlap to refuse (the probe of 2026-12-09
+    failed here, asking the GPU host for verifier CPUs)."""
+    host = Host(FIXTURE, run=lambda _: None, nvml=lambda i: {"pci_bus_id": "00000000:17:00.0"})
+    monkeypatch.setattr("iproofs.runner.gpu_identifiers", lambda: [])
+    monkeypatch.setattr(Runner, "_record", lambda self, job: {"cpus": {"prover": [0]}})
+    runner = Runner(object(), root=ROOT, registry=REGISTRY,  # type: ignore[arg-type]
+                    env=GpuEnvironment(0, host, n_prover=1))  # fmt: skip
+    job: Any = SimpleNamespace(machine=None, spec=SimpleNamespace(profile="p"),
+                               reference=SimpleNamespace(profiles={"p": None}))  # fmt: skip
+    runner._machine(job)
+    assert job.machine == {"cpus": {"prover": [0]}}
 
 
 def test_serving_environment() -> None:
