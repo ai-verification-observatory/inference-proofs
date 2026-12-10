@@ -137,7 +137,32 @@ body {
 .shr-st {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 22px;
+  min-height: calc(var(--fd) * 1.36);
+}
+/* who publishes it: an organisation's mark in the ink, or GitHub's mark and a person's account in the mono */
+.shr-pub {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: var(--fd);
+}
+.shr-pub-m {
+  display: block;
+  height: 0.92em;
+  width: auto;
+  filter: brightness(0);
+}
+.shr-pub-gh {
+  display: block;
+  height: 1.06em;
+  width: auto;
+  filter: brightness(0);
+}
+.shr-pub-h {
+  font: 500 0.86em / 1 var(--mono);
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .shr-on {
   display: flex;
@@ -274,11 +299,7 @@ body {
   display: flex;
   flex-direction: column;
   border-top: var(--bar) solid var(--ink);
-  padding-bottom: 22px;
-}
-.shr-ch {
-  flex: none;
-  padding: 13px 0 9px;
+  padding: 9px 0 22px;
 }
 .shr-cr {
   position: relative;
@@ -292,6 +313,9 @@ body {
   border-top: 1px solid rgba(10, 11, 15, 0.22);
   font-size: var(--rs);
 }
+.shr-cr:first-child {
+  border-top: none;
+}
 .shr-cr .shr-d {
   font-size: 1em;
 }
@@ -299,14 +323,6 @@ body {
   display: flex;
   align-items: baseline;
   gap: 0.5em;
-}
-/* a grade that rests on our reading of the publisher's words says so */
-.shr-rd {
-  padding-right: 0.6em;
-  border-right: 1px solid var(--ink);
-  font: 800 0.82em / 0.8 var(--disp);
-  letter-spacing: 0.02em;
-  text-transform: none;
 }
 /* a cell of the colour bar: one state ink, or the bare stock inside a frame */
 .shr-cell {

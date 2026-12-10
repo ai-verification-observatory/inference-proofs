@@ -3,6 +3,7 @@
 import type { Figure } from '../../data/ip';
 import { assertNever } from '../../lib/assert';
 import { params, times } from '../../lib/format';
+import { publisher } from './prover';
 import { causeOf, NIL, noBase, rungOf, shortModel, val } from './read';
 import { type Rank, standing } from './standing';
 import type { Item, Side, Sys, World } from './types';
@@ -40,10 +41,12 @@ function prover(w: World, d: Sys, side: Side): string {
     px == null
       ? `Proving one reply vs. serving: ${miss(d.proving_x)}`
       : `Proving one reply costs ${times(px)} plain serving`;
+  const pub = publisher(w, d);
+  const by = pub?.kind === 'person' ? `${pub.handle} on GitHub` : pub?.name;
   return `${d.name} on ${r ? shortModel(r.model) : d.rung}. ${st.word}, ${st.detail}${rankWords(
     st.rank,
     d.incomplete.map((m) => m.name),
-  )}. ${cost}.`;
+  )}. ${cost}.${by ? ` Published by ${by}.` : ''}`;
 }
 
 /* what a card is called, at every size: the name it prints */

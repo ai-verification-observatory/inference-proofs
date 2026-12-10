@@ -2,23 +2,10 @@
    at. The faces (card/faces) lay it out. */
 import { fmt } from '../../lib/format';
 import { formatted, type Sentence, sentence } from './figure';
-import { askSize, type NameFit, nameSize } from './fit';
-import {
-  ask,
-  causeOf,
-  checkInk,
-  checkName,
-  checksHead,
-  gradeInk,
-  noBase,
-  onModel,
-  perProof,
-  pinLine,
-  reading,
-  rungOf,
-} from './read';
+import { type NameFit, nameSize } from './fit';
+import { causeOf, checkInk, checkName, checksHead, gradeInk, noBase, perProof, pinLine, ranOn, rungOf } from './read';
 import { type FigRow, figRow } from './row';
-import { checkWords, type Standing, standing } from './standing';
+import { type Beside, besideModel, checkWords, type Standing, standing } from './standing';
 import type { Size, Sys, World } from './types';
 
 /* a name set to fit the head of a side: front 13.4 (6.2 on two lines), back 9.2 (4.3) */
@@ -35,15 +22,30 @@ function place(st: Standing): Place | null {
     ? { word: st.rank.word, long: st.rank.long, short: st.rank.short }
     : { word: null, long: `${st.rank.figure} missing`, short: 'not ranked' };
 }
-type CriterionRow = { id: string; name: string; grade: string; reading: boolean; ink: string; ask: string };
+/* Who publishes it, under its name: an organisation's mark (a file the site serves, drawn in the card's ink) with its
+   name heard, or one person's GitHub account beside GitHub's mark */
+export type Publisher =
+  | { kind: 'organisation'; name: string; mark: string | null }
+  | { kind: 'person'; name: string; handle: string };
+export function publisher(w: World, s: Sys): Publisher | null {
+  const p = w.view?.systems[s.id]?.publisher;
+  if (!p) return null;
+  return p.kind === 'person' && p.handle
+    ? { kind: 'person', name: p.name, handle: p.handle }
+    : { kind: 'organisation', name: p.name, mark: p.mark ?? null };
+}
+type CriterionRow = { id: string; name: string; grade: string; ink: string };
 export type ProverFrontView = {
   name: FittedName;
+  publisher: Publisher | null;
   standing: Standing;
   on: string;
+  /* a standing not passed, in words beside the model's name (its chip stands beside the publisher) */
+  miss: Beside | null;
   place: Place | null;
   proving: Sentence;
   figs: FigRow;
-  criteria: { head: string; askSize: number; rows: CriterionRow[] };
+  criteria: CriterionRow[];
   commit: string;
 };
 export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
@@ -53,20 +55,23 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
     formatted(s.verify_s, fmt.s),
     formatted(s.fidelity.percent, fmt.pct),
   ] as const;
+  const on = ranOn(w, s);
   return {
     name: frontName(s.name),
+    publisher: publisher(w, s),
     standing: st,
-    on: onModel(w, s),
+    on,
+    miss: st.passed ? null : besideModel(st, on),
     place: place(st),
     /* the lead (STANDARD.md §4.2 #5): the proving part alone against serving, in held GPU-seconds over held GPU-seconds */
     proving: sentence({
-      before: 'Proving one reply',
+      before: 'Proving',
       figure: s.proving_x,
-      after: 'vs. plain serving',
+      after: 'vs serving',
       max: 26.5,
       cause: causeOf(s.proving_x, noBase(rungOf(w, s))),
       note: perProof(s),
-      noun: 'Proving cost vs. serving',
+      noun: 'Proving vs serving',
     }),
     /* the share of same tokens holds no cause of its own in the record */
     figs: figRow(
@@ -78,18 +83,8 @@ export function proverFront(w: World, s: Sys, size: Size): ProverFrontView {
       24,
       size,
     ),
-    criteria: {
-      head: `${s.criteria.length} criteria`,
-      askSize: askSize(s.criteria.map(ask)),
-      rows: s.criteria.map((c) => ({
-        id: c.id,
-        name: c.name,
-        grade: c.grade,
-        reading: reading(w, s, c.id),
-        ink: gradeInk(c),
-        ask: ask(c),
-      })),
-    },
+    /* a grade resting on our reading says so on the system page, with its quotes (STANDARD.md §8.1) */
+    criteria: s.criteria.map((c) => ({ id: c.id, name: c.name, grade: c.grade, ink: gradeInk(c) })),
     commit: s.commit.slice(0, 7),
   };
 }
@@ -113,16 +108,16 @@ export function proverBack(w: World, s: Sys, size: Size): ProverBackView {
   return {
     name: backName(s.name),
     standing: standing(w, s),
-    on: onModel(w, s),
+    on: ranOn(w, s),
     /* generating and proving one reply against serving it (§4.2 #4), the figure the order rule ranks by (§9) */
     total: sentence({
-      before: 'Generating and proving one reply',
+      before: 'Generating and proving',
       figure: s.total_x,
-      after: 'vs. plain serving',
+      after: 'vs serving',
       max: 17,
       cause: causeOf(s.total_x, noBase(rungOf(w, s))),
       note: '',
-      noun: 'Total cost vs. serving',
+      noun: 'Total vs serving',
     }),
     /* replies per proof missing are "not stated": the words are the cause */
     figs: figRow(
